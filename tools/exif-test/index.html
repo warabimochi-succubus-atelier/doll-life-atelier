@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EXIF確認テスト</title>
+<meta name="claude:search" content="iPhoneの写真を選ぶと、撮影情報（EXIF）に焦点距離・日時・位置情報・カメラの向き・傾きがどこまで残っているかを一覧で確認できるテスト用ページ。残っている情報から画角と太陽の位置も計算して表示する。写真はページ内で読み取るだけで、どこにも送信しない。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5fa,#070f26);--panel:light-dark(#fff,#0f1c3d);--ink:light-dark(#0b1f4b,#e8ecf7);--sub:light-dark(#4a5a7f,#a9b4d0);--line:light-dark(#d9deea,#22325a);--band:#0b1f4b;--acc:#e0115f;--ok:light-dark(#0a7a4a,#4fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hiragino Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Hiragino Sans",system-ui,sans-serif;line-height:1.1;margin:0}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff;padding:28px 0 32px}
+header h1{font-size:clamp(30px,6vw,44px)}
+header p{margin:10px 0 0;color:#c9d3ee;max-width:60ch}
+.pick{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:22px}
+.pick label{display:inline-flex;align-items:center;gap:10px;background:var(--acc);color:#fff;font-weight:700;font-size:17px;padding:14px 22px;border-radius:12px;cursor:pointer;min-height:48px}
+.pick label:focus-within{outline:3px solid #fff;outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick small{color:#c9d3ee}
+</style>
+<header>
+  <div class="wrap">
+    <h1>EXIF確認テスト</h1>
+    <p>写真を選ぶと、撮影情報がどこまで残っているかを確認します。写真はこのページの中で読み取るだけで、どこにも送信しません。</p>
+    <div class="pick">
+      <label><input id="file" type="file" accept="image/*,.heic,.heif" multiple>写真を選ぶ</label>
+      <small>複数枚まとめて選べます</small>
+    </div>
+  </div>
+</header>
+
+<style>
+.how{padding:22px 0 6px}
+.how h2{font-size:20px;margin-bottom:10px}
+.how ol{margin:0;padding-left:1.4em;color:var(--sub)}
+.how li{margin:4px 0}
+.how b{color:var(--ink)}
+</style>
+<section class="how">
+  <div class="wrap">
+    <h2>試してほしい読み込み方</h2>
+    <ol>
+      <li><b>フォトライブラリ</b>から選ぶ（いちばん使う経路）</li>
+      <li><b>ファイルを選択</b>から、ファイルAppに保存した写真を選ぶ</li>
+      <li><b>写真を撮る</b>で、その場で撮った写真</li>
+      <li>傾きの確認用に、<b>水平に構えて1枚・真下に向けて1枚</b>撮って読み込む</li>
+    </ol>
+  </div>
+</section>
+
+<style>
+#out{padding:12px 0 40px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin:16px 0;overflow:hidden}
+.top{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:16px;padding:16px}
+@media(max-width:560px){.top{grid-template-columns:minmax(0,1fr)}}
+.top img{width:100%;max-height:220px;object-fit:contain;border-radius:10px;background:var(--bg)}
+.top h3{font-size:19px;overflow-wrap:anywhere}
+.meta{color:var(--sub);font-size:14px;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{font-size:14px;padding:5px 11px;border-radius:999px;border:1px solid var(--line)}
+.chip.y{border-color:var(--ok);color:var(--ok);font-weight:700}
+.chip.n{color:var(--sub);text-decoration:line-through}
+.sec{padding:4px 16px 16px}
+.sec h4{margin:12px 0 6px;font-size:15px;color:var(--sub);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
+td:first-child{width:42%;color:var(--sub)}
+td.v{overflow-wrap:anywhere}
+.miss{color:var(--sub)}
+.calc td.v{font-weight:700}
+.acc{color:var(--acc)}
+details{margin:8px 16px 16px}
+summary{cursor:pointer;color:var(--sub);min-height:44px;display:flex;align-items:center}
+pre{font-size:12px;background:var(--bg);padding:10px;border-radius:8px;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;padding:0 16px 16px}
+button{font:inherit;font-weight:700;color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+textarea{width:100%;font:13px/1.4 ui-monospace,monospace;min-height:140px;margin:0 16px 16px;width:calc(100% - 32px);border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+.empty{color:var(--sub);padding:24px 0}
+.err{color:var(--acc);padding:0 16px 16px}
+</style>
+<main id="out" class="wrap"><p class="empty">まだ写真が選ばれていません。</p></main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const IFD0={0x010F:'Make',0x0110:'Model',0x0112:'Orientation',0x0131:'Software',0x0132:'DateTime',0x8769:'ExifIFD',0x8825:'GPSIFD'};
+const EXIF={0x829A:'ExposureTime',0x829D:'FNumber',0x8827:'ISO',0x9003:'DateTimeOriginal',0x9011:'OffsetTimeOriginal',0x9010:'OffsetTime',0x920A:'FocalLength',0xA405:'FocalLengthIn35mmFilm',0xA002:'PixelXDimension',0xA003:'PixelYDimension',0xA433:'LensMake',0xA434:'LensModel',0x927C:'MakerNote'};
+const GPS={0x0001:'GPSLatitudeRef',0x0002:'GPSLatitude',0x0003:'GPSLongitudeRef',0x0004:'GPSLongitude',0x0005:'GPSAltitudeRef',0x0006:'GPSAltitude',0x0007:'GPSTimeStamp',0x000C:'GPSSpeedRef',0x000D:'GPSSpeed',0x0010:'GPSImgDirectionRef',0x0011:'GPSImgDirection',0x0017:'GPSDestBearingRef',0x0018:'GPSDestBearing',0x001D:'GPSDateStamp',0x001F:'GPSHPositioningError'};
+const APPLE={0x0008:'AccelerationVector'};
+const SIZE={1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8};
+
+let pngChunks=null;
+function findTiff(u8){
+  pngChunks=null;
+  // PNG: EXIF lives in an "eXIf" chunk as raw TIFF data (no "Exif\0\0" prefix)
+  if(u8[0]===0x89&&u8[1]===0x50&&u8[2]===0x4E&&u8[3]===0x47){
+    pngChunks=[];
+    const dv=new DataView(u8.buffer);let p=8,found=-1;
+    while(p+8<=u8.length){
+      const len=dv.getUint32(p),type=String.fromCharCode(u8[p+4],u8[p+5],u8[p+6],u8[p+7]);
+      if(!pngChunks.includes(type))pngChunks.push(type);
+      if(type==='eXIf'&&found<0)found=p+8;
+      if(type==='IEND')break;
+      p+=12+len;
+    }
+    if(found>=0)return found;
+  }
+  // "Exif\0\0" followed by a TIFF header (works for JPEG and HEIC)
+  for(let i=0;i<u8.length-10;i++){
+    if(u8[i]===0x45&&u8[i+1]===0x78&&u8[i+2]===0x69&&u8[i+3]===0x66&&u8[i+4]===0&&u8[i+5]===0){
+      const t=i+6;
+      if((u8[t]===0x4D&&u8[t+1]===0x4D&&u8[t+2]===0&&u8[t+3]===0x2A)||(u8[t]===0x49&&u8[t+1]===0x49&&u8[t+2]===0x2A&&u8[t+3]===0))return t;
+    }
+  }
+  return -1;
+}
+
+function readIFD(dv,base,off,le,names,out,raw,prefix){
+  if(off<0||base+off+2>dv.byteLength)return;
+  const n=dv.getUint16(base+off,le);
+  for(let k=0;k<n;k++){
+    const e=base+off+2+k*12;
+    if(e+12>dv.byteLength)break;
+    const tag=dv.getUint16(e,le),type=dv.getUint16(e+2,le),cnt=dv.getUint32(e+4,le);
+    const sz=(SIZE[type]||1)*cnt;
+    const vo=sz<=4?e+8:base+dv.getUint32(e+8,le);
+    if(vo+sz>dv.byteLength)continue;
+    let val;
+    if(tag===0x927C&&names===EXIF){val={offset:vo,length:cnt};}
+    else val=readVal(dv,vo,type,cnt,le);
+    const name=names[tag]||(prefix+'0x'+tag.toString(16).padStart(4,'0'));
+    out[name]=val;
+    raw.push(prefix+name+' = '+fmtRaw(val));
+  }
+}
+function readVal(dv,o,type,cnt,le){
+  const a=[];
+  for(let i=0;i<cnt;i++){
+    switch(type){
+      case 1:case 7:a.push(dv.getUint8(o+i));break;
+      case 2:a.push(dv.getUint8(o+i));break;
+      case 3:a.push(dv.getUint16(o+i*2,le));break;
+      case 4:a.push(dv.getUint32(o+i*4,le));break;
+      case 9:a.push(dv.getInt32(o+i*4,le));break;
+      case 5:{const n=dv.getUint32(o+i*8,le),d=dv.getUint32(o+i*8+4,le);a.push(d?n/d:0);break}
+      case 10:{const n=dv.getInt32(o+i*8,le),d=dv.getInt32(o+i*8+4,le);a.push(d?n/d:0);break}
+    }
+  }
+  if(type===2)return String.fromCharCode(...a).replace(/\0+$/,'');
+  if(type===7&&cnt>16)return '('+cnt+' bytes)';
+  return a.length===1?a[0]:a;
+}
+function fmtRaw(v){
+  if(v&&typeof v==='object'&&'offset' in v)return '(MakerNote '+v.length+' bytes)';
+  if(Array.isArray(v))return '['+v.map(x=>typeof x==='number'?+x.toFixed(6):x).join(', ')+']';
+  return typeof v==='number'?String(+v.toFixed(6)):String(v);
+}
+
+function parse(buf){
+  const u8=new Uint8Array(buf),t=findTiff(u8);
+  if(t<0)return null;
+  const dv=new DataView(buf),le=u8[t]===0x49;
+  const tags={},raw=[];
+  readIFD(dv,t,dv.getUint32(t+4,le),le,IFD0,tags,raw,'');
+  if(tags.ExifIFD)readIFD(dv,t,tags.ExifIFD,le,EXIF,tags,raw,'');
+  if(tags.GPSIFD)readIFD(dv,t,tags.GPSIFD,le,GPS,tags,raw,'');
+  // Apple MakerNote: "Apple iOS\0" + version(2) + "MM", IFD at +14, offsets relative to MakerNote start
+  const mn=tags.MakerNote;
+  if(mn&&typeof mn==='object'){
+    const s=String.fromCharCode(...u8.slice(mn.offset,mn.offset+9));
+    if(s==='Apple iOS'){
+      const mle=u8[mn.offset+12]===0x49;
+      readIFD(dv,mn.offset,14,mle,APPLE,tags,raw,'Apple.');
+      tags.AppleMakerNote=true;
+    }
+  }
+  return {tags,raw};
+}
+
+function dms(v,ref){
+  if(!Array.isArray(v)||v.length<3)return null;
+  let d=v[0]+v[1]/60+v[2]/3600;
+  if(ref==='S'||ref==='W')d=-d;
+  return d;
+}
+
+function utcDate(t){
+  const m=/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(t.DateTimeOriginal||'');
+  const off=t.OffsetTimeOriginal||t.OffsetTime;
+  if(m&&off&&/^[+-]\d\d:\d\d$/.test(off)){
+    return {d:new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${off}`),src:'撮影日時＋時差'};
+  }
+  if(t.GPSDateStamp&&Array.isArray(t.GPSTimeStamp)){
+    const [y,mo,da]=t.GPSDateStamp.split(':').map(Number),[h,mi,se]=t.GPSTimeStamp;
+    return {d:new Date(Date.UTC(y,mo-1,da,h,mi,Math.floor(se))),src:'GPSの時刻（UTC）'};
+  }
+  if(m)return {d:new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]),src:'撮影日時（端末の時差を仮定）'};
+  return null;
+}
+
+// NOAA solar position
+function sun(date,lat,lon){
+  const rad=Math.PI/180,jd=date.getTime()/86400000+2440587.5,T=(jd-2451545)/36525;
+  const L0=(280.46646+T*(36000.76983+T*0.0003032))%360;
+  const M=357.52911+T*(35999.05029-0.0001537*T);
+  const e=0.016708634-T*(0.000042037+0.0000001267*T);
+  const C=Math.sin(M*rad)*(1.914602-T*(0.004817+0.000014*T))+Math.sin(2*M*rad)*(0.019993-0.000101*T)+Math.sin(3*M*rad)*0.000289;
+  const lam=L0+C-0.00569-0.00478*Math.sin((125.04-1934.136*T)*rad);
+  const eps0=23+(26+(21.448-T*(46.815+T*(0.00059-T*0.001813)))/60)/60;
+  const eps=eps0+0.00256*Math.cos((125.04-1934.136*T)*rad);
+  const decl=Math.asin(Math.sin(eps*rad)*Math.sin(lam*rad));
+  const y=Math.tan(eps*rad/2)**2;
+  const eqt=4/rad*(y*Math.sin(2*L0*rad)-2*e*Math.sin(M*rad)+4*e*y*Math.sin(M*rad)*Math.cos(2*L0*rad)-0.5*y*y*Math.sin(4*L0*rad)-1.25*e*e*Math.sin(2*M*rad));
+  const mins=date.getUTCHours()*60+date.getUTCMinutes()+date.getUTCSeconds()/60;
+  let tst=(mins+eqt+4*lon)%1440;if(tst<0)tst+=1440;
+  let ha=tst/4-180;
+  const zen=Math.acos(Math.sin(lat*rad)*Math.sin(decl)+Math.cos(lat*rad)*Math.cos(decl)*Math.cos(ha*rad));
+  let az=Math.acos(((Math.sin(lat*rad)*Math.cos(zen))-Math.sin(decl))/(Math.cos(lat*rad)*Math.sin(zen)))/rad;
+  az=ha>0?(az+180)%360:(540-az)%360;
+  return {el:90-zen/rad,az};
+}
+
+function analyse(t,img){
+  const rows=[],calc=[],chips=[];
+  const has=k=>t[k]!==undefined&&t[k]!=='';
+  const row=(label,ok,val)=>rows.push({label,ok,val});
+  row('機種',has('Model'),[t.Make,t.Model].filter(Boolean).join(' '));
+  row('レンズ',has('LensModel'),t.LensModel);
+  row('焦点距離（実焦点）',has('FocalLength'),has('FocalLength')?(+t.FocalLength).toFixed(2)+' mm':'');
+  row('焦点距離（35mm換算）',has('FocalLengthIn35mmFilm'),has('FocalLengthIn35mmFilm')?t.FocalLengthIn35mmFilm+' mm':'');
+  row('撮影日時',has('DateTimeOriginal'),t.DateTimeOriginal);
+  row('時差',has('OffsetTimeOriginal')||has('OffsetTime'),t.OffsetTimeOriginal||t.OffsetTime);
+  const lat=dms(t.GPSLatitude,t.GPSLatitudeRef),lon=dms(t.GPSLongitude,t.GPSLongitudeRef);
+  row('位置（緯度・経度）',lat!==null&&lon!==null,lat!==null&&lon!==null?lat.toFixed(5)+', '+lon.toFixed(5):'');
+  row('高度',has('GPSAltitude'),has('GPSAltitude')?(+t.GPSAltitude).toFixed(1)+' m':'');
+  const dir=has('GPSImgDirection')?+t.GPSImgDirection:null;
+  row('カメラの向き（方位）',dir!==null,dir!==null?dir.toFixed(1)+'°'+(t.GPSImgDirectionRef==='M'?'（磁北基準）':'（真北基準）'):'');
+  const av=Array.isArray(t.AccelerationVector)&&t.AccelerationVector.length===3?t.AccelerationVector:null;
+  row('重力の向き（Apple独自）',!!av,av?av.map(x=>x.toFixed(3)).join(', '):'');
+  row('画像の向き（Orientation）',has('Orientation'),t.Orientation);
+  row('ソフトウェア',has('Software'),t.Software);
+
+  chips.push(['焦点距離',has('FocalLengthIn35mmFilm')],['日時',has('DateTimeOriginal')],['位置',lat!==null],['カメラの向き',dir!==null],['傾き',!!av]);
+
+  // field of view
+  const W=img.naturalWidth||t.PixelXDimension,H=img.naturalHeight||t.PixelYDimension;
+  if(has('FocalLengthIn35mmFilm')&&W&&H){
+    const dfov=2*Math.atan(43.27/(2*t.FocalLengthIn35mmFilm));
+    const fpx=Math.hypot(W,H)/2/Math.tan(dfov/2);
+    const deg=r=>(r*180/Math.PI).toFixed(1)+'°';
+    calc.push(['画角（横×縦）',deg(2*Math.atan(W/2/fpx))+' × '+deg(2*Math.atan(H/2/fpx))]);
+    calc.push(['焦点距離（画素単位 f）',fpx.toFixed(0)+' px（'+W+'×'+H+' の画像で）']);
+  }
+  // sun
+  const ud=utcDate(t);
+  if(ud&&lat!==null&&lon!==null){
+    const s=sun(ud.d,lat,lon);
+    calc.push(['太陽の高度',s.el.toFixed(1)+'°'+(s.el<0?'（日没後・日の出前）':'')]);
+    calc.push(['太陽の方位',s.az.toFixed(1)+'°（北=0°, 東=90°）']);
+    if(dir!==null){
+      let rel=((s.az-dir+540)%360)-180;
+      const side=Math.abs(rel)<15?'ほぼ正面（逆光）':Math.abs(rel)>165?'ほぼ真後ろ（順光）':(rel>0?'右':'左')+'へ '+Math.abs(rel).toFixed(0)+'°';
+      calc.push(['カメラから見た太陽',side]);
+    }
+    calc.push(['時刻の出どころ',ud.src]);
+  }
+  // tilt from acceleration vector (sign convention to be verified)
+  if(av){
+    const n=Math.hypot(...av)||1,[x,y,z]=av.map(v=>v/n);
+    calc.push(['光軸の上下の傾き（仮）',(Math.asin(Math.max(-1,Math.min(1,z)))*180/Math.PI).toFixed(1)+'°（真下向きの写真で約±90°になる側が「下向き」）']);
+    calc.push(['左右の傾き（仮）',(Math.atan2(x,y)*180/Math.PI).toFixed(1)+'°']);
+  }
+  return {rows,calc,chips,lat,lon};
+}
+
+function render(file,res,url,img){
+  const card=document.createElement('article');card.className='card';
+  const info=`${(file.size/1048576).toFixed(2)} MB ・ ${file.type||'種類不明'} ・ ${img.naturalWidth||'?'}×${img.naturalHeight||'?'} px`;
+  if(!res){
+    card.innerHTML=`<div class="top"><img alt="" src="${url}"><div><h3>${esc(file.name)}</h3><p class="meta">${esc(info)}</p><div class="chips"><span class="chip n">EXIFなし</span></div></div></div><p class="err">撮影情報（EXIF）が見つかりませんでした。この読み込み方では情報が取り除かれている可能性があります。</p>${pngChunks?`<p class="err" style="color:var(--sub)">PNGの中身：${esc(pngChunks.join(', '))}</p>`:''}`;
+    $('#out').append(card);return;
+  }
+  const a=analyse(res.tags,img);
+  const chips=a.chips.map(([k,v])=>`<span class="chip ${v?'y':'n'}">${esc(k)}</span>`).join('');
+  const rows=a.rows.map(r=>`<tr><td>${esc(r.label)}</td><td class="v ${r.ok?'':'miss'}">${r.ok?esc(r.val):'なし'}</td></tr>`).join('');
+  const calc=a.calc.length?a.calc.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="v">${esc(v)}</td></tr>`).join(''):'<tr><td colspan="2" class="miss">計算に必要な情報が足りません</td></tr>';
+  const summary={file:file.name,type:file.type,size:file.size,width:img.naturalWidth,height:img.naturalHeight,checks:Object.fromEntries(a.chips),values:Object.fromEntries(a.rows.map(r=>[r.label,r.ok?r.val:null])),calc:Object.fromEntries(a.calc)};
+  card.innerHTML=`
+    <div class="top"><img alt="" src="${url}"><div><h3>${esc(file.name)}</h3><p class="meta">${esc(info)}</p><div class="chips">${chips}</div></div></div>
+    <div class="sec"><h4>残っていた情報</h4><table>${rows}</table></div>
+    <div class="sec calc"><h4>そこから計算した値</h4><table>${calc}</table></div>
+    <div class="bar"><button type="button" data-act="copy">結果をコピー</button></div>
+    <details><summary>すべてのタグ（${res.raw.length}件）</summary><pre>${esc(res.raw.join('\n'))}</pre></details>`;
+  card.querySelector('[data-act=copy]').addEventListener('click',async e=>{
+    const text=JSON.stringify(summary,null,2);
+    try{await navigator.clipboard.writeText(text);e.target.textContent='コピーしました'}
+    catch{
+      let ta=card.querySelector('textarea');
+      if(!ta){ta=document.createElement('textarea');ta.readOnly=true;card.querySelector('.bar').after(ta)}
+      ta.value=text;ta.focus();ta.select();e.target.textContent='下の欄から長押しでコピーしてください';
+    }
+  });
+  $('#out').append(card);
+}
+
+$('#file').addEventListener('change',async e=>{
+  const files=[...e.target.files];if(!files.length)return;
+  const empty=$('.empty');if(empty)empty.remove();
+  for(const f of files){
+    const buf=await f.arrayBuffer();
+    let res=null;try{res=parse(buf)}catch(err){res=null}
+    const url=URL.createObjectURL(f),img=new Image();
+    await new Promise(r=>{img.onload=img.onerror=r;img.src=url});
+    render(f,res,url,img);
+  }
+  e.target.value='';
+});
+}
+</script>
+</body>
+</html>
