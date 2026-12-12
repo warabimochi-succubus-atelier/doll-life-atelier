@@ -1,0 +1,24 @@
+// ブラウザ用のスクリプト（js/ のファイル）を、Node の vm で読み込む。
+// 1つのスクリプトの const は、後から読むスクリプトからも見える（index.html で順に読むのと同じ）
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const FILES = ['js/app-info.js', 'js/version.js', 'js/exif.js', 'js/sun.js', 'js/camera.js', 'js/scale.js', 'js/match.js'];
+
+function load() {
+  const ctx = vm.createContext({ console }); // document や window は渡さない（計算が画面に依存していないことも確かめる）
+  for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  const get = (name) => vm.runInContext(name, ctx);
+  return { APP_INFO: get('APP_INFO'), APP_VERSION: get('APP_VERSION'), Exif: get('Exif'), Sun: get('Sun'), Camera: get('Camera'), Scale: get('Scale'), Match: get('Match') };
+}
+
+// vm の中で作った配列・オブジェクトは別の realm のものなので、比べる前に JSON で通常の値にする
+const plain = (v) => JSON.parse(JSON.stringify(v));
+
+const near = (actual, expected, tolerance, label = '') => {
+  if (!(Math.abs(actual - expected) <= tolerance)) throw new Error(`${label} ${actual} は ${expected} ± ${tolerance} の範囲にない`);
+};
+
+module.exports = { load, plain, near };

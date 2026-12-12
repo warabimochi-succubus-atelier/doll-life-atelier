@@ -1,0 +1,77 @@
+// カメラの計算：画角と画素単位の焦点距離 f、傾き、写真の中の点の見え方
+//
+// 角度の符号（仕様書「傾きの読み方」。実写で確認済みなので変えない）
+//   上下（pitch）：マイナスが下向き
+//   左右（roll） ：撮影者から見て右に傾ける（時計回り）とマイナス
+// 写真の座標は、正しい向きで表示したときの左上が原点で、x は右、y は下が正
+const Camera = (() => {
+  const RAD = Math.PI / 180;
+  const FILM_DIAGONAL = 43.27; // 35mm フィルムの対角（mm）
+  const ROLL_LIMIT = 80; // 上下の傾きがこれを超えたら、左右の傾きは意味を持たない
+  // 水平に構えたときの atan2(X, Y)。Orientation（持ち方）で決まる
+  const BASE_ANGLE = { 6: 180, 1: -90, 3: 90, 8: 0 };
+
+  // 画素単位の焦点距離 f
+  const focalPixels = (width, height, focal35) => (Math.hypot(width, height) / 2) / (FILM_DIAGONAL / (2 * focal35));
+
+  // 画角（度）
+  function fieldOfView(width, height, focal35) {
+    const f = focalPixels(width, height, focal35);
+    const angle = (size) => (2 * Math.atan(size / 2 / f)) / RAD;
+    return { horizontal: angle(width), vertical: angle(height), diagonal: angle(Math.hypot(width, height)) };
+  }
+
+  // 保存されている画像の大きさを、正しい向きで表示したときの大きさに直す
+  const uprightSize = (width, height, orientation) => (orientation >= 5 && orientation <= 8 ? { width: height, height: width } : { width, height });
+
+  // AccelerationVector（上向きのベクトル）から傾き（度）を求める。
+  // 左右は、真上・真下に近いときと、持ち方が分からないときは null
+  function tilt(accel, orientation) {
+    if (!accel) return null;
+    const [x, y, z] = accel;
+    const n = Math.hypot(x, y, z);
+    if (!(n > 0)) return null;
+    const pitch = Math.asin(Math.max(-1, Math.min(1, z / n))) / RAD;
+    const base = BASE_ANGLE[orientation];
+    if (base === undefined || Math.abs(pitch) > ROLL_LIMIT) return { pitch, roll: null };
+    const raw = Math.atan2(x, y) / RAD - base;
+    return { pitch, roll: ((((raw + 180) % 360) + 360) % 360) - 180 };
+  }
+
+  // view：{ width, height, f, pitch, roll }。roll が分からないとき（null）は 0 とみなす
+  // カメラが水平なときの座標（画面の中心が原点）と、写真の座標の変換。
+  // 右に傾けて撮ると（roll がマイナス）、写真の中の世界は左回りに回って写る
+  function rotate(x, y, deg) {
+    const c = Math.cos(deg * RAD), s = Math.sin(deg * RAD);
+    return { x: x * c - y * s, y: x * s + y * c };
+  }
+  const toLevel = (p, view) => rotate(p.x - view.width / 2, p.y - view.height / 2, -(view.roll || 0));
+  function toImage(p, view) {
+    const q = rotate(p.x, p.y, view.roll || 0);
+    return { x: q.x + view.width / 2, y: q.y + view.height / 2 };
+  }
+
+  // 写真の中の点へ向かう視線：right（右）/ forward（水平に前）/ down（真下）の成分
+  function ray(point, view) {
+    const p = toLevel(point, view);
+    const c = Math.cos(view.pitch * RAD), s = -Math.sin(view.pitch * RAD); // s は下向きがプラス
+    return { right: p.x, forward: view.f * c - p.y * s, down: view.f * s + p.y * c };
+  }
+
+  // ray の逆：カメラから見た位置 → 写真の中の点。カメラの後ろにあって写らないときは null
+  function project(v, view) {
+    const c = Math.cos(view.pitch * RAD), s = -Math.sin(view.pitch * RAD);
+    const depth = v.forward * c + v.down * s;
+    if (depth <= 0) return null;
+    const k = view.f / depth;
+    return toImage({ x: v.right * k, y: (v.down * c - v.forward * s) * k }, view);
+  }
+
+  // 写真の中の点を見下ろす角度（俯角。度。プラスが見下ろし）
+  function lookDown(point, view) {
+    const r = ray(point, view);
+    return Math.atan2(r.down, Math.hypot(r.right, r.forward)) / RAD;
+  }
+
+  return { focalPixels, fieldOfView, uprightSize, tilt, ray, project, lookDown };
+})();

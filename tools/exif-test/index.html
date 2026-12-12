@@ -91,206 +91,66 @@ textarea{width:100%;font:13px/1.4 ui-monospace,monospace;min-height:140px;margin
 </style>
 <main id="out" class="wrap"><p class="empty">まだ写真が選ばれていません。</p></main>
 
+<script src="../../js/exif.js"></script>
+<script src="../../js/sun.js"></script>
+<script src="../../js/camera.js"></script>
+<script src="../../js/match.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-const IFD0={0x010F:'Make',0x0110:'Model',0x0112:'Orientation',0x0131:'Software',0x0132:'DateTime',0x8769:'ExifIFD',0x8825:'GPSIFD'};
-const EXIF={0x829A:'ExposureTime',0x829D:'FNumber',0x8827:'ISO',0x9003:'DateTimeOriginal',0x9011:'OffsetTimeOriginal',0x9010:'OffsetTime',0x920A:'FocalLength',0xA405:'FocalLengthIn35mmFilm',0xA002:'PixelXDimension',0xA003:'PixelYDimension',0xA433:'LensMake',0xA434:'LensModel',0x927C:'MakerNote'};
-const GPS={0x0001:'GPSLatitudeRef',0x0002:'GPSLatitude',0x0003:'GPSLongitudeRef',0x0004:'GPSLongitude',0x0005:'GPSAltitudeRef',0x0006:'GPSAltitude',0x0007:'GPSTimeStamp',0x000C:'GPSSpeedRef',0x000D:'GPSSpeed',0x0010:'GPSImgDirectionRef',0x0011:'GPSImgDirection',0x0017:'GPSDestBearingRef',0x0018:'GPSDestBearing',0x001D:'GPSDateStamp',0x001F:'GPSHPositioningError'};
-const APPLE={0x0008:'AccelerationVector'};
-const SIZE={1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8};
-
-let pngChunks=null;
-function findTiff(u8){
-  pngChunks=null;
-  // PNG: EXIF lives in an "eXIf" chunk as raw TIFF data (no "Exif\0\0" prefix)
-  if(u8[0]===0x89&&u8[1]===0x50&&u8[2]===0x4E&&u8[3]===0x47){
-    pngChunks=[];
-    const dv=new DataView(u8.buffer);let p=8,found=-1;
-    while(p+8<=u8.length){
-      const len=dv.getUint32(p),type=String.fromCharCode(u8[p+4],u8[p+5],u8[p+6],u8[p+7]);
-      if(!pngChunks.includes(type))pngChunks.push(type);
-      if(type==='eXIf'&&found<0)found=p+8;
-      if(type==='IEND')break;
-      p+=12+len;
-    }
-    if(found>=0)return found;
-  }
-  // "Exif\0\0" followed by a TIFF header (works for JPEG and HEIC)
-  for(let i=0;i<u8.length-10;i++){
-    if(u8[i]===0x45&&u8[i+1]===0x78&&u8[i+2]===0x69&&u8[i+3]===0x66&&u8[i+4]===0&&u8[i+5]===0){
-      const t=i+6;
-      if((u8[t]===0x4D&&u8[t+1]===0x4D&&u8[t+2]===0&&u8[t+3]===0x2A)||(u8[t]===0x49&&u8[t+1]===0x49&&u8[t+2]===0x2A&&u8[t+3]===0))return t;
-    }
-  }
-  return -1;
-}
-
-function readIFD(dv,base,off,le,names,out,raw,prefix){
-  if(off<0||base+off+2>dv.byteLength)return;
-  const n=dv.getUint16(base+off,le);
-  for(let k=0;k<n;k++){
-    const e=base+off+2+k*12;
-    if(e+12>dv.byteLength)break;
-    const tag=dv.getUint16(e,le),type=dv.getUint16(e+2,le),cnt=dv.getUint32(e+4,le);
-    const sz=(SIZE[type]||1)*cnt;
-    const vo=sz<=4?e+8:base+dv.getUint32(e+8,le);
-    if(vo+sz>dv.byteLength)continue;
-    let val;
-    if(tag===0x927C&&names===EXIF){val={offset:vo,length:cnt};}
-    else val=readVal(dv,vo,type,cnt,le);
-    const name=names[tag]||(prefix+'0x'+tag.toString(16).padStart(4,'0'));
-    out[name]=val;
-    raw.push(prefix+name+' = '+fmtRaw(val));
-  }
-}
-function readVal(dv,o,type,cnt,le){
-  const a=[];
-  for(let i=0;i<cnt;i++){
-    switch(type){
-      case 1:case 7:a.push(dv.getUint8(o+i));break;
-      case 2:a.push(dv.getUint8(o+i));break;
-      case 3:a.push(dv.getUint16(o+i*2,le));break;
-      case 4:a.push(dv.getUint32(o+i*4,le));break;
-      case 9:a.push(dv.getInt32(o+i*4,le));break;
-      case 5:{const n=dv.getUint32(o+i*8,le),d=dv.getUint32(o+i*8+4,le);a.push(d?n/d:0);break}
-      case 10:{const n=dv.getInt32(o+i*8,le),d=dv.getInt32(o+i*8+4,le);a.push(d?n/d:0);break}
-    }
-  }
-  if(type===2)return String.fromCharCode(...a).replace(/\0+$/,'');
-  if(type===7&&cnt>16)return '('+cnt+' bytes)';
-  return a.length===1?a[0]:a;
-}
-function fmtRaw(v){
-  if(v&&typeof v==='object'&&'offset' in v)return '(MakerNote '+v.length+' bytes)';
-  if(Array.isArray(v))return '['+v.map(x=>typeof x==='number'?+x.toFixed(6):x).join(', ')+']';
-  return typeof v==='number'?String(+v.toFixed(6)):String(v);
-}
-
-function parse(buf){
-  const u8=new Uint8Array(buf),t=findTiff(u8);
-  if(t<0)return null;
-  const dv=new DataView(buf),le=u8[t]===0x49;
-  const tags={},raw=[];
-  readIFD(dv,t,dv.getUint32(t+4,le),le,IFD0,tags,raw,'');
-  if(tags.ExifIFD)readIFD(dv,t,tags.ExifIFD,le,EXIF,tags,raw,'');
-  if(tags.GPSIFD)readIFD(dv,t,tags.GPSIFD,le,GPS,tags,raw,'');
-  // Apple MakerNote: "Apple iOS\0" + version(2) + "MM", IFD at +14, offsets relative to MakerNote start
-  const mn=tags.MakerNote;
-  if(mn&&typeof mn==='object'){
-    const s=String.fromCharCode(...u8.slice(mn.offset,mn.offset+9));
-    if(s==='Apple iOS'){
-      const mle=u8[mn.offset+12]===0x49;
-      readIFD(dv,mn.offset,14,mle,APPLE,tags,raw,'Apple.');
-      tags.AppleMakerNote=true;
-    }
-  }
-  return {tags,raw};
-}
-
-function dms(v,ref){
-  if(!Array.isArray(v)||v.length<3)return null;
-  let d=v[0]+v[1]/60+v[2]/3600;
-  if(ref==='S'||ref==='W')d=-d;
-  return d;
-}
-
-function utcDate(t){
-  const m=/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(t.DateTimeOriginal||'');
-  const off=t.OffsetTimeOriginal||t.OffsetTime;
-  if(m&&off&&/^[+-]\d\d:\d\d$/.test(off)){
-    return {d:new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${off}`),src:'撮影日時＋時差'};
-  }
-  if(t.GPSDateStamp&&Array.isArray(t.GPSTimeStamp)){
-    const [y,mo,da]=t.GPSDateStamp.split(':').map(Number),[h,mi,se]=t.GPSTimeStamp;
-    return {d:new Date(Date.UTC(y,mo-1,da,h,mi,Math.floor(se))),src:'GPSの時刻（UTC）'};
-  }
-  if(m)return {d:new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]),src:'撮影日時（端末の時差を仮定）'};
-  return null;
-}
-
-// NOAA solar position
-function sun(date,lat,lon){
-  const rad=Math.PI/180,jd=date.getTime()/86400000+2440587.5,T=(jd-2451545)/36525;
-  const L0=(280.46646+T*(36000.76983+T*0.0003032))%360;
-  const M=357.52911+T*(35999.05029-0.0001537*T);
-  const e=0.016708634-T*(0.000042037+0.0000001267*T);
-  const C=Math.sin(M*rad)*(1.914602-T*(0.004817+0.000014*T))+Math.sin(2*M*rad)*(0.019993-0.000101*T)+Math.sin(3*M*rad)*0.000289;
-  const lam=L0+C-0.00569-0.00478*Math.sin((125.04-1934.136*T)*rad);
-  const eps0=23+(26+(21.448-T*(46.815+T*(0.00059-T*0.001813)))/60)/60;
-  const eps=eps0+0.00256*Math.cos((125.04-1934.136*T)*rad);
-  const decl=Math.asin(Math.sin(eps*rad)*Math.sin(lam*rad));
-  const y=Math.tan(eps*rad/2)**2;
-  const eqt=4/rad*(y*Math.sin(2*L0*rad)-2*e*Math.sin(M*rad)+4*e*y*Math.sin(M*rad)*Math.cos(2*L0*rad)-0.5*y*y*Math.sin(4*L0*rad)-1.25*e*e*Math.sin(2*M*rad));
-  const mins=date.getUTCHours()*60+date.getUTCMinutes()+date.getUTCSeconds()/60;
-  let tst=(mins+eqt+4*lon)%1440;if(tst<0)tst+=1440;
-  let ha=tst/4-180;
-  const zen=Math.acos(Math.sin(lat*rad)*Math.sin(decl)+Math.cos(lat*rad)*Math.cos(decl)*Math.cos(ha*rad));
-  let az=Math.acos(((Math.sin(lat*rad)*Math.cos(zen))-Math.sin(decl))/(Math.cos(lat*rad)*Math.sin(zen)))/rad;
-  az=ha>0?(az+180)%360:(540-az)%360;
-  return {el:90-zen/rad,az};
-}
-
+// 読み取りと計算は、アプリと同じ js/ のモジュールを使う（このページは結果を表示するだけ）
+const SOURCE={offset:'撮影日時＋時差',gps:'GPSの時刻（UTC）',device:'撮影日時（端末の時差を仮定）'};
 function analyse(t,img){
-  const rows=[],calc=[],chips=[];
-  const has=k=>t[k]!==undefined&&t[k]!=='';
-  const row=(label,ok,val)=>rows.push({label,ok,val});
-  row('機種',has('Model'),[t.Make,t.Model].filter(Boolean).join(' '));
-  row('レンズ',has('LensModel'),t.LensModel);
-  row('焦点距離（実焦点）',has('FocalLength'),has('FocalLength')?(+t.FocalLength).toFixed(2)+' mm':'');
-  row('焦点距離（35mm換算）',has('FocalLengthIn35mmFilm'),has('FocalLengthIn35mmFilm')?t.FocalLengthIn35mmFilm+' mm':'');
-  row('撮影日時',has('DateTimeOriginal'),t.DateTimeOriginal);
-  row('時差',has('OffsetTimeOriginal')||has('OffsetTime'),t.OffsetTimeOriginal||t.OffsetTime);
-  const lat=dms(t.GPSLatitude,t.GPSLatitudeRef),lon=dms(t.GPSLongitude,t.GPSLongitudeRef);
-  row('位置（緯度・経度）',lat!==null&&lon!==null,lat!==null&&lon!==null?lat.toFixed(5)+', '+lon.toFixed(5):'');
-  row('高度',has('GPSAltitude'),has('GPSAltitude')?(+t.GPSAltitude).toFixed(1)+' m':'');
-  const dir=has('GPSImgDirection')?+t.GPSImgDirection:null;
-  row('カメラの向き（方位）',dir!==null,dir!==null?dir.toFixed(1)+'°'+(t.GPSImgDirectionRef==='M'?'（磁北基準）':'（真北基準）'):'');
-  const av=Array.isArray(t.AccelerationVector)&&t.AccelerationVector.length===3?t.AccelerationVector:null;
-  row('重力の向き（Apple独自）',!!av,av?av.map(x=>x.toFixed(3)).join(', '):'');
-  row('画像の向き（Orientation）',has('Orientation'),t.Orientation);
-  row('ソフトウェア',has('Software'),t.Software);
+  const s=Exif.shooting(t),rows=[],calc=[],chips=[];
+  const row=(label,val)=>rows.push({label,ok:val!==null&&val!=='',val});
+  const opt=(v,f)=>v===null?null:f(v);
+  const deg=v=>v.toFixed(1)+'°';
+  row('機種',[s.make,s.model].filter(Boolean).join(' '));
+  row('レンズ',s.lens);
+  row('焦点距離（実焦点）',opt(s.focal,v=>v.toFixed(2)+' mm'));
+  row('焦点距離（35mm換算）',opt(s.focal35,v=>v+' mm（'+Match.zoomLabel(v)+'）'));
+  row('撮影日時',s.dateTime);
+  row('時差',s.offset);
+  row('位置（緯度・経度）',opt(s.lat,v=>v.toFixed(5)+', '+s.lon.toFixed(5)));
+  row('高度',opt(s.altitude,v=>v.toFixed(1)+' m'));
+  row('カメラの向き（方位）',opt(s.heading,v=>deg(v)+(s.headingMagnetic?'（磁北基準）':'（真北基準）')));
+  row('上向きのベクトル（Apple独自）',opt(s.accel,v=>v.map(x=>x.toFixed(3)).join(', ')));
+  row('画像の向き（Orientation）',s.orientation);
+  row('ソフトウェア',s.software);
+  chips.push(['焦点距離',s.focal35!==null],['日時',s.dateTime!==null],['位置',s.lat!==null],['カメラの向き',s.heading!==null],['傾き',s.accel!==null]);
 
-  chips.push(['焦点距離',has('FocalLengthIn35mmFilm')],['日時',has('DateTimeOriginal')],['位置',lat!==null],['カメラの向き',dir!==null],['傾き',!!av]);
-
-  // field of view
-  const W=img.naturalWidth||t.PixelXDimension,H=img.naturalHeight||t.PixelYDimension;
-  if(has('FocalLengthIn35mmFilm')&&W&&H){
-    const dfov=2*Math.atan(43.27/(2*t.FocalLengthIn35mmFilm));
-    const fpx=Math.hypot(W,H)/2/Math.tan(dfov/2);
-    const deg=r=>(r*180/Math.PI).toFixed(1)+'°';
-    calc.push(['画角（横×縦）',deg(2*Math.atan(W/2/fpx))+' × '+deg(2*Math.atan(H/2/fpx))]);
-    calc.push(['焦点距離（画素単位 f）',fpx.toFixed(0)+' px（'+W+'×'+H+' の画像で）']);
+  // 画角。PC で HEIC を表示できないときは、撮影情報の画像サイズを使う
+  const size=img.naturalWidth?{width:img.naturalWidth,height:img.naturalHeight}:s.pixelWidth&&s.pixelHeight?Camera.uprightSize(s.pixelWidth,s.pixelHeight,s.orientation):null;
+  if(s.focal35&&size){
+    const v=Camera.fieldOfView(size.width,size.height,s.focal35);
+    calc.push(['画角（横×縦）',deg(v.horizontal)+' × '+deg(v.vertical)]);
+    calc.push(['焦点距離（画素単位 f）',Camera.focalPixels(size.width,size.height,s.focal35).toFixed(0)+' px（'+size.width+'×'+size.height+' の画像で）']);
   }
-  // sun
-  const ud=utcDate(t);
-  if(ud&&lat!==null&&lon!==null){
-    const s=sun(ud.d,lat,lon);
-    calc.push(['太陽の高度',s.el.toFixed(1)+'°'+(s.el<0?'（日没後・日の出前）':'')]);
-    calc.push(['太陽の方位',s.az.toFixed(1)+'°（北=0°, 東=90°）']);
-    if(dir!==null){
-      let rel=((s.az-dir+540)%360)-180;
-      const side=Math.abs(rel)<15?'ほぼ正面（逆光）':Math.abs(rel)>165?'ほぼ真後ろ（順光）':(rel>0?'右':'左')+'へ '+Math.abs(rel).toFixed(0)+'°';
-      calc.push(['カメラから見た太陽',side]);
+  if(s.time!==null&&s.lat!==null){
+    const p=Sun.position(s.time,s.lat,s.lon);
+    calc.push(['太陽の高度',deg(p.elevation)+(p.elevation<0?'（日没後・日の出前）':'')]);
+    calc.push(['太陽の方位',deg(p.azimuth)+'（北=0°, 東=90°）']);
+    if(s.heading!==null){
+      const rel=Sun.relative(p.azimuth,s.heading);
+      calc.push(['カメラから見た太陽',Sun.describe(rel)+'（'+(rel>0?'右':'左')+'へ '+Math.abs(rel).toFixed(0)+'°）']);
     }
-    calc.push(['時刻の出どころ',ud.src]);
+    calc.push(['時刻の出どころ',SOURCE[s.timeSource]]);
   }
-  // tilt from acceleration vector (sign convention to be verified)
-  if(av){
-    const n=Math.hypot(...av)||1,[x,y,z]=av.map(v=>v/n);
-    calc.push(['光軸の上下の傾き（仮）',(Math.asin(Math.max(-1,Math.min(1,z)))*180/Math.PI).toFixed(1)+'°（真下向きの写真で約±90°になる側が「下向き」）']);
-    calc.push(['左右の傾き（仮）',(Math.atan2(x,y)*180/Math.PI).toFixed(1)+'°']);
+  const tilt=Camera.tilt(s.accel,s.orientation);
+  if(tilt){
+    calc.push(['上下の傾き',deg(tilt.pitch)+'（マイナスが下向き）']);
+    calc.push(['左右の傾き',tilt.roll===null?'表示しない（真上・真下に近いか、持ち方が不明）':deg(tilt.roll)+'（右に傾けるとマイナス）']);
   }
-  return {rows,calc,chips,lat,lon};
+  return {rows,calc,chips};
 }
 
 function render(file,res,url,img){
   const card=document.createElement('article');card.className='card';
   const info=`${(file.size/1048576).toFixed(2)} MB ・ ${file.type||'種類不明'} ・ ${img.naturalWidth||'?'}×${img.naturalHeight||'?'} px`;
-  if(!res){
-    card.innerHTML=`<div class="top"><img alt="" src="${url}"><div><h3>${esc(file.name)}</h3><p class="meta">${esc(info)}</p><div class="chips"><span class="chip n">EXIFなし</span></div></div></div><p class="err">撮影情報（EXIF）が見つかりませんでした。この読み込み方では情報が取り除かれている可能性があります。</p>${pngChunks?`<p class="err" style="color:var(--sub)">PNGの中身：${esc(pngChunks.join(', '))}</p>`:''}`;
+  if(!res||!res.found){
+    card.innerHTML=`<div class="top"><img alt="" src="${url}"><div><h3>${esc(file.name)}</h3><p class="meta">${esc(info)}</p><div class="chips"><span class="chip n">EXIFなし</span></div></div></div><p class="err">撮影情報（EXIF）が見つかりませんでした。この読み込み方では情報が取り除かれている可能性があります。</p>${res&&res.pngChunks?`<p class="err" style="color:var(--sub)">PNGの中身：${esc(res.pngChunks.join(', '))}</p>`:''}`;
     $('#out').append(card);return;
   }
   const a=analyse(res.tags,img);
@@ -321,7 +181,7 @@ $('#file').addEventListener('change',async e=>{
   const empty=$('.empty');if(empty)empty.remove();
   for(const f of files){
     const buf=await f.arrayBuffer();
-    let res=null;try{res=parse(buf)}catch(err){res=null}
+    let res=null;try{res=Exif.parse(buf)}catch(err){console.error(err)}
     const url=URL.createObjectURL(f),img=new Image();
     await new Promise(r=>{img.onload=img.onerror=r;img.src=url});
     render(f,res,url,img);

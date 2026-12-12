@@ -16,11 +16,15 @@
 
 ## 撮影情報（EXIF）について
 
-- EXIF は自前のパーサーで読む（JPEG / HEIC / PNG の eXIf、Apple MakerNote の AccelerationVector）。たたき台は `tools/exif-test/index.html` の解析部分。
+- EXIF は自前のパーサーで読む（JPEG / HEIC / PNG の eXIf、Apple MakerNote の AccelerationVector）。実装は `js/exif.js`。
 - 傾きの読み方・符号・持ち方ごとの基準角は SPECIFICATION.md の「傾きの読み方」に確定値がある。変えない。
 - 写真アプリの被写体切り抜きで作った PNG には撮影情報が残らない。照合には元のドール写真を使う。
 - 動作確認に使う実写の写真は位置情報を含むため、リポジトリに入れない（`test-photos/` は .gitignore 済み）。テストには位置情報を含まない合成データを使う。
 
 ## 構成
 
-- 実装はまだない。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」を参照。
+- MVP を段階に分けて実装中。今あるのは計算のモジュール（`js/`）とテストで、アプリの画面はまだない。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。
+- `js/` のファイルは通常のスクリプト（ES モジュールではない）。1ファイルに1つの定数（`Exif`・`Camera` など）を作る。計算のファイルは画面（DOM）に依存させない。
+- 起動: `python tools/dev-server.py` → http://localhost:8766/tools/exif-test/
+- テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。
+- アプリ名は仮称。名前は `js/app-info.js` の `APP_INFO` から取り、ほかのファイルに直接書かない。
