@@ -1,13 +1,16 @@
 :root {
-  --bg: #f3f5fa; --surface: #fff; --ink: #0b1f4b; --ink-2: #4a5a7f; --line: #d3d9e8;
-  --accent: #d00e57; --bad: #b3261e; --notice: #fff4d6; --good: #0a7a4a; --mid: #8a5a00;
+  /* アイコンに合わせた水色系。accent は線・選択中の印、primary は主なボタンの塗り（淡いので、文字は濃紺にする） */
+  --bg: #edf6fe; --surface: #fff; --ink: #12305c; --ink-2: #456186; --line: #c6dcf0;
+  --accent: #1f70b3; --primary: #a3d3f8; --primary-line: #74b3e6; --on-primary: #12305c;
+  --bad: #b3261e; --notice: #fff4d6; --good: #0a7a4a; --mid: #8a5a00;
   color-scheme: light;
 }
 /* ダークモードは端末の設定に合わせる */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0a1330; --surface: #132046; --ink: #e8ecf7; --ink-2: #a9b4d0; --line: #2b3b68;
-    --accent: #d81b63; --bad: #ff9d94; --notice: #43381a; --good: #4fd39a; --mid: #f2c14e;
+    --bg: #0c1b33; --surface: #15294a; --ink: #e6f1fc; --ink-2: #a5bddb; --line: #2d4b76;
+    --accent: #82c4f7; --primary: #82c4f7; --primary-line: #82c4f7; --on-primary: #0c1b33;
+    --bad: #ff9d94; --notice: #43381a; --good: #4fd39a; --mid: #f2c14e;
     color-scheme: dark;
   }
 }
@@ -55,7 +58,7 @@ main { max-width: 720px; margin: 0 auto; padding: 20px max(16px, env(safe-area-i
 }
 .btn:active { filter: brightness(.92); }
 .btn:disabled { opacity: .5; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.btn-primary { background: var(--primary); border-color: var(--primary-line); color: var(--on-primary); font-weight: 700; }
 .btn-danger { color: var(--bad); }
 .btn-small { font-size: 14px; }
 
@@ -155,7 +158,7 @@ summary { min-height: 28px; font-weight: 700; cursor: pointer; }
 
 /* ---- 撮影ガイド ---- */
 a.btn { color: inherit; text-decoration: none; }
-a.btn-primary { color: #fff; }
+a.btn-primary { color: var(--on-primary); }
 .btn-wide { width: 100%; margin-top: 14px; }
 /* 枠は背景写真と同じ縦横比（--ratio = 幅 ÷ 高さ）で、画面に収まる大きさにする */
 .stage { --ratio: 0.75; position: relative; width: min(100%, calc(62vh * var(--ratio))); width: min(100%, calc(62svh * var(--ratio))); aspect-ratio: var(--ratio); margin: 8px auto 0; overflow: hidden; border-radius: 12px; background: #000; }
@@ -200,4 +203,3 @@ a.btn-primary { color: #fff; }
   .saved { bottom: calc(72px + env(safe-area-inset-bottom)); }
   main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
-@media (max-width: 600px) and (prefers-color-scheme: dark) { .tabs a[aria-current] { color: #ff85b1; } }
