@@ -1,0 +1,272 @@
+// 撮影セットの画面：背景写真の読み込み、一覧、詳細（撮影情報の表示と、手で補う入力）
+const SetView = (() => {
+  const $ = (s) => document.querySelector(s);
+  const THUMB = 480; // 一覧に出す縮小画像の長辺（画素）
+
+  const el = (tag, props = {}, ...children) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...children);
+    return e;
+  };
+  const degrees = (v) => `${Math.abs(v).toFixed(1)}°`;
+
+  // 画面に出している画像の URL。表示を切り替えるときに解放する（解放しないと写真がメモリに残り続ける）
+  const urls = { list: [], detail: [] };
+  function release(group) { urls[group].splice(0).forEach((u) => URL.revokeObjectURL(u)); }
+  function imageUrl(group, blob) {
+    const u = URL.createObjectURL(blob);
+    urls[group].push(u);
+    return u;
+  }
+
+  // ---- 背景写真の読み込み ----
+
+  async function decode(blob) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return img;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function thumbnail(img) {
+    const k = Math.min(1, THUMB / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = el('canvas', { width: Math.max(1, Math.round(img.naturalWidth * k)), height: Math.max(1, Math.round(img.naturalHeight * k)) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.8));
+    c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
+    if (!blob) throw new Error('toBlob');
+    return blob;
+  }
+
+  // 失敗したときの文は Error の userMessage に入れる
+  const fail = (userMessage, cause) => Object.assign(new Error(userMessage, { cause }), { userMessage });
+
+  async function importPhoto(file) {
+    let buffer, img;
+    try { buffer = await file.arrayBuffer(); } catch (e) { throw fail('写真を読み込めませんでした。もう一度選んでください。', e); }
+    const info = Exif.shooting(Exif.parse(buffer).tags);
+    // 選んだファイルへの参照ではなく、中身を保存する
+    const blob = new Blob([buffer], { type: file.type });
+    try { img = await decode(blob); } catch (e) { throw fail('この写真は、このブラウザでは表示できません。PC では JPEG の写真を使ってください。', e); }
+    const value = {
+      name: Shot.defaultName(info) || file.name.replace(/\.[^.]*$/, '') || '背景写真',
+      info, width: img.naturalWidth, height: img.naturalHeight, thumb: await thumbnail(img),
+      cameraHeight: Shot.CAMERA_HEIGHTS[0].value, weather: null, template: null, manual: {},
+    };
+    try { return await Store.addSet(value, blob); } catch (e) { throw fail('保存できませんでした。端末の空き容量を確かめて、もう一度試してください。', e); }
+  }
+
+  $('#set-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const error = $('#set-import-error');
+    error.hidden = true;
+    $('#set-add').classList.add('busy');
+    $('#set-add-text').textContent = '読み込み中…';
+    e.target.disabled = true;
+    try {
+      const item = await importPhoto(file);
+      location.hash = `set/${item.id}`;
+    } catch (err) {
+      console.error(err);
+      error.textContent = err.userMessage || '写真を読み込めませんでした。';
+      error.hidden = false;
+    } finally {
+      e.target.disabled = false;
+      e.target.value = ''; // 同じ写真をもう一度選べるように
+      $('#set-add').classList.remove('busy');
+      $('#set-add-text').textContent = '背景写真を読み込む';
+    }
+  });
+
+  // ---- 一覧 ----
+
+  async function showList() {
+    let list;
+    try { list = await Store.sets(); } catch (e) {
+      console.error(e);
+      $('#set-load-error').hidden = false;
+      return;
+    }
+    $('#set-load-error').hidden = true;
+    release('list');
+    $('#set-empty').hidden = list.length > 0;
+    $('#set-list').replaceChildren(...list.map((s) => el('li', {},
+      el('a', { className: 'set', href: `#set/${s.id}` },
+        el('img', { src: imageUrl('list', s.thumb), alt: '' }),
+        el('span', { className: 'set-name', textContent: s.name }),
+        el('span', { className: 'set-sub', textContent: [s.weather, Shot.TEMPLATES.find((t) => t.id === s.template)?.label].filter(Boolean).join('・') })))));
+  }
+
+  // ---- 詳細 ----
+
+  let current = null; // 表示中の撮影セット
+  let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
+
+  async function showDetail(id) {
+    const ticket = ++opening;
+    current = null;
+    release('detail');
+    $('#set-body').hidden = true;
+    $('#set-photo').removeAttribute('src');
+    $('#set-missing').hidden = true;
+    let item, blob;
+    try { [item, blob] = await Promise.all([Store.set(id), Store.photo(id)]); } catch (e) { console.error(e); }
+    if (ticket !== opening) return;
+    if (!item || !blob) { $('#set-missing').hidden = false; return; }
+    current = item;
+    $('#set-photo').src = imageUrl('detail', blob);
+    $('#set-name').value = item.name;
+    showStatus('');
+    $('#set-cropped').hidden = !Shot.maybeCropped(item.width, item.height);
+    const preset = Shot.CAMERA_HEIGHTS.some((h) => h.value === item.cameraHeight);
+    $('#set-camera').value = preset ? String(item.cameraHeight) : 'custom';
+    $('#set-camera-custom').hidden = preset;
+    $('#set-camera-cm').value = item.cameraHeight;
+    $('#set-camera-error').hidden = true;
+    $('#set-weather').value = item.weather ?? '';
+    $('#set-template').value = item.template ?? '';
+    fillManual();
+    render();
+    $('#set-body').hidden = false;
+  }
+
+  function leave() {
+    opening++;
+    current = null;
+    release('detail');
+    $('#set-photo').removeAttribute('src');
+  }
+
+  // 計算した値の一覧と、補う入力欄の表示
+  function render() {
+    const r = Shot.resolve(current), info = current.info;
+    const none = '不明';
+    const sun = [
+      r.sunDirection === null ? null : Sun.describe(r.sunDirection).replace(/(（.*）)?$/, 'から$1'),
+      r.sunElevation === null ? null : r.sunElevation < 0 ? '太陽は沈んでいます' : `高さ ${degrees(r.sunElevation)}`,
+    ].filter(Boolean).join('、');
+    const rows = [
+      ['撮影日時', info.dateTime ? info.dateTime.replace(/^(\d+):(\d+):(\d+)/, '$1/$2/$3') : null],
+      ['機種', info.model],
+      ['焦点距離', r.focal35 ? `${Match.zoomLabel(r.focal35)}（35mm換算 ${Math.round(r.focal35)}mm）` : null],
+      ['画角', r.fieldOfView ? `横 ${degrees(r.fieldOfView.horizontal)}・縦 ${degrees(r.fieldOfView.vertical)}` : null],
+      ['上下の傾き', r.pitch === null ? null : Math.abs(r.pitch) < 0.05 ? '水平' : `${degrees(r.pitch)} ${r.pitch < 0 ? '下向き' : '上向き'}`],
+      ['左右の傾き', r.roll === null ? null : Math.abs(r.roll) < 0.05 ? '水平' : `${degrees(r.roll)} ${r.roll < 0 ? '右' : '左'}に傾き`],
+      ['太陽の光', sun || null],
+      ['位置情報', info.lat === null ? 'なし' : 'あり（太陽の計算だけに使います）'],
+    ];
+    $('#set-facts').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v ?? none, className: v === null ? 'unknown' : '' })]));
+    for (const f of document.querySelectorAll('[data-missing]')) f.hidden = !r.missing.includes(f.dataset.missing);
+    $('#set-manual').hidden = r.missing.length === 0;
+    const t = Shot.TEMPLATES.find((x) => x.id === current.template);
+    $('#set-template-text').textContent = t ? t.text : '';
+  }
+
+  // 保存の結果を画面の下に出す。うまくいったときは少しで消し、失敗は次の操作まで残す
+  let statusTimer = null;
+  function showStatus(text, failed = false) {
+    const p = $('#set-saved');
+    clearTimeout(statusTimer);
+    p.textContent = text;
+    p.classList.toggle('error', failed);
+    if (text && !failed) statusTimer = setTimeout(() => { p.textContent = ''; }, 1500);
+  }
+
+  // 変更をすぐに保存する
+  async function save(changes) {
+    const id = current.id;
+    current = { ...current, ...changes };
+    render();
+    try {
+      await Store.updateSet(id, changes);
+      if (current?.id === id) showStatus('保存しました');
+    } catch (e) {
+      console.error(e);
+      if (current?.id === id) showStatus('保存できませんでした。端末の空き容量を確かめて、もう一度変更してください。', true);
+    }
+  }
+
+  const option = (value, label) => el('option', { value, textContent: label });
+  $('#set-camera').append(...Shot.CAMERA_HEIGHTS.map((h) => option(h.value, `${h.label}（約${h.value}cm）`)), option('custom', '数値で入力'));
+  $('#set-weather').append(option('', '選んでください'), ...Shot.WEATHERS.map((w) => option(w, w)));
+  $('#set-template').append(option('', '選んでください'), ...Shot.TEMPLATES.map((t) => option(t.id, t.label)));
+  $('#manual-focal35').append(option('', '選んでください'), ...Shot.ZOOMS.map((z) => option(z.value, z.label)));
+  $('#manual-region').append(option('', '選んでください'), ...Shot.REGIONS.map((r) => option(r.id, r.label)));
+  $('#manual-sunDirection').append(option('', '選んでください'), ...Shot.SUN_DIRECTIONS.map((d) => option(d.value, d.label)));
+  $('#template-list').append(...Shot.TEMPLATES.map((t) => el('li', {}, el('b', { textContent: t.label }), el('span', { className: 'ease', textContent: `合成しやすさ ${t.ease}` }), el('p', { textContent: t.text }))));
+
+  $('#set-name').addEventListener('change', (e) => {
+    const name = e.target.value.trim().slice(0, 100);
+    if (name) save({ name });
+    else e.target.value = current.name;
+  });
+  $('#set-weather').addEventListener('change', (e) => save({ weather: e.target.value || null }));
+  $('#set-template').addEventListener('change', (e) => save({ template: e.target.value || null }));
+  $('#set-camera').addEventListener('change', (e) => {
+    const custom = e.target.value === 'custom';
+    $('#set-camera-custom').hidden = !custom;
+    $('#set-camera-error').hidden = true;
+    if (custom) { $('#set-camera-cm').value = current.cameraHeight; $('#set-camera-cm').focus(); } else save({ cameraHeight: Number(e.target.value) });
+  });
+  $('#set-camera-cm').addEventListener('change', (e) => {
+    const v = Shot.parseNumber(e.target.value, Shot.CAMERA_HEIGHT_RANGE);
+    $('#set-camera-error').hidden = v !== null;
+    if (v !== null) { e.target.value = v; save({ cameraHeight: v }); }
+  });
+
+  // 手で補う値
+  const pad = (n) => String(n).padStart(2, '0');
+  function fillManual() {
+    const m = current.manual;
+    $('#manual-focal35').value = m.focal35 ?? '';
+    $('#manual-region').value = m.region ?? '';
+    $('#manual-sunDirection').value = m.sunDirection ?? '';
+    $('#manual-pitch').value = m.pitch === undefined || m.pitch === null ? '' : Math.abs(m.pitch);
+    $('#manual-pitch-side').value = m.pitch > 0 ? 'up' : 'down';
+    $('#manual-pitch-error').hidden = true;
+    const d = m.time === undefined || m.time === null ? null : new Date(m.time);
+    $('#manual-time').value = d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
+  }
+  const saveManual = (key, value) => save({ manual: { ...current.manual, [key]: value } });
+  for (const key of ['focal35', 'sunDirection']) $(`#manual-${key}`).addEventListener('change', (e) => saveManual(key, e.target.value === '' ? null : Number(e.target.value)));
+  $('#manual-region').addEventListener('change', (e) => saveManual('region', e.target.value || null));
+  $('#manual-time').addEventListener('change', (e) => {
+    const t = new Date(e.target.value).getTime(); // この端末の時差で読む
+    saveManual('time', Number.isFinite(t) ? t : null);
+  });
+  function changePitch() {
+    const text = $('#manual-pitch').value.trim(), v = Shot.parseNumber(text, [0, 90]);
+    $('#manual-pitch-error').hidden = !text || v !== null;
+    if (!text) saveManual('pitch', null);
+    else if (v !== null) saveManual('pitch', $('#manual-pitch-side').value === 'down' && v ? -v : v);
+  }
+  $('#manual-pitch').addEventListener('change', changePitch);
+  $('#manual-pitch-side').addEventListener('change', changePitch);
+
+  // 削除
+  $('#set-delete').addEventListener('click', () => {
+    $('#set-delete-text').textContent = `「${current.name}」と、アプリに保存した背景写真を消します。元に戻せません（写真アプリの写真は消えません）。`;
+    $('#set-delete-dialog').showModal();
+  });
+  $('#set-delete-cancel').addEventListener('click', () => $('#set-delete-dialog').close());
+  $('#set-delete-ok').addEventListener('click', async () => {
+    const id = current?.id;
+    $('#set-delete-dialog').close();
+    if (!id) return;
+    try {
+      await Store.deleteSet(id);
+      location.hash = 'sets';
+    } catch (e) {
+      console.error(e);
+      showStatus('削除できませんでした。もう一度試してください。', true);
+    }
+  });
+
+  return { showList, showDetail, leave };
+})();

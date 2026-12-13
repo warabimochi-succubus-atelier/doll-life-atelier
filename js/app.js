@@ -9,14 +9,20 @@
   // ---- 画面の切り替え（URL の # で決める） ----
   const VIEWS = $$('.view').map((v) => v.dataset.view);
   function showView() {
-    const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : VIEWS[0];
+    const [hash, id] = location.hash.slice(1).split('/'); // 例：#sets、#set/撮影セットの id
+    const name = VIEWS.includes(hash) ? hash : VIEWS[0];
+    const tab = name === 'set' ? 'sets' : name; // 撮影セットの詳細も、撮影セットのタブの中
+    for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {
-      if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
+      if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
     scrollTo(0, 0);
     if (name === 'settings') renderSettings();
+    if (name === 'set') SetView.showDetail(id);
+    else SetView.leave();
+    if (name === 'sets') SetView.showList();
   }
   addEventListener('hashchange', showView);
 

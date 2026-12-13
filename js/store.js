@@ -2,12 +2,15 @@
 //
 // データベース doa.atelier
 //   dolls … ドール（keyPath: id）。{ id, name, height, fullHeight, createdAt, updatedAt }
+//   sets … 撮影セット（keyPath: id）。
+//     { id, name, info（Exif.shooting の戻り値）, width, height, thumb（Blob）, cameraHeight, weather, template, manual, createdAt, updatedAt }
+//   photos … 撮影セットの背景写真（keyPath: id。撮影セットと同じ id）。{ id, blob }。一覧を軽くするため、セットとは分けて保存する
 //
 // github.io のドメインは同じアカウントのほかのアプリと共有するため、名前に doa. を付ける。
 // アプリ名（仮称）を変えても、この名前は変えない（変えると、保存したデータが見えなくなる）
 const Store = (() => {
   const DB_NAME = 'doa.atelier';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2; // 2：sets と photos を追加
   const BLOCKED_MS = 4000;
   let opening = null;
   let onLost = null; // 別のタブで新しい版が開かれ、このタブでは保存できなくなったとき
@@ -18,7 +21,9 @@ const Store = (() => {
       let timer = null, gaveUp = false;
       req.onupgradeneeded = () => {
         const names = req.result.objectStoreNames;
-        if (!names.contains('dolls')) req.result.createObjectStore('dolls', { keyPath: 'id' });
+        for (const name of ['dolls', 'sets', 'photos']) {
+          if (!names.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' });
+        }
       };
       req.onsuccess = () => {
         clearTimeout(timer);
@@ -36,12 +41,13 @@ const Store = (() => {
     return opening;
   }
 
-  // 1つの処理を行い、書き込みが終わって（complete）から結果を返す
-  async function run(name, mode, action) {
+  // 処理を行い、書き込みが終わって（complete）から、action が返した要求の結果を返す。
+  // names に複数の名前を渡すと、全部成功するか、全部なかったことになる
+  async function run(names, mode, action) {
     const db = await open();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(name, mode);
-      const req = action(tx.objectStore(name));
+      const tx = db.transaction(names, mode);
+      const req = action(...[names].flat().map((n) => tx.objectStore(n)));
       tx.oncomplete = () => resolve(req.result);
       tx.onabort = () => reject(tx.error || new Error('abort'));
     });
@@ -63,5 +69,35 @@ const Store = (() => {
 
   const deleteDoll = (id) => run('dolls', 'readwrite', (s) => s.delete(id));
 
-  return { dolls, saveDoll, deleteDoll, set onLost(f) { onLost = f; } };
+  // 新しいものが先
+  const sets = async () => (await run('sets', 'readonly', (s) => s.getAll())).sort((a, b) => b.createdAt - a.createdAt);
+  const set = (id) => run('sets', 'readonly', (s) => s.get(id));
+  const photo = async (id) => (await run('photos', 'readonly', (s) => s.get(id)))?.blob;
+
+  // 新しい撮影セットを、背景写真と一緒に保存する
+  async function addSet(value, blob) {
+    const now = Date.now();
+    const item = { ...value, id: newId(), createdAt: now, updatedAt: now };
+    await run(['sets', 'photos'], 'readwrite', (s, p) => { p.put({ id: item.id, blob }); return s.put(item); });
+    return item;
+  }
+
+  // 撮影セットの一部の値を書き換える。ほかのタブで消されていたら、作り直さずに失敗させる
+  async function updateSet(id, changes) {
+    let item = null;
+    await run('sets', 'readwrite', (s) => {
+      const req = s.get(id);
+      req.onsuccess = () => {
+        if (!req.result) { req.transaction.abort(); return; }
+        item = { ...req.result, ...changes, updatedAt: Date.now() };
+        s.put(item);
+      };
+      return req;
+    });
+    return item;
+  }
+
+  const deleteSet = (id) => run(['sets', 'photos'], 'readwrite', (s, p) => { p.delete(id); return s.delete(id); });
+
+  return { dolls, saveDoll, deleteDoll, sets, set, photo, addSet, updateSet, deleteSet, set onLost(f) { onLost = f; } };
 })();

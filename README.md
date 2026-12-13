@@ -6,7 +6,7 @@
 
 ## 状態
 
-MVP を段階に分けて実装中です。計算の部分と、アプリの土台、ドールの登録までできています。
+MVP を段階に分けて実装中です。計算の部分と、アプリの土台、ドールの登録、背景写真の読み込みと撮影セットまでできています。
 
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 検証用ツール：[tools/exif-test/](tools/exif-test/)（写真の撮影情報がどこまで読めるかを確かめるページ）
@@ -14,7 +14,7 @@ MVP を段階に分けて実装中です。計算の部分と、アプリの土�
 
 ## Overview (English)
 
-**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your device. The specification is in Japanese. Status: specification and verification done; the MVP is being implemented in stages. The calculation modules, the app shell (offline support, local storage) and doll registration are done.
+**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your device. The specification is in Japanese. Status: specification and verification done; the MVP is being implemented in stages. The calculation modules, the app shell (offline support, local storage), doll registration and importing background photos are done.
 
 ## 起動
 
@@ -59,7 +59,9 @@ js/scale.js                 大きさガイド
 js/match.js                 背景写真とドール写真の撮影情報の照合
 js/doll.js                  ドールの登録内容の確認
 js/store.js                 端末内の保存（IndexedDB）
-js/app.js                   画面の動き
+js/shot.js                  撮影セットの値のまとめ（撮影情報と手で補った値）と選択肢
+js/set-view.js              撮影セットの画面
+js/app.js                   画面の切り替え、ドール、設定、更新の案内
 sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト
 icons/                      アイコン（仮。icons/source/icon.svg から作る）
