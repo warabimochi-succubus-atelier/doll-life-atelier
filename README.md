@@ -6,15 +6,16 @@
 
 ## 状態
 
-MVP を段階に分けて実装中です。計算の部分と、アプリの土台、ドールの登録、背景写真の読み込みと撮影セット、撮影ガイド、ドール写真の読み込みと背景との照合、合成（配置、影、色合わせ、縁の補正、背景ぼかし、書き出し）までできています。
+MVP の機能がそろい、iPhone の実機で確認しているところです。
 
+- 使い方：[USER_MANUAL.md](USER_MANUAL.md)
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 検証用ツール：[tools/exif-test/](tools/exif-test/)（写真の撮影情報がどこまで読めるかを確かめるページ）
 - 経緯：[docs/history/](docs/history/)（旧構想「Doll Motion Atelier」の元の仕様書）
 
 ## Overview (English)
 
-**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your device. The specification is in Japanese. Status: specification and verification done; the MVP is being implemented in stages. The calculation modules, the app shell (offline support, local storage), doll registration, importing background photos, the shooting guide, and importing doll photos with the match check, and compositing (placement, shadows, color matching, edge cleanup, background blur and export) are done.
+**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your device. The specification is in Japanese. Status: all MVP features are implemented and are being checked on a real iPhone.
 
 ## 起動
 
@@ -47,6 +48,7 @@ Node.js だけで動きます（追加のパッケージは不要）。写真の
 
 ```
 SPECIFICATION.md            仕様書（正本）
+USER_MANUAL.md              使い方
 CLAUDE.md                   Claude Code 向けの作業ルール
 index.html                  画面
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
@@ -59,8 +61,11 @@ js/scale.js                 大きさガイド
 js/match.js                 背景写真とドール写真の撮影情報の照合
 js/doll.js                  ドールの登録内容の確認
 js/store.js                 端末内の保存（IndexedDB）
+js/lines.js                 写真に引いた線からの計算（傾き、太陽の向き、カメラの高さ）
 js/shot.js                  撮影セットの値のまとめ（撮影情報と手で補った値）と選択肢
+js/pad.js                   指で操作する Canvas の共通部分
 js/set-view.js              撮影セットの画面
+js/line-view.js             写真に線を引く画面
 js/guide.js                 撮影ガイドの計算と文（傾きの差、光、布の色）
 js/guide-view.js            撮影ガイドの画面（カメラ映像、背景の重ね表示）
 js/take.js                  ドール写真と切り抜きのペアの確認、背景との照合

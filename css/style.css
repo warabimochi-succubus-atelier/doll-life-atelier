@@ -136,8 +136,8 @@ summary { min-height: 28px; font-weight: 700; cursor: pointer; }
 
 /* ---- 合成 ---- */
 /* 指で動かす Canvas の上では、画面がスクロールしないようにする */
-#compose-canvas, .marks { display: block; width: 100%; touch-action: none; -webkit-user-select: none; user-select: none; }
-#compose-canvas { height: 100%; cursor: crosshair; }
+#compose-canvas, .marks, .pad { display: block; width: 100%; touch-action: none; -webkit-user-select: none; user-select: none; }
+#compose-canvas, .pad { height: 100%; cursor: crosshair; }
 .marks { height: 46vh; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; cursor: ns-resize; }
 .compose-info { margin-top: 10px; font-size: 14px; }
 .compose-info.warn { color: var(--mid); }

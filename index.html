@@ -103,6 +103,8 @@
               <select id="manual-pitch-side" aria-label="傾きの向き"><option value="down">下向き</option><option value="up">上向き</option></select>
             </div>
             <p class="error" id="manual-pitch-error" hidden>0〜90の数値で入力してください</p>
+            <p class="hint" id="manual-tilt-line" hidden></p>
+            <a class="btn btn-small" id="line-tilt">水平線や縦の線から求める</a>
           </div>
           <div class="field" data-missing="time">
             <label for="manual-time">撮影した日時</label>
@@ -115,6 +117,8 @@
           <div class="field" data-missing="sunDirection">
             <label for="manual-sunDirection">カメラから見た太陽の方向</label>
             <select id="manual-sunDirection"></select>
+            <p class="hint" id="manual-sun-line" hidden></p>
+            <a class="btn btn-small" id="line-sun">写真の影から求める</a>
           </div>
         </div>
 
@@ -128,6 +132,7 @@
               <input id="set-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="set-camera-error">
               <p class="error" id="set-camera-error" hidden>1〜500の数値で入力してください</p>
             </div>
+            <a class="btn btn-small" id="line-height">足跡やベンチの大きさから求める</a>
           </div>
           <div class="field">
             <label for="set-weather">天候</label>
@@ -145,6 +150,36 @@
           <dl class="facts" id="set-facts"></dl>
         </div>
         <p class="delete-row"><button type="button" class="btn btn-danger" id="set-delete">この撮影セットを削除</button></p>
+      </div>
+    </section>
+
+    <section class="view" data-view="line" hidden>
+      <p><a class="back" id="line-back">‹ 撮影セット</a></p>
+      <p class="empty" id="line-missing" hidden>この撮影セットは見つかりませんでした。</p>
+      <p class="empty" id="line-needs" hidden></p>
+      <div id="line-body" hidden>
+        <h2 id="line-title"></h2>
+        <div class="field" id="line-kind-field">
+          <label for="line-kind">線を合わせる物</label>
+          <select id="line-kind"><option value="horizon">水平線（1本）</option><option value="vertical">電柱や建物の縦の線（2本）</option></select>
+        </div>
+        <div class="field" id="line-object-field">
+          <label for="line-object">大きさの分かる物</label>
+          <select id="line-object"></select>
+          <div class="custom" id="line-size-field">
+            <label for="line-size">大きさ（cm）</label>
+            <input id="line-size" type="text" inputmode="decimal" autocomplete="off" aria-describedby="line-size-error">
+            <p class="error" id="line-size-error" hidden>1〜1000の数値で入力してください</p>
+          </div>
+        </div>
+        <p class="hint" id="line-text"></p>
+        <div class="stage live" id="line-stage"><canvas id="line-canvas" class="pad" role="img" aria-label="背景写真と線"></canvas></div>
+        <p class="compose-info" id="line-result" role="status"></p>
+        <p class="error" id="line-error" role="alert" hidden>保存できませんでした。もう一度試してください。</p>
+        <div class="tools">
+          <button type="button" class="btn btn-primary" id="line-use">この値を使う</button>
+          <button type="button" class="btn" id="line-clear">引いた線を消す</button>
+        </div>
       </div>
     </section>
 
@@ -416,6 +451,7 @@
   <script src="js/scale.js"></script>
   <script src="js/match.js"></script>
   <script src="js/doll.js"></script>
+  <script src="js/lines.js"></script>
   <script src="js/shot.js"></script>
   <script src="js/store.js"></script>
   <script src="js/guide.js"></script>
@@ -423,8 +459,10 @@
   <script src="js/compose.js"></script>
   <script src="js/finish.js"></script>
   <script src="js/photo.js"></script>
+  <script src="js/pad.js"></script>
   <script src="js/layers.js"></script>
   <script src="js/set-view.js"></script>
+  <script src="js/line-view.js"></script>
   <script src="js/guide-view.js"></script>
   <script src="js/take-view.js"></script>
   <script src="js/compose-view.js"></script>

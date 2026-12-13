@@ -9,9 +9,9 @@
   // ---- 画面の切り替え（URL の # で決める） ----
   const VIEWS = $$('.view').map((v) => v.dataset.view);
   function showView() {
-    const [hash, id] = location.hash.slice(1).split('/'); // 例：#sets、#set/撮影セットの id
+    const [hash, id, option] = location.hash.slice(1).split('/'); // 例：#sets、#set/撮影セットの id、#line/撮影セットの id/tilt
     const name = VIEWS.includes(hash) ? hash : VIEWS[0];
-    const tab = ['set', 'guide', 'take', 'compose'].includes(name) ? 'sets' : name; // 詳細・撮影ガイド・ドール写真・合成も、撮影セットのタブの中
+    const tab = ['set', 'line', 'guide', 'take', 'compose'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・撮影ガイド・ドール写真・合成も、撮影セットのタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {
@@ -22,6 +22,8 @@
     if (name === 'settings') renderSettings();
     if (name === 'set') SetView.showDetail(id);
     else SetView.leave();
+    if (name === 'line') LineView.show(id, option);
+    else LineView.leave();
     if (name === 'guide') GuideView.show(id);
     else GuideView.leave();
     if (name === 'take') TakeView.show(id);

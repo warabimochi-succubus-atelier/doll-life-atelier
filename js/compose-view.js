@@ -6,7 +6,6 @@ const ComposeView = (() => {
   const SHADOW = 384, SHADOW_EXPORT = 1280; // 影を計算する大きさ（見本と書き出し）
   const SCAN = 1024; // 切り抜きの印を決めるときに調べる画像の長辺（画素）
   const ZOOM = 3; // 「拡大して見る」の倍率
-  const TAP = 8; // これより動かさなければタップとみなす（画面の px）
   const SAVE_DELAY = 400;
 
   const REASONS = {
@@ -154,14 +153,6 @@ const ComposeView = (() => {
 
   // ---- 描画 ----
 
-  // 画面の Canvas の大きさを、表示の大きさに合わせる。戻り値は CSS の px での大きさ
-  function fit(canvas) {
-    const width = canvas.clientWidth, height = canvas.clientHeight, dpr = Math.min(3, devicePixelRatio || 1);
-    const w = Math.round(width * dpr), h = Math.round(height * dpr);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    return { width, height, dpr };
-  }
-
   // 画面（CSS の px）と背景の画素の関係：画面 = 背景 × k + (x, y)
   function viewport() {
     const { set } = now, c = $('#compose-canvas'), zoom = center ? ZOOM : 1;
@@ -172,31 +163,18 @@ const ComposeView = (() => {
 
   function draw() { frame ||= requestAnimationFrame(() => { frame = 0; if (now) { drawStage(); drawFinish(); drawMarks(); } }); }
 
-  // 明るい写真でも暗い写真でも見えるように、縁を付けて線を引く
-  function stroke(x, width, path) {
-    for (const [style, w, dash] of [['rgba(0,0,0,.55)', width * 2, []], ['#fff', width, [width * 4, width * 3]]]) {
-      x.strokeStyle = style;
-      x.lineWidth = w;
-      x.setLineDash(dash);
-      x.beginPath();
-      path();
-      x.stroke();
-    }
-    x.setLineDash([]);
-  }
-
   function drawStage() {
-    const canvas = $('#compose-canvas'), { dpr } = fit(canvas), x = canvas.getContext('2d'), v = viewport();
+    const canvas = $('#compose-canvas'), { dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = viewport();
     x.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y);
     now.layers.paint(x, now);
     if ($('#compose-frame').checked && now.placed.frame) {
-      stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
+      Pad.stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
     }
   }
 
   // 仕上げの欄の見本：スライダーを動かす間も見えるように、ドールの周りだけを出す
   function drawFinish() {
-    const canvas = $('#finish-canvas'), { width, height, dpr } = fit(canvas), x = canvas.getContext('2d'), { set, layout, placed } = now;
+    const canvas = $('#finish-canvas'), { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), { set, layout, placed } = now;
     const k = Math.max(width / set.width, height / set.height, (height * 0.7) / placed.height);
     const offset = (size, full, at) => Math.min(0, Math.max(size - full * k, size / 2 - at * k));
     x.setTransform(dpr * k, 0, 0, dpr * k, dpr * offset(width, set.width, layout.foot.x), dpr * offset(height, set.height, layout.foot.y - placed.height * 0.4));
@@ -210,31 +188,6 @@ const ComposeView = (() => {
   }
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
-  // 指の動きを渡す：start(e) → move(e, dx, dy)（動かしたとき）→ end(e, moved)。2本目の指は無視する
-  function drag(canvas, { start, move, end }) {
-    let from = null, moved = false;
-    canvas.addEventListener('pointerdown', (e) => {
-      if (!now || from || e.button) return;
-      from = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      moved = false;
-      canvas.setPointerCapture(e.pointerId);
-      start(e);
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!now || e.pointerId !== from?.id) return;
-      const dx = e.clientX - from.x, dy = e.clientY - from.y;
-      moved ||= Math.hypot(dx, dy) > TAP;
-      if (moved) move(e, dx, dy);
-    });
-    const finish = (e) => {
-      if (e.pointerId !== from?.id) return;
-      from = null;
-      if (now) end(e, moved, e.type === 'pointercancel');
-    };
-    canvas.addEventListener('pointerup', finish);
-    canvas.addEventListener('pointercancel', finish);
-  }
-
   let origin = null;
   function moveFoot(p) {
     const { set, layout } = now;
@@ -242,7 +195,7 @@ const ComposeView = (() => {
     update();
   }
   // タップした位置に足元を置く。ドラッグでは、指の動いた分だけ動かす（指でドールが隠れないように）
-  drag($('#compose-canvas'), {
+  Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: () => { origin = now.layout.foot; },
     move: (e, dx, dy) => { const { k } = viewport(); moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); },
     end: (e, moved, cancelled) => { if (!moved && !cancelled) moveFoot(toPhoto(e)); },
@@ -348,14 +301,14 @@ const ComposeView = (() => {
   function drawMarks() {
     const canvas = $('#marks-canvas');
     if (!canvas.clientWidth) return; // 折りたたんである
-    const { width, height, dpr } = fit(canvas), x = canvas.getContext('2d'), v = marksView(), { cutout } = now.take;
+    const { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = marksView(), { cutout } = now.take;
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     x.clearRect(0, 0, width, height);
     x.drawImage(now.cut, v.x, v.y, cutout.width * v.k, cutout.height * v.k);
     x.font = '700 13px sans-serif';
     for (const [key, label] of [['top', '上端'], ['foot', '足元']]) {
       const p = now.layout.marks[key], px = p.x * v.k + v.x, py = p.y * v.k + v.y;
-      stroke(x, 1.5, () => { x.moveTo(0, py); x.lineTo(width, py); });
+      Pad.stroke(x, 1.5, () => { x.moveTo(0, py); x.lineTo(width, py); });
       x.fillStyle = '#d00e57';
       x.beginPath();
       x.arc(px, py, 8, 0, 7);
@@ -367,7 +320,7 @@ const ComposeView = (() => {
   }
 
   let held = null; // 動かしている印
-  drag($('#marks-canvas'), {
+  Pad.drag($('#marks-canvas'), () => Boolean(now), {
     start: (e) => {
       const y = e.clientY - $('#marks-canvas').getBoundingClientRect().top, v = marksView(), { marks } = now.layout;
       const gap = (key) => Math.abs(marks[key].y * v.k + v.y - y);
@@ -384,7 +337,7 @@ const ComposeView = (() => {
       update();
     },
     end: () => {},
-  });
+  }, 0);
   $('#marks-reset').addEventListener('click', () => { now.layout.marks = { top: now.auto.top, foot: now.auto.foot }; update(); });
   $('#marks-details').addEventListener('toggle', draw);
   addEventListener('resize', draw);

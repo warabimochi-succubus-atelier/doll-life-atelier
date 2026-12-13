@@ -33,7 +33,9 @@ const Shot = (() => {
   const maybeCropped = (width, height) => Math.abs(Math.max(width, height) / Math.min(width, height) - 4 / 3) > 0.01;
 
   // set：{ info（Exif.shooting の戻り値）, width, height（正しい向きで表示したときの画素数）, manual }
-  // manual：{ focal35, pitch, region, time, sunDirection }。撮影情報にある値は、そちらを使う
+  // manual：{ focal35, pitch, region, time, sunDirection, tiltLine, shadowLine }。撮影情報にある値は、そちらを使う。
+  //   tiltLine { kind, points } と shadowLine [根元, 先] は写真の上に引いた線（js/lines.js）。数値や選択より優先する。
+  //   計算した値ではなく線を残すのは、倍率などを後から変えても正しく計算し直せるように
   // 戻り値：計算に使う値（分からないものは null）と、missing（撮影情報になく、手で補う項目）
   function resolve({ info, width, height, manual = {} }) {
     const tilt = Camera.tilt(info.accel, info.orientation);
@@ -42,6 +44,11 @@ const Shot = (() => {
     const place = has(info.lat) ? info : region;
     const time = first(info.time, manual.time);
     const sun = place && has(time) ? Sun.position(time, place.lat, place.lon) : null;
+    const f = focal35 ? Camera.focalPixels(width, height, focal35) : null;
+    const line = !tilt && f && manual.tiltLine ? Lines.tilt(manual.tiltLine, { width, height, f }) : null;
+    const pitch = tilt ? tilt.pitch : line?.ok ? line.pitch : first(manual.pitch);
+    const roll = tilt ? tilt.roll : line?.ok ? line.roll : null;
+    const shadow = !has(info.heading) && f && pitch !== null && manual.shadowLine ? Lines.sun(manual.shadowLine, { width, height, f, pitch, roll }) : null;
     const missing = [];
     if (!has(info.focal35)) missing.push('focal35');
     if (!tilt) missing.push('pitch');
@@ -50,15 +57,22 @@ const Shot = (() => {
     if (!has(info.heading)) missing.push('sunDirection');
     return {
       focal35,
-      f: focal35 ? Camera.focalPixels(width, height, focal35) : null,
+      f,
       fieldOfView: focal35 ? Camera.fieldOfView(width, height, focal35) : null,
-      pitch: tilt ? tilt.pitch : first(manual.pitch),
-      roll: tilt ? tilt.roll : null,
+      pitch,
+      roll,
       sunElevation: sun ? sun.elevation : null,
-      sunDirection: has(info.heading) ? (sun ? Sun.relative(sun.azimuth, info.heading) : null) : first(manual.sunDirection),
+      sunDirection: has(info.heading) ? (sun ? Sun.relative(sun.azimuth, info.heading) : null) : shadow?.ok ? shadow.direction : first(manual.sunDirection),
+      fromLine: { tilt: Boolean(line?.ok), sun: Boolean(shadow?.ok) }, // 引いた線から求めた値か
       missing,
     };
   }
+
+  // 値の言い方
+  const degrees = (v) => `${Math.abs(v).toFixed(1)}°`;
+  const pitchText = (v) => (Math.abs(v) < 0.05 ? '水平' : `${degrees(v)} ${v < 0 ? '下向き' : '上向き'}`);
+  const rollText = (v) => (Math.abs(v) < 0.05 ? '水平' : `${degrees(v)} ${v < 0 ? '右' : '左'}に傾き`);
+  const sunText = (v) => Sun.describe(v).replace(/(（.*）)?$/, 'から$1');
 
   // 撮影セットの最初の名前：撮影日時（写真に書かれた現地の時刻のまま）。なければ null
   function defaultName(info) {
@@ -74,5 +88,5 @@ const Shot = (() => {
     return v >= min && v <= max ? v : null;
   }
 
-  return { resolve, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, CAMERA_HEIGHT_RANGE, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
+  return { resolve, degrees, pitchText, rollText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, CAMERA_HEIGHT_RANGE, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
 })();

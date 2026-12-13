@@ -7,7 +7,7 @@ const SetView = (() => {
     e.append(...children);
     return e;
   };
-  const degrees = (v) => `${Math.abs(v).toFixed(1)}°`;
+  const { degrees } = Shot;
 
   // 画面に出している画像の URL。表示を切り替えるときに解放する（解放しないと写真がメモリに残り続ける）
   const urls = { list: [], detail: [] };
@@ -83,6 +83,7 @@ const SetView = (() => {
     current = item;
     $('#set-photo').src = imageUrl('detail', blob);
     $('#set-guide').href = `#guide/${id}`;
+    for (const mode of ['tilt', 'sun', 'height']) $(`#line-${mode}`).href = `#line/${id}/${mode}`;
     $('#set-name').value = item.name;
     showStatus('');
     $('#set-cropped').hidden = !Shot.maybeCropped(item.width, item.height);
@@ -115,7 +116,7 @@ const SetView = (() => {
     const r = Shot.resolve(current), info = current.info;
     const none = '不明';
     const sun = [
-      r.sunDirection === null ? null : Sun.describe(r.sunDirection).replace(/(（.*）)?$/, 'から$1'),
+      r.sunDirection === null ? null : Shot.sunText(r.sunDirection),
       r.sunElevation === null ? null : r.sunElevation < 0 ? '太陽は沈んでいます' : `高さ ${degrees(r.sunElevation)}`,
     ].filter(Boolean).join('、');
     const rows = [
@@ -123,14 +124,20 @@ const SetView = (() => {
       ['機種', info.model],
       ['焦点距離', r.focal35 ? `${Match.zoomLabel(r.focal35)}（35mm換算 ${Math.round(r.focal35)}mm）` : null],
       ['画角', r.fieldOfView ? `横 ${degrees(r.fieldOfView.horizontal)}・縦 ${degrees(r.fieldOfView.vertical)}` : null],
-      ['上下の傾き', r.pitch === null ? null : Math.abs(r.pitch) < 0.05 ? '水平' : `${degrees(r.pitch)} ${r.pitch < 0 ? '下向き' : '上向き'}`],
-      ['左右の傾き', r.roll === null ? null : Math.abs(r.roll) < 0.05 ? '水平' : `${degrees(r.roll)} ${r.roll < 0 ? '右' : '左'}に傾き`],
+      ['上下の傾き', r.pitch === null ? null : Shot.pitchText(r.pitch)],
+      ['左右の傾き', r.roll === null ? null : Shot.rollText(r.roll)],
       ['太陽の光', sun || null],
       ['位置情報', info.lat === null ? 'なし' : 'あり（太陽の計算だけに使います）'],
     ];
     $('#set-facts').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v ?? none, className: v === null ? 'unknown' : '' })]));
     for (const f of document.querySelectorAll('[data-missing]')) f.hidden = !r.missing.includes(f.dataset.missing);
     $('#set-manual').hidden = r.missing.length === 0;
+    // 引いた線から求めた値を使っているとき
+    const { tiltLine, shadowLine } = current.manual;
+    $('#manual-tilt-line').hidden = !tiltLine;
+    $('#manual-tilt-line').textContent = r.fromLine.tilt ? `写真の線から求めた値（${Shot.pitchText(r.pitch)}）を使っています。数値を入力すると、そちらに替わります。` : '引いた線から傾きを求められません。カメラの倍率を選ぶか、線を引き直してください。';
+    $('#manual-sun-line').hidden = !shadowLine;
+    $('#manual-sun-line').textContent = r.fromLine.sun ? `写真の影から求めた向き（${Shot.sunText(r.sunDirection)}）を使っています。上で選ぶと、そちらに替わります。` : '引いた線から太陽の向きを求められません。カメラの倍率と傾きを補うか、線を引き直してください。';
     const t = Shot.TEMPLATES.find((x) => x.id === current.template);
     $('#set-template-text').textContent = t ? t.text : '';
   }
@@ -193,14 +200,16 @@ const SetView = (() => {
     const m = current.manual;
     $('#manual-focal35').value = m.focal35 ?? '';
     $('#manual-region').value = m.region ?? '';
-    $('#manual-sunDirection').value = m.sunDirection ?? '';
-    $('#manual-pitch').value = m.pitch === undefined || m.pitch === null ? '' : Math.abs(m.pitch);
+    $('#manual-sunDirection').value = m.shadowLine ? '' : m.sunDirection ?? '';
+    $('#manual-pitch').value = m.tiltLine || m.pitch === undefined || m.pitch === null ? '' : Math.abs(m.pitch);
     $('#manual-pitch-side').value = m.pitch > 0 ? 'up' : 'down';
     $('#manual-pitch-error').hidden = true;
     const d = m.time === undefined || m.time === null ? null : new Date(m.time);
     $('#manual-time').value = d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
   }
-  const saveManual = (key, value) => save({ manual: { ...current.manual, [key]: value } });
+  // 数値や選択で決めたときは、前に引いた線を使うのをやめる
+  const LINE = { pitch: 'tiltLine', sunDirection: 'shadowLine' };
+  const saveManual = (key, value) => save({ manual: { ...current.manual, [key]: value, ...(LINE[key] && value !== null ? { [LINE[key]]: null } : {}) } });
   for (const key of ['focal35', 'sunDirection']) $(`#manual-${key}`).addEventListener('change', (e) => saveManual(key, e.target.value === '' ? null : Number(e.target.value)));
   $('#manual-region').addEventListener('change', (e) => saveManual('region', e.target.value || null));
   $('#manual-time').addEventListener('change', (e) => {

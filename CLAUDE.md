@@ -4,7 +4,7 @@
 
 - 仕様の正本はこのリポジトリの [SPECIFICATION.md](SPECIFICATION.md)。機能の追加・変更の前に必ず確認する。
 - `docs/history/` の旧仕様書（Doll Motion Atelier。3Dスキャン前提の旧構想）は経緯の記録であり、実装の根拠にしない。
-- 実装で仕様を変える場合は、SPECIFICATION.md も同じ変更で更新する。
+- 実装で仕様を変える場合は、SPECIFICATION.md も同じ変更で更新する。画面の操作や文を変えたら [USER_MANUAL.md](USER_MANUAL.md) も直す。
 
 ## 方針（変えない前提）
 
@@ -23,7 +23,7 @@
 
 ## 構成
 
-- MVP を段階に分けて実装中。今あるのは計算のモジュール、アプリの土台（保存・オフライン動作・設定）、ドール登録、撮影セット（背景写真の読み込み）、撮影ガイド、ドール写真の読み込みと照合、合成（配置・仕上げ・書き出し）。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。
+- MVP の機能は実装済み（ドール登録、撮影セット、写真の線での補助、撮影ガイド、照合、合成、書き出し）。実機での確認が残っている。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。
 - `js/` のファイルは通常のスクリプト（ES モジュールではない）。1ファイルに1つの定数（`Exif`・`Camera` など）を作る。計算のファイルは画面（DOM）に依存させない。
 - 起動: `python tools/dev-server.py` → http://localhost:8766/（iPhone でカメラやセンサーを使うときは `--https`）
 - テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。
