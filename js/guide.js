@@ -1,0 +1,55 @@
+// 撮影ガイドの計算と文（仕様書「撮影ガイド」）。画面（DOM）に依存しない
+const Guide = (() => {
+  const AIM = 2; // 背景との傾きの差がこれ以内なら、合っているとみなす（度）。照合（js/match.js）の境目より厳しくする
+
+  // 今の傾き now と背景の傾き target（どちらも { pitch, roll }）の差。
+  // x：右に傾ける分がプラス、y：下に向ける分がプラス（度）。比べられないものは null
+  function aim(now, target) {
+    const y = now.pitch === null || target.pitch === null ? null : now.pitch - target.pitch;
+    // 背景の左右の傾きが分からないときは、水平に合わせる
+    const x = now.roll === null ? null : (((now.roll - (target.roll ?? 0) + 180) % 360 + 360) % 360) - 180;
+    const say = (v, plus, minus) => `${Math.round(Math.abs(v))}° ${v > 0 ? plus : minus}`;
+    const texts = [];
+    if (y !== null && Math.abs(y) > AIM) texts.push(say(y, '下に向ける', '上に向ける'));
+    if (x !== null && Math.abs(x) > AIM) texts.push(say(x, '右に傾ける', '左に傾ける'));
+    return { x, y, ok: x !== null && y !== null && !texts.length, texts };
+  }
+
+  // 光の硬さの提案。夜はまだ決めていない（仕様書「未決事項」）
+  const LIGHTS = {
+    晴れ: '小さく強いライトを1灯。反対側に白いレフ板を置きます',
+    曇り: '窓際のやわらかい光か、ディフューザー越しの光にします',
+    夕方: '低い位置から、暖色寄りのライトを当てます',
+  };
+  LIGHTS.雨 = LIGHTS.日陰 = LIGHTS.曇り;
+
+  // 光の向き。resolved は Shot.resolve の戻り値。
+  // direction：カメラから見た向き（矢印用。出せないときは null）、text：向きの説明、quality：光の硬さの提案
+  function light(resolved, weather) {
+    const { sunDirection: d, sunElevation: e } = resolved;
+    const quality = LIGHTS[weather] ?? null;
+    if (weather === '夜' || (e !== null && e < 0)) return { direction: null, text: '太陽の光がない時間の背景です', quality };
+    if (d === null) return { direction: null, text: '太陽の向きが分かりません。撮影セットで足りない情報を補ってください', quality };
+    const side = Math.abs(d) < 75 ? 'ドールの後ろ側から当たる光' : Math.abs(d) <= 105 ? 'ドールの真横から当たる光' : 'ドールの手前側から当たる光';
+    return { direction: d, text: `カメラから見て${Sun.describe(d).replace(/（.*）/, '')}${e === null ? '' : `、高さ ${Math.round(e)}°`}（${side}）`, quality };
+  }
+
+  // 焦点距離・距離・構図ごとの注意
+  function tips(resolved, template) {
+    const out = [];
+    if (resolved.focal35) out.push(`背景と同じ ${Match.zoomLabel(resolved.focal35)} で撮ります`);
+    if (template === 'far') out.push('遠近感を合わせるため、ドールから 2m 以上離れて、ズームで撮ります');
+    if (template === 'hand') out.push('実際に手でドールを持って撮り、手ごと切り抜きます');
+    return out;
+  }
+
+  // 切り抜き用の布の色。背景の明るさに近いグレーを選ぶ。data は RGBA の並び（getImageData の data）
+  function cloth(data) {
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    const v = sum / (data.length / 4);
+    return v < 85 ? { label: '暗めのグレー', color: '#4a4a4a' } : v < 170 ? { label: '中間のグレー', color: '#808080' } : { label: '明るめのグレー', color: '#c4c4c4' };
+  }
+
+  return { aim, light, tips, cloth, AIM };
+})();

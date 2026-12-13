@@ -74,6 +74,7 @@
         <img id="set-photo" class="set-photo" alt="背景写真">
         <p class="note" id="set-cropped" hidden>縦横比が 4:3 ではありません。切り取った写真だと、ドールの大きさがずれることがあります。</p>
         <p class="saved" id="set-saved" role="status"></p>
+        <a class="btn btn-primary btn-wide" id="set-guide">撮影ガイドを開く</a>
 
         <div class="card" id="set-manual" hidden>
           <h3>足りない情報を補う</h3>
@@ -131,6 +132,47 @@
           <dl class="facts" id="set-facts"></dl>
         </div>
         <p class="delete-row"><button type="button" class="btn btn-danger" id="set-delete">この撮影セットを削除</button></p>
+      </div>
+    </section>
+
+    <section class="view" data-view="guide" hidden>
+      <p><a class="back" id="guide-back">‹ 撮影セット</a></p>
+      <p class="empty" id="guide-missing" hidden>この撮影セットは見つかりませんでした。</p>
+      <div id="guide-body" hidden>
+        <p class="hint" id="guide-hold"></p>
+        <div class="stage" id="guide-stage">
+          <video id="guide-video" muted playsinline aria-label="カメラ映像"></video>
+          <img id="guide-photo" alt="背景写真">
+          <svg id="guide-lines" aria-hidden="true"></svg>
+          <div class="meter" id="guide-meter" aria-hidden="true"><i id="guide-dot" hidden></i></div>
+          <p class="aim" id="guide-aim"></p>
+        </div>
+        <p class="error" id="guide-error" role="alert" hidden></p>
+        <div class="guide-controls">
+          <button type="button" class="btn btn-primary" id="guide-start">ガイドを始める</button>
+          <button type="button" class="btn" id="guide-stop" hidden>止める</button>
+          <label class="opacity">背景の濃さ <input type="range" id="guide-opacity" min="0" max="100" value="50"></label>
+        </div>
+        <p class="hint" id="guide-wide" hidden>0.5倍で撮った背景です。カメラ映像は1倍なので、写る範囲は背景より狭くなります。</p>
+        <p class="hint">位置と傾きを確かめたら、ドールは iPhone 標準のカメラで撮ってください。線は背景の水平線の高さです。映像の写る範囲は目安です。</p>
+
+        <div class="card">
+          <h3>ライトの向き</h3>
+          <svg id="guide-light-figure" class="light" viewBox="0 0 200 200" role="img" aria-label="上から見たライトの位置">
+            <circle cx="100" cy="100" r="78" class="ring"/>
+            <g id="guide-sun"><circle cx="100" cy="22" r="13" class="sun"/><path d="M100 42v28M92 61l8 9 8-9" class="ray"/></g>
+            <circle cx="100" cy="100" r="11" class="doll-mark"/><text x="100" y="130">ドール</text>
+            <path d="M88 176h24v14H88z" class="cam"/><text x="126" y="188" class="start">カメラ</text>
+          </svg>
+          <p id="guide-light-text"></p>
+          <p id="guide-quality"></p>
+        </div>
+        <div class="card">
+          <h3>撮り方</h3>
+          <ul class="tips" id="guide-tips"></ul>
+          <p>切り抜き用の布：<span class="cloth" id="guide-cloth-color"></span><b id="guide-cloth-name"></b></p>
+          <p class="hint">背景の明るさに近い色です。ドールの髪や服と同じ色は、輪郭が欠けやすいので避けてください。</p>
+        </div>
       </div>
     </section>
 
@@ -222,7 +264,9 @@
   <script src="js/doll.js"></script>
   <script src="js/shot.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/guide.js"></script>
   <script src="js/set-view.js"></script>
+  <script src="js/guide-view.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

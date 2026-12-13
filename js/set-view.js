@@ -121,6 +121,7 @@ const SetView = (() => {
     if (!item || !blob) { $('#set-missing').hidden = false; return; }
     current = item;
     $('#set-photo').src = imageUrl('detail', blob);
+    $('#set-guide').href = `#guide/${id}`;
     $('#set-name').value = item.name;
     showStatus('');
     $('#set-cropped').hidden = !Shot.maybeCropped(item.width, item.height);

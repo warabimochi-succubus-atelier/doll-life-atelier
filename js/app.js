@@ -11,7 +11,7 @@
   function showView() {
     const [hash, id] = location.hash.slice(1).split('/'); // 例：#sets、#set/撮影セットの id
     const name = VIEWS.includes(hash) ? hash : VIEWS[0];
-    const tab = name === 'set' ? 'sets' : name; // 撮影セットの詳細も、撮影セットのタブの中
+    const tab = name === 'set' || name === 'guide' ? 'sets' : name; // 詳細と撮影ガイドも、撮影セットのタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {
@@ -22,6 +22,8 @@
     if (name === 'settings') renderSettings();
     if (name === 'set') SetView.showDetail(id);
     else SetView.leave();
+    if (name === 'guide') GuideView.show(id);
+    else GuideView.leave();
     if (name === 'sets') SetView.showList();
   }
   addEventListener('hashchange', showView);

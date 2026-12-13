@@ -38,6 +38,15 @@ const Camera = (() => {
     return { pitch, roll: ((((raw + 180) % 360) + 360) % 360) - 180 };
   }
 
+  // 端末の向きのセンサー（DeviceOrientationEvent の beta・gamma）を、写真の AccelerationVector と同じ向きのベクトルにする。
+  // 写真のベクトルは、縦に構えたとき (0, −1, 0)、カメラを真下に向けたとき (0, 0, −1) になる
+  const accelFromSensor = (beta, gamma) => [
+    Math.cos(beta * RAD) * Math.sin(gamma * RAD), -Math.sin(beta * RAD), -Math.cos(beta * RAD) * Math.cos(gamma * RAD),
+  ];
+
+  // ベクトルから、いちばん近い持ち方（Orientation）を選ぶ
+  const holding = ([x, y]) => (Math.abs(y) >= Math.abs(x) ? (y <= 0 ? 6 : 8) : x < 0 ? 1 : 3);
+
   // view：{ width, height, f, pitch, roll }。roll が分からないとき（null）は 0 とみなす
   // カメラが水平なときの座標（画面の中心が原点）と、写真の座標の変換。
   // 右に傾けて撮ると（roll がマイナス）、写真の中の世界は左回りに回って写る
@@ -67,11 +76,19 @@ const Camera = (() => {
     return toImage({ x: v.right * k, y: (v.down * c - v.forward * s) * k }, view);
   }
 
+  // 写真の中の水平線（地平線）。左右の端より外まで伸ばした2点で返す
+  function horizon(view) {
+    const a = project({ right: -1, forward: 1, down: 0 }, view), b = project({ right: 1, forward: 1, down: 0 }, view);
+    if (!a || !b) return null;
+    const dx = b.x - a.x, dy = b.y - a.y, k = (view.width + view.height) / Math.hypot(dx, dy);
+    return [{ x: a.x - dx * k, y: a.y - dy * k }, { x: b.x + dx * k, y: b.y + dy * k }];
+  }
+
   // 写真の中の点を見下ろす角度（俯角。度。プラスが見下ろし）
   function lookDown(point, view) {
     const r = ray(point, view);
     return Math.atan2(r.down, Math.hypot(r.right, r.forward)) / RAD;
   }
 
-  return { focalPixels, fieldOfView, uprightSize, tilt, ray, project, lookDown };
+  return { focalPixels, fieldOfView, uprightSize, tilt, accelFromSensor, holding, ray, project, horizon, lookDown };
 })();
