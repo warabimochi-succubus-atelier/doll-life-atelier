@@ -1,0 +1,131 @@
+// 合成の描画：背景（ぼかし）→ 影 → 接地影 → 仕上げをしたドール の順に重ねる。画面の見本と書き出しで同じものを使う
+const Layers = (() => {
+  const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
+  const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
+
+  const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) });
+  const context = (c) => {
+    const x = c.getContext('2d', { willReadFrequently: true });
+    if (!x) throw new Error('context');
+    return x;
+  };
+
+  // bg / cut：背景と切り抜きの画像か Canvas。bgSize / cutSize：それぞれの元の画素数。box：切り抜きの不透明な部分（元の画素）。
+  // cutScale：切り抜きを何倍に縮めて処理するか、shadowEdge：影を計算する大きさ
+  function create({ bg, bgSize, cut, cutSize, box, cutScale, shadowEdge }) {
+    // 処理は重いので、関係する値が変わったときだけやり直す
+    const cache = {};
+    function cached(name, key, make) {
+      const k = JSON.stringify(key);
+      if (cache[name]?.key !== k) {
+        release(cache[name]?.value);
+        delete cache[name];
+        cache[name] = { key: k, value: make() };
+      }
+      return cache[name].value;
+    }
+    // iPhone の Safari が Canvas のメモリを早く返すように
+    function release(v) { if (v?.canvas) v.canvas.width = v.canvas.height = 0; }
+
+    // 切り抜きの、処理する範囲（元の画素）
+    const rect = {
+      x: Math.max(0, box.left - PAD), y: Math.max(0, box.top - PAD),
+      right: Math.min(cutSize.width, box.right + PAD), bottom: Math.min(cutSize.height, box.bottom + PAD),
+    };
+    rect.width = rect.right - rect.x;
+    rect.height = rect.bottom - rect.y;
+
+    function cropped(scale) {
+      const c = canvas(rect.width * scale, rect.height * scale), x = context(c);
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(cut, -rect.x * (c.width / rect.width), -rect.y * (c.height / rect.height), cutSize.width * (c.width / rect.width), cutSize.height * (c.height / rect.height));
+      return { canvas: c, x };
+    }
+
+    // 影に使うシルエット（切り抜き全体の座標で読めるようにする）
+    const mask = () => cached('mask', 0, () => {
+      const scale = Math.min(1, 512 / Math.max(cutSize.width, cutSize.height)), c = canvas(cutSize.width * scale, cutSize.height * scale), x = context(c);
+      x.drawImage(cut, 0, 0, c.width, c.height);
+      const rgba = x.getImageData(0, 0, c.width, c.height).data, data = new Uint8Array(rgba.length / 4);
+      for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4 + 3];
+      const m = { data, width: c.width, height: c.height, scale: c.width / cutSize.width };
+      release({ canvas: c });
+      return m;
+    });
+
+    // 縁の色かぶりを取り、色を合わせたドール
+    function doll(finish, light) {
+      const base = cached('base', finish.defringe, () => {
+        const { canvas: c, x } = cropped(cutScale), image = x.getImageData(0, 0, c.width, c.height);
+        Finish.defringe(image.data, c.width, c.height, finish.defringe, Math.max(1, c.height * (0.0015 + finish.defringe * 0.00005)));
+        release({ canvas: c });
+        return image;
+      });
+      const { brightness, contrast, warmth, saturation, sunSide } = finish;
+      return cached('doll', [finish.defringe, brightness, contrast, warmth, saturation, sunSide, sunSide && light], () => {
+        const image = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
+        Finish.adjust(image.data, image.width, image.height, finish, light);
+        const c = canvas(image.width, image.height);
+        context(c).putImageData(image, 0, 0);
+        return { canvas: c };
+      }).canvas;
+    }
+
+    // ぼかした背景。小さくした画像をぼかして拡大する
+    const blurred = (strength) => cached('bg', strength, () => {
+      const sigma = Finish.blurSigma(strength), long = Math.max(bgSize.width, bgSize.height);
+      const edge = Math.min(1600, long, 3 / sigma), c = canvas((bgSize.width * edge) / long, (bgSize.height * edge) / long), x = context(c);
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(bg, 0, 0, c.width, c.height);
+      const image = x.getImageData(0, 0, c.width, c.height);
+      image.data.set(Finish.blur(image.data, c.width, c.height, 4, Math.max(1, sigma * edge - 0.5)));
+      x.putImageData(image, 0, 0);
+      return { canvas: c };
+    }).canvas;
+
+    // 影の濃さの並びを、影の色の画像にする
+    function tinted(r) {
+      if (!r) return null;
+      const image = new ImageData(r.width, r.height), d = image.data, [red, green, blue] = SHADOW_COLOR;
+      for (let i = 0, k = 0; i < r.data.length; i++) { d[k++] = red; d[k++] = green; d[k++] = blue; d[k++] = r.data[i]; }
+      const c = canvas(r.width, r.height);
+      context(c).putImageData(image, 0, 0);
+      return { ...r, data: null, canvas: c };
+    }
+
+    function drawShadow(x, r, strength) {
+      if (!r) return;
+      x.save();
+      x.globalAlpha *= strength / 100;
+      x.drawImage(r.canvas, r.x, r.y, r.width * r.scale, r.height * r.scale);
+      x.restore();
+    }
+
+    // 背景の画素を単位にした x に、全部を重ねて描く。state：{ set, layout, placed, finish }
+    function paint(x, { set, layout, placed, finish }) {
+      const sun = Finish.sun(Shot.resolve(set), set.weather), { height, matrix } = placed;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(finish.blur ? blurred(finish.blur) : bg, 0, 0, bgSize.width, bgSize.height);
+
+      const g = finish.shadow || finish.contact ? Finish.ground({ set, layout, height }) : null;
+      if (g) {
+        const where = [layout, height, matrix], args = { g, layout, height, matrix, box, mask: mask(), edge: shadowEdge };
+        if (finish.shadow && sun.direction !== null) {
+          drawShadow(x, cached('shadow', [where, sun, finish.softness], () => tinted(Finish.shadow({ ...args, sun, softness: finish.softness }))), finish.shadow);
+        }
+        if (finish.contact) drawShadow(x, cached('contact', where, () => tinted(Finish.contact(args))), finish.contact);
+      }
+
+      x.save();
+      x.transform(...matrix);
+      x.drawImage(doll(finish, Finish.lightVector(sun, layout.flip)), rect.x, rect.y, rect.width, rect.height);
+      x.restore();
+    }
+
+    function dispose() { for (const k of Object.keys(cache)) { release(cache[k].value); delete cache[k]; } }
+
+    return { paint, dispose };
+  }
+
+  return { create };
+})();

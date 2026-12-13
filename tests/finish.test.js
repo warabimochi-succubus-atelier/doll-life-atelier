@@ -1,0 +1,141 @@
+// 合成の仕上げ（js/finish.js）
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { load, plain, near } = require('./load');
+const { jpeg, photo } = require('./fixtures');
+
+const { Finish, Compose, Exif } = load();
+const RAD = Math.PI / 180;
+const info = (pitch) => Exif.shooting(Exif.parse(jpeg(photo({ accel: [0, -Math.cos(pitch * RAD), Math.sin(pitch * RAD)] })).buffer).tags);
+const size = { width: 3024, height: 4032 };
+const set = { info: info(-12), ...size, manual: {}, cameraHeight: 145, weather: '晴れ', template: null };
+const take = { info: info(0), ...size };
+// 幅 300・高さ 1500 の四角い「ドール」
+const box = { left: 1350, top: 1500, right: 1650, bottom: 3000 };
+const marks = { top: { x: 1500, y: 1500 }, foot: { x: 1500, y: 3000 } };
+const mask = { width: 302, height: 403, scale: 0.1, data: new Uint8Array(302 * 403) };
+for (let y = 150; y < 300; y++) for (let x = 135; x < 165; x++) mask.data[y * 302 + x] = 255;
+
+function scene(changes = {}, s = set) {
+  const layout = { ...Compose.initial(s), foot: { x: 1512, y: 2800 }, marks, ...changes };
+  const { height, matrix } = Compose.place({ set: s, take, doll: { height: 60 }, layout, box });
+  return { g: Finish.ground({ set: s, layout, height }), layout, height, matrix, box, mask, edge: 400 };
+}
+// 影の濃い部分（最大の半分以上）の範囲と重心を、足元からの画素で返す
+function extent(r, foot = { x: 1512, y: 2800 }) {
+  const top = Math.max(...r.data), o = { left: Infinity, right: -Infinity, up: Infinity, down: -Infinity };
+  for (let y = 0; y < r.height; y++) for (let x = 0; x < r.width; x++) {
+    if (r.data[y * r.width + x] < top / 2) continue;
+    const X = r.x + x * r.scale - foot.x, Y = r.y + y * r.scale - foot.y;
+    o.left = Math.min(o.left, X); o.right = Math.max(o.right, X); o.up = Math.min(o.up, Y); o.down = Math.max(o.down, Y);
+  }
+  return o;
+}
+const cast = (direction, elevation, softness = 0, s = scene()) => Finish.shadow({ ...s, sun: { direction, elevation }, softness });
+
+test('初めの値：晴れは暖かくくっきり、曇り・雨は青寄りでやわらかく', () => {
+  const at = (weather, template = null) => plain(Finish.initial({ weather, template }));
+  const sunny = at('晴れ'), cloudy = at('曇り');
+  assert.ok(sunny.brightness > 0 && sunny.warmth > 0 && sunny.contrast > 0);
+  assert.ok(cloudy.warmth < 0 && cloudy.contrast < 0 && cloudy.saturation < 0);
+  assert.ok(cloudy.shadow < sunny.shadow && cloudy.softness > sunny.softness);
+  assert.deepEqual(at('雨'), cloudy);
+  assert.equal(at('夜').shadow, 0);
+  const hand = at('晴れ', 'hand');
+  assert.deepEqual([hand.shadow, hand.contact, hand.blur > 0], [0, 0, true]);
+  // どの天候でも、すべての項目に値がある
+  const keys = Finish.GROUPS.flatMap((g) => g.items.map((i) => i.key));
+  for (const w of ['晴れ', '曇り', '雨', '日陰', '夕方', '夜', null]) for (const k of keys) assert.equal(typeof at(w)[k], 'number', `${w} ${k}`);
+});
+
+test('ぼかし：合計は変わらず、広がる。端は端の値が続く', () => {
+  const d = new Float32Array(21 * 21); d[10 * 21 + 10] = 100;
+  const b = Finish.blur(d, 21, 21, 1, 2);
+  near(b.reduce((a, v) => a + v), 100, 0.01);
+  assert.ok(b[10 * 21 + 10] < 10 && b[10 * 21 + 8] > 0);
+  near(b[10 * 21 + 8], b[8 * 21 + 10], 1e-4);
+  assert.ok(Finish.blur(new Float32Array(400).fill(50), 10, 10, 4, 3).every((v) => Math.abs(v - 50) < 1e-3));
+});
+
+test('地面の位置：ドールの高さが身長に戻る', () => {
+  near(scene().g.tall, 60, 0.01);
+  near(scene({ factor: 1.5 }).g.tall, 90, 0.5);
+  assert.equal(scene({ foot: { x: 1512, y: 100 } }).g, null); // 地平線より上
+  // 傾きの分からない写真でも、仮の角度で影を付けられる
+  near(Finish.ground({ set: { ...set, info: Exif.shooting({}) }, layout: scene().layout, height: 800 }).tall, 60, 60);
+});
+
+test('影は太陽と反対の向きに伸びる', () => {
+  const front = extent(cast(0, 45)), back = extent(cast(180, 45)), right = extent(cast(90, 45)), left = extent(cast(-90, 45));
+  assert.ok(front.down > 200 && front.up > -30, '正面の太陽 → 手前へ');
+  assert.ok(back.up < -100 && back.down < 30, '真後ろの太陽 → 奥へ');
+  assert.ok(right.left < -300 && right.right < 60, '右の太陽 → 左へ');
+  assert.ok(left.right > 300 && left.left > -60, '左の太陽 → 右へ');
+  assert.ok(right.down - right.up > 30, '真横からの光でも、線につぶれない');
+});
+
+test('影の長さは、太陽の高さから決まる', () => {
+  // 高さ 45° では、影の長さ＝身長。足元と同じ距離で真横に伸びるので、画面上の長さは身長 × f / 奥行き
+  const s = scene(), depth = s.g.forward * Math.cos(12 * RAD) + s.g.above * Math.sin(12 * RAD);
+  const expected = (60 * s.g.view.f) / depth;
+  const base = 0.1 * s.height * Math.cos(45 * RAD); // 影の付け根の左端
+  near(-extent(cast(90, 45)).left - base, expected, expected * 0.05);
+  near(-extent(cast(90, 60)).left - base, expected / Math.tan(60 * RAD), expected * 0.05);
+});
+
+test('影の付け根は、ドールの足元の左右に合う', () => {
+  const s = scene(), half = 0.1 * s.height;
+  for (const d of [0, 30, -50, 150, 180]) {
+    const r = cast(d, 89.5); // ほぼ真上からの光では、影は付け根の線だけになる
+    const e = extent(r);
+    near(e.left, -half, 15, `左 ${d}`); near(e.right, half, 15, `右 ${d}`);
+  }
+});
+
+test('やわらかい影は薄く広がる', () => {
+  const hard = cast(90, 45, 0), soft = cast(90, 45, 100);
+  assert.ok(Math.max(...soft.data) < Math.max(...hard.data));
+  assert.ok(soft.width * soft.scale > hard.width * hard.scale);
+});
+
+test('カメラの後ろまで伸びる影と、写真の外の影でも止まらない', () => {
+  const r = cast(0, 8);
+  assert.ok(r.data.every(Number.isFinite));
+  assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width * r.scale <= 3024 + r.scale && r.y + r.height * r.scale <= 4032 + r.scale);
+});
+
+test('接地影：足元の幅だけに、足元を中心に付く', () => {
+  const s = scene(), e = extent(Finish.contact(s)), half = (150 * s.height) / 1500;
+  near(e.left, -half, 12); near(e.right, half, 12);
+  assert.ok(e.up < 0 && e.down > 0 && e.down - e.up < s.height * 0.1);
+});
+
+test('太陽：高さが分からないときは仮の値、夜は影を付けない', () => {
+  assert.deepEqual(plain(Finish.sun({ sunDirection: 45, sunElevation: null }, '晴れ')), { direction: 45, elevation: 45, assumed: true });
+  assert.equal(Finish.sun({ sunDirection: 45, sunElevation: 3 }, '晴れ').elevation, 8);
+  assert.equal(Finish.sun({ sunDirection: 45, sunElevation: 30 }, '夜').direction, null);
+});
+
+test('色合わせ', () => {
+  const run = (v, light = null, px = [100, 120, 140, 255]) => { const d = Uint8ClampedArray.from([...px, ...px]); Finish.adjust(d, 2, 1, { ...Finish.NEUTRAL, ...v }, light); return [...d]; };
+  assert.deepEqual(run({}), [100, 120, 140, 255, 100, 120, 140, 255]); // 0 なら元のまま
+  assert.ok(run({ brightness: 30 })[1] > 120);
+  assert.deepEqual(run({ brightness: 50 }, null, [255, 255, 255, 255]).slice(0, 3), [255, 255, 255]);
+  const warm = run({ warmth: 50 }); assert.ok(warm[0] > 100 && warm[2] < 140);
+  const gray = run({ saturation: -100 }); assert.ok(gray[0] === gray[1] && gray[1] === gray[2]);
+  const high = run({ contrast: 50 }, null, [50, 128, 200, 255]); assert.ok(high[0] < 50 && high[2] > 200);
+  const lit = run({ sunSide: 100 }, Finish.lightVector({ direction: 90, elevation: 0 }, false)); assert.ok(lit[5] > lit[1]); // 右が明るい
+  assert.ok(Finish.lightVector({ direction: 90, elevation: 0 }, true).x < 0); // 反転すると、切り抜きの中では左
+  assert.deepEqual(run({ brightness: 50 }, null, [9, 9, 9, 0]).slice(0, 4), [9, 9, 9, 0]);
+});
+
+test('縁の色かぶり：黒い髪の白い縁が、内側の色に近づく', () => {
+  const w = 60, make = () => { const d = new Uint8ClampedArray(w * w * 4); for (let y = 10; y < 50; y++) for (let x = 10; x < 50; x++) { const rim = Math.min(x - 10, 49 - x, y - 10, 49 - y) < 2; d.set([rim ? 230 : 30, rim ? 230 : 20, rim ? 230 : 20, rim ? 180 : 255], (y * w + x) * 4); } return d; };
+  const before = make(), after = make();
+  Finish.defringe(after, w, w, 100, 2);
+  const at = (d, x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 4)];
+  assert.ok(at(after, 10, 30)[0] < 60);
+  assert.equal(at(after, 10, 30)[3], 180); // 不透明さは変えない
+  assert.deepEqual(at(after, 30, 30), at(before, 30, 30)); // 内側は変えない
+  const none = make(); Finish.defringe(none, w, w, 0, 2); assert.deepEqual([...none], [...before]);
+});

@@ -1,0 +1,246 @@
+// 合成の仕上げの計算：影・接地影、色合わせ、縁の色かぶり除去、ぼかし。画面（DOM）に依存しない。
+// iPhone の Safari では Canvas の filter が使えないことがあるので、画素の並びを自分で計算する
+const Finish = (() => {
+  const RAD = Math.PI / 180;
+
+  // 調整の項目。値は 0〜100（signed は −100〜100）
+  const GROUPS = [
+    { id: 'shadow', title: '影', items: [{ key: 'shadow', label: '影の濃さ' }, { key: 'softness', label: '影のぼかし' }, { key: 'contact', label: '接地影（足元の濃い影）' }] },
+    { id: 'color', title: '色合わせ', items: [
+      { key: 'brightness', label: '明るさ', signed: true }, { key: 'contrast', label: 'コントラスト', signed: true },
+      { key: 'warmth', label: '色温度（右が暖色）', signed: true }, { key: 'saturation', label: '彩度', signed: true },
+      { key: 'sunSide', label: '光の当たる側を明るく' },
+    ] },
+    { id: 'edge', title: '縁と背景', items: [{ key: 'defringe', label: '縁の色かぶりを取る' }, { key: 'blur', label: '背景のぼかし' }] },
+  ];
+
+  // 天候メモごとの初めの値（仮の値。実写で調整する）。夜はまだ決めていないので、色は変えない
+  const NEUTRAL = { brightness: 0, contrast: 0, warmth: 0, saturation: 0, sunSide: 0 };
+  const CLOUDY = { shadow: 20, softness: 70, brightness: 0, contrast: -10, warmth: -8, saturation: -10, sunSide: 0 };
+  const WEATHER = {
+    晴れ: { shadow: 55, softness: 15, brightness: 10, contrast: 10, warmth: 10, saturation: 5, sunSide: 30 },
+    夕方: { shadow: 50, softness: 25, brightness: 0, contrast: 5, warmth: 25, saturation: 5, sunSide: 30 },
+    曇り: CLOUDY, 雨: CLOUDY, 日陰: CLOUDY,
+    夜: { ...NEUTRAL, shadow: 0, softness: 50 },
+  };
+
+  // 仕上げの初めの値。手で持つ構図は地面に接していないので影を付けず、背景を少しぼかす
+  function initial({ weather, template }) {
+    const v = { ...NEUTRAL, shadow: 40, softness: 30, contact: 60, defringe: 50, blur: 0, ...WEATHER[weather] };
+    return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
+  }
+
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+  // ---- ぼかし ----
+
+  // 値の並び（1画素に channels 個）をぼかす。同じ幅の平均を3回重ねて、ガウスぼかしに近づける（標準偏差は約 radius + 0.5）。
+  // 端の外側は、端の値が続いているとみなす（edge が false なら 0）
+  function blur(data, width, height, channels, radius, edge = true) {
+    let from = Float32Array.from(data), to = new Float32Array(data.length);
+    const r = Math.round(radius);
+    if (r < 1) return from;
+    const n = 2 * r + 1;
+    const pass = (count, step, lines, lineStep) => {
+      for (let l = 0; l < lines; l++) {
+        for (let c = 0; c < channels; c++) {
+          const base = l * lineStep + c, end = base + (count - 1) * step;
+          const at = (i) => (i < 0 ? (edge ? from[base] : 0) : i >= count ? (edge ? from[end] : 0) : from[base + i * step]);
+          let sum = 0;
+          for (let i = -r; i <= r; i++) sum += at(i);
+          for (let i = 0; i < count; i++) {
+            to[base + i * step] = sum / n;
+            sum += at(i + r + 1) - at(i - r);
+          }
+        }
+      }
+      [from, to] = [to, from];
+    };
+    for (let k = 0; k < 3; k++) {
+      pass(width, channels, height, width * channels);
+      pass(height, width * channels, width, channels);
+    }
+    return from;
+  }
+
+  // 背景のぼかしの強さ（標準偏差）を、写真の長辺に対する割合で返す
+  const blurSigma = (strength) => (strength / 100) * 0.0125;
+
+  // ---- 影 ----
+
+  const ASSUMED = { focal35: 26, lookDown: 20, elevation: 45 }; // 撮影情報が足りないときに仮に置く値
+  const MIN_WIDTH = 0.7; // 真横からの光での、影の幅の下限（正面からの光のときに対する割合）
+  const MIN_ELEVATION = 8; // 太陽がこれより低いときは、影が伸びすぎないようにこの高さとみなす（度）
+
+  // ドールの立っている地面と、カメラの関係。height は画面上のドールの大きさ（背景の画素）。
+  // 戻り値：{ view, above（置く面からのカメラの高さ）, right, forward（足元の位置）, tall（ドールの高さ） }（cm）。
+  // 足元が地面の上にないときは null
+  function ground({ set, layout, height }) {
+    const bg = Shot.resolve(set);
+    const view = { width: set.width, height: set.height, f: bg.f ?? Camera.focalPixels(set.width, set.height, ASSUMED.focal35), pitch: bg.pitch, roll: bg.roll };
+    if (view.pitch === null) {
+      view.pitch = 0;
+      view.pitch = Camera.lookDown(layout.foot, view) - ASSUMED.lookDown;
+    }
+    // 仮の高さ 60cm での大きさと比べて、画面上の大きさを cm に直す
+    const r = Scale.doll(layout.foot, view, { cameraHeight: set.cameraHeight, dollHeight: 60, surfaceHeight: layout.surfaceHeight });
+    if (!r.ok) return null;
+    const above = set.cameraHeight - layout.surfaceHeight, v = Camera.ray(layout.foot, view), k = above / v.down;
+    return { view, above, right: v.right * k, forward: v.forward * k, tall: (60 * height) / r.height };
+  }
+
+  // 影の付け方。resolved は Shot.resolve の戻り値。direction が null なら太陽の影は付けない
+  function sun(resolved, weather) {
+    const { direction } = Guide.light(resolved, weather);
+    const e = resolved.sunElevation;
+    return { direction, elevation: e === null ? ASSUMED.elevation : Math.max(MIN_ELEVATION, e), assumed: e === null };
+  }
+
+  // 立っているドールの板（足元が原点。u：右、z：上。cm）→ 切り抜きの画素。matrix は Compose.place の戻り値
+  function board({ g, height, matrix: [a, b, c, d], marks }) {
+    const t = (g.view.roll || 0) * RAD, s = height / g.tall, det = a * d - b * c;
+    const inverse = (x, y) => [(d * x - c * y) / det, (a * y - b * x) / det];
+    const [ux, uy] = inverse(Math.cos(t) * s, Math.sin(t) * s), [zx, zy] = inverse(Math.sin(t) * s, -Math.cos(t) * s);
+    const n = ux * zy - uy * zx;
+    return {
+      at: (u, z) => ({ x: marks.foot.x + u * ux + z * zx, y: marks.foot.y + u * uy + z * zy }),
+      from: (p) => { const x = p.x - marks.foot.x, y = p.y - marks.foot.y; return { u: (x * zy - y * zx) / n, z: (y * ux - x * uy) / n }; },
+    };
+  }
+
+  // 切り抜きの不透明さ（0〜1）を読む関数を作る。mask：{ data（不透明さだけの並び 0〜255）, width, height, scale（切り抜きの画素 → mask の画素） }
+  const sampler = ({ data, width, height, scale }) => (p) => {
+    const x = Math.floor(p.x * scale), y = Math.floor(p.y * scale);
+    return x < 0 || y < 0 || x >= width || y >= height ? 0 : data[y * width + x] / 255;
+  };
+
+  // 地面の点（足元からの位置。cm）の値 value(right, forward) を、写真に写る形で描く。
+  // points は描く範囲を決める地面の点、sigma はぼかし（背景の画素）、edge は描く画像の長辺の上限。
+  // 戻り値：{ data（濃さ 0〜255）, width, height, x, y, scale（1画素が背景の何画素か） }。写真の外なら null
+  function cast(g, points, value, sigma, edge) {
+    const { view, above } = g, margin = sigma * 3 + 2;
+    let box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [right, forward] of points) {
+      const p = Camera.project({ right: g.right + right, forward: g.forward + forward, down: above }, view);
+      // カメラの後ろまで伸びているときは、写真全体を調べる
+      box = p ? [Math.min(box[0], p.x), Math.min(box[1], p.y), Math.max(box[2], p.x), Math.max(box[3], p.y)] : [0, 0, view.width, view.height];
+      if (!p) break;
+    }
+    const x0 = clamp(box[0] - margin, 0, view.width), y0 = clamp(box[1] - margin, 0, view.height);
+    const w = clamp(box[2] + margin, 0, view.width) - x0, h = clamp(box[3] + margin, 0, view.height) - y0;
+    if (!(w >= 1 && h >= 1)) return null;
+    const scale = Math.max(1, Math.max(w, h) / edge), width = Math.ceil(w / scale), height = Math.ceil(h / scale);
+    // 視線は写真の中の位置に対して直線的に変わるので、3点から求めて足していく
+    const o = Camera.ray({ x: x0 + scale / 2, y: y0 + scale / 2 }, view);
+    const px = Camera.ray({ x: x0 + scale * 1.5, y: y0 + scale / 2 }, view), py = Camera.ray({ x: x0 + scale / 2, y: y0 + scale * 1.5 }, view);
+    const data = new Float32Array(width * height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const part = (k) => o[k] + (px[k] - o[k]) * x + (py[k] - o[k]) * y;
+        const down = part('down');
+        if (down <= 0) continue; // 地平線より上
+        const k = above / down;
+        data[y * width + x] = 255 * value(part('right') * k - g.right, part('forward') * k - g.forward);
+      }
+    }
+    return { data: blur(data, width, height, 1, sigma / scale, false), width, height, x: x0, y: y0, scale };
+  }
+
+  // 太陽の影：ドールのシルエットを、太陽と反対の向きの地面に倒す。
+  // args：{ g（ground の戻り値）, layout, height, matrix, box, mask, sun, softness, edge }
+  function shadow({ g, layout, height, matrix, box, mask, sun: { direction, elevation }, softness, edge }) {
+    const b = board({ g, height, matrix, marks: layout.marks }), alpha = sampler(mask);
+    const tan = Math.tan(elevation * RAD), soft = softness / 100;
+    // 影の伸びる向き（右, 前）と、それに垂直な向き
+    const dx = -Math.sin(direction * RAD), dy = -Math.cos(direction * RAD);
+    const side = Math.abs(direction) <= 90 ? 1 : -1, nx = -dy * side, ny = dx * side;
+    // 影の幅の向き w = across × n + along × d。影の付け根が足元に合うように、ドールの左右と同じ向きにする。
+    // 真横に近い光では影が線につぶれるので、影の伸びる向きとの間を 45° 以上あける
+    const across = Math.max(MIN_WIDTH, Math.abs(Math.cos(direction * RAD))), along = Math.sign(dx) * Math.sqrt(1 - across * across);
+    const wx = across * nx + along * dx, wy = across * ny + along * dy;
+    const corners = [[box.left, box.top], [box.right, box.top], [box.left, box.bottom], [box.right, box.bottom]].map(([x, y]) => b.from({ x, y }));
+    const points = corners.flatMap(({ u, z }) => [z, 0].map((v) => [u * wx + (Math.max(0, v) / tan) * dx, u * wy + (Math.max(0, v) / tan) * dy]));
+    return cast(g, points, (right, forward) => {
+      const u = (right * nx + forward * ny) / across, z = (right * dx + forward * dy - u * along) * tan;
+      if (z < 0) return 0;
+      const a = alpha(b.at(u, z));
+      return a && a * (1 - soft * 0.6 * Math.min(1, z / g.tall)); // やわらかい影ほど、足元から離れると薄くなる
+    }, height * (0.002 + soft * 0.05), edge);
+  }
+
+  // 接地影：足元に接している部分のすぐ下の、濃い影
+  function contact({ g, layout, height, matrix, box, mask, edge }) {
+    const b = board({ g, height, matrix, marks: layout.marks }), alpha = sampler(mask);
+    const us = [[box.left, box.bottom], [box.right, box.bottom], [box.left, box.top], [box.right, box.top]].map(([x, y]) => b.from({ x, y }).u);
+    const min = Math.min(...us), max = Math.max(...us), N = 128, depth = g.tall * 0.035;
+    // 足元から高さ 4% までのどこかに、切り抜きがある幅
+    const near = Array.from({ length: N }, (_, i) => {
+      let v = 0;
+      for (let k = 0; k <= 4; k++) v = Math.max(v, alpha(b.at(min + ((max - min) * (i + 0.5)) / N, g.tall * (0.002 + k * 0.0095))));
+      return v;
+    });
+    return cast(g, [[min, -depth * 2], [max, -depth * 2], [min, depth * 2], [max, depth * 2]],
+      (right, forward) => (near[Math.floor(((right - min) / (max - min)) * N)] ?? 0) * Math.exp(-((forward / depth) ** 2)), height * 0.01, edge);
+  }
+
+  // ---- 色合わせ ----
+
+  // data（RGBA の並び）を書き換える。
+  // light：光の来る向き { x, y }（切り抜きの中の向き。長さ 1 以下）か null
+  function adjust(data, width, height, v, light) {
+    const gamma = 2 ** (-v.brightness / 100), slope = 1 + (v.contrast / 100) * 0.8, warm = (v.warmth / 100) * 0.15, sat = 1 + v.saturation / 100;
+    const table = [1 + warm, 1, 1 - warm].map((gain) => Float32Array.from({ length: 256 }, (_, i) => clamp((((i / 255) ** gamma - 0.5) * slope + 0.5) * gain, 0, 1) * 255));
+    const side = light ? (v.sunSide / 100) * 0.5 : 0;
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i += 4) {
+        if (!data[i + 3]) continue;
+        const r = table[0][data[i]], g = table[1][data[i + 1]], b = table[2][data[i + 2]];
+        const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        // 光の当たる側は明るく、反対側は同じだけ暗く
+        const k = side ? 1 + side * (light.x * (x / width - 0.5) + light.y * (y / height - 0.5)) : 1;
+        data[i] = (l + (r - l) * sat) * k; // Uint8ClampedArray なので 0〜255 に収まる
+        data[i + 1] = (l + (g - l) * sat) * k;
+        data[i + 2] = (l + (b - l) * sat) * k;
+      }
+    }
+  }
+
+  // 光の来る向きを、切り抜きの中の向きにする（x は右、y は下が正）
+  function lightVector({ direction, elevation }, flip) {
+    if (direction === null) return null;
+    return { x: Math.sin(direction * RAD) * Math.cos(elevation * RAD) * (flip ? -1 : 1), y: -Math.sin(elevation * RAD) };
+  }
+
+  // ---- 縁の色かぶり除去 ----
+
+  // 輪郭の近くの色を、すぐ内側の色に寄せる。不透明さは変えない。data（RGBA の並び）を書き換える。size は縁とみなす幅（画素）
+  function defringe(data, width, height, strength, size) {
+    if (!strength) return;
+    const r = Math.max(1, Math.round(size)), INSIDE = 0.98;
+    const alpha = new Float32Array(width * height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3] / 255;
+    const near = blur(alpha, width, height, 1, r, false); // 縁で約 0.5、内側に入ると 1
+    // 内側の色を粗いマスに集めてぼかし、縁まで広げる
+    const gw = Math.ceil(width / r), gh = Math.ceil(height / r), cells = new Float32Array(gw * gh * 4);
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        if (near[i] < INSIDE) continue;
+        const c = (Math.floor(y / r) * gw + Math.floor(x / r)) * 4;
+        for (let k = 0; k < 3; k++) cells[c + k] += data[i * 4 + k];
+        cells[c + 3]++;
+      }
+    }
+    const inner = blur(cells, gw, gh, 4, 3, false);
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        if (!alpha[i] || near[i] >= INSIDE) continue;
+        const c = (Math.floor(y / r) * gw + Math.floor(x / r)) * 4, n = inner[c + 3];
+        if (n < 1e-3) continue; // 近くに内側がない（離れた細い毛先など）
+        const w = (strength / 100) * Math.min(1, (INSIDE - near[i]) / 0.4);
+        for (let k = 0; k < 3; k++) data[i * 4 + k] += (inner[c + k] / n - data[i * 4 + k]) * w;
+      }
+    }
+  }
+
+  return { GROUPS, NEUTRAL, initial, blur, blurSigma, ground, sun, shadow, contact, adjust, lightVector, defringe };
+})();

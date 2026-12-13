@@ -5,7 +5,7 @@
 //   sets … 撮影セット（keyPath: id）。
 //     { id, name, info（Exif.shooting の戻り値）, width, height, thumb（Blob）, cameraHeight, weather, template, manual, createdAt, updatedAt }
 //   takes … ドール写真（keyPath: id、索引: setId）。撮影セットに属し、撮影セットを消すと一緒に消える。
-//     { id, setId, info, width, height, thumb, windowLight, dollId, cutout, layout（置き方。js/compose.js）, createdAt, updatedAt }
+//     { id, setId, info, width, height, thumb, windowLight, dollId, cutout, layout（置き方。js/compose.js）, finish（仕上げ。js/finish.js。変えるまでは null）, createdAt, updatedAt }
 //     cutout は切り抜き PNG。まだなければ null、あれば { width, height, sameSize, thumb }。元のドール写真は撮影情報と縮小画像だけを残す
 //   photos … 大きい画像（keyPath: id）。{ id, blob }。一覧を軽くするため分けて保存する。
 //     撮影セットと同じ id なら背景写真、ドール写真と同じ id なら切り抜き PNG

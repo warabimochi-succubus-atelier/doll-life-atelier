@@ -2,6 +2,8 @@
 const ComposeView = (() => {
   const $ = (s) => document.querySelector(s);
   const PREVIEW = 2048; // 画面に描くための画像の長辺（画素）。書き出しには元の画像を使う
+  const CUT = 1280; // 見本でドールの仕上げを処理するときの、切り抜きの長辺の上限（画素）
+  const SHADOW = 384, SHADOW_EXPORT = 1280; // 影を計算する大きさ（見本と書き出し）
   const SCAN = 1024; // 切り抜きの印を決めるときに調べる画像の長辺（画素）
   const ZOOM = 3; // 「拡大して見る」の倍率
   const TAP = 8; // これより動かさなければタップとみなす（画面の px）
@@ -16,7 +18,7 @@ const ComposeView = (() => {
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
-  let now = null; // { set, take, doll, dolls, layout, box, bg, cut（画面用の Canvas）, placed }
+  let now = null; // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, bg, cut（画面用の Canvas）, layers, placed }
   let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
   let frame = 0, saveTimer = null, result = null;
 
@@ -51,7 +53,12 @@ const ComposeView = (() => {
     if (!marks) return null;
     const layout = { ...Compose.initial(set), ...take.layout };
     layout.marks ??= { top: marks.top, foot: marks.foot };
-    return { set, take, dolls, doll: dolls.find((d) => d.id === take.dollId) ?? null, layout, auto: marks, box: marks.box, bg, cut: Photo.reduce(img, PREVIEW) };
+    const cut = Photo.reduce(img, PREVIEW), { box } = marks;
+    const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
+    return {
+      set, take, dolls, doll: dolls.find((d) => d.id === take.dollId) ?? null, layout, auto: marks, box, bg, cut, layers,
+      finish: { ...Finish.initial(set), ...take.finish }, touched: Boolean(take.finish),
+    };
   }
 
   // 切り抜きの印と枠を、切り抜きの画素で返す
@@ -68,6 +75,7 @@ const ComposeView = (() => {
   function leave() {
     flush();
     opening++;
+    now?.layers.dispose();
     if (now) for (const c of [now.bg, now.cut]) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     now = center = null;
     cancelAnimationFrame(frame);
@@ -90,6 +98,7 @@ const ComposeView = (() => {
     $('#compose-custom-cm').value = layout.customHeight ?? '';
     $('#compose-surface').value = layout.surfaceHeight || '';
     for (const e of ['#compose-custom-error', '#compose-surface-error']) $(e).hidden = true;
+    fillFinish();
     setZoom(false);
   }
 
@@ -124,6 +133,7 @@ const ComposeView = (() => {
     $('#compose-look').hidden = look.key !== 'lookDown';
     $('#compose-look').textContent = look.message;
     $('#compose-look').dataset.level = look.level;
+    finishNotes();
     draw();
     if (!save) return;
     clearTimeout(saveTimer);
@@ -134,24 +144,15 @@ const ComposeView = (() => {
     if (!saveTimer) return;
     clearTimeout(saveTimer);
     saveTimer = null;
-    const { take, layout, doll } = now;
-    Store.updateTake(take.id, { layout: structuredClone(layout), dollId: doll?.id ?? null }).catch((e) => {
+    const { take, layout, doll, finish, touched } = now;
+    // 仕上げを変えるまでは保存しない（撮影セットの天候を変えたら、初めの値も変わるように）
+    Store.updateTake(take.id, { layout: structuredClone(layout), finish: touched ? { ...finish } : null, dollId: doll?.id ?? null }).catch((e) => {
       console.error(e);
       message('置き方を保存できませんでした。端末の空き容量を確かめてください。');
     });
   }
 
   // ---- 描画 ----
-
-  // 背景の画素を単位にして、背景とドールを描く（画面と書き出しで同じものを使う）
-  function paint(x, bg, cut, { set, take, placed }) {
-    x.imageSmoothingQuality = 'high';
-    x.drawImage(bg, 0, 0, set.width, set.height);
-    x.save();
-    x.transform(...placed.matrix);
-    x.drawImage(cut, 0, 0, take.cutout.width, take.cutout.height);
-    x.restore();
-  }
 
   // 画面の Canvas の大きさを、表示の大きさに合わせる。戻り値は CSS の px での大きさ
   function fit(canvas) {
@@ -169,7 +170,7 @@ const ComposeView = (() => {
     return center ? { k, x: offset(c.clientWidth, set.width, center.x), y: offset(c.clientHeight, set.height, center.y) } : { k, x: 0, y: 0 };
   }
 
-  function draw() { frame ||= requestAnimationFrame(() => { frame = 0; if (now) { drawStage(); drawMarks(); } }); }
+  function draw() { frame ||= requestAnimationFrame(() => { frame = 0; if (now) { drawStage(); drawFinish(); drawMarks(); } }); }
 
   // 明るい写真でも暗い写真でも見えるように、縁を付けて線を引く
   function stroke(x, width, path) {
@@ -187,10 +188,19 @@ const ComposeView = (() => {
   function drawStage() {
     const canvas = $('#compose-canvas'), { dpr } = fit(canvas), x = canvas.getContext('2d'), v = viewport();
     x.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y);
-    paint(x, now.bg, now.cut, now);
+    now.layers.paint(x, now);
     if ($('#compose-frame').checked && now.placed.frame) {
       stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
     }
+  }
+
+  // 仕上げの欄の見本：スライダーを動かす間も見えるように、ドールの周りだけを出す
+  function drawFinish() {
+    const canvas = $('#finish-canvas'), { width, height, dpr } = fit(canvas), x = canvas.getContext('2d'), { set, layout, placed } = now;
+    const k = Math.max(width / set.width, height / set.height, (height * 0.7) / placed.height);
+    const offset = (size, full, at) => Math.min(0, Math.max(size - full * k, size / 2 - at * k));
+    x.setTransform(dpr * k, 0, 0, dpr * k, dpr * offset(width, set.width, layout.foot.x), dpr * offset(height, set.height, layout.foot.y - placed.height * 0.4));
+    now.layers.paint(x, now);
   }
 
   // 画面の点（PointerEvent）を背景の画素にする
@@ -278,6 +288,54 @@ const ComposeView = (() => {
   bindNumber('#compose-custom-cm', '#compose-custom-error', Compose.HEIGHT_RANGE, null, (l, v) => { l.customHeight = v; });
   bindNumber('#compose-surface', '#compose-surface-error', Compose.SURFACE_RANGE, 0, (l, v) => { l.surfaceHeight = v; });
 
+  // ---- 仕上げ ----
+
+  const sliders = new Map(); // 項目の名前 → { input, output, signed }
+  const notes = {}; // グループの名前 → 説明の文の要素
+  const el = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+  $('#finish-groups').append(...Finish.GROUPS.flatMap(({ id, title, items }) => [
+    el('h4', { textContent: title }),
+    ...items.map(({ key, label, signed }) => {
+      const input = el('input', { type: 'range', id: `finish-${key}`, min: signed ? -100 : 0, max: 100, step: 1 }), output = el('output', {});
+      input.addEventListener('input', () => {
+        if (!now) return;
+        now.finish[key] = Number(input.value);
+        now.touched = true;
+        showValue(key);
+        update();
+      });
+      sliders.set(key, { input, output, signed });
+      return el('div', { className: 'slider' }, el('label', { htmlFor: input.id, textContent: label }), output, input);
+    }),
+    (notes[id] = el('p', { className: 'finish-note', hidden: true })),
+  ]));
+
+  function showValue(key) {
+    const { output, signed } = sliders.get(key), v = now.finish[key];
+    output.textContent = signed && v > 0 ? `+${v}` : String(v);
+  }
+
+  function fillFinish() {
+    const { weather } = now.set;
+    for (const [key, { input }] of sliders) { input.value = now.finish[key]; showValue(key); }
+    $('#finish-weather').textContent = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。手で調整してください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
+  }
+
+  // 影が付かない理由などを知らせる
+  function finishNotes() {
+    const { set, layout, placed, finish } = now, sun = Finish.sun(Shot.resolve(set), set.weather);
+    const note = !finish.shadow && !finish.contact ? ''
+      : !Finish.ground({ set, layout, height: placed.height }) ? '足元が地面の上にないため、影を付けられません。'
+        : !finish.shadow ? ''
+          : sun.direction === null ? `${Guide.light(Shot.resolve(set), set.weather).text}。太陽の影は付きません。`
+            : sun.assumed ? '太陽の高さが分からないため、45° とみなして影を付けています。' : '';
+    notes.shadow.textContent = note;
+    notes.shadow.hidden = !note;
+  }
+
+  $('#finish-reset').addEventListener('click', () => { now.finish = Finish.initial(now.set); now.touched = false; fillFinish(); update(); });
+  $('#finish-plain').addEventListener('click', () => { Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
+
   // ---- 切り抜きの印 ----
 
   // 印の画面：切り抜きの不透明な部分を、余白を付けて表示する。画面 = 切り抜き × k + (x, y)
@@ -336,17 +394,22 @@ const ComposeView = (() => {
   async function render(type) {
     const s = now, size = Compose.outputSize(s.set);
     const c = Object.assign(document.createElement('canvas'), size);
+    let layers = null;
     try {
       const x = c.getContext('2d');
       if (!x) throw new Error('context');
       const [bg, cut] = [await Photo.decode(await Store.photo(s.set.id)), await Photo.decode(await Store.photo(s.take.id))];
       x.scale(size.width / s.set.width, size.height / s.set.height);
-      paint(x, bg, cut, s);
+      // 切り抜きは、書き出す画像の中での大きさまで縮めてから処理する
+      const { box } = s, [a, b] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, b) * (size.width / s.set.width));
+      layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box, cutScale, shadowEdge: SHADOW_EXPORT });
+      layers.paint(x, s);
       // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない
       const blob = await new Promise((resolve) => c.toBlob(resolve, type, 0.92));
       if (!blob || blob.type !== type) throw new Error('toBlob');
       return { blob, ...size };
     } finally {
+      layers?.dispose();
       c.width = c.height = 0;
     }
   }
