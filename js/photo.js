@@ -29,6 +29,14 @@ const Photo = (() => {
     }
   }
 
+  // 長辺を max 以下に縮めた Canvas（画面に繰り返し描くためのもの）
+  function reduce(img, max) {
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(img.naturalWidth * k)), height: Math.max(1, Math.round(img.naturalHeight * k)) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+
   // 縮小画像。透明な部分を残すときは type を image/png にする
   function thumbnail(img, type = 'image/jpeg') {
     const k = Math.min(1, THUMB / Math.max(img.naturalWidth, img.naturalHeight));
@@ -82,5 +90,5 @@ const Photo = (() => {
     });
   }
 
-  return { read, thumbnail, pixels, fail, bindPicker, SAVE_FAILED };
+  return { read, decode, reduce, thumbnail, pixels, fail, bindPicker, SAVE_FAILED };
 })();

@@ -6,7 +6,7 @@
 
 ## 状態
 
-MVP を段階に分けて実装中です。計算の部分と、アプリの土台、ドールの登録、背景写真の読み込みと撮影セット、撮影ガイド、ドール写真の読み込みと背景との照合までできています。
+MVP を段階に分けて実装中です。計算の部分と、アプリの土台、ドールの登録、背景写真の読み込みと撮影セット、撮影ガイド、ドール写真の読み込みと背景との照合、合成の基本（配置と書き出し）までできています。
 
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 検証用ツール：[tools/exif-test/](tools/exif-test/)（写真の撮影情報がどこまで読めるかを確かめるページ）
@@ -14,7 +14,7 @@ MVP を段階に分けて実装中です。計算の部分と、アプリの土�
 
 ## Overview (English)
 
-**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your device. The specification is in Japanese. Status: specification and verification done; the MVP is being implemented in stages. The calculation modules, the app shell (offline support, local storage), doll registration, importing background photos, the shooting guide, and importing doll photos with the match check are done.
+**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your device. The specification is in Japanese. Status: specification and verification done; the MVP is being implemented in stages. The calculation modules, the app shell (offline support, local storage), doll registration, importing background photos, the shooting guide, and importing doll photos with the match check, and basic compositing (placement and export) are done.
 
 ## 起動
 
@@ -64,8 +64,10 @@ js/set-view.js              撮影セットの画面
 js/guide.js                 撮影ガイドの計算と文（傾きの差、光、布の色）
 js/guide-view.js            撮影ガイドの画面（カメラ映像、背景の重ね表示）
 js/take.js                  ドール写真と切り抜きのペアの確認、背景との照合
+js/compose.js               合成の計算（切り抜きの印、ドールの大きさと置き方）
 js/photo.js                 写真のファイルの読み込みと縮小画像
 js/take-view.js             ドール写真の画面
+js/compose-view.js          合成の画面（配置と書き出し）
 js/app.js                   画面の切り替え、ドール、設定、更新の案内
 sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト

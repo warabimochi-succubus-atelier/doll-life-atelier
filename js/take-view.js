@@ -82,6 +82,8 @@ const TakeView = (() => {
     $('#cutout-ok').hidden = !c?.sameSize;
     $('#cutout-warning').hidden = !c || c.sameSize;
     if (c && !c.sameSize) $('#cutout-warning').textContent = `元の写真（${take.width}×${take.height}）と大きさが違います（${c.width}×${c.height}）。別の写真の切り抜きかもしれません。合っていれば、このまま使えます。`;
+    $('#take-compose').hidden = !c;
+    $('#take-compose').href = `#compose/${take.id}`;
     $('#cutout-text').textContent = c ? '切り抜きを選び直す' : '切り抜きを読み込む';
   }
 
@@ -108,7 +110,9 @@ const TakeView = (() => {
     const thumb = await Photo.thumbnail(img, 'image/png');
     if (take?.id !== id) return; // 読み込みの間に別の画面へ移った
     const cutout = { width, height, sameSize: Take.sameSize(take, { width, height, info }), thumb };
-    try { await save({ cutout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    // 印は新しい切り抜きから決め直す。置いた位置などは残す
+    const layout = take.layout ? { ...take.layout, marks: null } : null;
+    try { await save({ cutout, layout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
   });
 
   $('#take-window').addEventListener('change', (e) => change({ windowLight: e.target.checked }));

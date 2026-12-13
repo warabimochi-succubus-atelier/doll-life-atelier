@@ -1,0 +1,402 @@
+// 合成の画面：背景の足元を決めてドールを置き、向きや大きさを直して書き出す
+const ComposeView = (() => {
+  const $ = (s) => document.querySelector(s);
+  const PREVIEW = 2048; // 画面に描くための画像の長辺（画素）。書き出しには元の画像を使う
+  const SCAN = 1024; // 切り抜きの印を決めるときに調べる画像の長辺（画素）
+  const ZOOM = 3; // 「拡大して見る」の倍率
+  const TAP = 8; // これより動かさなければタップとみなす（画面の px）
+  const SAVE_DELAY = 400;
+
+  const REASONS = {
+    missing: '背景の倍率か上下の傾きが分からないため、大きさを計算できません。撮影セットで補うか、手で合わせてください。',
+    doll: '高さが決まっていないため、大きさを計算できません。下の「切り抜きの高さ」で決めるか、手で合わせてください。',
+    camera: '置く面がカメラより高いため、大きさを計算できません。',
+    horizon: '足元が地平線より上にあります。地面の上に置くと、大きさを計算します。',
+    head: 'この位置では、ドールの頭がカメラの後ろに来ます。足元をもっと上に置いてください。',
+  };
+
+  let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
+  let now = null; // { set, take, doll, dolls, layout, box, bg, cut（画面用の Canvas）, placed }
+  let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
+  let frame = 0, saveTimer = null, result = null;
+
+  // ---- 読み込み ----
+
+  async function show(id) {
+    leave();
+    const ticket = opening;
+    $('#compose-body').hidden = true;
+    $('#compose-missing').hidden = true;
+    $('#compose-loading').hidden = false;
+    $('#compose-back').href = `#take/${id}`;
+    const s = await load(id).catch((e) => { console.error(e); return null; });
+    if (ticket !== opening) return;
+    $('#compose-loading').hidden = true;
+    if (!s) { $('#compose-missing').hidden = false; return; }
+    now = s;
+    message('');
+    fill();
+    $('#compose-body').hidden = false;
+    update(false);
+  }
+
+  async function load(id) {
+    const take = await Store.take(id);
+    if (!take?.cutout) return null;
+    const [set, dolls, bgBlob, cutBlob] = await Promise.all([Store.set(take.setId), Store.dolls(), Store.photo(take.setId), Store.photo(id)]);
+    if (!set || !bgBlob || !cutBlob) return null;
+    const bg = Photo.reduce(await Photo.decode(bgBlob), PREVIEW);
+    const img = await Photo.decode(cutBlob);
+    const marks = scan(img, take.cutout);
+    if (!marks) return null;
+    const layout = { ...Compose.initial(set), ...take.layout };
+    layout.marks ??= { top: marks.top, foot: marks.foot };
+    return { set, take, dolls, doll: dolls.find((d) => d.id === take.dollId) ?? null, layout, auto: marks, box: marks.box, bg, cut: Photo.reduce(img, PREVIEW) };
+  }
+
+  // 切り抜きの印と枠を、切り抜きの画素で返す
+  function scan(img, { width, height }) {
+    const c = Photo.reduce(img, SCAN);
+    const m = Compose.findMarks(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    const kx = width / c.width, ky = height / c.height;
+    c.width = c.height = 0;
+    if (!m) return null;
+    const point = (p) => ({ x: p.x * kx, y: p.y * ky });
+    return { top: point(m.top), foot: point(m.foot), box: { left: m.box.left * kx, right: m.box.right * kx, top: m.box.top * ky, bottom: m.box.bottom * ky } };
+  }
+
+  function leave() {
+    flush();
+    opening++;
+    if (now) for (const c of [now.bg, now.cut]) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
+    now = center = null;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    closeResult();
+  }
+
+  // ---- 設定の表示と保存 ----
+
+  function fill() {
+    const { layout, doll, dolls, set } = now;
+    $('#compose-stage').style.setProperty('--ratio', set.width / set.height);
+    $('#compose-auto').checked = layout.auto;
+    $('#compose-flip').checked = layout.flip;
+    $('#compose-factor').value = Math.log2(layout.factor);
+    $('#compose-rotation').value = layout.rotation;
+    $('#compose-doll').replaceChildren(...[{ id: '', name: '選んでください' }, ...dolls].map((d) => Object.assign(document.createElement('option'), { value: d.id, textContent: d.name })));
+    $('#compose-doll').value = doll?.id ?? '';
+    fillHeight();
+    $('#compose-custom-cm').value = layout.customHeight ?? '';
+    $('#compose-surface').value = layout.surfaceHeight || '';
+    for (const e of ['#compose-custom-error', '#compose-surface-error']) $(e).hidden = true;
+    setZoom(false);
+  }
+
+  function fillHeight() {
+    const { layout, doll } = now;
+    const options = [['height', doll ? `身長（${doll.height} cm）` : '身長'], ['custom', '数値で入力（座り・手持ちなど）']];
+    if (doll?.fullHeight) options.splice(1, 0, ['full', `帽子込み（${doll.fullHeight} cm）`]);
+    else if (layout.heightMode === 'full') layout.heightMode = 'height'; // 帽子込みの高さのないドールに変えたとき
+    $('#compose-height').replaceChildren(...options.map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent })));
+    $('#compose-height').value = layout.heightMode;
+    $('#compose-custom').hidden = layout.heightMode !== 'custom';
+  }
+
+  function message(text) {
+    $('#compose-error').textContent = text;
+    $('#compose-error').hidden = !text;
+  }
+
+  // 計算し直して描く。save が true なら、少し待ってからまとめて保存する
+  function update(save = true) {
+    const { layout } = now;
+    const p = Compose.place(now);
+    now.placed = p;
+    if (layout.auto && p.computed) layout.base = p.computed; // 連動を外したときや計算できない位置に動かしたときに、大きさが急に変わらないように
+    const ratio = p.computed ? Math.round((p.height / p.computed) * 100) : null;
+    $('#compose-info').textContent = p.reason ? REASONS[p.reason]
+      : `カメラから約 ${(p.distance / 100).toFixed(1)}m。${ratio === 100 ? '計算どおりの大きさです' : `計算した大きさの ${ratio}% です`}`;
+    $('#compose-info').classList.toggle('warn', Boolean(p.reason));
+    $('#compose-rotation-value').textContent = `${layout.rotation > 0 ? '+' : ''}${layout.rotation}°`;
+    $('#compose-factor-value').textContent = `${Math.round(layout.factor * 100)}%`;
+    const look = Take.match(now.set, { ...now.take, layout }).items[0];
+    $('#compose-look').hidden = look.key !== 'lookDown';
+    $('#compose-look').textContent = look.message;
+    $('#compose-look').dataset.level = look.level;
+    draw();
+    if (!save) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, SAVE_DELAY);
+  }
+
+  function flush() {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    const { take, layout, doll } = now;
+    Store.updateTake(take.id, { layout: structuredClone(layout), dollId: doll?.id ?? null }).catch((e) => {
+      console.error(e);
+      message('置き方を保存できませんでした。端末の空き容量を確かめてください。');
+    });
+  }
+
+  // ---- 描画 ----
+
+  // 背景の画素を単位にして、背景とドールを描く（画面と書き出しで同じものを使う）
+  function paint(x, bg, cut, { set, take, placed }) {
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(bg, 0, 0, set.width, set.height);
+    x.save();
+    x.transform(...placed.matrix);
+    x.drawImage(cut, 0, 0, take.cutout.width, take.cutout.height);
+    x.restore();
+  }
+
+  // 画面の Canvas の大きさを、表示の大きさに合わせる。戻り値は CSS の px での大きさ
+  function fit(canvas) {
+    const width = canvas.clientWidth, height = canvas.clientHeight, dpr = Math.min(3, devicePixelRatio || 1);
+    const w = Math.round(width * dpr), h = Math.round(height * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    return { width, height, dpr };
+  }
+
+  // 画面（CSS の px）と背景の画素の関係：画面 = 背景 × k + (x, y)
+  function viewport() {
+    const { set } = now, c = $('#compose-canvas'), zoom = center ? ZOOM : 1;
+    const k = (c.clientWidth / set.width) * zoom;
+    const offset = (size, full, at) => Math.min(0, Math.max(size - full * k, size / 2 - at * k));
+    return center ? { k, x: offset(c.clientWidth, set.width, center.x), y: offset(c.clientHeight, set.height, center.y) } : { k, x: 0, y: 0 };
+  }
+
+  function draw() { frame ||= requestAnimationFrame(() => { frame = 0; if (now) { drawStage(); drawMarks(); } }); }
+
+  // 明るい写真でも暗い写真でも見えるように、縁を付けて線を引く
+  function stroke(x, width, path) {
+    for (const [style, w, dash] of [['rgba(0,0,0,.55)', width * 2, []], ['#fff', width, [width * 4, width * 3]]]) {
+      x.strokeStyle = style;
+      x.lineWidth = w;
+      x.setLineDash(dash);
+      x.beginPath();
+      path();
+      x.stroke();
+    }
+    x.setLineDash([]);
+  }
+
+  function drawStage() {
+    const canvas = $('#compose-canvas'), { dpr } = fit(canvas), x = canvas.getContext('2d'), v = viewport();
+    x.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y);
+    paint(x, now.bg, now.cut, now);
+    if ($('#compose-frame').checked && now.placed.frame) {
+      stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
+    }
+  }
+
+  // 画面の点（PointerEvent）を背景の画素にする
+  function toPhoto(e) {
+    const r = $('#compose-canvas').getBoundingClientRect(), v = viewport();
+    return { x: (e.clientX - r.left - v.x) / v.k, y: (e.clientY - r.top - v.y) / v.k };
+  }
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+  // 指の動きを渡す：start(e) → move(e, dx, dy)（動かしたとき）→ end(e, moved)。2本目の指は無視する
+  function drag(canvas, { start, move, end }) {
+    let from = null, moved = false;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!now || from || e.button) return;
+      from = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      moved = false;
+      canvas.setPointerCapture(e.pointerId);
+      start(e);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!now || e.pointerId !== from?.id) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y;
+      moved ||= Math.hypot(dx, dy) > TAP;
+      if (moved) move(e, dx, dy);
+    });
+    const finish = (e) => {
+      if (e.pointerId !== from?.id) return;
+      from = null;
+      if (now) end(e, moved, e.type === 'pointercancel');
+    };
+    canvas.addEventListener('pointerup', finish);
+    canvas.addEventListener('pointercancel', finish);
+  }
+
+  let origin = null;
+  function moveFoot(p) {
+    const { set, layout } = now;
+    layout.foot = { x: clamp(p.x, 0, set.width), y: clamp(p.y, 0, set.height) };
+    update();
+  }
+  // タップした位置に足元を置く。ドラッグでは、指の動いた分だけ動かす（指でドールが隠れないように）
+  drag($('#compose-canvas'), {
+    start: () => { origin = now.layout.foot; },
+    move: (e, dx, dy) => { const { k } = viewport(); moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); },
+    end: (e, moved, cancelled) => { if (!moved && !cancelled) moveFoot(toPhoto(e)); },
+  });
+
+  // ---- 操作 ----
+
+  function setZoom(on) {
+    const { layout, placed } = now;
+    center = on ? { x: layout.foot.x, y: layout.foot.y - (placed?.height ?? 0) / 2 } : null;
+    $('#compose-zoom').setAttribute('aria-pressed', String(on));
+    $('#compose-zoom').textContent = on ? '全体を見る' : '拡大して見る';
+  }
+  $('#compose-zoom').addEventListener('click', () => { setZoom(!center); draw(); });
+  $('#compose-frame').addEventListener('change', draw);
+
+  const bind = (id, event, change) => $(id).addEventListener(event, (e) => { if (now) { change(now.layout, e.target); update(); } });
+  bind('#compose-factor', 'input', (l, t) => { l.factor = Math.abs(t.value) < 0.03 ? 1 : 2 ** t.value; }); // 100% の近くでは 100% にそろえる
+  bind('#compose-rotation', 'input', (l, t) => { l.rotation = Number(t.value); });
+  bind('#compose-flip', 'change', (l, t) => { l.flip = t.checked; });
+  bind('#compose-auto', 'change', (l, t) => { l.auto = t.checked; });
+  bind('#compose-height', 'change', (l, t) => { l.heightMode = t.value; $('#compose-custom').hidden = t.value !== 'custom'; });
+  bind('#compose-doll', 'change', (l, t) => { now.doll = now.dolls.find((d) => d.id === t.value) ?? null; fillHeight(); });
+  $('#compose-reset').addEventListener('click', () => {
+    Object.assign(now.layout, { factor: 1, rotation: 0, auto: true });
+    $('#compose-factor').value = $('#compose-rotation').value = 0;
+    $('#compose-auto').checked = true;
+    update();
+  });
+
+  // 数値の入力欄。読めないときは知らせて、値を変えない。空なら empty にする
+  function bindNumber(input, error, range, empty, set) {
+    $(input).addEventListener('change', (e) => {
+      const text = e.target.value.trim(), v = text ? Shot.parseNumber(text, range) : empty;
+      const bad = Boolean(text) && v === null;
+      $(error).hidden = !bad;
+      if (bad) return;
+      if (text) e.target.value = v;
+      set(now.layout, v);
+      update();
+    });
+  }
+  bindNumber('#compose-custom-cm', '#compose-custom-error', Compose.HEIGHT_RANGE, null, (l, v) => { l.customHeight = v; });
+  bindNumber('#compose-surface', '#compose-surface-error', Compose.SURFACE_RANGE, 0, (l, v) => { l.surfaceHeight = v; });
+
+  // ---- 切り抜きの印 ----
+
+  // 印の画面：切り抜きの不透明な部分を、余白を付けて表示する。画面 = 切り抜き × k + (x, y)
+  function marksView() {
+    const c = $('#marks-canvas'), b = now.box, pad = 24;
+    const k = Math.min((c.clientWidth - pad * 2) / (b.right - b.left), (c.clientHeight - pad * 2) / (b.bottom - b.top));
+    return { k, x: (c.clientWidth - (b.right + b.left) * k) / 2, y: (c.clientHeight - (b.bottom + b.top) * k) / 2 };
+  }
+
+  function drawMarks() {
+    const canvas = $('#marks-canvas');
+    if (!canvas.clientWidth) return; // 折りたたんである
+    const { width, height, dpr } = fit(canvas), x = canvas.getContext('2d'), v = marksView(), { cutout } = now.take;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, width, height);
+    x.drawImage(now.cut, v.x, v.y, cutout.width * v.k, cutout.height * v.k);
+    x.font = '700 13px sans-serif';
+    for (const [key, label] of [['top', '上端'], ['foot', '足元']]) {
+      const p = now.layout.marks[key], px = p.x * v.k + v.x, py = p.y * v.k + v.y;
+      stroke(x, 1.5, () => { x.moveTo(0, py); x.lineTo(width, py); });
+      x.fillStyle = '#d00e57';
+      x.beginPath();
+      x.arc(px, py, 8, 0, 7);
+      x.fill();
+      x.fillRect(4, py - 10, 38, 20);
+      x.fillStyle = '#fff';
+      x.fillText(label, 10, py + 5);
+    }
+  }
+
+  let held = null; // 動かしている印
+  drag($('#marks-canvas'), {
+    start: (e) => {
+      const y = e.clientY - $('#marks-canvas').getBoundingClientRect().top, v = marksView(), { marks } = now.layout;
+      const gap = (key) => Math.abs(marks[key].y * v.k + v.y - y);
+      held = gap('top') <= gap('foot') ? 'top' : 'foot';
+      origin = marks[held];
+    },
+    move: (e, dx, dy) => {
+      const { k } = marksView(), { cutout } = now.take, { marks } = now.layout;
+      const p = { x: clamp(origin.x + dx / k, 0, cutout.width), y: clamp(origin.y + dy / k, 0, cutout.height) };
+      // 上端と足元が入れ替わらないようにする
+      const gap = (now.box.bottom - now.box.top) * 0.05;
+      p.y = held === 'top' ? Math.min(p.y, marks.foot.y - gap) : Math.max(p.y, marks.top.y + gap);
+      now.layout.marks = { ...marks, [held]: p };
+      update();
+    },
+    end: () => {},
+  });
+  $('#marks-reset').addEventListener('click', () => { now.layout.marks = { top: now.auto.top, foot: now.auto.foot }; update(); });
+  $('#marks-details').addEventListener('toggle', draw);
+  addEventListener('resize', draw);
+
+  // ---- 書き出し ----
+
+  async function render(type) {
+    const s = now, size = Compose.outputSize(s.set);
+    const c = Object.assign(document.createElement('canvas'), size);
+    try {
+      const x = c.getContext('2d');
+      if (!x) throw new Error('context');
+      const [bg, cut] = [await Photo.decode(await Store.photo(s.set.id)), await Photo.decode(await Store.photo(s.take.id))];
+      x.scale(size.width / s.set.width, size.height / s.set.height);
+      paint(x, bg, cut, s);
+      // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない
+      const blob = await new Promise((resolve) => c.toBlob(resolve, type, 0.92));
+      if (!blob || blob.type !== type) throw new Error('toBlob');
+      return { blob, ...size };
+    } finally {
+      c.width = c.height = 0;
+    }
+  }
+
+  function closeResult() {
+    if (result) URL.revokeObjectURL(result.url);
+    result = null;
+    $('#export-image').removeAttribute('src');
+    $('#export-download').removeAttribute('href');
+  }
+
+  $('#compose-export').addEventListener('click', async (e) => {
+    const button = e.currentTarget, ticket = opening, type = $('#compose-type').value;
+    button.disabled = true;
+    button.textContent = '書き出し中…';
+    message('');
+    try {
+      const r = await render(type);
+      if (ticket !== opening) return;
+      const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+      const name = `${APP_INFO.shortName.toLowerCase()}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${type === 'image/png' ? 'png' : 'jpg'}`;
+      closeResult();
+      result = { file: new File([r.blob], name, { type }), url: URL.createObjectURL(r.blob) };
+      $('#export-image').src = result.url;
+      $('#export-size').textContent = `${r.width}×${r.height}・${(r.blob.size / 1048576).toFixed(1)} MB`;
+      $('#export-download').href = result.url;
+      $('#export-download').download = name;
+      $('#export-share').hidden = !navigator.canShare?.({ files: [result.file] });
+      $('#export-error').hidden = true;
+      $('#export-dialog').showModal();
+    } catch (err) {
+      console.error(err);
+      if (ticket === opening) message('画像を書き出せませんでした。ほかのアプリやタブを閉じて、もう一度試してください。');
+    } finally {
+      button.disabled = false;
+      button.textContent = '書き出す';
+    }
+  });
+  $('#export-share').addEventListener('click', async () => {
+    try { await navigator.share({ files: [result.file] }); } catch (e) {
+      if (e.name === 'AbortError') return; // 共有をやめた
+      console.error(e);
+      $('#export-error').hidden = false;
+    }
+  });
+  $('#export-close').addEventListener('click', () => $('#export-dialog').close());
+  $('#export-dialog').addEventListener('close', closeResult);
+
+  // アプリを切り替えたときに、待っている保存を済ませる
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
+  return { show, leave };
+})();

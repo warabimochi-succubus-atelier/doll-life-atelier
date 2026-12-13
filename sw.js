@@ -14,7 +14,7 @@ const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './icons/apple-touch-icon.png',
   './js/app-info.js', './js/version.js', './js/exif.js', './js/sun.js', './js/camera.js', './js/scale.js', './js/match.js',
-  './js/doll.js', './js/shot.js', './js/store.js', './js/guide.js', './js/take.js', './js/photo.js', './js/set-view.js', './js/guide-view.js', './js/take-view.js', './js/app.js',
+  './js/doll.js', './js/shot.js', './js/store.js', './js/guide.js', './js/take.js', './js/compose.js', './js/photo.js', './js/set-view.js', './js/guide-view.js', './js/take-view.js', './js/compose-view.js', './js/app.js',
 ];
 const DEV = self.location.hostname === 'localhost';
 const assetUrls = new Set(ASSETS.map((a) => new URL(a, self.location.href).href));

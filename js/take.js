@@ -13,13 +13,14 @@ const Take = (() => {
     return false;
   }
 
-  // 背景（撮影セット）とドール写真を比べる。戻り値は Match.compare と同じ
+  // 背景（撮影セット）とドール写真を比べる。足元の位置を決めた後は、足元を見下ろす角度も使う。戻り値は Match.compare と同じ
   function match(set, take) {
     const bg = Shot.resolve(set), doll = Shot.resolve(take);
     // 太陽が出ていない時刻や夜の背景では、光の向きは比べられない
     const sun = (r, weather) => Guide.light(r, weather).direction;
+    const look = Compose.lookDown({ set, take });
     return Match.compare(
-      { ...bg, light: sun(bg, set.weather) }, { ...doll, light: sun(doll, null) },
+      { ...bg, light: sun(bg, set.weather), lookDown: look?.bg }, { ...doll, light: sun(doll, null), lookDown: look?.doll },
       { template: set.template, windowLight: Boolean(take.windowLight) },
     );
   }

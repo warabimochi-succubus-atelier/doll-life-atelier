@@ -228,7 +228,71 @@
           </div>
           <p id="take-no-doll" hidden>まだドールが登録されていません。<a href="#dolls">ドールを登録する</a></p>
         </div>
+        <a class="btn btn-primary btn-wide" id="take-compose" hidden>合成する</a>
         <p class="delete-row"><button type="button" class="btn btn-danger" id="take-delete">このドール写真を削除</button></p>
+      </div>
+    </section>
+
+    <section class="view" data-view="compose" hidden>
+      <p><a class="back" id="compose-back">‹ ドール写真</a></p>
+      <p class="empty" id="compose-loading" hidden>読み込み中…</p>
+      <p class="empty" id="compose-missing" hidden>合成に使う写真を読み込めませんでした。ドール写真の画面で、切り抜きを読み込んでください。</p>
+      <div id="compose-body" hidden>
+        <p class="hint">ドールの足元を置きたい場所をタップします。ドラッグで少しずつ動かせます。</p>
+        <div class="stage live" id="compose-stage"><canvas id="compose-canvas" role="img" aria-label="合成の見本"></canvas></div>
+        <p class="compose-info" id="compose-info" role="status"></p>
+        <p class="compose-look" id="compose-look" hidden></p>
+        <p class="error" id="compose-error" role="alert" hidden></p>
+        <div class="tools">
+          <button type="button" class="btn btn-small" id="compose-zoom" aria-pressed="false">拡大して見る</button>
+          <label class="check"><input type="checkbox" id="compose-frame" checked> 計算した大きさの枠を表示</label>
+        </div>
+
+        <div class="card">
+          <h3>大きさと向き</h3>
+          <label class="check"><input type="checkbox" id="compose-auto"> 足元の位置に合わせて大きさを決める</label>
+          <div class="slider"><label for="compose-factor">大きさの微調整</label><output id="compose-factor-value"></output>
+            <input type="range" id="compose-factor" min="-2" max="2" step="0.01"></div>
+          <div class="slider"><label for="compose-rotation">回転</label><output id="compose-rotation-value"></output>
+            <input type="range" id="compose-rotation" min="-45" max="45" step="0.5"></div>
+          <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
+          <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を元に戻す</button>
+        </div>
+
+        <details class="card" id="marks-details">
+          <summary>切り抜きの高さ</summary>
+          <p>切り抜きの「上端」から「足元」までを、ドールの高さとして計算します。ずれているときは、線をドラッグして直してください。</p>
+          <canvas id="marks-canvas" class="marks checker" role="img" aria-label="切り抜きの上端と足元の印"></canvas>
+          <button type="button" class="btn btn-small" id="marks-reset">印を自動の位置に戻す</button>
+          <div class="field">
+            <label for="compose-doll">写っているドール</label>
+            <select id="compose-doll"></select>
+          </div>
+          <div class="field">
+            <label for="compose-height">上端から足元までの高さ</label>
+            <select id="compose-height"></select>
+            <div class="custom" id="compose-custom" hidden>
+              <label for="compose-custom-cm">高さ（cm）</label>
+              <input id="compose-custom-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-custom-error">
+              <p class="error" id="compose-custom-error" hidden>1〜300の数値で入力してください</p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="compose-surface">置く面の高さ（cm。ベンチや石の上に置くとき）</label>
+            <input id="compose-surface" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="compose-surface-error">
+            <p class="error" id="compose-surface-error" hidden>0〜300の数値で入力してください</p>
+          </div>
+        </details>
+
+        <div class="card">
+          <h3>書き出し</h3>
+          <div class="field">
+            <label for="compose-type">形式</label>
+            <select id="compose-type"><option value="image/jpeg">JPEG（写真向き）</option><option value="image/png">PNG（劣化なし・容量大）</option></select>
+          </div>
+          <p>位置情報などの撮影情報は書き込みません。</p>
+          <button type="button" class="btn btn-primary" id="compose-export">書き出す</button>
+        </div>
       </div>
     </section>
 
@@ -320,6 +384,19 @@
     </div>
   </dialog>
 
+  <dialog id="export-dialog" class="dialog" aria-labelledby="export-title">
+    <h2 id="export-title">書き出しました</h2>
+    <img id="export-image" class="export-image" alt="書き出した画像">
+    <p class="hint" id="export-size"></p>
+    <p class="hint">iPhone では「共有・保存」→「画像を保存」で写真アプリに入ります。</p>
+    <p class="error" id="export-error" role="alert" hidden>共有できませんでした。「ファイルに保存」を使うか、上の画像を長押しして保存してください。</p>
+    <div class="dialog-foot export-foot">
+      <button type="button" class="btn" id="export-close">閉じる</button>
+      <a class="btn" id="export-download">ファイルに保存</a>
+      <button type="button" class="btn btn-primary" id="export-share">共有・保存</button>
+    </div>
+  </dialog>
+
   <script src="js/app-info.js"></script>
   <script src="js/version.js"></script>
   <script src="js/exif.js"></script>
@@ -332,10 +409,12 @@
   <script src="js/store.js"></script>
   <script src="js/guide.js"></script>
   <script src="js/take.js"></script>
+  <script src="js/compose.js"></script>
   <script src="js/photo.js"></script>
   <script src="js/set-view.js"></script>
   <script src="js/guide-view.js"></script>
   <script src="js/take-view.js"></script>
+  <script src="js/compose-view.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

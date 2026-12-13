@@ -134,6 +134,21 @@ summary { min-height: 28px; font-weight: 700; cursor: pointer; }
 .card .view-head .btn { margin-top: 0; }
 #take-no-doll a { color: inherit; font-weight: 700; }
 
+/* ---- 合成 ---- */
+/* 指で動かす Canvas の上では、画面がスクロールしないようにする */
+#compose-canvas, .marks { display: block; width: 100%; touch-action: none; -webkit-user-select: none; user-select: none; }
+#compose-canvas { height: 100%; cursor: crosshair; }
+.marks { height: 46vh; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; cursor: ns-resize; }
+.compose-info { margin-top: 10px; font-size: 14px; }
+.compose-info.warn { color: var(--mid); }
+.compose-look { font-size: 14px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; }
+.slider { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 8px; font-size: 14px; }
+.slider output { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.slider input { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0; accent-color: var(--accent); }
+.export-image { display: block; max-width: 100%; max-height: 50vh; margin: 14px auto 0; border-radius: 10px; }
+.export-foot { flex-wrap: wrap; justify-content: flex-end; }
+
 /* ---- 撮影ガイド ---- */
 a.btn { color: inherit; text-decoration: none; }
 a.btn-primary { color: #fff; }
