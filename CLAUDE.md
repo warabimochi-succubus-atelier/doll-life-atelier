@@ -23,7 +23,7 @@
 
 ## 構成
 
-- MVP の機能は実装済み（ドール登録、撮影セット、写真の線での補助、撮影ガイド、照合、合成、書き出し）。実機での確認が残っている。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。
+- MVP の機能は実装済み（ドール登録、撮影セット、写真の線での補助、撮影ガイド、照合、合成、書き出し）。GitHub Pages で main をそのまま公開している（push すると反映される）。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。
 - `js/` のファイルは通常のスクリプト（ES モジュールではない）。1ファイルに1つの定数（`Exif`・`Camera` など）を作る。計算のファイルは画面（DOM）に依存させない。
 - 起動: `python tools/dev-server.py` → http://localhost:8766/（iPhone でカメラやセンサーを使うときは `--https`）
 - テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。

@@ -6,8 +6,9 @@
 
 ## 状態
 
-MVP の機能がそろい、iPhone の実機で確認しているところです。
+MVP の機能がそろい、iPhone の実機で動作を確認しました。実際の写真で使いながら調整しています。
 
+- アプリ：https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/
 - 使い方：[USER_MANUAL.md](USER_MANUAL.md)
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 検証用ツール：[tools/exif-test/](tools/exif-test/)（写真の撮影情報がどこまで読めるかを確かめるページ）
@@ -15,7 +16,7 @@ MVP の機能がそろい、iPhone の実機で確認しているところです
 
 ## Overview (English)
 
-**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your device. The specification is in Japanese. Status: all MVP features are implemented and are being checked on a real iPhone.
+**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your device. The specification is in Japanese. Status: all MVP features are implemented and run on a real iPhone; tuning with real photos is ongoing. App: https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/
 
 ## 起動
 
@@ -35,6 +36,10 @@ python tools/dev-server.py
 - **公開と同じ動きを確かめる**：`localhost` では毎回サーバーからファイルを取ります。版ごとのキャッシュから返す公開時の動きは http://127.0.0.1:8766/ で確かめます。
 - **PC で確かめる**：JPEG を使います。HEIC は PC のブラウザでは表示できないことがあります（撮影情報は読めます）。
 - `test-photos/` と `.` で始まるファイルは、同じ Wi-Fi の端末から見えないよう配信しません。
+
+## 公開
+
+GitHub Pages で、main ブランチの内容をそのまま配信しています。main に push すると数分で反映されます。アプリのファイルを変えたときは、push の前に `js/version.js` の版を上げます（利用中の端末には「新しい版があります」と表示されます）。
 
 ## テスト
 
