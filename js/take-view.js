@@ -1,0 +1,133 @@
+// ドール写真の画面：背景との照合の結果、切り抜き PNG の読み込み、ドールの選択
+const TakeView = (() => {
+  const $ = (s) => document.querySelector(s);
+  const LABELS = { ok: 'このままでよい', fix: '合成で補正できる', retake: '撮り直し推奨', unknown: '比べられない' };
+  // 見下ろす角度と光の向きは合成では直せないので、真ん中の段階の言い方を変える
+  const FIX_LABEL = { pitch: '構図によっては使える', lookDown: '構図によっては使える', light: '構図によっては使える' };
+  const NAMES = { pitch: '上下の傾き', lookDown: '見下ろす角度', roll: '左右の傾き', focal: '焦点距離', light: '光の向き' };
+  const OVERALL = {
+    ok: 'この写真は、そのまま合成に使えます', fix: '少しずれがありますが、合成に使えます',
+    retake: '撮り直しをおすすめします', unknown: '比べられる撮影情報がありません',
+  };
+
+  let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
+  let set = null, take = null, urls = [];
+
+  const el = (tag, props = {}, ...children) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...children);
+    return e;
+  };
+  const release = () => { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; };
+  const imageUrl = (blob) => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
+  function showError(text) {
+    $('#take-error').textContent = text;
+    $('#take-error').hidden = !text;
+  }
+
+  async function show(id) {
+    leave();
+    const ticket = opening;
+    $('#take-body').hidden = true;
+    $('#take-missing').hidden = true;
+    $('#take-back').href = '#sets';
+    let t, s, dolls = [];
+    try {
+      t = await Store.take(id);
+      if (t) [s, dolls] = await Promise.all([Store.set(t.setId), Store.dolls()]);
+    } catch (e) { console.error(e); }
+    if (ticket !== opening) return;
+    if (!t || !s) { $('#take-missing').hidden = false; return; }
+    take = t;
+    set = s;
+    $('#take-back').href = `#set/${s.id}`;
+    showError('');
+    $('#cutout-error').hidden = true;
+    $('#take-window').checked = take.windowLight;
+    $('#take-doll').replaceChildren(el('option', { value: '', textContent: '選んでください' }), ...dolls.map((d) => el('option', { value: d.id, textContent: `${d.name}（${d.height} cm）` })));
+    $('#take-doll').value = dolls.some((d) => d.id === take.dollId) ? take.dollId : '';
+    $('#take-no-doll').hidden = dolls.length > 0;
+    render();
+    $('#take-body').hidden = false;
+  }
+
+  function leave() {
+    opening++;
+    set = take = null;
+    release();
+    for (const i of ['#take-bg', '#take-original', '#cutout-photo']) $(i).removeAttribute('src');
+  }
+
+  function matchRow(x) {
+    const badge = el('span', { className: 'badge', textContent: (x.level === 'fix' && FIX_LABEL[x.key]) || LABELS[x.level] });
+    badge.dataset.level = x.level;
+    return el('li', {}, el('div', { className: 'match-head' }, el('b', { textContent: NAMES[x.key] }), badge), el('p', { textContent: x.message }));
+  }
+
+  function render() {
+    release();
+    $('#take-bg').src = imageUrl(set.thumb);
+    $('#take-original').src = imageUrl(take.thumb);
+
+    const r = Take.match(set, take), overall = $('#take-overall');
+    overall.textContent = OVERALL[r.overall];
+    overall.dataset.level = r.overall;
+    $('#take-items').replaceChildren(...r.items.map(matchRow));
+    // 元の写真に撮影情報がないときは、選び方を案内する
+    $('#take-no-info').hidden = Boolean(take.info.focal35 || take.info.accel);
+
+    const c = take.cutout;
+    $('#cutout-photo').hidden = !c;
+    if (c) $('#cutout-photo').src = imageUrl(c.thumb);
+    $('#cutout-ok').hidden = !c?.sameSize;
+    $('#cutout-warning').hidden = !c || c.sameSize;
+    if (c && !c.sameSize) $('#cutout-warning').textContent = `元の写真（${take.width}×${take.height}）と大きさが違います（${c.width}×${c.height}）。別の写真の切り抜きかもしれません。合っていれば、このまま使えます。`;
+    $('#cutout-text').textContent = c ? '切り抜きを選び直す' : '切り抜きを読み込む';
+  }
+
+  async function save(changes, blob) {
+    const id = take.id;
+    showError('');
+    const item = await Store.updateTake(id, changes, blob);
+    if (take?.id !== id) return;
+    take = item;
+    render();
+  }
+
+  async function change(changes) {
+    try { await save(changes); } catch (e) {
+      console.error(e);
+      showError('保存できませんでした。もう一度試してください。');
+    }
+  }
+
+  Photo.bindPicker($('#cutout-file'), $('#cutout-error'), async (file) => {
+    const id = take.id;
+    const { info, width, height, blob, img } = await Photo.read(file);
+    if (!Take.hasTransparency(await Photo.pixels(img, 64))) throw Photo.fail('透明な部分がありません。写真アプリでドールを切り抜いて保存した画像を選んでください。');
+    const thumb = await Photo.thumbnail(img, 'image/png');
+    if (take?.id !== id) return; // 読み込みの間に別の画面へ移った
+    const cutout = { width, height, sameSize: Take.sameSize(take, { width, height, info }), thumb };
+    try { await save({ cutout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+  });
+
+  $('#take-window').addEventListener('change', (e) => change({ windowLight: e.target.checked }));
+  $('#take-doll').addEventListener('change', (e) => change({ dollId: e.target.value || null }));
+
+  $('#take-delete').addEventListener('click', () => $('#take-delete-dialog').showModal());
+  $('#take-delete-cancel').addEventListener('click', () => $('#take-delete-dialog').close());
+  $('#take-delete-ok').addEventListener('click', async () => {
+    const t = take;
+    $('#take-delete-dialog').close();
+    if (!t) return;
+    try {
+      await Store.deleteTake(t.id);
+      location.hash = `set/${t.setId}`;
+    } catch (e) {
+      console.error(e);
+      showError('削除できませんでした。もう一度試してください。');
+    }
+  });
+
+  return { show, leave };
+})();

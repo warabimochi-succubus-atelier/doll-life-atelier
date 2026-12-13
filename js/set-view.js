@@ -1,7 +1,6 @@
 // 撮影セットの画面：背景写真の読み込み、一覧、詳細（撮影情報の表示と、手で補う入力）
 const SetView = (() => {
   const $ = (s) => document.querySelector(s);
-  const THUMB = 480; // 一覧に出す縮小画像の長辺（画素）
 
   const el = (tag, props = {}, ...children) => {
     const e = Object.assign(document.createElement(tag), props);
@@ -21,67 +20,29 @@ const SetView = (() => {
 
   // ---- 背景写真の読み込み ----
 
-  async function decode(blob) {
-    const url = URL.createObjectURL(blob);
-    try {
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      return img;
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  }
-
-  async function thumbnail(img) {
-    const k = Math.min(1, THUMB / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = el('canvas', { width: Math.max(1, Math.round(img.naturalWidth * k)), height: Math.max(1, Math.round(img.naturalHeight * k)) });
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.8));
-    c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
-    if (!blob) throw new Error('toBlob');
-    return blob;
-  }
-
-  // 失敗したときの文は Error の userMessage に入れる
-  const fail = (userMessage, cause) => Object.assign(new Error(userMessage, { cause }), { userMessage });
-
-  async function importPhoto(file) {
-    let buffer, img;
-    try { buffer = await file.arrayBuffer(); } catch (e) { throw fail('写真を読み込めませんでした。もう一度選んでください。', e); }
-    const info = Exif.shooting(Exif.parse(buffer).tags);
-    // 選んだファイルへの参照ではなく、中身を保存する
-    const blob = new Blob([buffer], { type: file.type });
-    try { img = await decode(blob); } catch (e) { throw fail('この写真は、このブラウザでは表示できません。PC では JPEG の写真を使ってください。', e); }
+  Photo.bindPicker($('#set-file'), $('#set-import-error'), async (file) => {
+    const { info, width, height, blob, img } = await Photo.read(file);
     const value = {
       name: Shot.defaultName(info) || file.name.replace(/\.[^.]*$/, '') || '背景写真',
-      info, width: img.naturalWidth, height: img.naturalHeight, thumb: await thumbnail(img),
+      info, width, height, thumb: await Photo.thumbnail(img),
       cameraHeight: Shot.CAMERA_HEIGHTS[0].value, weather: null, template: null, manual: {},
     };
-    try { return await Store.addSet(value, blob); } catch (e) { throw fail('保存できませんでした。端末の空き容量を確かめて、もう一度試してください。', e); }
-  }
+    let item;
+    try { item = await Store.addSet(value, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    location.hash = `set/${item.id}`;
+  });
 
-  $('#set-file').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const error = $('#set-import-error');
-    error.hidden = true;
-    $('#set-add').classList.add('busy');
-    $('#set-add-text').textContent = '読み込み中…';
-    e.target.disabled = true;
+  // 撮影セットに、元のドール写真を加える（切り抜きは、次の画面で読み込む）
+  Photo.bindPicker($('#take-file'), $('#take-import-error'), async (file) => {
+    const setId = current.id;
+    const { info, width, height, img } = await Photo.read(file);
+    const thumb = await Photo.thumbnail(img);
+    let item;
     try {
-      const item = await importPhoto(file);
-      location.hash = `set/${item.id}`;
-    } catch (err) {
-      console.error(err);
-      error.textContent = err.userMessage || '写真を読み込めませんでした。';
-      error.hidden = false;
-    } finally {
-      e.target.disabled = false;
-      e.target.value = ''; // 同じ写真をもう一度選べるように
-      $('#set-add').classList.remove('busy');
-      $('#set-add-text').textContent = '背景写真を読み込む';
-    }
+      const dolls = await Store.dolls();
+      item = await Store.addTake({ setId, info, width, height, thumb, windowLight: false, dollId: dolls.length === 1 ? dolls[0].id : null, cutout: null });
+    } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    location.hash = `take/${item.id}`;
   });
 
   // ---- 一覧 ----
@@ -115,8 +76,8 @@ const SetView = (() => {
     $('#set-body').hidden = true;
     $('#set-photo').removeAttribute('src');
     $('#set-missing').hidden = true;
-    let item, blob;
-    try { [item, blob] = await Promise.all([Store.set(id), Store.photo(id)]); } catch (e) { console.error(e); }
+    let item, blob, takes;
+    try { [item, blob, takes] = await Promise.all([Store.set(id), Store.photo(id), Store.takes(id)]); } catch (e) { console.error(e); }
     if (ticket !== opening) return;
     if (!item || !blob) { $('#set-missing').hidden = false; return; }
     current = item;
@@ -133,6 +94,11 @@ const SetView = (() => {
     $('#set-weather').value = item.weather ?? '';
     $('#set-template').value = item.template ?? '';
     fillManual();
+    $('#take-import-error').hidden = true;
+    $('#take-list').replaceChildren(...takes.map((t) => el('li', {},
+      el('a', { className: 'set', href: `#take/${t.id}` },
+        el('img', { src: imageUrl('detail', t.cutout ? t.cutout.thumb : t.thumb), alt: 'ドール写真', className: t.cutout ? 'checker' : '' }),
+        el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })))));
     render();
     $('#set-body').hidden = false;
   }
@@ -252,7 +218,7 @@ const SetView = (() => {
 
   // 削除
   $('#set-delete').addEventListener('click', () => {
-    $('#set-delete-text').textContent = `「${current.name}」と、アプリに保存した背景写真を消します。元に戻せません（写真アプリの写真は消えません）。`;
+    $('#set-delete-text').textContent = `「${current.name}」と、読み込んだ背景写真・ドール写真を消します。元に戻せません（写真アプリの写真は消えません）。`;
     $('#set-delete-dialog').showModal();
   });
   $('#set-delete-cancel').addEventListener('click', () => $('#set-delete-dialog').close());

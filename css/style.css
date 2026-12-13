@@ -1,13 +1,13 @@
 :root {
   --bg: #f3f5fa; --surface: #fff; --ink: #0b1f4b; --ink-2: #4a5a7f; --line: #d3d9e8;
-  --accent: #d00e57; --bad: #b3261e; --notice: #fff4d6;
+  --accent: #d00e57; --bad: #b3261e; --notice: #fff4d6; --good: #0a7a4a; --mid: #8a5a00;
   color-scheme: light;
 }
 /* ダークモードは端末の設定に合わせる */
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0a1330; --surface: #132046; --ink: #e8ecf7; --ink-2: #a9b4d0; --line: #2b3b68;
-    --accent: #d81b63; --bad: #ff9d94; --notice: #43381a;
+    --accent: #d81b63; --bad: #ff9d94; --notice: #43381a; --good: #4fd39a; --mid: #f2c14e;
     color-scheme: dark;
   }
 }
@@ -110,6 +110,29 @@ summary { min-height: 28px; font-weight: 700; cursor: pointer; }
 .templates li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .templates p { margin-top: 2px; }
 .ease { margin-left: 10px; color: var(--ink-2); font-size: 12px; }
+
+/* ---- ドール写真と照合 ---- */
+/* 透明な部分が分かるように、市松模様の上に出す */
+.checker { background: repeating-conic-gradient(#d9deea 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.compare figure { margin: 0; text-align: center; color: var(--ink-2); font-size: 13px; }
+.compare img { display: block; width: 100%; height: 34vh; object-fit: contain; }
+.card p.overall { font-size: 17px; font-weight: 700; }
+[data-level=ok] { color: var(--good); }
+[data-level=fix] { color: var(--mid); }
+[data-level=retake] { color: var(--bad); }
+[data-level=unknown] { color: var(--ink-2); }
+.matches { margin: 12px 0 4px; padding: 0; list-style: none; }
+.matches li { padding: 10px 0; border-top: 1px solid var(--line); }
+.card .matches p { margin-top: 4px; }
+.match-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.badge { padding: 2px 10px; border: 1px solid currentColor; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.check input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.cutout { display: block; max-width: 100%; max-height: 40vh; margin: 12px auto 0; border-radius: 12px; }
+.card .view-head { margin: 0; flex-wrap: wrap; }
+.card .view-head .btn { margin-top: 0; }
+#take-no-doll a { color: inherit; font-weight: 700; }
 
 /* ---- 撮影ガイド ---- */
 a.btn { color: inherit; text-decoration: none; }

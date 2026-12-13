@@ -5,13 +5,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const FILES = ['js/app-info.js', 'js/version.js', 'js/exif.js', 'js/sun.js', 'js/camera.js', 'js/scale.js', 'js/match.js', 'js/doll.js', 'js/shot.js', 'js/guide.js'];
+const FILES = ['js/app-info.js', 'js/version.js', 'js/exif.js', 'js/sun.js', 'js/camera.js', 'js/scale.js', 'js/match.js', 'js/doll.js', 'js/shot.js', 'js/guide.js', 'js/take.js'];
 
 function load() {
   const ctx = vm.createContext({ console }); // document や window は渡さない（計算が画面に依存していないことも確かめる）
   for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   const get = (name) => vm.runInContext(name, ctx);
-  return { APP_INFO: get('APP_INFO'), APP_VERSION: get('APP_VERSION'), Exif: get('Exif'), Sun: get('Sun'), Camera: get('Camera'), Scale: get('Scale'), Match: get('Match'), Doll: get('Doll'), Shot: get('Shot'), Guide: get('Guide') };
+  return { APP_INFO: get('APP_INFO'), APP_VERSION: get('APP_VERSION'), Exif: get('Exif'), Sun: get('Sun'), Camera: get('Camera'), Scale: get('Scale'), Match: get('Match'), Doll: get('Doll'), Shot: get('Shot'), Guide: get('Guide'), Take: get('Take') };
 }
 
 // vm の中で作った配列・オブジェクトは別の realm のものなので、比べる前に JSON で通常の値にする
