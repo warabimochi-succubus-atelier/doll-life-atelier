@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
-  <!-- 仮のアイコン：風景の中に、ドールを置く場所が切り抜きの形で空いている。端が丸く切られてもよいよう、絵は中央に収める -->
-  <rect width="512" height="512" fill="#0b1f4b"/>
-  <circle cx="362" cy="150" r="42" fill="#ffd166"/>
-  <path d="M0 350 L130 235 L215 310 L330 215 L512 350 V512 H0Z" fill="#33508f"/>
-  <path d="M0 400 Q256 345 512 400 V512 H0Z" fill="#6f8fd0"/>
-  <path d="M256 138 a56 56 0 0 1 34 100 L338 420 H174 L222 238 A56 56 0 0 1 256 138Z" fill="#e0115f" stroke="#fff" stroke-width="14" stroke-linejoin="round" stroke-dasharray="30 18" stroke-linecap="round"/>
-</svg>

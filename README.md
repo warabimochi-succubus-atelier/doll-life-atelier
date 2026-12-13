@@ -83,7 +83,7 @@ js/compose-view.js          合成の画面（配置、仕上げ、書き出し�
 js/app.js                   画面の切り替え、ドール、設定、更新の案内
 sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト
-icons/                      アイコン（仮。icons/source/icon.svg から作る）
+icons/                      アイコン（icons/source/icon.png から作る。favicon は顔に寄せて切り出す）
 tests/                      テスト（fixtures.js が合成データを組み立てる）
 tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う）
 tools/exif-test/index.html  撮影情報（EXIF）の確認ページ（js/ のモジュールを使う）
@@ -93,5 +93,9 @@ docs/history/               旧構想の仕様書（参照用。実装の根拠�
 ## ライセンス
 
 [MIT License](LICENSE)
+
+アイコンの絵（`icons/` の画像）は MIT License の対象外です。無断での転載・再利用はご遠慮ください。
+
+The icon artwork (images in `icons/`) is not covered by the MIT License. Please do not reuse it without permission.
 
 Copyright (c) 2026 わらびもちサキュバス工房
