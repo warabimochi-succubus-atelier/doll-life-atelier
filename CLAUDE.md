@@ -23,8 +23,9 @@
 
 ## 構成
 
-- MVP を段階に分けて実装中。今あるのは計算のモジュール（`js/`）とテストで、アプリの画面はまだない。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。
+- MVP を段階に分けて実装中。今あるのは計算のモジュール、アプリの土台（保存・オフライン動作・設定）、ドール登録。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。
 - `js/` のファイルは通常のスクリプト（ES モジュールではない）。1ファイルに1つの定数（`Exif`・`Camera` など）を作る。計算のファイルは画面（DOM）に依存させない。
-- 起動: `python tools/dev-server.py` → http://localhost:8766/tools/exif-test/
+- 起動: `python tools/dev-server.py` → http://localhost:8766/（iPhone でカメラやセンサーを使うときは `--https`）
 - テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。
-- アプリ名は仮称。名前は `js/app-info.js` の `APP_INFO` から取り、ほかのファイルに直接書かない。
+- アプリ名は仮称。名前は `js/app-info.js` の `APP_INFO` から取り、ほかのファイルに直接書かない（定数を参照できない `index.html` の `<title>` などと `manifest.webmanifest` は、一致をテストで確かめる）。
+- アプリのファイル（HTML / CSS / JS / アイコンなど）を変えたら、`js/version.js` の `APP_VERSION` を上げる。ファイルを増やしたら `sw.js` の `ASSETS` にも加える（テストで確かめる）。localhost では毎回サーバーから取るので、公開と同じ動きは http://127.0.0.1:8766/ で確かめる。

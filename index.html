@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <!-- 読み込めるのはこのサイトのファイルだけにする（写真や位置情報を外へ送らない。インラインのスクリプトも動かさない） -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- 名前は js/app-info.js と同じにする（tests/app-files.test.js で確かめる）。画面の中の名前は data-app-name に入れる -->
+  <title>Doll Outing Atelier</title>
+  <meta name="apple-mobile-web-app-title" content="Outing">
+  <meta name="description" content="ドールとのお出かけを、ドールを連れ出さずに。">
+  <meta name="theme-color" content="#f3f5fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1330" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <img src="icons/icon-192.png" alt="" width="32" height="32" class="brand-icon">
+    <h1 class="brand-name" data-app-name></h1>
+    <nav class="tabs" aria-label="画面の切り替え">
+      <a href="#dolls" data-tab="dolls">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M12 11l-5 10h10z"/></svg>
+        <span>ドール</span>
+      </a>
+      <a href="#settings" data-tab="settings">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+        <span>設定</span>
+      </a>
+    </nav>
+  </header>
+
+  <!-- 新しい版・保存できなくなったことの案内 -->
+  <div id="notice" class="notice" role="status" hidden>
+    <span id="notice-text"></span>
+    <button type="button" class="btn btn-small" id="notice-reload">更新する</button>
+  </div>
+
+  <main>
+    <section class="view" data-view="dolls" hidden>
+      <div class="view-head">
+        <h2>ドール</h2>
+        <button type="button" class="btn btn-primary" id="doll-add">ドールを登録</button>
+      </div>
+      <p class="hint">身長は、背景のどこに立たせても正しい大きさになるように計算するために使います。</p>
+      <ul class="dolls" id="doll-list"></ul>
+      <p class="empty" id="doll-empty" hidden>まだドールが登録されていません。</p>
+      <p class="error" id="doll-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
+    </section>
+
+    <section class="view" data-view="settings" hidden>
+      <div class="view-head"><h2>設定</h2></div>
+      <div class="card">
+        <h3>この端末での状態</h3>
+        <dl class="facts">
+          <dt>版</dt><dd data-app-version></dd>
+          <dt>オフライン動作</dt><dd id="offline-state">確認中</dd>
+          <dt>データの保護</dt><dd id="persist-state">確認中</dd>
+        </dl>
+        <button type="button" class="btn" id="persist" hidden>データを消えにくくする</button>
+      </div>
+      <div class="card">
+        <h3>データの保存場所</h3>
+        <p>登録した内容は、この端末のブラウザの中にだけ保存します。どこにも送信しません。</p>
+        <p>iPhone では、Safari で開いたときと、ホーム画面のアイコンから開いたときで、保存場所が分かれます。ホーム画面に追加してから登録するのがおすすめです。</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="doll-dialog" class="dialog" aria-labelledby="doll-dialog-title">
+    <form id="doll-form" novalidate autocomplete="off">
+      <h2 id="doll-dialog-title"></h2>
+      <div class="field">
+        <label for="doll-name">名前</label>
+        <input id="doll-name" name="name" type="text" aria-describedby="doll-name-error">
+        <p class="error" id="doll-name-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="doll-height">身長（cm）</label>
+        <input id="doll-height" name="height" type="text" inputmode="decimal" placeholder="例：58.5" aria-describedby="doll-height-error">
+        <p class="error" id="doll-height-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="doll-fullHeight">帽子・ヘッドドレス込みの高さ（cm・任意）</label>
+        <input id="doll-fullHeight" name="fullHeight" type="text" inputmode="decimal" aria-describedby="doll-fullHeight-error">
+        <p class="error" id="doll-fullHeight-error" hidden></p>
+      </div>
+      <p class="error" id="doll-save-error" role="alert" hidden></p>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-danger" id="doll-delete">削除</button>
+        <span class="grow"></span>
+        <button type="button" class="btn" id="doll-cancel">キャンセル</button>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">ドールを削除しますか？</h2>
+    <p id="delete-text"></p>
+    <div class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn" id="delete-cancel">キャンセル</button>
+      <button type="button" class="btn btn-danger" id="delete-ok">削除する</button>
+    </div>
+  </dialog>
+
+  <script src="js/app-info.js"></script>
+  <script src="js/version.js"></script>
+  <script src="js/doll.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

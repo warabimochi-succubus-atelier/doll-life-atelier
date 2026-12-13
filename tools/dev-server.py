@@ -1,6 +1,6 @@
 """開発用のサーバー
 
-使い方: python tools/dev-server.py [ポート番号]   （既定は 8766）
+使い方: python tools/dev-server.py [ポート番号] [--https]   （既定は 8766。--https では 8767）
 
 python -m http.server と違い、すべての応答に Cache-Control: no-cache を付け、毎回サーバーに確かめさせる
 （iPhone の Safari が古いファイルを使い続けないように。変わっていないファイルは 304 で返すので軽い）。
@@ -11,8 +11,14 @@ Service Worker を2つのアプリで取り合うため。
 
 同じ Wi-Fi の端末からも開けるので、位置情報を含む写真（test-photos/）と、. で始まるファイル（.git など）は配信しない。
 """
+import argparse
+import os
+import shutil
 import socket
+import ssl
+import subprocess
 import sys
+import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -37,6 +43,11 @@ class DevHandler(SimpleHTTPRequestHandler):
         return super().send_head()
 
 
+class DevServer(ThreadingHTTPServer):
+    # Windows では、これが有効だと使用中のポートでも起動できてしまい、どちらのサーバーが応えるか分からなくなる
+    allow_reuse_address = os.name != 'nt'
+
+
 def lan_address():
     # 外へ出るときに使う自分の IP アドレス（実際には送信しない）。分からなければ None
     try:
@@ -47,19 +58,72 @@ def lan_address():
         return None
 
 
+def find_openssl():
+    # PATH になければ、Git for Windows に付いているものを使う
+    found = shutil.which('openssl')
+    if found:
+        return found
+    git = shutil.which('git')
+    if git:
+        for folder in Path(git).resolve().parents:
+            exe = folder / 'usr' / 'bin' / 'openssl.exe'
+            if exe.exists():
+                return str(exe)
+    sys.exit('openssl が見つかりません。Git for Windows を入れるか、openssl を PATH に加えてください')
+
+
+def certificate(ip):
+    """この PC だけで使う自己署名証明書を用意する（.dev-cert/。リポジトリには入れず、配信もしない）"""
+    folder = ROOT / '.dev-cert'
+    cert, key, hosts = folder / 'cert.pem', folder / 'key.pem', folder / 'hosts.txt'
+    names = 'DNS:localhost,IP:127.0.0.1' + (f',IP:{ip}' if ip else '')
+    # 作り直すのは、PC の IP アドレスが変わったときと、期限（1年）が近いとき
+    fresh = all(f.exists() for f in (cert, key, hosts)) and hosts.read_text() == names and time.time() - cert.stat().st_mtime < 330 * 86400
+    if not fresh:
+        folder.mkdir(exist_ok=True)
+        config = folder / 'openssl.cnf'
+        config.write_text(
+            '[req]\nprompt=no\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\nCN=dev-server\n'
+            f'[ext]\nsubjectAltName={names}\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:FALSE\n')
+        subprocess.run([find_openssl(), 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '365',
+                        '-config', str(config), '-keyout', str(key), '-out', str(cert)],
+                       check=True, capture_output=True)
+        hosts.write_text(names)
+    return cert, key
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)  # 起動の案内をすぐ表示する（出力をファイルなどに流したときも）
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
-    handler = partial(DevHandler, directory=str(ROOT))
-    with ThreadingHTTPServer(('', port), handler) as httpd:
-        page = 'tools/exif-test/'  # アプリの画面ができるまでは、撮影情報の確認ページを案内する
+    parser = argparse.ArgumentParser(description='開発用のサーバー')
+    parser.add_argument('port', nargs='?', type=int, help='ポート番号（既定は 8766、--https では 8767）')
+    parser.add_argument('--https', action='store_true', help='自己署名証明書を使い、https で配信する')
+    args = parser.parse_args()
+    port = args.port or int(os.environ.get('PORT') or (8767 if args.https else 8766))
+    scheme = 'https' if args.https else 'http'
+    ip = lan_address()
+    try:
+        server = DevServer(('', port), partial(DevHandler, directory=str(ROOT)))
+    except OSError as e:
+        sys.exit(f'ポート {port} で起動できません（すでに起動しているかもしれません）: {e}')
+    with server as httpd:
+        if args.https:
+            cert, key = certificate(ip)
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(cert, key)
+            # 接続の手続きは接続ごとのスレッドで行う（警告の画面で止まっている端末が、ほかの端末を待たせないように）
+            httpd.socket = context.wrap_socket(httpd.socket, server_side=True, do_handshake_on_connect=False)
         print(f'配信中: {ROOT}')
-        print(f'  この PC: http://localhost:{port}/{page}')
-        ip = lan_address()
+        print(f'  この PC: {scheme}://localhost:{port}/')
         if ip:
-            print(f'  iPhone:  http://{ip}:{port}/{page}')
+            print(f'  iPhone:  {scheme}://{ip}:{port}/')
             print('           PC と同じ Wi-Fi につなぎ、Safari で開く。開けないときは、PC のファイアウォールで')
             print('           Python の通信（プライベート ネットワーク）を許可する')
+            if args.https:
+                print('           「接続はプライベートではありません」と出たら、アドレスが上と同じことを確かめ、')
+                print('           「詳細を表示」→「このWebサイトを閲覧」で進む（この PC で作った証明書のため）')
+            else:
+                print('           http では、オフライン動作・カメラ映像・傾きのセンサーは使えない。使うときは --https を付ける')
+        print(f'撮影情報の確認ページ: {scheme}://localhost:{port}/tools/exif-test/')
         print('PC での確認には JPEG を使う（HEIC は PC のブラウザでは表示できないことがある。撮影情報は読める）')
         print('止めるときは Ctrl+C')
         try:

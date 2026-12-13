@@ -19,3 +19,6 @@ node_modules/
 
 # Real photos used for manual checks (they contain location data; never commit them)
 test-photos/
+
+# Self-signed certificate made by tools/dev-server.py --https (contains a private key; never commit it)
+.dev-cert/

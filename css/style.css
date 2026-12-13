@@ -1,0 +1,91 @@
+:root {
+  --bg: #f3f5fa; --surface: #fff; --ink: #0b1f4b; --ink-2: #4a5a7f; --line: #d3d9e8;
+  --accent: #d00e57; --bad: #b3261e; --notice: #fff4d6;
+  color-scheme: light;
+}
+/* ダークモードは端末の設定に合わせる */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a1330; --surface: #132046; --ink: #e8ecf7; --ink-2: #a9b4d0; --line: #2b3b68;
+    --accent: #d81b63; --bad: #ff9d94; --notice: #43381a;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+/* ボタンをすばやく2回押したときに画面が拡大されないようにする（ピンチでの拡大はできる） */
+html, body, button, a, input, label { touch-action: manipulation; }
+/* 文字は 16px 以上にする（入力欄がこれより小さいと、iPhone の Safari が入力のときに画面を拡大する） */
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 "Hiragino Sans", "Yu Gothic UI", Meiryo, system-ui, sans-serif; }
+h1, h2, h3, p, dl, dd, ul { margin: 0; }
+h2 { font-size: 20px; line-height: 1.3; }
+h3 { font-size: 16px; }
+button, input { font: inherit; color: inherit; }
+a, button, label { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.grow { flex: 1; }
+.ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- 上の帯とタブ ---- */
+.topbar {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.brand-icon { border-radius: 8px; flex: none; }
+.brand-name { flex: 1; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs { display: flex; gap: 4px; }
+.tabs a { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; color: var(--ink-2); text-decoration: none; }
+.tabs a[aria-current] { color: var(--ink); background: var(--surface); font-weight: 700; }
+
+main { max-width: 720px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
+.view-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 8px; }
+.hint, .empty { color: var(--ink-2); font-size: 14px; }
+.empty { padding: 40px 0; text-align: center; }
+.error { color: var(--bad); font-size: 14px; }
+
+.notice { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 16px; background: var(--notice); font-size: 14px; }
+
+/* ---- 部品 ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; white-space: nowrap;
+}
+.btn:active { filter: brightness(.92); }
+.btn:disabled { opacity: .5; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.btn-danger { color: var(--bad); }
+.btn-small { font-size: 14px; }
+
+.card { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.card p { margin-top: 8px; font-size: 14px; }
+.card .btn { margin-top: 14px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin-top: 10px; font-size: 14px; }
+.facts dt { color: var(--ink-2); }
+
+.dolls { display: grid; gap: 10px; margin-top: 16px; padding: 0; list-style: none; }
+.doll { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; cursor: pointer; }
+.doll:active { filter: brightness(.95); }
+.doll-name { flex: 1; font-weight: 700; overflow-wrap: anywhere; }
+.doll-size { color: var(--ink-2); font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+.doll-size span { display: block; }
+
+.dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); overflow-y: auto; }
+.dialog::backdrop { background: rgb(5 12 32 / .55); }
+.dialog > p { margin-top: 10px; overflow-wrap: anywhere; }
+.field { margin-top: 16px; }
+.field label { display: block; margin-bottom: 4px; font-size: 14px; color: var(--ink-2); }
+.field input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.field input[aria-invalid=true] { border-color: var(--bad); }
+.dialog-foot { display: flex; gap: 8px; margin-top: 24px; }
+
+/* ---- スマホ：タブを画面の下に置く ---- */
+@media (max-width: 600px) {
+  .tabs { position: fixed; inset: auto 0 0; z-index: 10; gap: 0; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--surface); border-top: 1px solid var(--line); }
+  .tabs a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 0; border-radius: 0; font-size: 12px; line-height: 1.2; }
+  .tabs a[aria-current] { color: var(--accent); }
+  main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) and (prefers-color-scheme: dark) { .tabs a[aria-current] { color: #ff85b1; } }
