@@ -6,6 +6,7 @@ const Shot = (() => {
   const CAMERA_HEIGHT_RANGE = [1, 500];
   // カメラの高さをまだ選んでいないか（初めの値のまま）。選んだかどうかを残していない、前の版の撮影セットも含む
   const cameraUnset = (set) => !set.cameraChosen && set.cameraHeight === CAMERA_HEIGHTS[0].value;
+  const MAX_SLOPE = 30; // 地面の坂の上限（±度）
   const WEATHERS = ['晴れ', '曇り', '雨', '日陰', '夕方', '夜'];
   const TEMPLATES = [
     { id: 'back', label: '後ろ姿', ease: '◎', text: 'ドールが風景を眺める構図。顔の光合わせがいりません' },
@@ -34,12 +35,12 @@ const Shot = (() => {
   // 縦横比が 4:3（標準カメラの写真）でない写真。切り取ってあると、画角と大きさの計算がずれる
   const maybeCropped = (width, height) => Math.abs(Math.max(width, height) / Math.min(width, height) - 4 / 3) > 0.01;
 
-  // set：{ info（Exif.shooting の戻り値）, width, height（正しい向きで表示したときの画素数）, manual }
+  // set：{ info（Exif.shooting の戻り値）, width, height（正しい向きで表示したときの画素数）, manual, slope（背景の地面の坂 { angle, direction }。js/camera.js の「地面」を参照。なければ平ら） }
   // manual：{ focal35, pitch, region, time, sunDirection, tiltLine, shadowLine }。撮影情報にある値は、そちらを使う。
   //   tiltLine { kind, points } と shadowLine [根元, 先] は写真の上に引いた線（js/lines.js）。数値や選択より優先する。
   //   計算した値ではなく線を残すのは、倍率などを後から変えても正しく計算し直せるように
   // 戻り値：計算に使う値（分からないものは null）と、missing（撮影情報になく、手で補う項目）
-  function resolve({ info, width, height, manual = {} }) {
+  function resolve({ info, width, height, manual = {}, slope: ground = null }) {
     const tilt = Camera.tilt(info.accel, info.orientation);
     const focal35 = first(info.focal35, manual.focal35);
     const region = REGIONS.find((r) => r.id === manual.region);
@@ -50,7 +51,8 @@ const Shot = (() => {
     const line = !tilt && f && manual.tiltLine ? Lines.tilt(manual.tiltLine, { width, height, f }) : null;
     const pitch = tilt ? tilt.pitch : line?.ok ? line.pitch : first(manual.pitch);
     const roll = tilt ? tilt.roll : line?.ok ? line.roll : null;
-    const shadow = !has(info.heading) && f && pitch !== null && manual.shadowLine ? Lines.sun(manual.shadowLine, { width, height, f, pitch, roll }) : null;
+    const slope = ground?.angle && pitch !== null ? ground : null; // 平らなら null
+    const shadow = !has(info.heading) && f && pitch !== null && manual.shadowLine ? Lines.sun(manual.shadowLine, { width, height, f, pitch, roll, slope }) : null;
     const missing = [];
     if (!has(info.focal35)) missing.push('focal35');
     if (!tilt) missing.push('pitch');
@@ -63,6 +65,7 @@ const Shot = (() => {
       fieldOfView: focal35 ? Camera.fieldOfView(width, height, focal35) : null,
       pitch,
       roll,
+      slope,
       sunElevation: sun ? sun.elevation : null,
       sunDirection: has(info.heading) ? (sun ? Sun.relative(sun.azimuth, info.heading) : null) : shadow?.ok ? shadow.direction : first(manual.sunDirection),
       fromLine: { tilt: Boolean(line?.ok), sun: Boolean(shadow?.ok) }, // 引いた線から求めた値か
@@ -74,6 +77,7 @@ const Shot = (() => {
   const degrees = (v) => `${Math.abs(v).toFixed(1)}°`;
   const pitchText = (v) => (Math.abs(v) < 0.05 ? '水平' : `${degrees(v)} ${v < 0 ? '下向き' : '上向き'}`);
   const rollText = (v) => (Math.abs(v) < 0.05 ? '水平' : `${degrees(v)} ${v < 0 ? '右' : '左'}に傾き`);
+  const slopeText = (v) => (Math.abs(v) < 0.05 ? '平ら' : `${v > 0 ? '上り坂' : '下り坂'} ${degrees(v)}`);
   const sunText = (v) => Sun.describe(v).replace(/(（.*）)?$/, 'から$1');
 
   // 撮影セットの最初の名前：撮影日時（写真に書かれた現地の時刻のまま）。なければ null
@@ -90,5 +94,5 @@ const Shot = (() => {
     return v >= min && v <= max ? v : null;
   }
 
-  return { resolve, degrees, pitchText, rollText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, CAMERA_HEIGHT_RANGE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
+  return { resolve, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
 })();

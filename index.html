@@ -133,6 +133,7 @@
               <p class="error" id="set-camera-error" hidden>1〜500の数値で入力してください</p>
             </div>
             <a class="btn btn-small" id="line-height">側溝のふたや足跡の大きさから求める</a>
+            <a class="btn btn-small" id="line-slope">坂道なら、道の線から坂を求める</a>
           </div>
           <div class="field">
             <label for="set-weather">天候</label>
@@ -274,6 +275,16 @@
       <div id="compose-body" hidden>
         <p class="hint" id="compose-hint"></p>
         <div class="stage live" id="compose-stage"><canvas id="compose-canvas" role="img" aria-label="合成の見本"></canvas></div>
+        <div class="adjust">
+          <div class="chips" id="adjust-items" role="group" aria-label="調整する項目"></div>
+          <div class="adjust-head"><label for="adjust-range" id="adjust-label"></label><output id="adjust-value"></output></div>
+          <div class="adjust-row">
+            <button type="button" class="btn" id="adjust-less" aria-label="少し減らす">−</button>
+            <input type="range" id="adjust-range">
+            <button type="button" class="btn" id="adjust-more" aria-label="少し増やす">＋</button>
+          </div>
+          <p class="hint" id="adjust-hint"></p>
+        </div>
         <p class="compose-info" id="compose-info" role="status"></p>
         <p class="compose-look" id="compose-look" hidden></p>
         <p class="error" id="compose-error" role="alert" hidden></p>
@@ -281,6 +292,7 @@
         <div class="tools">
           <button type="button" class="btn btn-small" id="compose-zoom" aria-pressed="false">拡大して見る</button>
           <label class="check"><input type="checkbox" id="compose-frame" checked> 計算した大きさの枠を表示</label>
+          <label class="check" id="compose-grid-field"><input type="checkbox" id="compose-grid"> <span id="compose-grid-label">地面のます目を表示</span></label>
         </div>
 
         <div class="card">
@@ -297,12 +309,8 @@
               <input id="compose-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-camera-error">
               <p class="error" id="compose-camera-error" hidden>1〜500の数値で入力してください</p>
             </div>
-            <p class="hint" id="compose-camera-hint">ドールが小さすぎる・大きすぎるときは、まずここを確かめます。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a></p>
+            <p class="hint" id="compose-camera-hint">ドールが小さすぎる・大きすぎるときは、まずここを確かめます。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
           </div>
-          <div class="slider"><label for="compose-factor">大きさの微調整</label><output id="compose-factor-value"></output>
-            <input type="range" id="compose-factor" min="-2" max="2" step="0.01"></div>
-          <div class="slider"><label for="compose-rotation">回転</label><output id="compose-rotation-value"></output>
-            <input type="range" id="compose-rotation" min="-45" max="45" step="0.5"></div>
           <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
           <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を元に戻す</button>
         </div>

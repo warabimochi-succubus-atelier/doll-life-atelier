@@ -142,6 +142,16 @@ summary { min-height: 28px; font-weight: 700; cursor: pointer; }
 #compose-canvas, .marks, .pad { display: block; width: 100%; touch-action: none; -webkit-user-select: none; user-select: none; }
 #compose-canvas, .pad { height: 100%; cursor: crosshair; }
 .marks { height: 46vh; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; cursor: ns-resize; }
+.adjust { margin-top: 8px; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; }
+.chips button { flex: none; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 14px; white-space: nowrap; cursor: pointer; }
+.chips button[aria-pressed=true] { background: var(--primary); border-color: var(--primary-line); color: var(--on-primary); font-weight: 700; }
+.adjust-head { display: flex; justify-content: space-between; margin-top: 4px; font-size: 14px; }
+.adjust-head output { font-weight: 700; font-variant-numeric: tabular-nums; }
+.adjust-row { display: flex; align-items: center; gap: 10px; }
+.adjust-row input { flex: 1; height: 44px; margin: 0; accent-color: var(--accent); }
+.adjust-row .btn { width: 44px; padding: 0; flex: none; font-size: 18px; }
+.adjust .hint { font-size: 13px; }
 .compose-info { margin-top: 10px; font-size: 14px; }
 .compose-info.warn { color: var(--mid); }
 .compose-look { font-size: 14px; }

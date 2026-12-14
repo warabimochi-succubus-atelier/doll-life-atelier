@@ -182,3 +182,32 @@ test('書き出す大きさは長辺 4032px まで', () => {
   assert.deepEqual(plain(Compose.outputSize({ width: 3024, height: 4032 })), { width: 3024, height: 4032 });
   assert.deepEqual(plain(Compose.outputSize({ width: 5712, height: 4284 })), { width: 4032, height: 3024 });
 });
+
+test('坂：その場所の地面に立つ大きさになり、上り坂では平らな地平線より上にも置ける', () => {
+  const { Camera, Shot } = load();
+  const slope = { angle: 7, direction: 0 }, set = { ...makeSet(-5), cameraHeight: 40, slope };
+  const r = Shot.resolve(set), v = { ...size, f: r.f, pitch: r.pitch, roll: r.roll };
+  const down = 40 - 200 * Math.tan(7 * RAD), foot = Camera.project({ right: 10, forward: 200, down }, v), head = Camera.project({ right: 10, forward: 200, down: down - 60 }, v);
+  const p = Compose.place({ set, take: makeTake(0), doll, layout: layoutFor(set, { foot }), box });
+  near(p.computed, Math.hypot(head.x - foot.x, head.y - foot.y), 0.01); near(p.distance, Math.hypot(10, 200), 0.01);
+  const high = { x: 1512, y: size.height / 2 - r.f * Math.tan(8 * RAD) }; // 平らなら地平線（上 5°）より上、坂の地平線（上 12°）より下
+  assert.deepEqual(plain(Compose.onGround(high, set)), high);
+  assert.ok(Compose.onGround(high, { ...set, slope: null }).y > high.y);
+  // 平らな坂（0°）は、坂なしと同じ
+  const flat = (s) => Compose.place({ set: { ...set, slope: s }, take: makeTake(0), doll, layout: layoutFor(set), box }).computed;
+  near(flat({ angle: 0, direction: 20 }), flat(null), 1e-9);
+});
+
+test('地面のます目：足元を通り、1ますの長さが地面の上の長さに合う', () => {
+  const { Camera, Shot } = load();
+  for (const slope of [null, { angle: 6, direction: 10 }]) {
+    const set = { ...makeSet(-5, 2), cameraHeight: 40, slope }, layout = layoutFor(set), g = Compose.grid({ set, layout });
+    const view = { ...size, ...Shot.resolve(set) }, at = (p) => Camera.groundPoint(p, view, 40);
+    const off = ([a, b]) => Math.abs((b.x - a.x) * (layout.foot.y - a.y) - (b.y - a.y) * (layout.foot.x - a.x)) / Math.hypot(b.x - a.x, b.y - a.y);
+    assert.equal(g.lines.filter((l) => off(l) < 0.01).length, 2); // 足元で交わる2本
+    const [a, b] = g.lines.at(-18).map(at); // 横の線の1本：16ます分
+    near(Math.hypot(a.right - b.right, a.forward - b.forward), 16 * g.size, 0.01);
+    assert.ok(g.lines.flat().every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
+  }
+  assert.equal(Compose.grid({ set: { ...makeSet(-5), cameraHeight: 10 }, layout: { ...layoutFor(makeSet(-5)), surfaceHeight: 10 } }), null);
+});

@@ -9,12 +9,14 @@ const LineView = (() => {
     horizon: { start: [[0.1, 0.45], [0.9, 0.45]], labels: [], text: '海や湖の水平線、または遠くまで平らな地面の果てに、線を重ねてください。山の稜線は水平線ではないので使えません。' },
     vertical: { start: [[0.2, 0.2], [0.2, 0.7], [0.8, 0.2], [0.8, 0.7]], labels: [], text: '電柱や建物の角など、実際にまっすぐ立っている物に、2本の線を1本ずつ重ねてください。左右に離れ、線が長いほど正確です。水平線が見える写真では、水平線のほうが正確に求められます。' },
     shadow: { start: [[0.4, 0.65], [0.6, 0.75]], labels: ['根元', '先'], text: '平らな地面に伸びる影に沿って、「根元」を物が地面に接している所、「先」を影の先のほうに合わせてください。' },
+    road: { start: [[0.15, 0.9], [0.4, 0.55], [0.85, 0.9], [0.6, 0.55]], labels: [], text: 'まっすぐな道の両端や側溝など、実際には平行で、奥へ伸びる地面の線に、2本の線を1本ずつ重ねてください。ドールを置きたい場所の近くの線ほど、その場所の坂に合います。' },
     ground: { start: [[0.4, 0.75], [0.6, 0.75]], labels: ['端', '端'], text: '地面の上にある物の、両端に点を合わせてください。ドールを置きたい場所の近くにある物ほど、大きさが正確になります。' },
     upright: { start: [[0.5, 0.8], [0.5, 0.65]], labels: ['地面', '上'], text: '「地面」を物が地面に接している所、「上」をその真上の、高さの分かる所に合わせてください。' },
   };
   const MODES = {
     tilt: { title: 'カメラの傾きを線で求める', needs: ['f'] },
     sun: { title: '太陽の向きを影で求める', needs: ['f', 'pitch'] },
+    slope: { title: '地面の坂を道の線で求める', needs: ['f', 'pitch'] },
     height: { title: 'カメラの高さを求める', needs: ['f', 'pitch'] },
   };
   const REASONS = {
@@ -23,6 +25,8 @@ const LineView = (() => {
     odd: '傾きが大きすぎます。線の合わせ方を確かめてください。',
     horizon: '点が地平線より上にあります。地面の上に合わせてください。',
     order: '「上」の点を、「地面」の点より上に置いてください。',
+    aside: '線が横に伸びすぎています。奥へ伸びる道の線を選んでください。',
+    steep: '坂が急すぎます。2本とも、地面の上の平行な線に合っているかを確かめてください。',
     range: 'カメラの高さが 1〜500cm に収まりません。点の位置と大きさを確かめてください。',
   };
 
@@ -31,11 +35,13 @@ const LineView = (() => {
   let held = null, last = null; // 動かしている点の番号と、前回の指の動き
   let frame = 0;
 
-  async function show(id, mode) {
+  // from：合成の画面から開いたときの、ドール写真の id。終わったらそこへ戻る
+  async function show(id, mode, from) {
     leave();
     const ticket = opening;
     for (const e of ['#line-body', '#line-missing', '#line-needs']) $(e).hidden = true;
-    $('#line-back').href = `#set/${id}`;
+    $('#line-back').href = from ? `#compose/${from}` : `#set/${id}`;
+    $('#line-back').textContent = from ? '‹ 合成' : '‹ 撮影セット';
     let set, bg;
     try {
       const [s, blob] = await Promise.all([Store.set(id), Store.photo(id)]);
@@ -52,14 +58,15 @@ const LineView = (() => {
       return;
     }
     const saved = mode === 'tilt' ? set.manual.tiltLine : mode === 'sun' && set.manual.shadowLine ? { kind: 'shadow', points: set.manual.shadowLine } : null;
-    now = { set, mode, bg, view: { width: set.width, height: set.height, ...r }, points: {}, kind: saved?.kind ?? { tilt: 'horizon', sun: 'shadow', height: 'ground' }[mode] };
+    now = { set, mode, bg, back: from ? `compose/${from}` : `set/${id}`, view: { width: set.width, height: set.height, ...r }, points: {}, kind: saved?.kind ?? { tilt: 'horizon', sun: 'shadow', slope: 'road', height: 'ground' }[mode] };
     if (saved) now.points[saved.kind] = saved.points;
     $('#line-kind-field').hidden = mode !== 'tilt';
     $('#line-kind').value = mode === 'tilt' ? now.kind : 'horizon';
     $('#line-object-field').hidden = mode !== 'height';
     $('#line-object').value = Lines.OBJECTS[0].id;
     $('#line-size').value = '';
-    $('#line-clear').hidden = !saved;
+    $('#line-clear').hidden = mode === 'slope' ? !r.slope : !saved;
+    $('#line-clear').textContent = mode === 'slope' ? '平らに戻す' : '引いた線を消す';
     $('#line-error').hidden = true;
     $('#line-stage').style.setProperty('--ratio', set.width / set.height);
     chooseObject();
@@ -88,6 +95,7 @@ const LineView = (() => {
     const { mode, kind, view } = now;
     if (mode === 'tilt') return Lines.tilt({ kind, points: points() }, view);
     if (mode === 'sun') return Lines.sun(points(), view);
+    if (mode === 'slope') return Lines.slope(points(), view);
     const size = object().size ?? Shot.parseNumber($('#line-size').value, Lines.SIZE_RANGE);
     return size === null ? { ok: false, reason: 'size' } : Lines.cameraHeight({ kind, points: points(), size }, view, Shot.CAMERA_HEIGHT_RANGE);
   }
@@ -97,6 +105,7 @@ const LineView = (() => {
     $('#line-text').textContent = KINDS[now.kind].text;
     $('#line-result').textContent = !r.ok ? (r.reason === 'size' ? '大きさを入力してください。' : REASONS[r.reason])
       : now.mode === 'tilt' ? `上下：${Shot.pitchText(r.pitch)}、左右：${Shot.rollText(r.roll)}`
+        : now.mode === 'slope' ? `地面は${Shot.slopeText(r.angle)}${Math.abs(r.angle) < 1.5 ? '（ほぼ平ら。誤差の範囲です）' : ''}`
         : now.mode === 'sun' ? `太陽の光は${Shot.sunText(r.direction)}` : `カメラの高さは約 ${r.height} cm`;
     $('#line-result').classList.toggle('warn', !r.ok);
     $('#line-use').disabled = !r.ok;
@@ -109,6 +118,11 @@ const LineView = (() => {
   function scene(x, k) {
     const { set, bg, result, mode, view } = now, ps = points().map((p) => ({ x: p.x * k, y: p.y * k }));
     x.drawImage(bg, 0, 0, set.width * k, set.height * k);
+    // 道の線を奥へ伸ばして、交わる所まで見せる
+    if (mode === 'slope' && result.ok) {
+      const a = result.direction * Math.PI / 180, far = Camera.project({ right: Math.sin(a), forward: Math.cos(a), down: -Math.tan(result.angle * Math.PI / 180) }, view);
+      if (far) for (const i of [0, 2]) Pad.stroke(x, 1, () => { x.moveTo(ps[i].x, ps[i].y); x.lineTo(far.x * k, far.y * k); });
+    }
     // 縦の線から求めた水平線。写真と見比べられるように出す
     if (mode === 'tilt' && now.kind === 'vertical' && result.ok) {
       const line = Camera.horizon({ ...view, pitch: result.pitch, roll: result.roll });
@@ -203,7 +217,7 @@ const LineView = (() => {
     $('#line-error').hidden = true;
     try {
       await Store.updateSet(id, changes);
-      if (now?.set.id === id) location.hash = `set/${id}`;
+      if (now?.set.id === id) location.hash = now.back;
     } catch (e) {
       console.error(e);
       $('#line-error').hidden = false;
@@ -213,9 +227,10 @@ const LineView = (() => {
     const { mode, kind, result, set } = now;
     if (!result.ok) return;
     if (mode === 'height') save({ cameraHeight: result.height, cameraChosen: true });
+    else if (mode === 'slope') save({ slope: { angle: result.angle, direction: result.direction } });
     else save({ manual: { ...set.manual, ...(mode === 'tilt' ? { tiltLine: { kind, points: points() } } : { shadowLine: points() }) } });
   });
-  $('#line-clear').addEventListener('click', () => save({ manual: { ...now.set.manual, [now.mode === 'tilt' ? 'tiltLine' : 'shadowLine']: null } }));
+  $('#line-clear').addEventListener('click', () => save(now.mode === 'slope' ? { slope: null } : { manual: { ...now.set.manual, [now.mode === 'tilt' ? 'tiltLine' : 'shadowLine']: null } }));
 
   return { show, leave };
 })();

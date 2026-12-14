@@ -83,7 +83,7 @@ const SetView = (() => {
     current = item;
     $('#set-photo').src = imageUrl('detail', blob);
     $('#set-guide').href = `#guide/${id}`;
-    for (const mode of ['tilt', 'sun', 'height']) $(`#line-${mode}`).href = `#line/${id}/${mode}`;
+    for (const mode of ['tilt', 'sun', 'height', 'slope']) $(`#line-${mode}`).href = `#line/${id}/${mode}`;
     $('#set-name').value = item.name;
     showStatus('');
     $('#set-cropped').hidden = !Shot.maybeCropped(item.width, item.height);
@@ -126,6 +126,7 @@ const SetView = (() => {
       ['画角', r.fieldOfView ? `横 ${degrees(r.fieldOfView.horizontal)}・縦 ${degrees(r.fieldOfView.vertical)}` : null],
       ['上下の傾き', r.pitch === null ? null : Shot.pitchText(r.pitch)],
       ['左右の傾き', r.roll === null ? null : Shot.rollText(r.roll)],
+      ['地面の坂', r.slope ? Shot.slopeText(r.slope.angle) : '平ら（とみなす）'],
       ['太陽の光', sun || null],
       ['位置情報', info.lat === null ? 'なし' : 'あり（太陽の計算だけに使います）'],
     ];

@@ -82,3 +82,28 @@ test('撮影セットの値：線は手で入れた値より優先し、撮影�
   const full = Shot.resolve({ info: Exif.shooting(Exif.parse(jpeg(photo()).buffer).tags), ...size, manual });
   near(full.pitch, 0, 1e-6); near(full.sunDirection, 55, 1);
 });
+
+// 坂の地面の点。高さ H のカメラの真下から、右・前に進んだ所
+const hill = (v, right, forward, H) => at(v, right, forward, H - Camera.riseAt({ right, forward }, v));
+
+test('道の2本の線から、地面の坂', () => {
+  for (const [angle, direction, pitch, roll] of [[0, 0, -8, 1], [6, 0, 1, -1], [-5, 20, -12, 4], [12, -35, 0, 0]]) {
+    const v = { ...view(pitch, roll), slope: { angle, direction } }, a = direction * Math.PI / 180;
+    const along = (side, far) => hill(v, side * Math.cos(a) + far * Math.sin(a), far * Math.cos(a) - side * Math.sin(a), 40);
+    const points = [along(-60, 100), along(-60, 600), along(90, 600), along(90, 120)];
+    const r = Lines.slope(points, { ...v, slope: null });
+    assert.equal(r.ok, true); near(r.angle, angle, 0.051); near(r.direction, direction, 0.051);
+  }
+  const v = view(-8, 0), p = (x, y) => at(v, x, y, 40);
+  assert.equal(Lines.slope([p(-60, 80), p(60, 80), p(-300, 400), p(300, 400)], v).reason, 'aside');
+  assert.equal(Lines.slope([p(-60, 100), p(-60, 101), p(60, 100), p(60, 600)], v).reason, 'short');
+  assert.equal(Lines.slope([{ x: 900, y: 3800 }, { x: 900, y: 1000 }, { x: 2100, y: 3800 }, { x: 2100, y: 1000 }], view(0, 0)).reason, 'steep');
+});
+
+test('坂の上の物から、カメラの高さ', () => {
+  const v = { ...view(-10, 2), slope: { angle: 8, direction: 15 } }, H = 45, s = Camera.riseAt({ right: 0, forward: 1 }, v);
+  const ground = Lines.cameraHeight({ kind: 'ground', size: 50 * Math.hypot(1, s), points: [hill(v, 10, 120, H), hill(v, 10, 170, H)] }, v, RANGE);
+  near(ground.height, H, 0.06);
+  const down = H - Camera.riseAt({ right: 20, forward: 150 }, v);
+  near(Lines.cameraHeight({ kind: 'upright', size: 20, points: [at(v, 20, 150, down), at(v, 20, 150, down - 20)] }, v, RANGE).height, H, 0.06);
+});

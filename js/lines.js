@@ -4,6 +4,7 @@
 // 戻り値は { ok: true, … } か { ok: false, reason }。reason：
 //   short … 2つの点が近すぎる / near … 2本の縦の線が近すぎる / odd … 傾きが大きすぎる（線の引き間違い）
 //   horizon … 地面の上にあるはずの点が、地平線かそれより上にある / order … 上の点が下の点より低い
+//   aside … 道の線が横に伸びすぎている / steep … 坂が急すぎる（線の引き間違い）
 //   range … カメラの高さが 1〜500cm に収まらない
 const Lines = (() => {
   const RAD = Math.PI / 180;
@@ -11,6 +12,7 @@ const Lines = (() => {
   const MIN_TILT_LENGTH = 0.15; // 傾きを求める線の長さの下限。短いと、指の少しのずれが大きな誤差になる
   const MIN_SPREAD = 10; // 2本の縦の線の、カメラから見た開きの下限（度）
   const MAX_ROLL = 45, MAX_PITCH = 80;
+  const MAX_ASIDE = 60; // 坂を求める線の、正面からの向きの上限（度）。横に伸びる線では、奥への坂が分からない
 
   // 大きさの分かる物。ground：地面の上の長さ、upright：地面からの高さ（cm）
   const OBJECTS = [
@@ -54,11 +56,21 @@ const Lines = (() => {
     return Math.hypot(...up) < Math.sin(MIN_SPREAD * RAD) ? fail('near') : fromUp(unit(up));
   }
 
-  // 地面の点の位置（カメラの高さを 1 としたときの、右・前の距離）。地面の上になければ null
-  function onGround(p, view) {
-    const r = Camera.ray(p, view);
-    return r.down > view.f * 1e-3 ? { right: r.right / r.down, forward: r.forward / r.down } : null;
+  // 地面の坂。points：道の両端など、実際には平行で、地面に沿って奥へ伸びる線2本の4点（1本目の2点、2本目の2点）。
+  // 平行な線はどちらの面にも含まれるので、2つの面の交わりが道の向きになる。道の横の向きは水平とみなす
+  function slope(points, view) {
+    const first = points.slice(0, 2), second = points.slice(2, 4);
+    if (tooShort(first, view, MIN_TILT_LENGTH) || tooShort(second, view, MIN_TILT_LENGTH)) return fail('short');
+    const along = cross(plane(first, view), plane(second, view));
+    if (Math.hypot(...along) < Math.sin(MIN_SPREAD * RAD)) return fail('near');
+    const v = Camera.fromCamera(along, view), k = v.forward < 0 ? -1 : 1;
+    const direction = Math.atan2(v.right * k, v.forward * k) / RAD, angle = Math.atan2(-v.down * k, Math.hypot(v.right, v.forward)) / RAD;
+    if (Math.abs(direction) > MAX_ASIDE) return fail('aside');
+    return Math.abs(angle) > Shot.MAX_SLOPE ? fail('steep') : { ok: true, angle: Math.round(angle * 10) / 10, direction: Math.round(direction * 10) / 10 };
   }
+
+  // 地面の点の位置（カメラの高さを 1 としたとき）。地面の上になければ null
+  const onGround = (p, view) => Camera.groundPoint(p, view, 1, 1e-3);
 
   // カメラから見た太陽の向き（度。右がプラス）。points：[影の根元, 影の先]
   function sun(points, view) {
@@ -78,16 +90,16 @@ const Lines = (() => {
     if (kind === 'ground') {
       const to = onGround(b, view);
       if (!to) return fail('horizon');
-      ratio = Math.hypot(to.right - from.right, to.forward - from.forward);
+      ratio = Math.hypot(to.right - from.right, to.forward - from.forward, to.down - from.down);
     } else {
       // 上の点への視線を、下の点と同じ距離まで伸ばした高さ
       const r = Camera.ray(b, view);
-      ratio = 1 - (r.down * Math.hypot(from.right, from.forward)) / Math.hypot(r.right, r.forward);
+      ratio = from.down - (r.down * Math.hypot(from.right, from.forward)) / Math.hypot(r.right, r.forward);
       if (!(ratio > 0)) return fail('order');
     }
     const height = Math.round((size / ratio) * 10) / 10;
     return height >= min && height <= max ? { ok: true, height } : fail('range');
   }
 
-  return { tilt, sun, cameraHeight, OBJECTS, SIZE_RANGE };
+  return { tilt, slope, sun, cameraHeight, OBJECTS, SIZE_RANGE };
 })();

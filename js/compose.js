@@ -16,7 +16,7 @@ const Compose = (() => {
   const RAD = Math.PI / 180;
   const MAX_EDGE = 4032; // 書き出す画像の長辺の上限（画素）。これより大きい Canvas は iPhone の Safari で扱えないことがある
   const FACTOR = [0.25, 4]; // 大きさの微調整の範囲
-  const MIN_LOOK_DOWN = 1; // 地面とみなす、見下ろす角度の下限（度）。地平線のすぐ下では、わずかな動きで大きさが大きく変わるため
+  const MIN_LOOK_DOWN = 1; // 地面とみなす、地面を見る角度の下限（度）。地平線のすぐ下では、わずかな動きで大きさが大きく変わるため
   const ROTATION = 45; // 回転の微調整の範囲（±度）
   const HEIGHT_RANGE = [1, 300], SURFACE_RANGE = [0, 300]; // cm
 
@@ -77,7 +77,7 @@ const Compose = (() => {
     return layout.heightMode === 'full' ? doll.fullHeight : doll.height;
   }
 
-  const viewOf = (photo, r) => (r.f && r.pitch !== null ? { width: photo.width, height: photo.height, f: r.f, pitch: r.pitch, roll: r.roll } : null);
+  const viewOf = (photo, r) => (r.f && r.pitch !== null ? { width: photo.width, height: photo.height, f: r.f, pitch: r.pitch, roll: r.roll, slope: r.slope } : null);
 
   // 点 p に行列 m（Canvas の setTransform と同じ並び）を掛ける
   const apply = ([a, b, c, d, e, f], p) => ({ x: a * p.x + c * p.y + e, y: b * p.x + d * p.y + f });
@@ -131,11 +131,37 @@ const Compose = (() => {
   function onGround(foot, set) {
     const view = viewOf(set, Shot.resolve(set));
     if (!view) return foot;
-    const ok = (y) => Camera.lookDown({ x: foot.x, y }, view) >= MIN_LOOK_DOWN;
+    const ok = (y) => Camera.groundAngle({ x: foot.x, y }, view) >= MIN_LOOK_DOWN;
     if (ok(foot.y) || !ok(set.height)) return foot;
     let above = foot.y, below = set.height;
     while (below - above > 0.5) { const y = (above + below) / 2; if (ok(y)) below = y; else above = y; }
     return { x: foot.x, y: below };
+  }
+
+  // 足元の周りの地面（置く面）に引く、ます目の線。カメラの高さや坂が合っているかを、写真の道や物と見比べるため。
+  // 戻り値：{ size（1ますの大きさ cm）, lines（背景の画素での線の両端） }。計算できないときは null
+  const GRID = [5, 10, 20, 50, 100, 200, 500];
+  function grid({ set, layout }) {
+    const view = viewOf(set, Shot.resolve(set)), above = set.cameraHeight - layout.surfaceHeight;
+    const g = view && layout.part !== 'up' && above > 0 ? Camera.groundPoint(layout.foot, view, above) : null;
+    if (!g) return null;
+    const c = Math.cos(view.pitch * RAD), s = -Math.sin(view.pitch * RAD), depth = (p) => p.forward * c + p.down * s;
+    const size = GRID.find((v) => (v * view.f) / depth(g) >= set.width * 0.09) ?? GRID.at(-1), min = depth(g) * 0.05;
+    const turn = (view.slope?.direction ?? 0) * RAD; // 道の線から坂を求めたときは、道に沿わせる
+    const at = (x, y) => {
+      const p = { right: g.right + size * (x * Math.cos(turn) + y * Math.sin(turn)), forward: g.forward + size * (y * Math.cos(turn) - x * Math.sin(turn)) };
+      return { ...p, down: above - Camera.riseAt(p, view) };
+    };
+    const lines = [];
+    const add = (a, b) => {
+      const da = depth(a), db = depth(b);
+      if (da < min && db < min) return;
+      const t = (min - da) / (db - da), cut = { right: a.right + (b.right - a.right) * t, forward: a.forward + (b.forward - a.forward) * t, down: a.down + (b.down - a.down) * t }; // カメラの手前で切る
+      lines.push([da < min ? cut : a, db < min ? cut : b].map((p) => Camera.project(p, view)));
+    };
+    for (let i = -8; i <= 8; i++) add(at(i, -10), at(i, 16));
+    for (let i = -10; i <= 16; i++) add(at(-8, i), at(8, i));
+    return { size, lines };
   }
 
   // 切り抜きの辺の両端を、背景の画素で返す
@@ -187,5 +213,5 @@ const Compose = (() => {
     return { width: Math.round(width * k), height: Math.round(height * k) };
   }
 
-  return { findMarks, findCut, initial, place, onGround, upFoot, cutVisible, lookDown, outputSize, apply, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
+  return { findMarks, findCut, initial, place, onGround, grid, upFoot, cutVisible, lookDown, outputSize, apply, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
 })();

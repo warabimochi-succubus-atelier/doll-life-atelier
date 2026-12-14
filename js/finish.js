@@ -78,7 +78,7 @@ const Finish = (() => {
   function ground({ set, layout, height }) {
     if (layout.part === 'up') return null;
     const bg = Shot.resolve(set);
-    const view = { width: set.width, height: set.height, f: bg.f ?? Camera.focalPixels(set.width, set.height, ASSUMED.focal35), pitch: bg.pitch, roll: bg.roll };
+    const view = { width: set.width, height: set.height, f: bg.f ?? Camera.focalPixels(set.width, set.height, ASSUMED.focal35), pitch: bg.pitch, roll: bg.roll, slope: bg.slope };
     if (view.pitch === null) {
       view.pitch = 0;
       view.pitch = Camera.lookDown(layout.foot, view) - ASSUMED.lookDown;
@@ -86,8 +86,8 @@ const Finish = (() => {
     // 仮の高さ 60cm での大きさと比べて、画面上の大きさを cm に直す
     const r = Scale.doll(layout.foot, view, { cameraHeight: set.cameraHeight, dollHeight: 60, surfaceHeight: layout.surfaceHeight });
     if (!r.ok) return null;
-    const above = set.cameraHeight - layout.surfaceHeight, v = Camera.ray(layout.foot, view), k = above / v.down;
-    return { view, above, right: v.right * k, forward: v.forward * k, tall: (60 * height) / r.height };
+    const above = set.cameraHeight - layout.surfaceHeight, { right, forward } = Camera.groundPoint(layout.foot, view, above);
+    return { view, above, right, forward, tall: (60 * height) / r.height };
   }
 
   // 影の付け方。resolved は Shot.resolve の戻り値。direction が null なら太陽の影は付けない
@@ -122,7 +122,8 @@ const Finish = (() => {
     const { view, above } = g, margin = sigma * 3 + 2;
     let box = [Infinity, Infinity, -Infinity, -Infinity];
     for (const [right, forward] of points) {
-      const p = Camera.project({ right: g.right + right, forward: g.forward + forward, down: above }, view);
+      const at = { right: g.right + right, forward: g.forward + forward };
+      const p = Camera.project({ ...at, down: above - Camera.riseAt(at, view) }, view);
       // カメラの後ろまで伸びているときは、写真全体を調べる
       box = p ? [Math.min(box[0], p.x), Math.min(box[1], p.y), Math.max(box[2], p.x), Math.max(box[3], p.y)] : [0, 0, view.width, view.height];
       if (!p) break;
@@ -138,10 +139,10 @@ const Finish = (() => {
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const part = (k) => o[k] + (px[k] - o[k]) * x + (py[k] - o[k]) * y;
-        const down = part('down');
-        if (down <= 0) continue; // 地平線より上
-        const k = above / down;
-        data[y * width + x] = 255 * value(part('right') * k - g.right, part('forward') * k - g.forward);
+        const r = { right: part('right'), forward: part('forward'), down: part('down') }, t = Camera.toward(r, view);
+        if (t <= 0) continue; // 地平線より上
+        const k = above / t;
+        data[y * width + x] = 255 * value(r.right * k - g.right, r.forward * k - g.forward);
       }
     }
     return { data: blur(data, width, height, 1, sigma / scale, false), width, height, x: x0, y: y0, scale };
@@ -151,19 +152,21 @@ const Finish = (() => {
   // args：{ g（ground の戻り値）, layout, height, matrix, box, mask, sun, softness, edge }
   function shadow({ g, layout, height, matrix, box, mask, sun: { direction, elevation }, softness, edge }) {
     const b = board({ g, height, matrix, marks: layout.marks }), alpha = sampler(mask);
-    const tan = Math.tan(elevation * RAD), soft = softness / 100;
+    const soft = softness / 100, rise = (right, forward) => Camera.riseAt({ right, forward }, g.view); // 足元から見た、坂の高さ
     // 影の伸びる向き（右, 前）と、それに垂直な向き
     const dx = -Math.sin(direction * RAD), dy = -Math.cos(direction * RAD);
+    // 下り坂に伸びる影は長くなる。太陽が低いときと同じく、伸びすぎないようにする
+    const tan = Math.max(Math.tan(elevation * RAD), Math.tan(MIN_ELEVATION * RAD) - rise(dx, dy)), fall = tan + rise(dx, dy);
     const side = Math.abs(direction) <= 90 ? 1 : -1, nx = -dy * side, ny = dx * side;
     // 影の幅の向き w = across × n + along × d。影の付け根が足元に合うように、ドールの左右と同じ向きにする。
     // 真横に近い光では影が線につぶれるので、影の伸びる向きとの間を 45° 以上あける
     const across = Math.max(MIN_WIDTH, Math.abs(Math.cos(direction * RAD))), along = Math.sign(dx) * Math.sqrt(1 - across * across);
     const wx = across * nx + along * dx, wy = across * ny + along * dy;
     const corners = [[box.left, box.top], [box.right, box.top], [box.left, box.bottom], [box.right, box.bottom]].map(([x, y]) => b.from({ x, y }));
-    const points = corners.flatMap(({ u, z }) => [z, 0].map((v) => [u * wx + (Math.max(0, v) / tan) * dx, u * wy + (Math.max(0, v) / tan) * dy]));
+    const points = corners.flatMap(({ u, z }) => [z, 0].map((v) => { const l = Math.max(0, v - rise(u * wx, u * wy)) / fall; return [u * wx + l * dx, u * wy + l * dy]; }));
     return cast(g, points, (right, forward) => {
-      const u = (right * nx + forward * ny) / across, z = (right * dx + forward * dy - u * along) * tan;
-      if (z < 0) return 0;
+      const u = (right * nx + forward * ny) / across, far = right * dx + forward * dy - u * along, z = far * tan + rise(right, forward);
+      if (far < 0 || z < 0) return 0;
       const a = alpha(b.at(u, z));
       return a && a * (1 - soft * 0.6 * Math.min(1, z / g.tall)); // やわらかい影ほど、足元から離れると薄くなる
     }, height * (0.002 + soft * 0.05), edge);

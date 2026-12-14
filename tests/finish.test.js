@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { load, plain, near } = require('./load');
 const { jpeg, photo } = require('./fixtures');
 
-const { Finish, Compose, Exif } = load();
+const { Finish, Compose, Camera, Exif } = load();
 const RAD = Math.PI / 180;
 const info = (pitch) => Exif.shooting(Exif.parse(jpeg(photo({ accel: [0, -Math.cos(pitch * RAD), Math.sin(pitch * RAD)] })).buffer).tags);
 const size = { width: 3024, height: 4032 };
@@ -138,4 +138,16 @@ test('縁の色かぶり：黒い髪の白い縁が、内側の色に近づく',
   assert.equal(at(after, 10, 30)[3], 180); // 不透明さは変えない
   assert.deepEqual(at(after, 30, 30), at(before, 30, 30)); // 内側は変えない
   const none = make(); Finish.defringe(none, w, w, 0, 2); assert.deepEqual([...none], [...before]);
+});
+
+test('坂の影：後ろからの光の影は、上り坂では短く、下り坂では長くなる', () => {
+  const length = (angle) => {
+    const s = scene({}, { ...set, slope: { angle, direction: 0 } }), r = cast(180, 45, 0, s);
+    const top = Math.max(...r.data);
+    let y = Infinity;
+    for (let i = 0; i < r.data.length; i++) if (r.data[i] > top / 2) { y = r.y + Math.floor(i / r.width) * r.scale; break; }
+    const tip = Camera.groundPoint({ x: 1512, y }, s.g.view, s.g.above);
+    return (tip.forward - s.g.forward) / s.g.tall;
+  };
+  for (const angle of [0, 8, -8]) near(length(angle), 1 / (1 + Math.tan((angle * Math.PI) / 180)), 0.03, String(angle));
 });
