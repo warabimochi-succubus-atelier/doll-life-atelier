@@ -13,11 +13,10 @@ const size = { width: 3024, height: 4032 };
 const set = { info: info({ accel: down(2) }), ...size, manual: {}, weather: '晴れ', template: null };
 const keys = (r) => plain(r.items.map((x) => [x.key, x.level]));
 
-test('切り抜きと元の写真の大きさ', () => {
-  assert.equal(Take.sameSize(size, { ...size, info: none }), true);
-  // PNG の撮影情報に残った画像サイズが一致すればよい
-  assert.equal(Take.sameSize(size, { width: 900, height: 1200, info: { ...none, pixelWidth: 3024, pixelHeight: 4032 } }), true);
-  assert.equal(Take.sameSize(size, { width: 4032, height: 3024, info: none }), false);
+test('切り抜きは、元の写真に収まる大きさならよい', () => {
+  assert.equal(Take.fits(size, { ...size }), true);
+  assert.equal(Take.fits(size, { width: 1489, height: 1922 }), true); // 余白が取られて小さくなったもの
+  assert.equal(Take.fits(size, { width: 4032, height: 3024 }), false);
 });
 
 test('透明な部分の確認', () => {

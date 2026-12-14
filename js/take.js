@@ -1,11 +1,8 @@
 // ドール写真（撮影情報のある元の写真と、切り抜き PNG のペア）の確認と、背景との照合。画面（DOM）に依存しない
 const Take = (() => {
-  // 切り抜きと元の写真の大きさが同じか（取り違えの確認）。
-  // cutout：{ width, height, info（Exif.shooting の戻り値） }。切り抜き PNG の撮影情報には、画像サイズだけが残っていることがある
-  function sameSize(original, cutout) {
-    const same = (w, h) => w === original.width && h === original.height;
-    return same(cutout.width, cutout.height) || same(cutout.info.pixelWidth, cutout.info.pixelHeight);
-  }
+  // 切り抜きが元の写真に収まる大きさか（取り違えの確認）。
+  // 写真アプリの切り抜きは、ドールの周りの余白を取って保存されるので、ふつう元の写真より小さい。大きければ、別の写真の切り抜き
+  const fits = (original, cutout) => cutout.width <= original.width && cutout.height <= original.height;
 
   // 透明な部分があるか。data は RGBA の並び（getImageData の data）
   function hasTransparency(data) {
@@ -25,5 +22,5 @@ const Take = (() => {
     );
   }
 
-  return { sameSize, hasTransparency, match };
+  return { fits, hasTransparency, match };
 })();

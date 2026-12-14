@@ -79,9 +79,9 @@ const TakeView = (() => {
     const c = take.cutout;
     $('#cutout-photo').hidden = !c;
     if (c) $('#cutout-photo').src = imageUrl(c.thumb);
-    $('#cutout-ok').hidden = !c?.sameSize;
-    $('#cutout-warning').hidden = !c || c.sameSize;
-    if (c && !c.sameSize) $('#cutout-warning').textContent = `元の写真（${take.width}×${take.height}）と大きさが違います（${c.width}×${c.height}）。別の写真の切り抜きかもしれません。合っていれば、このまま使えます。`;
+    const odd = Boolean(c) && !Take.fits(take, c);
+    $('#cutout-warning').hidden = !odd;
+    if (odd) $('#cutout-warning').textContent = `元の写真（${take.width}×${take.height}）より切り抜き（${c.width}×${c.height}）のほうが大きくなっています。別の写真の切り抜きかもしれません。`;
     $('#take-compose').hidden = !c;
     $('#take-compose').href = `#compose/${take.id}`;
     $('#cutout-text').textContent = c ? '切り抜きを選び直す' : '切り抜きを読み込む';
@@ -105,11 +105,11 @@ const TakeView = (() => {
 
   Photo.bindPicker($('#cutout-file'), $('#cutout-error'), async (file) => {
     const id = take.id;
-    const { info, width, height, blob, img } = await Photo.read(file);
+    const { width, height, blob, img } = await Photo.read(file);
     if (!Take.hasTransparency(await Photo.pixels(img, 64))) throw Photo.fail('透明な部分がありません。写真アプリでドールを切り抜いて保存した画像を選んでください。');
     const thumb = await Photo.thumbnail(img, 'image/png');
     if (take?.id !== id) return; // 読み込みの間に別の画面へ移った
-    const cutout = { width, height, sameSize: Take.sameSize(take, { width, height, info }), thumb };
+    const cutout = { width, height, thumb };
     // 印と写っている範囲は、新しい切り抜きから決め直す。置いた位置などは残す（アップの位置は切り抜きの形で決まるので残さない）
     const { part, foot, ...rest } = take.layout ?? {};
     const layout = take.layout ? { ...rest, ...(part === 'up' ? {} : { foot }), marks: null } : null;
