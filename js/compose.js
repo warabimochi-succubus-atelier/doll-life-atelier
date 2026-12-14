@@ -16,6 +16,7 @@ const Compose = (() => {
   const RAD = Math.PI / 180;
   const MAX_EDGE = 4032; // 書き出す画像の長辺の上限（画素）。これより大きい Canvas は iPhone の Safari で扱えないことがある
   const FACTOR = [0.25, 4]; // 大きさの微調整の範囲
+  const MIN_LOOK_DOWN = 1; // 地面とみなす、見下ろす角度の下限（度）。地平線のすぐ下では、わずかな動きで大きさが大きく変わるため
   const ROTATION = 45; // 回転の微調整の範囲（±度）
   const HEIGHT_RANGE = [1, 300], SURFACE_RANGE = [0, 300]; // cm
 
@@ -125,6 +126,18 @@ const Compose = (() => {
     return { computed, reason: r.ok ? null : r.reason, height, distance: r.ok ? r.distance : null, matrix, frame };
   }
 
+  // 足元を地面の上に収める。地平線（の少し下）より上なら、真下の地面まで下げる。
+  // 背景の倍率や傾きが分からないときと、真下にも地面がないときは、そのまま返す
+  function onGround(foot, set) {
+    const view = viewOf(set, Shot.resolve(set));
+    if (!view) return foot;
+    const ok = (y) => Camera.lookDown({ x: foot.x, y }, view) >= MIN_LOOK_DOWN;
+    if (ok(foot.y) || !ok(set.height)) return foot;
+    let above = foot.y, below = set.height;
+    while (below - above > 0.5) { const y = (above + below) / 2; if (ok(y)) below = y; else above = y; }
+    return { x: foot.x, y: below };
+  }
+
   // 切り抜きの辺の両端を、背景の画素で返す
   const edge = (matrix, box, side) => (side === 'bottom' ? [[box.left, box.bottom], [box.right, box.bottom]] : [[box[side], box.top], [box[side], box.bottom]])
     .map(([x, y]) => apply(matrix, { x, y }));
@@ -174,5 +187,5 @@ const Compose = (() => {
     return { width: Math.round(width * k), height: Math.round(height * k) };
   }
 
-  return { findMarks, findCut, initial, place, upFoot, cutVisible, lookDown, outputSize, apply, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
+  return { findMarks, findCut, initial, place, onGround, upFoot, cutVisible, lookDown, outputSize, apply, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
 })();

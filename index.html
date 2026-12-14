@@ -277,6 +277,7 @@
         <p class="compose-info" id="compose-info" role="status"></p>
         <p class="compose-look" id="compose-look" hidden></p>
         <p class="error" id="compose-error" role="alert" hidden></p>
+        <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
         <div class="tools">
           <button type="button" class="btn btn-small" id="compose-zoom" aria-pressed="false">拡大して見る</button>
           <label class="check"><input type="checkbox" id="compose-frame" checked> 計算した大きさの枠を表示</label>
@@ -298,7 +299,6 @@
             </div>
             <p class="hint" id="compose-camera-hint">ドールが小さすぎる・大きすぎるときは、まずここを確かめます。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a></p>
           </div>
-          <label class="check"><input type="checkbox" id="compose-auto"> <span id="compose-auto-text"></span></label>
           <div class="slider"><label for="compose-factor">大きさの微調整</label><output id="compose-factor-value"></output>
             <input type="range" id="compose-factor" min="-2" max="2" step="0.01"></div>
           <div class="slider"><label for="compose-rotation">回転</label><output id="compose-rotation-value"></output>

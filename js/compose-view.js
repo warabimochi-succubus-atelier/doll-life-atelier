@@ -98,7 +98,7 @@ const ComposeView = (() => {
   function fill() {
     const { layout, doll, dolls, set } = now;
     $('#compose-stage').style.setProperty('--ratio', set.width / set.height);
-    $('#compose-auto').checked = layout.auto;
+    $('#compose-fixed').checked = !layout.auto;
     $('#compose-flip').checked = layout.flip;
     $('#compose-factor').value = Math.log2(layout.factor);
     $('#compose-rotation').value = layout.rotation;
@@ -118,9 +118,8 @@ const ComposeView = (() => {
   function fillPart() {
     const up = now.layout.part === 'up';
     $('#compose-part').value = now.layout.part;
-    $('#compose-hint').textContent = up ? 'ドラッグでドールを動かします。切り抜きの切れ目は、写真の端の外に出します。' : 'ドールの足元を置きたい場所をタップします。ドラッグで少しずつ動かせます。';
-    $('#compose-auto-text').textContent = up ? 'ドールを撮ったときの距離に合わせて大きさを決める' : '足元の位置に合わせて大きさを決める';
-    $('#compose-camera-field').hidden = $('#marks-details').hidden = up;
+    $('#compose-hint').textContent = up ? 'ドラッグでドールを動かします。切り抜きの切れ目は、写真の端の外に出します。' : 'ドールの足元を置きたい場所をタップします。ドラッグで少しずつ動かせます。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
+    $('#compose-fixed-field').hidden = $('#compose-camera-field').hidden = $('#marks-details').hidden = up;
   }
 
   function fillCamera() {
@@ -156,10 +155,13 @@ const ComposeView = (() => {
     const ratio = p.computed ? Math.round((p.height / p.computed) * 100) : null;
     const up = layout.part === 'up', open = up && Compose.cutVisible({ ...now, cut: now.sides }, p.matrix);
     const where = up ? 'ドールを撮ったときと同じ距離に置いています' : `カメラの高さ ${now.set.cameraHeight}cm、ドールまで約 ${(p.distance / 100).toFixed(1)}m`;
+    // 大きさを変えずに動かしたとき、その場所の大きさと大きく違えば、浮いて見えやすいことを知らせる
+    const floating = !up && !layout.auto && (p.reason === 'horizon' || (ratio !== null && (ratio < 80 || ratio > 125)));
     const unset = !up && Shot.cameraUnset(now.set);
     $('#compose-info').textContent = (unset ? '背景を撮ったカメラの高さを、下で選んでください。立って撮った高さで仮に計算しています。' : '') + (p.reason ? REASONS[p.reason] : `${where}。${ratio === 100 ? '計算どおりの大きさです。' : `計算した大きさの ${ratio}% です。`}`)
+      + (floating ? 'この場所に立つ大きさと違うため、浮いて見えることがあります。' : '')
       + (open ? '切り抜きの切れ目が写真の中に見えています。写真の端の外まで動かしてください。' : '');
-    $('#compose-info').classList.toggle('warn', Boolean(p.reason) || open || unset);
+    $('#compose-info').classList.toggle('warn', Boolean(p.reason) || open || unset || floating);
     $('#compose-rotation-value').textContent = `${layout.rotation > 0 ? '+' : ''}${layout.rotation}°`;
     $('#compose-factor-value').textContent = `${Math.round(layout.factor * 100)}%`;
     const look = Take.match(now.set, { ...now.take, layout }).items[0];
@@ -226,7 +228,8 @@ const ComposeView = (() => {
   function moveFoot(p) {
     const { set, layout } = now;
     const below = layout.part === 'up' ? now.placed.height * 0.9 : 0; // アップは、下を背景の外へはみ出させる
-    layout.foot = { x: clamp(p.x, 0, set.width), y: clamp(p.y, 0, set.height + below) };
+    const foot = { x: clamp(p.x, 0, set.width), y: clamp(p.y, 0, set.height + below) };
+    layout.foot = layout.part !== 'up' && layout.auto ? Compose.onGround(foot, set) : foot; // 大きさを変えずに動かすときは、台の上などにも置けるように止めない
     update();
   }
   // タップした位置に足元を置く（足元のないアップでは、ドラッグだけ）。ドラッグでは、指の動いた分だけ動かす（指でドールが隠れないように）
@@ -281,13 +284,17 @@ const ComposeView = (() => {
     if (v !== null) { e.target.value = v; saveCamera(v); }
   });
 
-  bind('#compose-auto', 'change', (l, t) => { l.auto = t.checked; });
+  bind('#compose-fixed', 'change', (l, t) => {
+    l.auto = !t.checked;
+    if (l.auto) l.foot = Compose.onGround(l.foot, now.set);
+  });
   bind('#compose-height', 'change', (l, t) => { l.heightMode = t.value; $('#compose-custom').hidden = t.value !== 'custom'; });
   bind('#compose-doll', 'change', (l, t) => { now.doll = now.dolls.find((d) => d.id === t.value) ?? null; fillHeight(); });
   $('#compose-reset').addEventListener('click', () => {
     Object.assign(now.layout, { factor: 1, rotation: 0, auto: true });
     $('#compose-factor').value = $('#compose-rotation').value = 0;
-    $('#compose-auto').checked = true;
+    $('#compose-fixed').checked = false;
+    if (now.layout.part !== 'up') now.layout.foot = Compose.onGround(now.layout.foot, now.set);
     update();
   });
 

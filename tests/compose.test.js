@@ -70,6 +70,21 @@ test('枠は、足元の印が切り抜きの端に寄っていても、左右�
   }
 });
 
+test('足元を地面の上に収める：地平線より上なら、真下の地面まで下げる', () => {
+  const set = makeSet(-2), low = { x: 500, y: 3600 };
+  assert.deepEqual(plain(Compose.onGround(low, set)), low);
+  for (const s of [set, makeSet(-2, -10), makeSet(8)]) {
+    const p = Compose.onGround({ x: 500, y: 100 }, s);
+    assert.equal(p.x, 500);
+    const r = Compose.place({ set: s, take: makeTake(0), doll, layout: layoutFor(s, { foot: p }), box });
+    assert.equal(r.reason, null);
+    near(Math.atan(145 / r.distance) / RAD, 1, 0.02); // 見下ろす角度が 1° の所
+  }
+  // 地面が写っていない背景と、傾きが分からない背景では、そのまま
+  assert.deepEqual(plain(Compose.onGround({ x: 500, y: 100 }, makeSet(60))), { x: 500, y: 100 });
+  assert.deepEqual(plain(Compose.onGround({ x: 500, y: 100 }, { ...set, info: Exif.shooting({}) })), { x: 500, y: 100 });
+});
+
 test('高さの選び方と、置く面の高さ', () => {
   const set = makeSet(-2);
   const computed = (changes, d = doll) => Compose.place({ set, take: makeTake(0), doll: d, layout: layoutFor(set, changes), box }).computed;
