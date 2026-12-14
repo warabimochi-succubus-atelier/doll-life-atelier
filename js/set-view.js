@@ -80,7 +80,16 @@ const SetView = (() => {
     try { [item, blob, takes] = await Promise.all([Store.set(id), Store.photo(id), Store.takes(id)]); } catch (e) { console.error(e); }
     if (ticket !== opening) return;
     if (!item || !blob) { $('#set-missing').hidden = false; return; }
-    current = item;
+    // ピントの情報は前の版では読んでいなかったので、保存してある元の写真から読み直す
+    let focus = {};
+    if (item.info.focusRange === undefined) {
+      try {
+        const { focusRange, focusPoint } = Exif.shooting(Exif.parse(await blob.arrayBuffer()).tags);
+        focus = { focusRange, focusPoint };
+      } catch (e) { console.error(e); }
+      if (ticket !== opening) return;
+    }
+    current = { ...item, info: { ...item.info, ...focus } };
     $('#set-photo').src = imageUrl('detail', blob);
     $('#set-guide').href = `#guide/${id}`;
     for (const mode of ['tilt', 'sun', 'height']) $(`#line-${mode}`).href = `#line/${id}/${mode}`;
@@ -119,6 +128,8 @@ const SetView = (() => {
       r.sunDirection === null ? null : Shot.sunText(r.sunDirection),
       r.sunElevation === null ? null : r.sunElevation < 0 ? '太陽は沈んでいます' : `高さ ${degrees(r.sunElevation)}`,
     ].filter(Boolean).join('、');
+    const height = Shot.focusHeight(current), percent = (v) => `${Math.round(v * 100)}%`;
+    const range = (pair, text, unit) => { if (!pair) return null; const [a, b] = pair.map(text); return a === b ? `${a} ${unit}` : `${a}〜${b} ${unit}`; };
     const rows = [
       ['撮影日時', info.dateTime ? info.dateTime.replace(/^(\d+):(\d+):(\d+)/, '$1/$2/$3') : null],
       ['機種', info.model],
@@ -127,8 +138,13 @@ const SetView = (() => {
       ['上下の傾き', r.pitch === null ? null : Shot.pitchText(r.pitch)],
       ['左右の傾き', r.roll === null ? null : Shot.rollText(r.roll)],
       ['太陽の光', sun || null],
+      ['ピントの距離', range(info.focusRange, (v) => v.toFixed(2), 'm')],
+      ['ピントの位置', info.focusPoint ? `左から ${percent(info.focusPoint.x)}・上から ${percent(info.focusPoint.y)}（写真の枠の印）` : null],
+      ['高さの試算', height ? `約 ${range(height, (v) => String(Math.round(v)), 'cm')}（ピントの位置が地面のときだけ。確認用で、計算には使いません）` : null],
       ['位置情報', info.lat === null ? 'なし' : 'あり（太陽の計算だけに使います）'],
     ];
+    $('#set-focus').hidden = !info.focusPoint;
+    if (info.focusPoint) Object.assign($('#set-focus').style, { left: `${info.focusPoint.x * 100}%`, top: `${info.focusPoint.y * 100}%` });
     $('#set-facts').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v ?? none, className: v === null ? 'unknown' : '' })]));
     for (const f of document.querySelectorAll('[data-missing]')) f.hidden = !r.missing.includes(f.dataset.missing);
     $('#set-manual').hidden = r.missing.length === 0;

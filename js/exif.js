@@ -2,9 +2,9 @@
 // 画面（DOM）に依存しない。写真はこの中で読むだけで、どこにも送らない
 const Exif = (() => {
   const IFD0 = { 0x010F: 'Make', 0x0110: 'Model', 0x0112: 'Orientation', 0x0131: 'Software', 0x0132: 'DateTime', 0x8769: 'ExifIFD', 0x8825: 'GPSIFD' };
-  const EXIF = { 0x829A: 'ExposureTime', 0x829D: 'FNumber', 0x8827: 'ISO', 0x9003: 'DateTimeOriginal', 0x9010: 'OffsetTime', 0x9011: 'OffsetTimeOriginal', 0x920A: 'FocalLength', 0x927C: 'MakerNote', 0xA002: 'PixelXDimension', 0xA003: 'PixelYDimension', 0xA405: 'FocalLengthIn35mmFilm', 0xA433: 'LensMake', 0xA434: 'LensModel' };
+  const EXIF = { 0x829A: 'ExposureTime', 0x829D: 'FNumber', 0x8827: 'ISO', 0x9003: 'DateTimeOriginal', 0x9010: 'OffsetTime', 0x9011: 'OffsetTimeOriginal', 0x920A: 'FocalLength', 0x9214: 'SubjectArea', 0x927C: 'MakerNote', 0xA002: 'PixelXDimension', 0xA003: 'PixelYDimension', 0xA405: 'FocalLengthIn35mmFilm', 0xA433: 'LensMake', 0xA434: 'LensModel' };
   const GPS = { 0x0001: 'GPSLatitudeRef', 0x0002: 'GPSLatitude', 0x0003: 'GPSLongitudeRef', 0x0004: 'GPSLongitude', 0x0005: 'GPSAltitudeRef', 0x0006: 'GPSAltitude', 0x0007: 'GPSTimeStamp', 0x000C: 'GPSSpeedRef', 0x000D: 'GPSSpeed', 0x0010: 'GPSImgDirectionRef', 0x0011: 'GPSImgDirection', 0x0017: 'GPSDestBearingRef', 0x0018: 'GPSDestBearing', 0x001D: 'GPSDateStamp', 0x001F: 'GPSHPositioningError' };
-  const APPLE = { 0x0008: 'AccelerationVector' };
+  const APPLE = { 0x0008: 'AccelerationVector', 0x000C: 'FocusDistanceRange' };
   // TIFF の型ごとのバイト数
   const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4 };
   const MAX_VALUES = 256; // これより長い数値の並びは読まない（使う値はどれも短い）
@@ -237,6 +237,20 @@ const Exif = (() => {
     return null;
   }
 
+  // ピントの合う距離の範囲 [近い側, 遠い側]（m）。記録の順番は決まっていないので、小さい順にする
+  function focusRange(v) {
+    return Array.isArray(v) && v.length === 2 && v.every((x) => Number.isFinite(x) && x > 0) ? [Math.min(...v), Math.max(...v)] : null;
+  }
+
+  // ピントを合わせた位置。正しい向きで表示した写真の、幅・高さに対する割合 { x, y }。
+  // SubjectArea は [中心 x, 中心 y, …（大きさ）] で、回転する前の画像の画素で書かれている
+  function focusPoint({ SubjectArea: a, PixelXDimension: w, PixelYDimension: h, Orientation: o }) {
+    if (!Array.isArray(a) || a.length < 2 || !(w > 0 && h > 0)) return null;
+    const u = a[0] / w, v = a[1] / h;
+    if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return null;
+    return { 1: { x: u, y: v }, 3: { x: 1 - u, y: 1 - v }, 6: { x: 1 - v, y: u }, 8: { x: v, y: 1 - u } }[o ?? 1] ?? null;
+  }
+
   // タグから、計算に使う値だけを取り出す。ない値・読めない値は null
   function shooting(tags) {
     const av = tags.AccelerationVector;
@@ -258,6 +272,7 @@ const Exif = (() => {
       heading: heading === null || heading < 0 ? null : heading % 360,
       headingMagnetic: heading !== null && tags.GPSImgDirectionRef === 'M',
       accel: Array.isArray(av) && av.length === 3 && av.every(Number.isFinite) ? av : null,
+      focusRange: focusRange(tags.FocusDistanceRange), focusPoint: focusPoint(tags),
     };
   }
 

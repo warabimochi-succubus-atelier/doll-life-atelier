@@ -99,3 +99,15 @@ test('撮影時刻：日時＋時差 → GPS の時刻 → この端末の時差
   assert.equal(Exif.captureTime({ DateTimeOriginal: '0000:00:00 00:00:00' }), null);
   assert.equal(Exif.captureTime({}), null);
 });
+
+test('ピントの距離の範囲と位置。位置は、正しい向きで表示した写真での割合にする', () => {
+  const at = (options) => plain(Exif.shooting(read(jpeg(photo({ focusRange: [1.5, 0.75], ...options }))).tags));
+  const s = at({ subjectArea: [3024, 756, 400, 400] }); // 横 4032・縦 3024 の画像の、右寄り・上寄り
+  assert.deepEqual(s.focusRange, [0.75, 1.5]);
+  assert.deepEqual(s.focusPoint, { x: 0.75, y: 0.75 }); // 縦持ち：時計回りに 90° 回して表示する
+  const point = (orientation) => at({ orientation, subjectArea: [3024, 756] }).focusPoint;
+  assert.deepEqual([1, 3, 8].map(point), [{ x: 0.75, y: 0.25 }, { x: 0.25, y: 0.75 }, { x: 0.25, y: 0.25 }]);
+  assert.equal(at({ subjectArea: [5000, 100] }).focusPoint, null); // 写真の外
+  const none = plain(Exif.shooting(read(jpeg(photo())).tags));
+  assert.deepEqual([none.focusRange, none.focusPoint], [null, null]);
+});
