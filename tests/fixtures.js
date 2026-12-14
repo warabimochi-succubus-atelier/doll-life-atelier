@@ -43,10 +43,9 @@ function tiff({ ifd0 = [], exif = null, gps = null, le = false }) {
 }
 
 // Apple の MakerNote（中の位置は MakerNote の先頭が基準）
-const appleMakerNote = (accel, focusRange) => bytes('Apple iOS', [0, 0, 1], 'MM', directory([
+const appleMakerNote = (accel) => bytes('Apple iOS', [0, 0, 1], 'MM', directory([
   [0x0001, LONG, [16]],
   [0x0008, SRATIONAL, accel.map((v) => [Math.round(v * 1e6), 1e6])],
-  ...(focusRange ? [[0x000C, RATIONAL, focusRange.map((v) => [Math.round(v * 256), 256])]] : []),
 ], 14, false));
 
 const segment = (marker, body) => bytes(0xFF, marker, uint(body.length + 2, 2), body);
@@ -73,12 +72,12 @@ function heic(t, { marker = true, brokenLocation = false } = {}) {
 
 // iPhone の写真に似せた撮影情報。場所と日時は実際の撮影とは関係のない、切りのよい値
 const ACCEL_LEVEL_PORTRAIT = [0, -1, 0];
-const photo = ({ accel = ACCEL_LEVEL_PORTRAIT, orientation = 6, gps = true, le = false, focusRange = null, subjectArea = null } = {}) => tiff({
+const photo = ({ accel = ACCEL_LEVEL_PORTRAIT, orientation = 6, gps = true, le = false } = {}) => tiff({
   le,
   ifd0: [[0x010F, ASCII, 'Apple'], [0x0110, ASCII, 'iPhone 16 Plus'], [0x0112, SHORT, [orientation]]],
   exif: [
     [0x9003, ASCII, '2024:06:21 12:00:00'], [0x9011, ASCII, '+09:00'],
-    [0x920A, RATIONAL, [[596, 100]]], [0x927C, UNDEFINED, appleMakerNote(accel, focusRange)], ...(subjectArea ? [[0x9214, SHORT, subjectArea]] : []),
+    [0x920A, RATIONAL, [[596, 100]]], [0x927C, UNDEFINED, appleMakerNote(accel)],
     [0xA002, LONG, [4032]], [0xA003, LONG, [3024]], [0xA405, SHORT, [26]],
     [0xA434, ASCII, 'test lens'],
   ],

@@ -70,15 +70,6 @@ const Shot = (() => {
     };
   }
 
-  // ピントの距離と位置から試算した、カメラの高さの範囲 [低い側, 高い側]（cm）。ピントの位置が地面のときだけ正しい。
-  // 精度を実写で確かめるための表示用で、大きさの計算には使わない。求められないときは null
-  function focusHeight(set) {
-    const { focusRange, focusPoint } = set.info, { f, pitch, roll } = resolve(set);
-    if (!focusRange || !focusPoint || !f || pitch === null) return null;
-    const { width, height } = set, down = Camera.lookDown({ x: focusPoint.x * width, y: focusPoint.y * height }, { width, height, f, pitch, roll });
-    return down < 1 ? null : focusRange.map((d) => d * 100 * Math.sin((down * Math.PI) / 180));
-  }
-
   // 値の言い方
   const degrees = (v) => `${Math.abs(v).toFixed(1)}°`;
   const pitchText = (v) => (Math.abs(v) < 0.05 ? '水平' : `${degrees(v)} ${v < 0 ? '下向き' : '上向き'}`);
@@ -99,5 +90,5 @@ const Shot = (() => {
     return v >= min && v <= max ? v : null;
   }
 
-  return { resolve, focusHeight, degrees, pitchText, rollText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, CAMERA_HEIGHT_RANGE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
+  return { resolve, degrees, pitchText, rollText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, CAMERA_HEIGHT_RANGE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
 })();

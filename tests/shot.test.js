@@ -66,14 +66,3 @@ test('カメラの高さを選んだか：前の版の撮影セットは、初�
   assert.equal(Shot.cameraUnset({ cameraHeight: 145, cameraChosen: true }), false);
   assert.equal(Shot.cameraUnset({ cameraHeight: 15 }), false);
 });
-
-test('ピントから試算した高さ：距離 × sin（見下ろす角度）。地平線より上や、情報がないときは null', () => {
-  const a = 24 * Math.PI / 180, accel = [0, -Math.cos(a), -Math.sin(a)], focusRange = [1, 1.5];
-  const at = (options) => Shot.focusHeight({ info: info({ accel, focusRange, subjectArea: [2016, 1512], ...options }), ...size });
-  const [low, high] = at({}); // 写真の中央なので、見下ろす角度はカメラの傾きと同じ
-  near(low, 40.67, 0.01); near(high, 61.01, 0.01);
-  assert.equal(at({ accel: [0, -1, 0] }), null);
-  assert.equal(at({ focusRange: null }), null);
-  assert.equal(at({ subjectArea: null }), null);
-  assert.equal(Shot.focusHeight({ info: empty, ...size }), null);
-});
