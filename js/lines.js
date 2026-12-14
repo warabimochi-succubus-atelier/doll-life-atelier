@@ -21,6 +21,8 @@ const Lines = (() => {
     { id: 'bench', label: 'ベンチの座面の高さ（約40cm）', kind: 'upright', size: 40 },
     { id: 'gutter', label: '側溝のふた1枚の長さ（約50cm）', kind: 'ground', size: 50 },
     { id: 'manhole', label: 'マンホールのふたの幅（約60cm）', kind: 'ground', size: 60 },
+    { id: 'note', label: '千円札の長い辺（15cm）', kind: 'ground', size: 15 },
+    { id: 'a4', label: 'A4の紙の長い辺（29.7cm）', kind: 'ground', size: 29.7 },
     { id: 'ground', label: '地面の上の長さを入力', kind: 'ground', size: null },
     { id: 'upright', label: '地面からの高さを入力', kind: 'upright', size: null },
   ];
