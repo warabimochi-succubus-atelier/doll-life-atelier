@@ -132,7 +132,7 @@
               <input id="set-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="set-camera-error">
               <p class="error" id="set-camera-error" hidden>1〜500の数値で入力してください</p>
             </div>
-            <a class="btn btn-small" id="line-height">足跡やベンチの大きさから求める</a>
+            <a class="btn btn-small" id="line-height">側溝のふたや足跡の大きさから求める</a>
           </div>
           <div class="field">
             <label for="set-weather">天候</label>
@@ -273,7 +273,7 @@
       <p class="empty" id="compose-loading" hidden>読み込み中…</p>
       <p class="empty" id="compose-missing" hidden>合成に使う写真を読み込めませんでした。ドール写真の画面で、切り抜きを読み込んでください。</p>
       <div id="compose-body" hidden>
-        <p class="hint">ドールの足元を置きたい場所をタップします。ドラッグで少しずつ動かせます。</p>
+        <p class="hint" id="compose-hint"></p>
         <div class="stage live" id="compose-stage"><canvas id="compose-canvas" role="img" aria-label="合成の見本"></canvas></div>
         <p class="compose-info" id="compose-info" role="status"></p>
         <p class="compose-look" id="compose-look" hidden></p>
@@ -285,7 +285,21 @@
 
         <div class="card">
           <h3>大きさと向き</h3>
-          <label class="check"><input type="checkbox" id="compose-auto"> 足元の位置に合わせて大きさを決める</label>
+          <div class="field">
+            <label for="compose-part">写っている範囲</label>
+            <select id="compose-part"><option value="full">全身（足元まで写っている）</option><option value="up">アップ（足元が写っていない）</option></select>
+          </div>
+          <div class="field" id="compose-camera-field">
+            <label for="compose-camera">背景を撮ったカメラの高さ</label>
+            <select id="compose-camera" aria-describedby="compose-camera-hint"></select>
+            <div class="custom" id="compose-camera-custom" hidden>
+              <label for="compose-camera-cm">高さ（cm）</label>
+              <input id="compose-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-camera-error">
+              <p class="error" id="compose-camera-error" hidden>1〜500の数値で入力してください</p>
+            </div>
+            <p class="hint" id="compose-camera-hint">ドールが小さすぎる・大きすぎるときは、まずここを確かめます。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a></p>
+          </div>
+          <label class="check"><input type="checkbox" id="compose-auto"> <span id="compose-auto-text"></span></label>
           <div class="slider"><label for="compose-factor">大きさの微調整</label><output id="compose-factor-value"></output>
             <input type="range" id="compose-factor" min="-2" max="2" step="0.01"></div>
           <div class="slider"><label for="compose-rotation">回転</label><output id="compose-rotation-value"></output>

@@ -25,7 +25,7 @@ const SetView = (() => {
     const value = {
       name: Shot.defaultName(info) || file.name.replace(/\.[^.]*$/, '') || '背景写真',
       info, width, height, thumb: await Photo.thumbnail(img),
-      cameraHeight: Shot.CAMERA_HEIGHTS[0].value, weather: null, template: null, manual: {},
+      cameraHeight: Shot.CAMERA_HEIGHTS[0].value, cameraChosen: false, weather: null, template: null, manual: {},
     };
     let item;
     try { item = await Store.addSet(value, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
@@ -88,7 +88,7 @@ const SetView = (() => {
     showStatus('');
     $('#set-cropped').hidden = !Shot.maybeCropped(item.width, item.height);
     const preset = Shot.CAMERA_HEIGHTS.some((h) => h.value === item.cameraHeight);
-    $('#set-camera').value = preset ? String(item.cameraHeight) : 'custom';
+    $('#set-camera').value = Shot.cameraUnset(item) ? '' : preset ? String(item.cameraHeight) : 'custom';
     $('#set-camera-custom').hidden = preset;
     $('#set-camera-cm').value = item.cameraHeight;
     $('#set-camera-error').hidden = true;
@@ -167,7 +167,7 @@ const SetView = (() => {
   }
 
   const option = (value, label) => el('option', { value, textContent: label });
-  $('#set-camera').append(...Shot.CAMERA_HEIGHTS.map((h) => option(h.value, `${h.label}（約${h.value}cm）`)), option('custom', '数値で入力'));
+  $('#set-camera').append(Object.assign(option('', '選んでください（今は約145cmで計算）'), { disabled: true }), ...Shot.CAMERA_HEIGHTS.map((h) => option(h.value, `${h.label}（約${h.value}cm）`)), option('custom', '数値で入力'));
   $('#set-weather').append(option('', '選んでください'), ...Shot.WEATHERS.map((w) => option(w, w)));
   $('#set-template').append(option('', '選んでください'), ...Shot.TEMPLATES.map((t) => option(t.id, t.label)));
   $('#manual-focal35').append(option('', '選んでください'), ...Shot.ZOOMS.map((z) => option(z.value, z.label)));
@@ -186,12 +186,12 @@ const SetView = (() => {
     const custom = e.target.value === 'custom';
     $('#set-camera-custom').hidden = !custom;
     $('#set-camera-error').hidden = true;
-    if (custom) { $('#set-camera-cm').value = current.cameraHeight; $('#set-camera-cm').focus(); } else save({ cameraHeight: Number(e.target.value) });
+    if (custom) { $('#set-camera-cm').value = current.cameraHeight; $('#set-camera-cm').focus(); } else save({ cameraHeight: Number(e.target.value), cameraChosen: true });
   });
   $('#set-camera-cm').addEventListener('change', (e) => {
     const v = Shot.parseNumber(e.target.value, Shot.CAMERA_HEIGHT_RANGE);
     $('#set-camera-error').hidden = v !== null;
-    if (v !== null) { e.target.value = v; save({ cameraHeight: v }); }
+    if (v !== null) { e.target.value = v; save({ cameraHeight: v, cameraChosen: true }); }
   });
 
   // 手で補う値

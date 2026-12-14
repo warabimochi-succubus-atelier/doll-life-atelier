@@ -15,7 +15,10 @@ const Lines = (() => {
   // 大きさの分かる物。ground：地面の上の長さ、upright：地面からの高さ（cm）
   const OBJECTS = [
     { id: 'foot', label: '人の足跡（約25cm）', kind: 'ground', size: 25 },
+    { id: 'base', label: '家の基礎の高さ（約40cm）', kind: 'upright', size: 40 },
     { id: 'bench', label: 'ベンチの座面の高さ（約40cm）', kind: 'upright', size: 40 },
+    { id: 'gutter', label: '側溝のふた1枚の長さ（約50cm）', kind: 'ground', size: 50 },
+    { id: 'manhole', label: 'マンホールのふたの幅（約60cm）', kind: 'ground', size: 60 },
     { id: 'ground', label: '地面の上の長さを入力', kind: 'ground', size: null },
     { id: 'upright', label: '地面からの高さを入力', kind: 'upright', size: null },
   ];

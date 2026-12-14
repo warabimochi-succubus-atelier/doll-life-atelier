@@ -2,8 +2,10 @@
 // 画面（DOM）に依存しない
 const Shot = (() => {
   // カメラの高さの選択肢（cm）
-  const CAMERA_HEIGHTS = [{ value: 145, label: '立って撮った' }, { value: 70, label: 'しゃがんで撮った' }, { value: 15, label: '地面すれすれ' }];
+  const CAMERA_HEIGHTS = [{ value: 145, label: '立って撮った' }, { value: 70, label: 'しゃがんで撮った' }, { value: 40, label: 'ひざより低く構えた' }, { value: 15, label: '地面に立てて撮った' }];
   const CAMERA_HEIGHT_RANGE = [1, 500];
+  // カメラの高さをまだ選んでいないか（初めの値のまま）。選んだかどうかを残していない、前の版の撮影セットも含む
+  const cameraUnset = (set) => !set.cameraChosen && set.cameraHeight === CAMERA_HEIGHTS[0].value;
   const WEATHERS = ['晴れ', '曇り', '雨', '日陰', '夕方', '夜'];
   const TEMPLATES = [
     { id: 'back', label: '後ろ姿', ease: '◎', text: 'ドールが風景を眺める構図。顔の光合わせがいりません' },
@@ -88,5 +90,5 @@ const Shot = (() => {
     return v >= min && v <= max ? v : null;
   }
 
-  return { resolve, degrees, pitchText, rollText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, CAMERA_HEIGHT_RANGE, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
+  return { resolve, degrees, pitchText, rollText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, CAMERA_HEIGHT_RANGE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
 })();

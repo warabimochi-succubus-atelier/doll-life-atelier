@@ -1,7 +1,8 @@
 // 合成の計算：切り抜きの印、ドールの大きさと置き方。画面（DOM）に依存しない
 //
 // layout（ドール写真ごとに保存する、置き方の設定）
-//   foot … 背景写真の中の足元 { x, y }（画素）
+//   part … 写っている範囲。full 全身（足元まで） / up アップ（足元が写っていない）
+//   foot … 背景写真の中の足元 { x, y }（画素）。アップでは、切り抜きの下端の印を置く位置
 //   auto … 大きさを、足元の位置から計算した大きさに連動させるか
 //   base … 連動させないとき（計算できないときも）の、もとになる大きさ（背景の画素）
 //   factor … 計算した大きさ（または base）に掛ける倍率
@@ -48,9 +49,23 @@ const Compose = (() => {
     };
   }
 
+  // 切り抜きが、元の写真の端で切れている辺 { bottom, left, right }。box は findMarks の戻り値。
+  // 写真の端で切れた輪郭はまっすぐなので、端のすぐ内側の列に不透明な画素が多く並ぶ（足先や髪の輪郭では少ない）
+  function findCut(data, width, height, box) {
+    const w = box.right - box.left, h = box.bottom - box.top, inset = (size) => Math.max(1, Math.round(size * 0.004));
+    const solid = (x, y) => data[(y * width + x) * 4 + 3] >= 128;
+    const share = (n, at) => { let k = 0; for (let i = 0; i < n; i++) if (at(i)) k++; return k / n; };
+    const row = Math.max(box.top, box.bottom - 1 - inset(h)), l = Math.min(box.right - 1, box.left + inset(w)), r = Math.max(box.left, box.right - 1 - inset(w));
+    return {
+      bottom: box.bottom >= height * 0.99 && share(w, (i) => solid(box.left + i, row)) >= 0.5,
+      left: box.left <= width * 0.01 && share(h, (i) => solid(l, box.top + i)) >= 0.3,
+      right: box.right >= width * 0.99 && share(h, (i) => solid(r, box.top + i)) >= 0.3,
+    };
+  }
+
   // 置き方の初めの設定。足元は、写真の下寄りの中央
   const initial = (set) => ({
-    foot: { x: set.width / 2, y: set.height * 0.85 }, auto: true, base: set.height * 0.3, factor: 1, rotation: 0, flip: false,
+    part: 'full', foot: { x: set.width / 2, y: set.height * 0.85 }, auto: true, base: set.height * 0.3, factor: 1, rotation: 0, flip: false,
     heightMode: 'height', customHeight: null, surfaceHeight: 0, marks: null,
   });
 
@@ -69,22 +84,26 @@ const Compose = (() => {
   // 置き方を計算する。doll は登録したドール（選んでいなければ null）
   // 戻り値：
   //   computed … 計算した大きさ（背景の画素）。求められないときは null で、reason に理由
-  //     （missing 背景の倍率か傾きが不明 / doll 高さが決まっていない / camera・horizon・head は js/scale.js）
-  //   height … 実際に使う大きさ（背景の画素）、distance … カメラからの距離（cm）
+  //     （missing 背景の倍率か傾きが不明 / focal アップで、背景かドール写真の倍率が不明 / doll 高さが決まっていない / camera・horizon・head は js/scale.js）
+  //   height … 実際に使う大きさ（背景の画素）、distance … カメラからの距離（cm。アップでは null）
   //   matrix … 切り抜きの画素 → 背景の画素の変換、frame … 計算した大きさの枠の4つの角（背景の画素）
   function place({ set, take, doll, layout, box }) {
     const bg = Shot.resolve(set), view = viewOf(set, bg);
-    const real = realHeight(layout, doll);
-    const r = !view ? { ok: false, reason: 'missing' } : !real ? { ok: false, reason: 'doll' }
-      : Scale.doll(layout.foot, view, { cameraHeight: set.cameraHeight, dollHeight: real, surfaceHeight: layout.surfaceHeight });
-    const computed = r.ok ? r.height : null;
-    const height = (layout.auto && computed ? computed : layout.base) * layout.factor;
+    const real = realHeight(layout, doll), shot = Shot.resolve(take);
 
     // ドール写真の左右の傾きを戻して立たせ、背景の左右の傾きに合わせて傾ける
-    const dollRoll = Shot.resolve(take).roll ?? 0, bgRoll = bg.roll ?? 0;
+    const dollRoll = shot.roll ?? 0, bgRoll = bg.roll ?? 0;
     const { top, foot } = layout.marks;
     const c0 = Math.cos(-dollRoll * RAD), s0 = Math.sin(-dollRoll * RAD);
     const upright = Math.max(1, (foot.x - top.x) * s0 + (foot.y - top.y) * c0); // 立たせたときの、印の上下の間隔
+
+    // アップは足元の位置も写っている高さも分からないので、ドール写真を撮ったときの距離のまま背景の前に置いた大きさにする。
+    // 同じ距離の物の写る大きさは f に比例する。写真アプリの切り抜きは余白を取るだけで縮めないので、1画素の大きさは元の写真と同じ
+    const r = layout.part === 'up' ? (bg.f && shot.f ? { ok: true, height: (upright * bg.f) / shot.f, distance: null } : { ok: false, reason: 'focal' })
+      : !view ? { ok: false, reason: 'missing' } : !real ? { ok: false, reason: 'doll' }
+      : Scale.doll(layout.foot, view, { cameraHeight: set.cameraHeight, dollHeight: real, surfaceHeight: layout.surfaceHeight });
+    const computed = r.ok ? r.height : null;
+    const height = (layout.auto && computed ? computed : layout.base) * layout.factor;
     const k = height / upright, flip = layout.flip ? -1 : 1;
     const turn = (bgRoll + layout.rotation) * RAD, c1 = Math.cos(turn), s1 = Math.sin(turn);
     // 行列 = 背景の傾き × 反転 × ドール写真の傾きを戻す × 拡大
@@ -93,18 +112,56 @@ const Compose = (() => {
     const matrix = [a, b, c, d, layout.foot.x - a * foot.x - c * foot.y, layout.foot.y - b * foot.x - d * foot.y];
 
     let frame = null;
-    if (computed && box) {
-      const w = ((box.right - box.left) * computed) / upright, cb = Math.cos(bgRoll * RAD), sb = Math.sin(bgRoll * RAD);
+    if (computed && box && layout.part === 'up') {
+      // 切り抜きの左右の真ん中に足元がないので、切り抜きの枠をそのまま使う
+      const q = computed / height, at = (x, y) => { const p = apply(matrix, { x, y }); return { x: layout.foot.x + (p.x - layout.foot.x) * q, y: layout.foot.y + (p.y - layout.foot.y) * q }; };
+      frame = [at(box.left, box.bottom), at(box.left, box.top), at(box.right, box.top), at(box.right, box.bottom)];
+    } else if (computed && box) {
+      // 足元の印が切り抜きの左右の真ん中にないとき（片足が手前にあるなど）も、枠が切り抜きに重なるようにする
+      const q = computed / upright, sides = [(box.left - foot.x) * q * flip, (box.right - foot.x) * q * flip], start = Math.min(...sides), end = Math.max(...sides), cb = Math.cos(bgRoll * RAD), sb = Math.sin(bgRoll * RAD);
       const corner = (x, y) => ({ x: layout.foot.x + x * cb - y * sb, y: layout.foot.y + x * sb + y * cb });
-      frame = [corner(-w / 2, 0), corner(-w / 2, -computed), corner(w / 2, -computed), corner(w / 2, 0)];
+      frame = [corner(start, 0), corner(start, -computed), corner(end, -computed), corner(end, 0)];
     }
     return { computed, reason: r.ok ? null : r.reason, height, distance: r.ok ? r.distance : null, matrix, frame };
   }
 
-  // 足元を見下ろす角度（照合用）。背景とドール写真のどちらも分かるときだけ返す
+  // 切り抜きの辺の両端を、背景の画素で返す
+  const edge = (matrix, box, side) => (side === 'bottom' ? [[box.left, box.bottom], [box.right, box.bottom]] : [[box[side], box.top], [box[side], box.bottom]])
+    .map(([x, y]) => apply(matrix, { x, y }));
+
+  // アップの初めの位置。切り抜きが元の写真のままの大きさなら、ドール写真と同じ構図に置く。
+  // 余白を取ってあれば元の位置が分からないので、切れている辺を背景の端に合わせる。どちらも、下の切れ目は背景の外に出す。
+  // 引数は place と同じものに、cut（findCut の戻り値）を加える
+  function upFoot({ cut, ...state }) {
+    const { set, take, box, layout } = state, same = take.cutout?.width === take.width && take.cutout?.height === take.height;
+    const { matrix } = place({ ...state, layout: { ...layout, part: 'up', foot: { x: 0, y: 0 } } }); // 足元を原点に置いたとき
+    const foot = { x: set.width / 2, y: 0 };
+    if (same) {
+      const c = apply(matrix, { x: take.width / 2, y: take.height / 2 });
+      foot.x = set.width / 2 - c.x;
+      foot.y = set.height / 2 - c.y;
+    }
+    const xs = (side) => edge(matrix, box, side).map((p) => p.x);
+    if (cut.left && !cut.right) { const x = -Math.max(...xs('left')); foot.x = same ? Math.min(foot.x, x) : x; }
+    if (cut.right && !cut.left) { const x = set.width - Math.min(...xs('right')); foot.x = same ? Math.max(foot.x, x) : x; }
+    if (cut.bottom || !same) foot.y = Math.max(foot.y, set.height - Math.min(...edge(matrix, box, 'bottom').map((p) => p.y)));
+    return foot;
+  }
+
+  // 切り抜きの切れている辺が、背景の中に見えているか。辺の両端が背景の同じ側の外にあれば、見えていない
+  function cutVisible({ set, box, cut }, matrix) {
+    const t = Math.max(set.width, set.height) * 0.003;
+    return ['bottom', 'left', 'right'].some((side) => {
+      if (!cut[side]) return false;
+      const ps = edge(matrix, box, side), all = (f) => ps.every(f);
+      return !(all((p) => p.x <= t) || all((p) => p.x >= set.width - t) || all((p) => p.y <= t) || all((p) => p.y >= set.height - t));
+    });
+  }
+
+  // 足元を見下ろす角度（照合用）。足元の写っていないアップでは使えない。背景とドール写真のどちらも分かるときだけ返す
   function lookDown({ set, take }) {
     const layout = take.layout, cut = take.cutout;
-    if (!layout?.marks || !cut) return null;
+    if (!layout?.marks || !cut || layout.part === 'up') return null;
     // 切り抜きの中の位置が元の写真の位置と同じなのは、画素数が同じときだけ
     if (cut.width !== take.width || cut.height !== take.height) return null;
     const bg = viewOf(set, Shot.resolve(set)), doll = viewOf(take, Shot.resolve(take));
@@ -117,5 +174,5 @@ const Compose = (() => {
     return { width: Math.round(width * k), height: Math.round(height * k) };
   }
 
-  return { findMarks, initial, place, lookDown, outputSize, apply, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
+  return { findMarks, findCut, initial, place, upFoot, cutVisible, lookDown, outputSize, apply, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
 })();

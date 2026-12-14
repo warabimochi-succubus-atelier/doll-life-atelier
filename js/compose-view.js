@@ -10,6 +10,7 @@ const ComposeView = (() => {
 
   const REASONS = {
     missing: '背景の倍率か上下の傾きが分からないため、大きさを計算できません。撮影セットで補うか、手で合わせてください。',
+    focal: '背景かドール写真の倍率が分からないため、大きさを計算できません。手で合わせてください。',
     doll: '高さが決まっていないため、大きさを計算できません。下の「切り抜きの高さ」で決めるか、手で合わせてください。',
     camera: '置く面がカメラより高いため、大きさを計算できません。',
     horizon: '足元が地平線より上にあります。地面の上に置くと、大きさを計算します。',
@@ -17,7 +18,7 @@ const ComposeView = (() => {
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
-  let now = null; // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, bg, cut（画面用の Canvas）, layers, placed }
+  let now = null; // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺）, bg, cut（画面用の Canvas）, layers, placed }
   let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
   let frame = 0, saveTimer = null, result = null;
 
@@ -52,23 +53,33 @@ const ComposeView = (() => {
     if (!marks) return null;
     const layout = { ...Compose.initial(set), ...take.layout };
     layout.marks ??= { top: marks.top, foot: marks.foot };
-    const cut = Photo.reduce(img, PREVIEW), { box } = marks;
+    const doll = dolls.find((d) => d.id === take.dollId) ?? null, { box, sides } = marks;
+    // まだ決めていなければ（前の版で保存した置き方も）、切り抜きの下端が切れているかどうかで決める
+    if (!take.layout?.part && sides.bottom) startPart({ set, take, doll, layout, box, sides }, 'up');
+    const cut = Photo.reduce(img, PREVIEW);
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
     return {
-      set, take, dolls, doll: dolls.find((d) => d.id === take.dollId) ?? null, layout, auto: marks, box, bg, cut, layers,
+      set, take, dolls, doll, layout, auto: marks, box, sides, bg, cut, layers,
       finish: { ...Finish.initial(set), ...take.finish }, touched: Boolean(take.finish),
     };
   }
 
-  // 切り抜きの印と枠を、切り抜きの画素で返す
+  // 写っている範囲を決める。全身とアップでは置く場所が違うので、位置・大きさ・向きを初めに戻す
+  function startPart(s, part) {
+    Object.assign(s.layout, { part, factor: 1, rotation: 0, auto: true, flip: false });
+    s.layout.foot = part === 'up' ? Compose.upFoot({ ...s, cut: s.sides }) : Compose.initial(s.set).foot;
+  }
+
+  // 切り抜きの印・枠と、切れている辺を、切り抜きの画素で返す
   function scan(img, { width, height }) {
     const c = Photo.reduce(img, SCAN);
-    const m = Compose.findMarks(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    const m = Compose.findMarks(data, c.width, c.height), sides = m && Compose.findCut(data, c.width, c.height, m.box);
     const kx = width / c.width, ky = height / c.height;
     c.width = c.height = 0;
     if (!m) return null;
     const point = (p) => ({ x: p.x * kx, y: p.y * ky });
-    return { top: point(m.top), foot: point(m.foot), box: { left: m.box.left * kx, right: m.box.right * kx, top: m.box.top * ky, bottom: m.box.bottom * ky } };
+    return { sides, top: point(m.top), foot: point(m.foot), box: { left: m.box.left * kx, right: m.box.right * kx, top: m.box.top * ky, bottom: m.box.bottom * ky } };
   }
 
   function leave() {
@@ -93,12 +104,32 @@ const ComposeView = (() => {
     $('#compose-rotation').value = layout.rotation;
     $('#compose-doll').replaceChildren(...[{ id: '', name: '選んでください' }, ...dolls].map((d) => Object.assign(document.createElement('option'), { value: d.id, textContent: d.name })));
     $('#compose-doll').value = doll?.id ?? '';
+    fillPart();
+    fillCamera();
     fillHeight();
     $('#compose-custom-cm').value = layout.customHeight ?? '';
     $('#compose-surface').value = layout.surfaceHeight || '';
     for (const e of ['#compose-custom-error', '#compose-surface-error']) $(e).hidden = true;
     fillFinish();
     setZoom(false);
+  }
+
+  // 写っている範囲で変わる、画面の文と欄
+  function fillPart() {
+    const up = now.layout.part === 'up';
+    $('#compose-part').value = now.layout.part;
+    $('#compose-hint').textContent = up ? 'ドラッグでドールを動かします。切り抜きの切れ目は、写真の端の外に出します。' : 'ドールの足元を置きたい場所をタップします。ドラッグで少しずつ動かせます。';
+    $('#compose-auto-text').textContent = up ? 'ドールを撮ったときの距離に合わせて大きさを決める' : '足元の位置に合わせて大きさを決める';
+    $('#compose-camera-field').hidden = $('#marks-details').hidden = up;
+  }
+
+  function fillCamera() {
+    const { id, cameraHeight } = now.set, preset = Shot.CAMERA_HEIGHTS.some((h) => h.value === cameraHeight);
+    $('#compose-camera').value = Shot.cameraUnset(now.set) ? '' : preset ? String(cameraHeight) : 'custom';
+    $('#compose-camera-custom').hidden = preset;
+    $('#compose-camera-cm').value = cameraHeight;
+    $('#compose-camera-error').hidden = true;
+    $('#compose-camera-line').href = `#line/${id}/height`;
   }
 
   function fillHeight() {
@@ -123,13 +154,16 @@ const ComposeView = (() => {
     now.placed = p;
     if (layout.auto && p.computed) layout.base = p.computed; // 連動を外したときや計算できない位置に動かしたときに、大きさが急に変わらないように
     const ratio = p.computed ? Math.round((p.height / p.computed) * 100) : null;
-    $('#compose-info').textContent = p.reason ? REASONS[p.reason]
-      : `カメラから約 ${(p.distance / 100).toFixed(1)}m。${ratio === 100 ? '計算どおりの大きさです' : `計算した大きさの ${ratio}% です`}`;
-    $('#compose-info').classList.toggle('warn', Boolean(p.reason));
+    const up = layout.part === 'up', open = up && Compose.cutVisible({ ...now, cut: now.sides }, p.matrix);
+    const where = up ? 'ドールを撮ったときと同じ距離に置いています' : `カメラの高さ ${now.set.cameraHeight}cm、ドールまで約 ${(p.distance / 100).toFixed(1)}m`;
+    const unset = !up && Shot.cameraUnset(now.set);
+    $('#compose-info').textContent = (unset ? '背景を撮ったカメラの高さを、下で選んでください。立って撮った高さで仮に計算しています。' : '') + (p.reason ? REASONS[p.reason] : `${where}。${ratio === 100 ? '計算どおりの大きさです。' : `計算した大きさの ${ratio}% です。`}`)
+      + (open ? '切り抜きの切れ目が写真の中に見えています。写真の端の外まで動かしてください。' : '');
+    $('#compose-info').classList.toggle('warn', Boolean(p.reason) || open || unset);
     $('#compose-rotation-value').textContent = `${layout.rotation > 0 ? '+' : ''}${layout.rotation}°`;
     $('#compose-factor-value').textContent = `${Math.round(layout.factor * 100)}%`;
     const look = Take.match(now.set, { ...now.take, layout }).items[0];
-    $('#compose-look').hidden = look.key !== 'lookDown';
+    $('#compose-look').hidden = look.key !== 'lookDown' && !up;
     $('#compose-look').textContent = look.message;
     $('#compose-look').dataset.level = look.level;
     finishNotes();
@@ -191,14 +225,15 @@ const ComposeView = (() => {
   let origin = null;
   function moveFoot(p) {
     const { set, layout } = now;
-    layout.foot = { x: clamp(p.x, 0, set.width), y: clamp(p.y, 0, set.height) };
+    const below = layout.part === 'up' ? now.placed.height * 0.9 : 0; // アップは、下を背景の外へはみ出させる
+    layout.foot = { x: clamp(p.x, 0, set.width), y: clamp(p.y, 0, set.height + below) };
     update();
   }
-  // タップした位置に足元を置く。ドラッグでは、指の動いた分だけ動かす（指でドールが隠れないように）
+  // タップした位置に足元を置く（足元のないアップでは、ドラッグだけ）。ドラッグでは、指の動いた分だけ動かす（指でドールが隠れないように）
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: () => { origin = now.layout.foot; },
     move: (e, dx, dy) => { const { k } = viewport(); moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); },
-    end: (e, moved, cancelled) => { if (!moved && !cancelled) moveFoot(toPhoto(e)); },
+    end: (e, moved, cancelled) => { if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e)); },
   });
 
   // ---- 操作 ----
@@ -215,7 +250,37 @@ const ComposeView = (() => {
   const bind = (id, event, change) => $(id).addEventListener(event, (e) => { if (now) { change(now.layout, e.target); update(); } });
   bind('#compose-factor', 'input', (l, t) => { l.factor = Math.abs(t.value) < 0.03 ? 1 : 2 ** t.value; }); // 100% の近くでは 100% にそろえる
   bind('#compose-rotation', 'input', (l, t) => { l.rotation = Number(t.value); });
-  bind('#compose-flip', 'change', (l, t) => { l.flip = t.checked; });
+  bind('#compose-flip', 'change', (l, t) => {
+    l.flip = t.checked;
+    if (l.part === 'up') l.foot = { ...l.foot, x: now.set.width - l.foot.x }; // 背景の端に合わせた切れ目が、反対側の端に来るように
+  });
+  bind('#compose-part', 'change', (l, t) => {
+    startPart(now, t.value);
+    fill();
+  });
+
+  // カメラの高さは撮影セットの値。ここでも変えられるようにし、すぐに保存する
+  $('#compose-camera').append(Object.assign(document.createElement('option'), { value: '', textContent: '選んでください（今は約145cmで計算）', disabled: true }), ...Shot.CAMERA_HEIGHTS.map((h) => Object.assign(document.createElement('option'), { value: h.value, textContent: `${h.label}（約${h.value}cm）` })), Object.assign(document.createElement('option'), { value: 'custom', textContent: '数値で入力' }));
+  function saveCamera(cameraHeight) {
+    now.set = { ...now.set, cameraHeight, cameraChosen: true };
+    update(false);
+    Store.updateSet(now.set.id, { cameraHeight, cameraChosen: true }).catch((e) => {
+      console.error(e);
+      message('カメラの高さを保存できませんでした。端末の空き容量を確かめてください。');
+    });
+  }
+  $('#compose-camera').addEventListener('change', (e) => {
+    const custom = e.target.value === 'custom';
+    $('#compose-camera-custom').hidden = !custom;
+    $('#compose-camera-error').hidden = true;
+    if (custom) { $('#compose-camera-cm').value = now.set.cameraHeight; $('#compose-camera-cm').focus(); } else saveCamera(Number(e.target.value));
+  });
+  $('#compose-camera-cm').addEventListener('change', (e) => {
+    const v = Shot.parseNumber(e.target.value, Shot.CAMERA_HEIGHT_RANGE);
+    $('#compose-camera-error').hidden = v !== null;
+    if (v !== null) { e.target.value = v; saveCamera(v); }
+  });
+
   bind('#compose-auto', 'change', (l, t) => { l.auto = t.checked; });
   bind('#compose-height', 'change', (l, t) => { l.heightMode = t.value; $('#compose-custom').hidden = t.value !== 'custom'; });
   bind('#compose-doll', 'change', (l, t) => { now.doll = now.dolls.find((d) => d.id === t.value) ?? null; fillHeight(); });
@@ -277,7 +342,8 @@ const ComposeView = (() => {
   // 影が付かない理由などを知らせる
   function finishNotes() {
     const { set, layout, placed, finish } = now, sun = Finish.sun(Shot.resolve(set), set.weather);
-    const note = !finish.shadow && !finish.contact ? ''
+    const note = layout.part === 'up' ? '足元が写っていないアップでは、地面の影を付けません。'
+      : !finish.shadow && !finish.contact ? ''
       : !Finish.ground({ set, layout, height: placed.height }) ? '足元が地面の上にないため、影を付けられません。'
         : !finish.shadow ? ''
           : sun.direction === null ? `${Guide.light(Shot.resolve(set), set.weather).text}。太陽の影は付きません。`

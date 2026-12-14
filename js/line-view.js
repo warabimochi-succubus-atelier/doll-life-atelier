@@ -9,7 +9,7 @@ const LineView = (() => {
     horizon: { start: [[0.1, 0.45], [0.9, 0.45]], labels: [], text: '海や湖の水平線、または遠くまで平らな地面の果てに、線を重ねてください。山の稜線は水平線ではないので使えません。' },
     vertical: { start: [[0.2, 0.2], [0.2, 0.7], [0.8, 0.2], [0.8, 0.7]], labels: [], text: '電柱や建物の角など、実際にまっすぐ立っている物に、2本の線を1本ずつ重ねてください。左右に離れ、線が長いほど正確です。水平線が見える写真では、水平線のほうが正確に求められます。' },
     shadow: { start: [[0.4, 0.65], [0.6, 0.75]], labels: ['根元', '先'], text: '平らな地面に伸びる影に沿って、「根元」を物が地面に接している所、「先」を影の先のほうに合わせてください。' },
-    ground: { start: [[0.4, 0.75], [0.6, 0.75]], labels: ['端', '端'], text: '地面の上にある物の、両端に点を合わせてください。' },
+    ground: { start: [[0.4, 0.75], [0.6, 0.75]], labels: ['端', '端'], text: '地面の上にある物の、両端に点を合わせてください。ドールを置きたい場所の近くにある物ほど、大きさが正確になります。' },
     upright: { start: [[0.5, 0.8], [0.5, 0.65]], labels: ['地面', '上'], text: '「地面」を物が地面に接している所、「上」をその真上の、高さの分かる所に合わせてください。' },
   };
   const MODES = {
@@ -212,7 +212,7 @@ const LineView = (() => {
   $('#line-use').addEventListener('click', () => {
     const { mode, kind, result, set } = now;
     if (!result.ok) return;
-    if (mode === 'height') save({ cameraHeight: result.height });
+    if (mode === 'height') save({ cameraHeight: result.height, cameraChosen: true });
     else save({ manual: { ...set.manual, ...(mode === 'tilt' ? { tiltLine: { kind, points: points() } } : { shadowLine: points() }) } });
   });
   $('#line-clear').addEventListener('click', () => save({ manual: { ...now.set.manual, [now.mode === 'tilt' ? 'tiltLine' : 'shadowLine']: null } }));

@@ -59,3 +59,10 @@ test('数値の入力', () => {
   assert.equal(Shot.parseNumber('１２０．５', [1, 500]), 120.5);
   for (const s of ['', 'a', '0', '501', '-3']) assert.equal(Shot.parseNumber(s, [1, 500]), null, s);
 });
+
+test('カメラの高さを選んだか：前の版の撮影セットは、初めの値のままなら選んでいないとみなす', () => {
+  assert.equal(Shot.cameraUnset({ cameraHeight: 145, cameraChosen: false }), true);
+  assert.equal(Shot.cameraUnset({ cameraHeight: 145 }), true);
+  assert.equal(Shot.cameraUnset({ cameraHeight: 145, cameraChosen: true }), false);
+  assert.equal(Shot.cameraUnset({ cameraHeight: 15 }), false);
+});

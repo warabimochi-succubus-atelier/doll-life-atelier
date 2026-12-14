@@ -110,8 +110,9 @@ const TakeView = (() => {
     const thumb = await Photo.thumbnail(img, 'image/png');
     if (take?.id !== id) return; // 読み込みの間に別の画面へ移った
     const cutout = { width, height, sameSize: Take.sameSize(take, { width, height, info }), thumb };
-    // 印は新しい切り抜きから決め直す。置いた位置などは残す
-    const layout = take.layout ? { ...take.layout, marks: null } : null;
+    // 印と写っている範囲は、新しい切り抜きから決め直す。置いた位置などは残す（アップの位置は切り抜きの形で決まるので残さない）
+    const { part, foot, ...rest } = take.layout ?? {};
+    const layout = take.layout ? { ...rest, ...(part === 'up' ? {} : { foot }), marks: null } : null;
     try { await save({ cutout, layout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
   });
 

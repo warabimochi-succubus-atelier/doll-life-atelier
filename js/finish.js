@@ -74,8 +74,9 @@ const Finish = (() => {
 
   // ドールの立っている地面と、カメラの関係。height は画面上のドールの大きさ（背景の画素）。
   // 戻り値：{ view, above（置く面からのカメラの高さ）, right, forward（足元の位置）, tall（ドールの高さ） }（cm）。
-  // 足元が地面の上にないときは null
+  // 足元が地面の上にないときと、足元の写っていないアップでは null
   function ground({ set, layout, height }) {
+    if (layout.part === 'up') return null;
     const bg = Shot.resolve(set);
     const view = { width: set.width, height: set.height, f: bg.f ?? Camera.focalPixels(set.width, set.height, ASSUMED.focal35), pitch: bg.pitch, roll: bg.roll };
     if (view.pitch === null) {

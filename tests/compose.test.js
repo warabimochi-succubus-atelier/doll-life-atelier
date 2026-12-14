@@ -61,6 +61,15 @@ test('左右反転：足元はそのままで、左右が入れ替わる', () =>
   assert.ok(at(false).x > 1512);
 });
 
+test('枠は、足元の印が切り抜きの端に寄っていても、左右反転しても、切り抜きに重なる', () => {
+  const set = makeSet(-2), side = { top: { x: 1400, y: 1000 }, foot: { x: 1700, y: 3000 } };
+  for (const flip of [false, true]) {
+    const r = Compose.place({ set, take: makeTake(0), doll, layout: layoutFor(set, { marks: side, flip }), box });
+    const xs = [box.left, box.right].map((x) => Compose.apply(r.matrix, { x, y: box.bottom }).x).sort((a, b) => a - b);
+    near(r.frame[0].x, xs[0], 1e-6); near(r.frame[3].x, xs[1], 1e-6);
+  }
+});
+
 test('高さの選び方と、置く面の高さ', () => {
   const set = makeSet(-2);
   const computed = (changes, d = doll) => Compose.place({ set, take: makeTake(0), doll: d, layout: layoutFor(set, changes), box }).computed;
@@ -92,6 +101,66 @@ test('足元を見下ろす角度での照合', () => {
   // 置き方を決める前と、切り抜きの画素数が元の写真と違うときは、カメラの傾きで比べる
   assert.equal(Take.match(set, { ...take, layout: null }).items[0].key, 'pitch');
   assert.equal(Take.match(set, { ...take, cutout: { width: 900, height: 1200 } }).items[0].key, 'pitch');
+});
+
+test('切れている辺：写真の端でまっすぐ切れた辺だけを見つける', () => {
+  const w = 100, h = 200;
+  const cut = (shape, W = w, H = h) => {
+    const data = new Uint8Array(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (shape(x, y)) data[(y * W + x) * 4 + 3] = 255;
+    return plain(Compose.findCut(data, W, H, Compose.findMarks(data, W, H).box));
+  };
+  const none = { bottom: false, left: false, right: false };
+  // 全身：頭と体が楕円、足が2本
+  const full = (x, y) => Math.hypot((x - 50) / 50, (y - 80) / 80) < 1 || (y >= 120 && (Math.abs(x - 35) < 8 || Math.abs(x - 65) < 8));
+  assert.deepEqual(cut(full), none);
+  // 下が切れたバストアップ
+  const bust = (x, y) => Math.hypot((x - 50) / 50, (y - 200) / 200) < 1;
+  assert.deepEqual(cut(bust), { ...none, bottom: true });
+  // 下と左が切れている
+  assert.deepEqual(cut((x, y) => bust(x + 40, y)), { ...none, bottom: true, left: true });
+  // 余白のある切り抜きでは、写真の端に届いていない辺は切れていない
+  assert.deepEqual(cut((x, y) => y < 200 && bust(x - 20, y), 140, 260), none);
+});
+
+test('アップ：ドール写真を撮ったときの距離のままの大きさ。身長やカメラの高さでは変わらない', () => {
+  const set = makeSet(-2), cut = { bottom: true, left: true, right: false };
+  const bust = { left: 0, top: 0, right: 1489, bottom: 1922 }, up = { top: { x: 500, y: 0 }, foot: { x: 700, y: 1922 } };
+  const take = { ...makeTake(-2), cutout: { width: 1489, height: 1922 } };
+  const state = (changes = {}) => {
+    const s = { set, take, doll, box: bust, cut, ...changes };
+    s.layout = { ...Compose.initial(set), part: 'up', marks: up };
+    s.layout.foot = Compose.upFoot(s);
+    return { s, r: Compose.place(s) };
+  };
+  const { s, r } = state();
+  near(r.height, 1922, 1e-6); // 同じ倍率で撮ったので、1画素が1画素のまま
+  near(state({ doll: null }).r.height, 1922, 1e-6);
+  near(state({ set: { ...set, cameraHeight: 15 } }).r.height, 1922, 1e-6);
+  // 切れ目は背景の左下の角に合う
+  const corner = Compose.apply(r.matrix, { x: 0, y: 1922 });
+  near(corner.x, 0, 1e-6); near(corner.y, 4032, 1e-6);
+  near(r.frame[0].x, corner.x, 1e-6); near(r.frame[0].y, corner.y, 1e-6); near(r.frame[2].x, 1489, 1e-6);
+  assert.equal(Compose.cutVisible(s, r.matrix), false);
+  const raised = { ...s, layout: { ...s.layout, foot: { x: s.layout.foot.x, y: 3500 } } };
+  assert.equal(Compose.cutVisible(s, Compose.place(raised).matrix), true);
+  // 背景の画素数が違っても、写る割合は同じ
+  near(state({ set: { ...set, width: 1512, height: 2016 } }).r.height, 961, 1e-6);
+  // 傾けて撮ったドールでも、切れ目が見えない
+  const leaning = state({ take: { ...makeTake(-2, -8), cutout: take.cutout } });
+  assert.equal(Compose.cutVisible(leaning.s, leaning.r.matrix), false);
+  // 倍率が分からないとき
+  assert.equal(Compose.place({ ...s, set: { ...set, info: Exif.shooting({}) } }).reason, 'focal');
+});
+
+test('アップ：切り抜きが元の写真と同じ大きさなら、ドール写真と同じ構図に置く', () => {
+  const set = makeSet(-2), take = { ...makeTake(-2), cutout: { ...size } };
+  const s = { set, take, doll, box: { left: 300, top: 2000, right: 1800, bottom: 4032 }, cut: { bottom: true, left: false, right: false }, layout: { ...Compose.initial(set), part: 'up', marks: { top: { x: 1000, y: 2000 }, foot: { x: 1100, y: 4032 } } } };
+  s.layout.foot = Compose.upFoot(s);
+  const p = Compose.apply(Compose.place(s).matrix, { x: 1234, y: 2345 });
+  near(p.x, 1234, 1e-6); near(p.y, 2345, 1e-6);
+  // 足元が写っていないので、見下ろす角度ではなくカメラの傾きで比べる
+  assert.equal(Take.match(set, { ...take, layout: s.layout }).items[0].key, 'pitch');
 });
 
 test('書き出す大きさは長辺 4032px まで', () => {
