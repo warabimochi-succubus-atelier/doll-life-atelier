@@ -1,4 +1,4 @@
-// 合成の描画：背景（ぼかし）→ 影 → 接地影 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）の順に重ねる。画面の見本と書き出しで同じものを使う
+// 合成の描画：背景（ぼかし）→ 影 → 接地影 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
   const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
@@ -130,8 +130,37 @@ const Layers = (() => {
       return { canvas: c, ...area };
     }
 
-    // 背景の画素を単位にした x に、全部を重ねて描く。state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める） }
-    function paint(x, { set, layout, placed, finish, foreground }) {
+    // 手前のぼけ：前景の画像を、ぼかしに合う大きさまで縮めてからぼかし、明るさを変える。ぼけが外へ広がる分の余白を付ける
+    function blurredFront(f) {
+      const w = Front.work(f, f, bgSize), c = canvas(w.width + w.pad * 2, w.height + w.pad * 2), x = context(c);
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(f.img, w.pad, w.pad, w.width, w.height);
+      const image = x.getImageData(0, 0, c.width, c.height);
+      if (w.radius >= 1) {
+        const d = Float32Array.from(image.data);
+        Front.premultiply(d);
+        const b = Finish.blur(d, c.width, c.height, 4, w.radius - 0.5, false);
+        Front.unpremultiply(b);
+        image.data.set(b);
+      }
+      if (f.brightness) Finish.adjust(image.data, c.width, c.height, { ...Finish.NEUTRAL, brightness: f.brightness }, null);
+      x.putImageData(image, 0, 0);
+      return { canvas: c, width: w.width, pad: w.pad };
+    }
+    function drawFront(x, f) {
+      const r = cached(`front:${f.id}`, [f.blur, f.size, f.brightness], () => blurredFront(f)), b = Front.box(f, f, bgSize), k = b.width / r.width;
+      x.save();
+      x.globalAlpha *= f.opacity / 100;
+      x.translate(b.cx, b.cy);
+      x.rotate(b.angle);
+      if (f.flip) x.scale(-1, 1);
+      x.drawImage(r.canvas, -b.width / 2 - r.pad * k, -b.height / 2 - r.pad * k, r.canvas.width * k, r.canvas.height * k);
+      x.restore();
+    }
+
+    // 背景の画素を単位にした x に、全部を重ねて描く。
+    // state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める）, fronts（手前のぼけ。置き方と img・width・height） }
+    function paint(x, { set, layout, placed, finish, foreground, fronts }) {
       const sun = Finish.sun(Shot.resolve(set), set.weather), { height, matrix } = placed;
       x.imageSmoothingQuality = 'high';
       x.drawImage(finish.blur ? blurred(finish.blur) : bg, 0, 0, bgSize.width, bgSize.height);
@@ -154,6 +183,7 @@ const Layers = (() => {
         const f = cached('front', foreground.version ?? 0, () => front(foreground));
         if (f) x.drawImage(f.canvas, f.x, f.y, f.width, f.height);
       }
+      for (const f of fronts ?? []) drawFront(x, f);
     }
 
     function dispose() { for (const k of Object.keys(cache)) { release(cache[k].value); delete cache[k]; } }

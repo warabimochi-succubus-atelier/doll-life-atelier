@@ -406,6 +406,29 @@
         </div>
 
         <div class="card">
+          <h3>手前のぼけ（花・枝）</h3>
+          <p>カメラのすぐ前にある花や枝の、大きなぼけを重ねて奥行きを出します。写真アプリで花や枝を長押しして切り抜き、保存した画像を使います。</p>
+          <label class="btn" id="front-add">
+            <input type="file" id="front-file" accept="image/*" class="visually-hidden">
+            <span>花や枝の画像を加える</span>
+          </label>
+          <p class="error" id="front-error" role="alert" hidden></p>
+          <div id="front-body" hidden>
+            <div class="field">
+              <label for="front-list">直す前景</label>
+              <select id="front-list"></select>
+            </div>
+            <div id="front-sliders"></div>
+            <label class="check"><input type="checkbox" id="front-flip"> 左右反転</label>
+            <div class="tools">
+              <button type="button" class="btn btn-small" id="front-move" aria-pressed="false">動かす</button>
+              <button type="button" class="btn btn-small" id="front-delete">この前景を消す</button>
+            </div>
+            <p class="hint" id="front-hint" hidden>上の写真をドラッグして前景を動かします。前景を押さえると、その前景を選びます。終わったら「動かし終える」を押します。</p>
+          </div>
+        </div>
+
+        <div class="card">
           <h3>切り取り</h3>
           <p>背景の端に置いた基準の物などを、書き出す画像から外します。大きさや色の計算は、切り取る前の写真のまま行います。</p>
           <div class="field">
@@ -622,6 +645,7 @@
   <script src="js/compose.js"></script>
   <script src="js/crop.js"></script>
   <script src="js/mask.js"></script>
+  <script src="js/front.js"></script>
   <script src="js/tint.js"></script>
   <script src="js/finish.js"></script>
   <script src="js/photo.js"></script>

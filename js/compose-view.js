@@ -1,6 +1,7 @@
 // 合成の画面：背景の足元を決めてドールを置き、向きや大きさを直して書き出す
 const ComposeView = (() => {
   const $ = (s) => document.querySelector(s);
+  const el = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
   const PREVIEW = 2048; // 画面に描くための画像の長辺（画素）。書き出しには元の画像を使う
   const CUT = 1280; // 見本でドールの仕上げを処理するときの、切り抜きの長辺の上限（画素）
   const SHADOW = 384, SHADOW_EXPORT = 1280; // 影を計算する大きさ（見本と書き出し）
@@ -22,6 +23,7 @@ const ComposeView = (() => {
   // fgVersion：前景を描き直すかを決める番号（消して作り直しても重ならない）
   let painting = false, stroke = null, fgTimer = 0, fgVersion = 0;
   const withVersion = (m) => (m ? Object.assign(m, { version: ++fgVersion }) : null);
+  let moving = false, frontFrom = null, frontTimer = 0; // 手前のぼけを動かしている途中か。動かし始めの置き方
   let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
   let now = null; // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺）, bg, cut（画面用の Canvas）, layers, placed }
   let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
@@ -65,6 +67,7 @@ const ComposeView = (() => {
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
     return {
       set, take, dolls, doll, layout, auto: marks, box, sides, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
+      fronts: await loadFronts(take), front: 0,
       finish: { ...Finish.initial(set, tintOf(set, take)), ...take.finish }, touched: Boolean(take.finish),
     };
   }
@@ -91,7 +94,12 @@ const ComposeView = (() => {
     flush();
     opening++;
     if (fgTimer) saveForeground();
-    cropping = painting = false;
+    if (frontTimer) saveFronts();
+    cropping = painting = moving = false;
+    frontFrom = null;
+    $('#front-move').setAttribute('aria-pressed', 'false');
+    $('#front-move').textContent = '動かす';
+    $('#front-hint').hidden = true;
     grab = stroke = null;
     $('#fg-edit').setAttribute('aria-pressed', 'false');
     $('#fg-edit').textContent = 'なぞる';
@@ -115,6 +123,7 @@ const ComposeView = (() => {
     $('#compose-fixed').checked = !layout.auto;
     $('#compose-flip').checked = layout.flip;
     $('#crop-ratio').value = layout.cropRatio ?? 'free';
+    fillFronts();
     $('#compose-doll').replaceChildren(...[{ id: '', name: '選んでください' }, ...dolls].map((d) => Object.assign(document.createElement('option'), { value: d.id, textContent: d.name })));
     $('#compose-doll').value = doll?.id ?? '';
     fillPart();
@@ -285,6 +294,7 @@ const ComposeView = (() => {
   function setPainting(on) {
     painting = on;
     if (on && cropping) setCropping(false);
+    if (on && moving) setMoving(false);
     $('#fg-edit').setAttribute('aria-pressed', String(on));
     $('#fg-edit').textContent = on ? 'なぞり終える' : 'なぞる';
     $('#fg-hint').hidden = !on;
@@ -356,6 +366,7 @@ const ComposeView = (() => {
   function setCropping(on) {
     cropping = on;
     if (on && painting) setPainting(false);
+    if (on && moving) setMoving(false);
     if (on && center) setZoom(false);
     $('#crop-edit').setAttribute('aria-pressed', String(on));
     $('#crop-edit').textContent = on ? '範囲を決め終える' : '範囲を決める';
@@ -392,6 +403,7 @@ const ComposeView = (() => {
   // 範囲を決めている間は、四隅の印の近く（画面で 32px 以内）なら角を、内側なら範囲を動かす
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: (e) => {
+      if (moving) { pickFront(toPhoto(e)); frontFrom = now.fronts[now.front] ?? null; return; }
       if (painting) { stroke = toPhoto(e); paintTo(stroke, stroke); return; }
       if (!cropping) { origin = now.layout.foot; return; }
       const r = Crop.fit(now.layout.crop, now.set), p = toPhoto(e), { k } = viewport();
@@ -400,6 +412,10 @@ const ComposeView = (() => {
     },
     move: (e, dx, dy) => {
       const { k } = viewport();
+      if (moving) {
+        if (frontFrom) { Object.assign(now.fronts[now.front], Front.move(frontFrom, dx / k, dy / k, now.set)); draw(); }
+        return;
+      }
       if (painting) { const p = toPhoto(e); if (stroke) paintTo(stroke, p); stroke = p; return; }
       if (!cropping) { moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); return; }
       if (!grab) return;
@@ -408,6 +424,7 @@ const ComposeView = (() => {
       update();
     },
     end: (e, moved, cancelled) => {
+      if (moving) { frontFrom = null; changedFronts(); return; }
       if (painting) { stroke = null; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
       if (cropping) { grab = null; return; }
       if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e));
@@ -426,6 +443,101 @@ const ComposeView = (() => {
   });
   $('#crop-edit').addEventListener('click', () => { if (now) setCropping(!cropping); });
   $('#fg-edit').addEventListener('click', () => { if (now) setPainting(!painting); });
+
+  // ---- 手前のぼけ（前景レイヤー） ----
+
+  // 保存してある前景の画像を読む。読めない画像は飛ばす
+  async function loadFronts(take) {
+    const list = await Promise.all((take.fronts ?? []).map(async (f) => {
+      try { return { ...f, img: await Photo.decode(f.image) }; } catch (e) { console.error(e); return null; }
+    }));
+    return list.filter(Boolean);
+  }
+
+  const frontSliders = new Map();
+  $('#front-sliders').append(...Front.SLIDERS.map(({ key, label, min, max }) => {
+    const input = el('input', { type: 'range', id: `front-${key}`, min, max, step: 1 }), output = el('output', {});
+    input.addEventListener('input', () => {
+      const f = now?.fronts[now.front];
+      if (!f) return;
+      Object.assign(f, Front.fromSlider(key, Number(input.value)));
+      output.textContent = input.value;
+      changedFronts();
+    });
+    frontSliders.set(key, { input, output });
+    return el('div', { className: 'slider' }, el('label', { htmlFor: input.id, textContent: label }), output, input);
+  }));
+
+  function fillFronts() {
+    const { fronts } = now, f = fronts[now.front];
+    $('#front-add').hidden = fronts.length >= Front.MAX;
+    $('#front-body').hidden = !f;
+    $('#front-list').replaceChildren(...fronts.map((_, i) => el('option', { value: i, textContent: `前景 ${i + 1}` })));
+    if (!f) { if (moving) setMoving(false); return; }
+    $('#front-list').value = now.front;
+    for (const [key, { input, output }] of frontSliders) { input.value = Front.toSlider(f, key); output.textContent = input.value; }
+    $('#front-flip').checked = Boolean(f.flip);
+  }
+
+  function changedFronts() {
+    draw();
+    clearTimeout(frontTimer);
+    frontTimer = setTimeout(saveFronts, 400);
+  }
+  function saveFronts() {
+    clearTimeout(frontTimer);
+    frontTimer = 0;
+    const { take, fronts } = now ?? {};
+    if (!take) return;
+    const value = fronts.map(({ img, ...rest }) => rest);
+    take.fronts = value;
+    Store.updateTake(take.id, { fronts: value }).then(() => { $('#front-error').hidden = true; }).catch((e) => {
+      console.error(e);
+      $('#front-error').textContent = '手前のぼけを保存できませんでした。端末の空き容量を確かめてください。';
+      $('#front-error').hidden = false;
+    });
+  }
+
+  // 押さえた所にある前景（上に重なっているものから）を選ぶ
+  function pickFront(p) {
+    for (let i = now.fronts.length - 1; i >= 0; i--) {
+      if (Front.hit(now.fronts[i], now.fronts[i], now.set, p)) { now.front = i; fillFronts(); return; }
+    }
+  }
+
+  function setMoving(on) {
+    moving = on;
+    if (on && cropping) setCropping(false);
+    if (on && painting) setPainting(false);
+    $('#front-move').setAttribute('aria-pressed', String(on));
+    $('#front-move').textContent = on ? '動かし終える' : '動かす';
+    $('#front-hint').hidden = !on;
+    if (on) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  Photo.bindPicker($('#front-file'), $('#front-error'), async (file) => {
+    const id = now?.take.id;
+    if (!id) return;
+    const { img } = await Photo.read(file);
+    if (!Take.hasTransparency(await Photo.pixels(img, 64))) throw Photo.fail('透明な部分がありません。写真アプリで花や枝を切り抜いて保存した画像を選んでください。');
+    const image = await Photo.thumbnail(img, 'image/png', Front.IMAGE_EDGE), small = await Photo.decode(image);
+    if (now?.take.id !== id || now.fronts.length >= Front.MAX) return;
+    now.fronts.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, image, width: small.naturalWidth, height: small.naturalHeight, img: small, ...Front.initial(now.fronts.length) });
+    now.front = now.fronts.length - 1;
+    fillFronts();
+    try { saveFronts(); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    draw();
+  });
+  $('#front-list').addEventListener('change', (e) => { if (now) { now.front = Number(e.target.value); fillFronts(); } });
+  $('#front-flip').addEventListener('change', (e) => { const f = now?.fronts[now.front]; if (f) { f.flip = e.target.checked; changedFronts(); } });
+  $('#front-move').addEventListener('click', () => { if (now) setMoving(!moving); });
+  $('#front-delete').addEventListener('click', () => {
+    if (!now?.fronts[now.front]) return;
+    now.fronts.splice(now.front, 1);
+    now.front = Math.max(0, now.front - 1);
+    fillFronts();
+    changedFronts();
+  });
   $('#fg-clear').addEventListener('click', () => {
     if (!now?.foreground) return;
     now.foreground = null;
@@ -568,7 +680,6 @@ const ComposeView = (() => {
 
   const sliders = new Map(); // 項目の名前 → { input, output, signed }
   const notes = {}; // グループの名前 → 説明の文の要素
-  const el = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
   $('#finish-groups').append(...Finish.GROUPS.flatMap(({ id, title, items }) => [
     el('h4', { textContent: title }),
     ...items.map(({ key, label, signed }) => {
