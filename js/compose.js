@@ -19,6 +19,7 @@ const Compose = (() => {
   const MIN_LOOK_DOWN = 1; // 地面とみなす、地面を見る角度の下限（度）。地平線のすぐ下では、わずかな動きで大きさが大きく変わるため
   const ROTATION = 45; // 回転の微調整の範囲（±度）
   const HEIGHT_RANGE = [1, 300], SURFACE_RANGE = [0, 300]; // cm
+  const NEAR = 0.5; // 家で撮った距離が、背景のドールまでの距離のこの割合より近ければ、遠近感が合わないことを知らせる（仮の目安）
 
   // 切り抜きの不透明な部分から、囲む枠 box と印を決める。
   // data：縦横 width × height に縮めた画像の RGBA。戻り値は縮めた画像の画素。不透明な部分がなければ null
@@ -64,9 +65,9 @@ const Compose = (() => {
     };
   }
 
-  // 置き方の初めの設定。足元は、写真の下寄りの中央
+  // 置き方の初めの設定。足元は、撮影ガイドでドールを置く位置を決めていればそこ、なければ写真の下寄りの中央
   const initial = (set) => ({
-    part: 'full', foot: { x: set.width / 2, y: set.height * 0.85 }, auto: true, base: set.height * 0.3, factor: 1, rotation: 0, flip: false,
+    part: 'full', foot: set.spot ? { ...set.spot } : { x: set.width / 2, y: set.height * 0.85 }, auto: true, base: set.height * 0.3, factor: 1, rotation: 0, flip: false,
     heightMode: 'height', customHeight: null, surfaceHeight: 0, marks: null,
   });
 
@@ -207,11 +208,30 @@ const Compose = (() => {
     return bg && doll ? { bg: Camera.lookDown(layout.foot, bg), doll: Camera.lookDown(layout.marks.foot, doll) } : null;
   }
 
+  // 家でドールを撮った距離（cm。カメラからドールまでの水平の距離）。全身で、ドールの高さと写真の倍率が分かるときだけ求める。
+  // 切り抜きが元の写真と同じ画素数なら、印の位置への視線から求める（足元と頭のてっぺんを結ぶ線が、まっすぐ立っているとみなす）。
+  // 余白を取ってあれば写真の中の位置が分からないので、f × 高さ ÷ 写っている高さ（画素）でおおよそ求める
+  function homeDistance({ take, doll, layout }) {
+    const real = realHeight(layout, doll), cut = take.cutout, shot = Shot.resolve(take);
+    if (layout.part === 'up' || !layout.marks || !real || !shot.f) return null;
+    const { top, foot } = layout.marks, view = viewOf(take, shot);
+    if (view && cut?.width === take.width && cut?.height === take.height) {
+      const a = Camera.ray(foot, view), b = Camera.ray(top, view);
+      const k = a.down / Math.hypot(a.right, a.forward) - b.down / Math.hypot(b.right, b.forward);
+      return k > 0 ? real / k : null;
+    }
+    const roll = (shot.roll ?? 0) * RAD, upright = (foot.x - top.x) * Math.sin(-roll) + (foot.y - top.y) * Math.cos(-roll);
+    return upright > 0 ? (shot.f * real) / upright : null;
+  }
+
+  // 背景のドールまでの距離 far と、家で撮った距離 home（どちらも cm）を比べる。near：家のほうがかなり近い
+  const distanceGap = (far, home) => (far > 0 && home > 0 ? { far, home, near: home < far * NEAR } : null);
+
   // 書き出す大きさ
   function outputSize({ width, height }) {
     const k = Math.min(1, MAX_EDGE / Math.max(width, height));
     return { width: Math.round(width * k), height: Math.round(height * k) };
   }
 
-  return { findMarks, findCut, initial, place, onGround, grid, upFoot, cutVisible, lookDown, outputSize, apply, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
+  return { findMarks, findCut, initial, place, onGround, grid, upFoot, cutVisible, lookDown, homeDistance, distanceGap, outputSize, apply, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
 })();

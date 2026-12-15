@@ -179,6 +179,7 @@ a.btn-primary { color: var(--on-primary); }
 .stage:not(.live) > img { opacity: 1 !important; }
 .line-main, .line-edge { stroke: #fff; stroke-width: 2px; stroke-dasharray: 10 6; vector-effect: non-scaling-stroke; }
 .line-edge { stroke: rgb(0 0 0 / .6); stroke-width: 4px; stroke-dasharray: none; }
+.spot-mark { fill: #ffd166; stroke: rgb(0 0 0 / .6); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .meter { position: absolute; right: 10px; top: 10px; width: 84px; height: 84px; border: 2px solid #fff; border-radius: 50%; background: rgb(5 12 32 / .55); }
 .stage:not(.live) .meter:not(:has(i:not([hidden]))) { display: none; }
 .meter::before { content: ""; position: absolute; inset: calc(50% - 13px); border: 2px solid #fff; border-radius: 50%; }

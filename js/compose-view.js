@@ -142,6 +142,18 @@ const ComposeView = (() => {
     $('#compose-custom').hidden = layout.heightMode !== 'custom';
   }
 
+  // 背景のドールまでの距離と、家でドールを撮った距離を比べる（遠近感）
+  function showDistance(p) {
+    const gap = now.layout.part === 'up' ? null : Compose.distanceGap(p.distance, Compose.homeDistance(now)), el = $('#compose-distance');
+    el.hidden = !gap;
+    if (!gap) return;
+    const m = (cm) => `約 ${(cm / 100).toFixed(1)}m`;
+    el.textContent = gap.near
+      ? `家でドールを撮った距離（${m(gap.home)}）が、背景のドールまでの距離（${m(gap.far)}）よりかなり近いため、遠近感が合わないことがあります。撮り直すときは、カメラの高さをドールに対して同じに保ち、できるだけ離れて撮ってください。`
+      : `家でドールを撮った距離は${m(gap.home)}、背景のドールまでは${m(gap.far)}です。`;
+    el.dataset.level = gap.near ? 'fix' : 'ok';
+  }
+
   function message(text) {
     $('#compose-error').textContent = text;
     $('#compose-error').hidden = !text;
@@ -168,6 +180,7 @@ const ComposeView = (() => {
     $('#compose-look').hidden = look.key !== 'lookDown' && !up;
     $('#compose-look').textContent = look.message;
     $('#compose-look').dataset.level = look.level;
+    showDistance(p);
     finishNotes();
     draw();
     if (!save) return;

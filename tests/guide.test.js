@@ -67,3 +67,19 @@ test('焦点距離・構図の注意と、布の色', () => {
   const flat = (v) => Guide.cloth([v, v, v, 255, v, v, v, 255]).label;
   assert.deepEqual([30, 128, 230].map(flat), ['暗めのグレー', '中間のグレー', '明るめのグレー']);
 });
+
+test('ドールを置く位置から、撮る距離と高さ。家で取れる距離より遠ければ知らせる', () => {
+  const { Shot, Exif } = load();
+  const { jpeg, photo } = require('./fixtures');
+  const RAD = Math.PI / 180, pitch = -10;
+  const info = Exif.shooting(Exif.parse(jpeg(photo({ accel: [0, -Math.cos(pitch * RAD), Math.sin(pitch * RAD)] })).buffer).tags);
+  const set = { info, width: 3024, height: 4032, manual: {}, cameraHeight: 40 };
+  const r = Shot.resolve(set), view = { width: 3024, height: 4032, f: r.f, pitch: r.pitch, roll: r.roll };
+  const point = Camera.project({ right: 20, forward: 150, down: 40 }, view);
+  const s = Guide.spot(set, point, 120);
+  assert.equal(s.ok, true); near(s.distance, Math.hypot(20, 150), 1e-6); assert.equal(s.height, 40); assert.equal(s.far, true);
+  assert.equal(Guide.spot(set, point, 200).far, false);
+  assert.equal(Guide.spot(set, point).far, false);
+  assert.equal(Guide.spot(set, { x: 1512, y: 0 }).reason, 'horizon');
+  assert.equal(Guide.spot({ ...set, info: {} }, point).reason, 'missing');
+});

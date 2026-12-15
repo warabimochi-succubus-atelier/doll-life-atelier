@@ -211,3 +211,31 @@ test('地面のます目：足元を通り、1ますの長さが地面の上の�
   }
   assert.equal(Compose.grid({ set: { ...makeSet(-5), cameraHeight: 10 }, layout: { ...layoutFor(makeSet(-5)), surfaceHeight: 10 } }), null);
 });
+
+test('家でドールを撮った距離：切り抜きが元の写真と同じ大きさなら、印への視線から求める', () => {
+  const { Camera, Shot } = load();
+  for (const [pitch, height, distance] of [[-12.2, 40, 120], [0, 30, 60], [-5, 100, 250]]) {
+    const take = makeTake(pitch), r = Shot.resolve(take), view = { ...size, f: r.f, pitch: r.pitch, roll: r.roll };
+    const foot = Camera.project({ right: 0, forward: distance, down: height }, view), top = Camera.project({ right: 0, forward: distance, down: height - 60 }, view);
+    const layout = { ...Compose.initial(makeSet(0)), marks: { top, foot } };
+    near(Compose.homeDistance({ take: { ...take, cutout: size }, doll, layout }), distance, 1e-6, `${pitch} ${height}`);
+    // 余白を取った切り抜きでは、写っている高さからおおよそ求める
+    const rough = Compose.homeDistance({ take: { ...take, cutout: { width: 900, height: 2500 } }, doll, layout });
+    assert.ok(Math.abs(rough / distance - 1) < 0.15, `${rough}`);
+  }
+  const layout = { ...Compose.initial(makeSet(0)), marks };
+  assert.equal(Compose.homeDistance({ take: { ...makeTake(0), cutout: size }, doll, layout: { ...layout, part: 'up' } }), null);
+  assert.equal(Compose.homeDistance({ take: { ...makeTake(0), cutout: size }, doll: null, layout }), null);
+});
+
+test('背景の距離と家で撮った距離：半分より近ければ知らせる', () => {
+  assert.equal(Compose.distanceGap(200, 101).near, false);
+  assert.equal(Compose.distanceGap(200, 99).near, true);
+  assert.equal(Compose.distanceGap(null, 100), null);
+  assert.equal(Compose.distanceGap(200, null), null);
+});
+
+test('撮影ガイドでドールを置く位置を決めていれば、合成の初めの足元にする', () => {
+  assert.deepEqual(plain(Compose.initial({ ...size, spot: { x: 100, y: 3000 } }).foot), { x: 100, y: 3000 });
+  assert.deepEqual(plain(Compose.initial(size).foot), { x: 1512, y: 4032 * 0.85 });
+});

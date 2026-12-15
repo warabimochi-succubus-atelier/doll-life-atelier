@@ -9,6 +9,7 @@ const GuideView = (() => {
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
   let target = null; // 背景の { pitch, roll }
+  let current = null; // 開いている撮影セット
   let photoUrl = null, stream = null, accel = null, frame = 0, sensorTimer = null;
 
   // ---- 表示 ----
@@ -26,6 +27,7 @@ const GuideView = (() => {
 
     const r = Shot.resolve(item);
     target = { pitch: r.pitch, roll: r.roll };
+    current = item;
     photoUrl = URL.createObjectURL(blob);
     $('#guide-photo').src = photoUrl;
     const stage = $('#guide-stage');
@@ -36,6 +38,7 @@ const GuideView = (() => {
     $('#guide-video').style.transform = `scale(${Math.max(1, zoom)})`;
     $('#guide-wide').hidden = zoom >= 0.9;
     drawHorizon(item, r);
+    showSpot();
 
     const light = Guide.light(r, item.weather);
     $('#guide-light-text').textContent = light.text;
@@ -61,6 +64,43 @@ const GuideView = (() => {
       svg.append(l);
     }
   }
+
+  // ---- ドールを置く位置と、撮る距離 ----
+
+  const SPOT_REASONS = {
+    missing: '背景の倍率か傾きが分からないため、距離を計算できません。撮影セットで補ってください。',
+    horizon: '地面より上の位置です。ドールの足元を置く地面をタップしてください。',
+  };
+
+  function showSpot() {
+    const el = $('#guide-spot'), svg = $('#guide-lines');
+    svg.querySelector('.spot-mark')?.remove();
+    const spot = current?.spot;
+    if (!spot) {
+      el.textContent = '背景の上で、ドールを置きたい位置をタップすると、撮る距離と高さを示します。';
+      el.dataset.level = 'unknown';
+      return;
+    }
+    const mark = document.createElementNS(SVG, 'circle');
+    mark.setAttribute('class', 'spot-mark');
+    [['cx', spot.x], ['cy', spot.y], ['r', Math.max(current.width, current.height) * 0.012]].forEach(([k, v]) => mark.setAttribute(k, v));
+    svg.append(mark);
+    const limit = Store.homeDistance(), r = Guide.spot(current, spot, limit);
+    if (!r.ok) { el.textContent = SPOT_REASONS[r.reason]; el.dataset.level = 'unknown'; return; }
+    el.textContent = `ドールの足元から約 ${(r.distance / 100).toFixed(1)}m 離れ、高さ約 ${Math.round(r.height)}cm で撮ります。`
+      + (Shot.cameraUnset(current) ? 'カメラの高さを選んでいないため、立って撮った高さで仮に計算しています。' : '')
+      + (r.far ? `家で取れる距離（${limit}cm）より遠い位置です。近くから撮ると、遠近感が合わないことがあります。次に背景を撮るときは、低い位置から、ドールを置く場所の近くで撮ると合わせやすくなります。` : '');
+    el.dataset.level = r.far ? 'fix' : 'ok';
+  }
+
+  $('#guide-stage').addEventListener('click', (e) => {
+    if (!current) return;
+    const box = $('#guide-stage').getBoundingClientRect();
+    const spot = { x: ((e.clientX - box.left) / box.width) * current.width, y: ((e.clientY - box.top) / box.height) * current.height };
+    current = { ...current, spot };
+    showSpot();
+    Store.updateSet(current.id, { spot }).catch((err) => { console.error(err); message('ドールを置く位置を保存できませんでした。'); });
+  });
 
   async function showCloth(thumb, ticket) {
     const url = URL.createObjectURL(thumb), img = new Image();
@@ -184,6 +224,7 @@ const GuideView = (() => {
     opening++;
     stop();
     target = null;
+    current = null;
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = null;
     $('#guide-photo').removeAttribute('src');

@@ -139,6 +139,14 @@
     $('#persist-state').textContent = kept === null ? 'この開き方では確かめられません' : kept ? '有効' : '無効（端末の空きが少ないときなどに、ブラウザがデータを消すことがあります）';
     $('#persist').hidden = kept !== false;
   }
+  $('#home-distance').value = Store.homeDistance() ?? '';
+  $('#home-distance').addEventListener('change', () => {
+    const input = $('#home-distance'), text = input.value.trim(), v = text ? Shot.parseNumber(text, Store.HOME_RANGE) : null;
+    const bad = Boolean(text) && v === null;
+    input.setAttribute('aria-invalid', bad);
+    $('#home-distance-error').hidden = !bad;
+    if (!bad) Store.setHomeDistance(v);
+  });
   $('#persist').addEventListener('click', async () => {
     const ok = await navigator.storage.persist().catch(() => false);
     await renderSettings();

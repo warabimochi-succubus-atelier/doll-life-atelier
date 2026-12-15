@@ -51,5 +51,18 @@ const Guide = (() => {
     return v < 85 ? { label: '暗めのグレー', color: '#4a4a4a' } : v < 170 ? { label: '中間のグレー', color: '#808080' } : { label: '明るめのグレー', color: '#c4c4c4' };
   }
 
-  return { aim, light, tips, cloth, AIM };
+  // 背景の上でドールを置く位置 point から、家で撮るときのカメラからドールまでの水平の距離と、カメラの高さ（cm）を求める。
+  // limit：家で取れる距離（cm。決めていなければ null）。far：それより遠い
+  // 求められないときは { ok: false, reason }（missing 背景の倍率か傾きが不明 / horizon 地面でない位置）
+  function spot(set, point, limit = null) {
+    const r = Shot.resolve(set);
+    if (!r.f || r.pitch === null) return { ok: false, reason: 'missing' };
+    const view = { width: set.width, height: set.height, f: r.f, pitch: r.pitch, roll: r.roll, slope: r.slope };
+    const g = Camera.groundAngle(point, view) >= 1 ? Camera.groundPoint(point, view, set.cameraHeight) : null; // 地平線のすぐ下は地面とみなさない（合成と同じ）
+    if (!g) return { ok: false, reason: 'horizon' };
+    const distance = Math.hypot(g.right, g.forward);
+    return { ok: true, distance, height: set.cameraHeight, far: limit > 0 && distance > limit };
+  }
+
+  return { aim, light, tips, cloth, spot, AIM };
 })();

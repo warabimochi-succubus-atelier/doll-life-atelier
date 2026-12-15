@@ -125,5 +125,15 @@ const Store = (() => {
   const updateTake = (id, changes, blob) => update('takes', id, changes, blob);
   const deleteTake = (id) => run(['takes', 'photos'], 'readwrite', (s, p) => { p.delete(id); return s.delete(id); });
 
-  return { dolls, saveDoll, deleteDoll, sets, set, photo, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, set onLost(f) { onLost = f; } };
+  // ---- 設定：家で取れる距離（cm。決めていなければ null）。1つの数値だけなので localStorage に置く ----
+
+  const HOME_KEY = 'doa.atelier.homeDistance';
+  function homeDistance() {
+    try { const v = Number(localStorage.getItem(HOME_KEY)); return v > 0 ? v : null; } catch { return null; }
+  }
+  function setHomeDistance(v) {
+    try { if (v) localStorage.setItem(HOME_KEY, String(v)); else localStorage.removeItem(HOME_KEY); } catch (e) { console.error(e); }
+  }
+
+  return { dolls, saveDoll, deleteDoll, sets, set, photo, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, homeDistance, setHomeDistance, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
 })();

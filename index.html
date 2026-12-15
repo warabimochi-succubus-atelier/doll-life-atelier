@@ -201,6 +201,7 @@
           <div class="meter" id="guide-meter" aria-hidden="true"><i id="guide-dot" hidden></i></div>
           <p class="aim" id="guide-aim"></p>
         </div>
+        <p class="compose-look" id="guide-spot"></p>
         <p class="error" id="guide-error" role="alert" hidden></p>
         <div class="guide-controls">
           <button type="button" class="btn btn-primary" id="guide-start">ガイドを始める</button>
@@ -208,7 +209,7 @@
           <label class="opacity">背景の濃さ <input type="range" id="guide-opacity" min="0" max="100" value="50"></label>
         </div>
         <p class="hint" id="guide-wide" hidden>0.5倍で撮った背景です。カメラ映像は1倍なので、写る範囲は背景より狭くなります。</p>
-        <p class="hint">位置と傾きを確かめたら、ドールは iPhone 標準のカメラで撮ってください。線は背景の水平線の高さです。映像の写る範囲は目安です。</p>
+        <p class="hint">位置と傾きを確かめたら、ドールは iPhone 標準のカメラで撮ってください。ドールを置く位置は、合成の画面の初めの位置にもなります。線は背景の水平線の高さです。映像の写る範囲は目安です。</p>
 
         <div class="card">
           <h3>ライトの向き</h3>
@@ -292,6 +293,7 @@
         </div>
         <p class="compose-info" id="compose-info" role="status"></p>
         <p class="compose-look" id="compose-look" hidden></p>
+        <p class="compose-look" id="compose-distance" hidden></p>
         <p class="error" id="compose-error" role="alert" hidden></p>
         <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
         <div class="tools">
@@ -389,6 +391,15 @@
           <dt>データの保護</dt><dd id="persist-state">確認中</dd>
         </dl>
         <button type="button" class="btn" id="persist" hidden>データを消えにくくする</button>
+      </div>
+      <div class="card">
+        <h3>家での撮影</h3>
+        <div class="field">
+          <label for="home-distance">家で取れる距離（cm）</label>
+          <input id="home-distance" type="text" inputmode="decimal" autocomplete="off" placeholder="例：150" aria-describedby="home-distance-error">
+          <p class="error" id="home-distance-error" hidden>30〜2000の数値で入力してください</p>
+        </div>
+        <p>家でドールを撮るときに、カメラからドールまで離れられる距離です。撮影ガイドでドールを置く位置を決めたとき、これより遠ければ知らせます。空欄なら知らせません。</p>
       </div>
       <div class="card">
         <h3>データの保存場所</h3>
