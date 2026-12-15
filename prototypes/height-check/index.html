@@ -21,10 +21,11 @@
 <canvas id="camera"></canvas>
 
 <div id="hud">
-  <div class="height"><span id="height">--.-</span><small> cm</small></div>
+  <div class="height"><span id="height">--.-</span><small id="height-unit"> cm</small></div>
+  <div class="row" id="zero-state">0合わせ前（地面に立てて「0合わせ」を押してください）</div>
   <div class="row">上下 <b id="pitch">--</b>°　左右 <b id="roll">--</b>°</div>
   <div class="row">トラッキング：<b id="status">待機中</b> <span id="reason" class="dim"></span></div>
-  <div class="row dim">y <span id="raw-y">--</span> m（起動時 <span id="start-y">--</span> m）</div>
+  <div class="row dim">y <span id="raw-y">--</span> m（起動時 <span id="start-y">--</span> m、起動から上下 <span id="rise">--</span> cm）</div>
 </div>
 
 <div id="guide" hidden></div>
@@ -38,8 +39,38 @@
   <p class="dim">カメラと動きのセンサーの使用を求められたら許可してください。映像・位置は端末の外に送りません。</p>
 </div>
 
+<div id="zero-sheet" hidden>
+  <p>iPhone を地面に縦に立て、動かさずに「合わせる」を押してください。そのときの位置を地面の基準にします。</p>
+  <label>立てたときのレンズの中心の高さ <input id="zero-lens" type="text" inputmode="decimal" value="15"> cm</label>
+  <p class="dim">メジャーで測ると正確です（iPhone 16 Plus を縦に立てると約15cm）。</p>
+  <div class="sheet-actions">
+    <button id="zero-apply" type="button">合わせる</button>
+    <button id="zero-cancel" type="button">やめる</button>
+  </div>
+</div>
+
+<div id="measure-sheet" hidden>
+  <p id="measure-title">記録</p>
+  <label>実測（地面からレンズの中心まで） <input id="measure-value" type="text" inputmode="decimal" placeholder="cm"> cm</label>
+  <label>動かし方
+    <select id="measure-motion">
+      <option value="">（選ばない）</option>
+      <option value="真上に">真上に持ち上げた・下ろした</option>
+      <option value="景色を経由">ほかの景色を経由した</option>
+      <option value="横に">同じ高さで横に動かした</option>
+      <option value="そのまま">動かしていない（0合わせの直後など）</option>
+    </select>
+  </label>
+  <label>メモ <input id="measure-note" type="text" placeholder="床・テーブルなど"></label>
+  <div class="sheet-actions">
+    <button id="measure-save" type="button">保存</button>
+    <button id="measure-later" type="button">あとで入れる</button>
+  </div>
+</div>
+
 <div id="controls">
   <button id="record" type="button" disabled>記録</button>
+  <button id="zero" type="button" disabled>0合わせ</button>
   <button id="reset" type="button" disabled>リセット</button>
   <button id="toggle-list" type="button">一覧（<span id="count">0</span>）</button>
 </div>
@@ -52,13 +83,17 @@
   <p class="dim">「実測」にメジャーで測ったレンズの中心の高さ（cm）を入れてください。一覧はこの端末の中にだけ保存します。</p>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>#</th><th>時刻</th><th>高さ</th><th>実測</th><th>差</th><th>上下/左右</th><th>状態</th><th>メモ</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>時刻</th><th>高さ</th><th>実測</th><th>差</th><th>上下/左右</th><th>状態</th><th>動かし方</th><th>メモ</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
   <div class="list-actions">
     <button id="download" type="button">CSV を保存</button>
     <button id="clear" type="button">すべて消す</button>
+  </div>
+  <p class="dim">経過の記録：起動してからの位置を 0.1 秒ごとに残しています（<span id="trace-count">0</span>行。ページを閉じると消えます）。</p>
+  <div class="list-actions">
+    <button id="download-trace" type="button">経過の CSV を保存</button>
   </div>
 
   <details id="about">
@@ -70,7 +105,7 @@
       License: <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">XR Engine License Agreement</a>
       （<a href="vendor/xr/LICENSE" target="_blank">同梱の LICENSE</a>）</p>
     <p>版：@8thwall/engine-binary 1.0.0（このサーバーから配信。CDN は使いません）</p>
-    <p>高さは、Absolute Scale のカメラの y 座標（メートル）を cm にしたものです。ドキュメントには地面が y=0 とは明記されていないため、実測と比べて確かめます。</p>
+    <p>高さは、Absolute Scale のカメラの y 座標（メートル）から求めます。起動時のカメラは y = 2.0 m に置かれ、地面は y = 0 ではないため、地面で「0合わせ」をして「(y − 地面の y) × 100 + 立てたときのレンズの高さ」としています。縮尺が本当にメートルかは、実測と比べて確かめます。</p>
     <p>外への通信：<span id="blocked-count">止めたものはありません</span></p>
   </details>
 </section>

@@ -50,9 +50,9 @@ test('長さが 1 でないクォータニオンも扱い、0 なら null', () =
   assert.equal(Pose.tilt({ x: 0, y: 0, z: 0, w: 0 }), null);
 });
 
-test('高さは y を cm にした値。トラッキングの状態も持つ', () => {
-  const r = Pose.reading({ position: { x: 0.1, y: 0.234, z: -0.5 }, rotation: orient(0, -10, 0), trackingStatus: 'NORMAL', trackingReason: 'UNSPECIFIED' });
-  near(r.heightCm, 23.4, 1e-9);
+test('1フレームの値：位置・傾き・トラッキングの状態', () => {
+  const r = Pose.reading({ position: { x: 0.1, y: 2.234, z: -0.5 }, rotation: orient(0, -10, 0), trackingStatus: 'NORMAL', trackingReason: 'UNSPECIFIED' });
+  near(r.y, 2.234, 1e-12);
   near(r.pitch, -10, 1e-6);
   assert.equal(r.status, 'NORMAL');
   assert.equal(r.reason, 'UNSPECIFIED');
@@ -60,10 +60,26 @@ test('高さは y を cm にした値。トラッキングの状態も持つ', (
   assert.equal(Pose.reading({ position: { x: 0, y: NaN, z: 0 } }), null);
 });
 
-test('実測との差と CSV', () => {
+test('高さは、地面で0合わせしたときの y からの差に、そのときのレンズの高さを足したもの', () => {
+  const ground = { y: 2.0, lensCm: 15 };
+  near(Pose.height(2.0, ground), 15, 1e-9);
+  near(Pose.height(2.55, ground), 70, 1e-9);
+  near(Pose.height(1.95, ground), 10, 1e-9);
+  assert.equal(Pose.height(2.5, null), null);
+  assert.equal(Pose.height(2.5, { y: 2, lensCm: NaN }), null);
+});
+
+test('記録の間の移動：上下は上がるとプラス、水平は x と z の距離', () => {
+  const m = Pose.movement({ x: 0, y: 2, z: 0 }, { x: 0.3, y: 1.8, z: -0.4 });
+  near(m.vertical, -20, 1e-9);
+  near(m.horizontal, 50, 1e-9);
+  assert.equal(Pose.movement(null, { x: 0, y: 0, z: 0 }), null);
+});
+
+test('記録の CSV：実測との差と、前の記録からの移動', () => {
   const records = [
-    { time: '2026-12-15T10:00:00.000Z', heightCm: 23.44, measuredCm: '22.5', pitch: -10.04, roll: 1.26, status: 'NORMAL', reason: '', x: 0.1, y: 0.2344, z: -0.5, startY: 1.2, note: 'テーブル, 端' },
-    { time: '2026-12-15T10:01:00.000Z', heightCm: 140, measuredCm: '', pitch: -85, roll: null, status: 'LIMITED', reason: 'INITIALIZING', x: 0, y: 1.4, z: 0, startY: 1.2, note: '"床"' },
+    { time: '2026-12-15T10:00:00.000Z', heightCm: 23.44, measuredCm: '22.5', pitch: -10.04, roll: 1.26, status: 'NORMAL', reason: '', x: 0.1, y: 2.0844, z: -0.5, startY: 2, groundY: 2, groundLensCm: 15, note: 'テーブル, 端' },
+    { time: '2026-12-15T10:01:00.000Z', heightCm: null, measuredCm: '', pitch: -85, roll: null, status: 'LIMITED', reason: 'INITIALIZING', x: 0.4, y: 2.5844, z: -0.9, startY: 2, note: '"床"' },
   ];
   near(Pose.difference(records[0]), 0.94, 1e-9);
   assert.equal(Pose.difference(records[1]), null);
@@ -71,6 +87,18 @@ test('実測との差と CSV', () => {
   assert.ok(text.startsWith('﻿番号,時刻,高さ(cm),実測(cm),差(cm)'));
   const lines = text.slice(1).trimEnd().split('\r\n');
   assert.equal(lines.length, 3);
-  assert.equal(lines[1], '1,2026-12-15T10:00:00.000Z,23.4,22.5,0.9,-10.0,1.3,NORMAL,,0.1000,0.2344,-0.5000,1.2000,"テーブル, 端"');
-  assert.equal(lines[2], '2,2026-12-15T10:01:00.000Z,140.0,,,-85.0,,LIMITED,INITIALIZING,0.0000,1.4000,0.0000,1.2000,"""床"""');
+  assert.equal(lines[0].split(',').length, Pose.COLUMNS.length);
+  assert.equal(lines[1], '1,2026-12-15T10:00:00.000Z,23.4,22.5,0.9,-10.0,1.3,NORMAL,,0.1000,2.0844,-0.5000,2.0000,2.0000,15.0,,,,"テーブル, 端"');
+  assert.equal(lines[2], '2,2026-12-15T10:01:00.000Z,,,,-85.0,,LIMITED,INITIALIZING,0.4000,2.5844,-0.9000,2.0000,,,50.0,50.0,,"""床"""');
+});
+
+test('経過の CSV：時刻は秒、出来事の行も入る', () => {
+  const text = Pose.traceCsv([
+    { t: 0, event: '起動', x: 0, y: 2, z: 0, pitch: 0, roll: 0, status: 'LIMITED', reason: 'INITIALIZING' },
+    { t: 1234, x: 0.01, y: 2.1, z: 0, pitch: -3.21, roll: null, status: 'NORMAL', reason: 'UNSPECIFIED' },
+  ]);
+  const lines = text.slice(1).trimEnd().split('\r\n');
+  assert.equal(lines[0], Pose.TRACE_COLUMNS.join(','));
+  assert.equal(lines[1], '0.00,起動,0.0000,2.0000,0.0000,0.0,0.0,LIMITED,INITIALIZING');
+  assert.equal(lines[2], '1.23,,0.0100,2.1000,0.0000,-3.2,,NORMAL,UNSPECIFIED');
 });

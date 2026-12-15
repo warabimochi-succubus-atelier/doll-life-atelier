@@ -25,7 +25,23 @@ button:disabled { opacity: 0.4; }
 
 #controls { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; justify-content: center;
   padding: 10px 10px calc(env(safe-area-inset-bottom) + 10px); background: rgba(0, 0, 0, 0.5); }
-#controls button { flex: 1; max-width: 160px; }
+#controls button { flex: 1; max-width: 160px; padding: 10px 8px; }
+#zero { background: #2a7; color: #fff; }
+
+#zero-sheet { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 76px); padding: 14px;
+  border-radius: 14px; background: rgba(20, 20, 20, 0.95); line-height: 1.6; }
+#zero-sheet p { margin: 0 0 8px; }
+#zero-sheet input { width: 4.5em; font-size: 16px; padding: 4px; border-radius: 6px; border: 1px solid #555; background: #222; color: #fff; }
+.sheet-actions { display: flex; gap: 8px; margin-top: 8px; }
+.sheet-actions button { flex: 1; }
+#zero-cancel, #measure-later { background: #444; color: #fff; }
+#measure-sheet { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 76px); padding: 14px;
+  border-radius: 14px; background: rgba(20, 20, 20, 0.95); line-height: 1.6; }
+#measure-sheet p { margin: 0 0 8px; font-weight: 700; }
+#measure-sheet label { display: block; margin: 6px 0; }
+#measure-sheet input, #measure-sheet select { font-size: 16px; padding: 4px; border-radius: 6px; border: 1px solid #555; background: #222; color: #fff; }
+#measure-value { width: 5em; }
+#measure-note { width: 12em; }
 #record { background: #e33; color: #fff; font-weight: 700; }
 
 #list { position: fixed; inset: 0; padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);

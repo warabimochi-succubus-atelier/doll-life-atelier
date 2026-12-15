@@ -12,7 +12,7 @@ MVP の機能がそろい、iPhone の実機で動作を確認しました。実
 - 使い方：[USER_MANUAL.md](USER_MANUAL.md)
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 検証用ツール：[tools/exif-test/](tools/exif-test/)（写真の撮影情報がどこまで読めるかを確かめるページ）
-- 検証用ページ：[prototypes/height-check/](prototypes/height-check/)（8th Wall Engine でカメラの高さを測れるかを確かめる。本体とは別。準備はその README）
+- 検証用ページ：[prototypes/height-check/](prototypes/height-check/)（8th Wall Engine でカメラの高さを測れるかを確かめた。誤差が大きく使わないと結論。本体とは別。準備はその README）
 - 経緯：[docs/history/](docs/history/)（旧構想「Doll Motion Atelier」の元の仕様書）
 
 ## Overview (English)
