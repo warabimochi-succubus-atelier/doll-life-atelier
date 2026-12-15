@@ -27,6 +27,9 @@ const SetView = (() => {
       info, width, height, thumb: await Photo.thumbnail(img),
       cameraHeight: Shot.CAMERA_HEIGHTS[0].value, cameraChosen: false, weather: null, template: null, manual: {},
     };
+    // 天候は、写真から推し量った値を入れておく（weatherAuto：推し量った値のまま。選び直すと false）
+    const guess = Weather.estimate(info, Shot.resolve(value).sunElevation, Weather.stats(await Photo.pixels(img, 64), 64, 64));
+    Object.assign(value, { weather: guess.weather, weatherAuto: true, weatherGuess: guess });
     let item;
     try { item = await Store.addSet(value, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
     location.hash = `set/${item.id}`;
@@ -93,6 +96,7 @@ const SetView = (() => {
     $('#set-camera-cm').value = item.cameraHeight;
     $('#set-camera-error').hidden = true;
     $('#set-weather').value = item.weather ?? '';
+    if (!item.weatherGuess) guessWeather(item, blob);
     $('#set-template').value = item.template ?? '';
     fillManual();
     $('#take-import-error').hidden = true;
@@ -113,6 +117,7 @@ const SetView = (() => {
 
   // 計算した値の一覧と、補う入力欄の表示
   function render() {
+    showGuess();
     const r = Shot.resolve(current), info = current.info;
     const none = '不明';
     const sun = [
@@ -181,7 +186,36 @@ const SetView = (() => {
     if (name) save({ name });
     else e.target.value = current.name;
   });
-  $('#set-weather').addEventListener('change', (e) => save({ weather: e.target.value || null }));
+  $('#set-weather').addEventListener('change', (e) => save({ weather: e.target.value || null, weatherAuto: false }));
+  $('#set-weather-use').addEventListener('click', () => { if (current?.weatherGuess) save({ weather: current.weatherGuess.weather, weatherAuto: true }); });
+
+  // 写真から推し量った天候を出す。前の版で読み込んだ背景では、写真から推し量り直して残す
+  function showGuess() {
+    const g = current.weatherGuess, el = $('#set-weather-guess');
+    $('#set-weather').value = current.weather ?? '';
+    el.hidden = $('#set-weather-use').hidden = true;
+    if (!g) return;
+    const why = `（${g.reasons.join('、')}${g.sure ? '' : '。はっきりしません'}）`;
+    if (current.weather === g.weather) {
+      if (!current.weatherAuto) return;
+      el.textContent = `写真から推し量って「${g.weather}」にしました${why}。違うときは選び直してください。雨の日は「雨」を選んでください（写真からは曇りと見分けられません）。`;
+    } else {
+      el.textContent = `写真から推し量ると「${g.weather}」です${why}。`;
+      $('#set-weather-use').hidden = false;
+    }
+    el.hidden = false;
+  }
+  async function guessWeather(item, blob) {
+    try {
+      const [img, buffer] = await Promise.all([Photo.decode(item.thumb), blob.arrayBuffer()]);
+      const info = { ...item.info, ...Exif.shooting(Exif.parse(buffer).tags) };
+      const guess = Weather.estimate(info, Shot.resolve(item).sunElevation, Weather.stats(await Photo.pixels(img, 64), 64, 64));
+      if (current?.id !== item.id) return;
+      current = { ...current, info, weatherGuess: guess };
+      showGuess();
+      await Store.updateSet(item.id, { info, weatherGuess: guess });
+    } catch (e) { console.error(e); }
+  }
   $('#set-template').addEventListener('change', (e) => save({ template: e.target.value || null }));
   $('#set-camera').addEventListener('change', (e) => {
     const custom = e.target.value === 'custom';

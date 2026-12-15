@@ -69,6 +69,7 @@ js/doll.js                  ドールの登録内容の確認
 js/store.js                 端末内の保存（IndexedDB）
 js/lines.js                 写真に引いた線からの計算（傾き、太陽の向き、カメラの高さ、地面の坂）
 js/shot.js                  撮影セットの値のまとめ（撮影情報と手で補った値）と選択肢
+js/weather.js               背景写真から天候を推し量る計算（露出・太陽の高さ・空の色）
 js/pad.js                   指で操作する Canvas の共通部分
 js/set-view.js              撮影セットの画面
 js/line-view.js             写真に線を引く画面

@@ -138,7 +138,9 @@
           </div>
           <div class="field">
             <label for="set-weather">天候</label>
-            <select id="set-weather"></select>
+            <select id="set-weather" aria-describedby="set-weather-guess"></select>
+            <p class="hint" id="set-weather-guess" hidden></p>
+            <button type="button" class="btn btn-small" id="set-weather-use" hidden>この天候にする</button>
           </div>
           <div class="field">
             <label for="set-template">構図</label>
@@ -638,6 +640,7 @@
   <script src="js/doll.js"></script>
   <script src="js/lines.js"></script>
   <script src="js/shot.js"></script>
+  <script src="js/weather.js"></script>
   <script src="js/store.js"></script>
   <script src="js/guide.js"></script>
   <script src="js/marker.js"></script>

@@ -258,6 +258,8 @@ const Exif = (() => {
       heading: heading === null || heading < 0 ? null : heading % 360,
       headingMagnetic: heading !== null && tags.GPSImgDirectionRef === 'M',
       accel: Array.isArray(av) && av.length === 3 && av.every(Number.isFinite) ? av : null,
+      // 露出（天候を推し量るため）。秒・F値・ISO
+      exposure: positive(tags.ExposureTime), fNumber: positive(tags.FNumber), iso: positive(Array.isArray(tags.ISO) ? tags.ISO[0] : tags.ISO),
     };
   }
 
