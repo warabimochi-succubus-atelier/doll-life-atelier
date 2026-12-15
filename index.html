@@ -273,6 +273,18 @@
         </div>
 
         <div class="card">
+          <h3>基準にする物で比べる</h3>
+          <p>現地で背景に写した物を、家でもドールの横（同じ奥行き）に置いて撮ると、カメラの高さとドールまでの距離を、現地と数値で比べられます。物は切り抜きで消えます。</p>
+          <p class="compose-look" id="take-ref-result" role="status"></p>
+          <p class="error" id="take-preview-error" role="alert" hidden></p>
+          <a class="btn" id="take-ref-measure" hidden>元の写真で物の角を合わせる</a>
+          <label class="btn" id="take-preview-pick" hidden>
+            <input type="file" id="take-preview-file" accept="image/*,.heic,.heif" class="visually-hidden">
+            <span>元の写真を選び直す</span>
+          </label>
+        </div>
+
+        <div class="card">
           <h3>ドール</h3>
           <div class="field">
             <label for="take-doll">写っているドール</label>

@@ -23,7 +23,9 @@ const LineView = (() => {
     slope: { title: '地面の坂を道の線で求める', needs: ['f', 'pitch'] },
     height: { title: 'カメラの高さを求める', needs: ['f', 'pitch'] },
     marker: { title: '登録した物の角からカメラの高さを求める', needs: ['f', 'pitch'] },
+    home: { title: '家のドール写真で物の角を合わせる', needs: ['f', 'pitch'] }, // id はドール写真
   };
+  const marking = (mode) => mode === 'marker' || mode === 'home'; // 基準にする物の角を合わせる画面
   const REASONS = {
     short: '線が短すぎます。2つの点をもっと離してください。',
     near: '2本の線が近すぎます。左右にもっと離れた物を選んでください。',
@@ -47,11 +49,15 @@ const LineView = (() => {
     leave();
     const ticket = opening;
     for (const e of ['#line-body', '#line-missing', '#line-needs']) $(e).hidden = true;
-    $('#line-back').href = from ? `#compose/${from}` : `#set/${id}`;
-    $('#line-back').textContent = from ? '‹ 合成' : '‹ 撮影セット';
-    let set, bg, refs = [];
+    const home = mode === 'home';
+    $('#line-back').href = from ? `#compose/${from}` : home ? `#take/${id}` : `#set/${id}`;
+    $('#line-back').textContent = from ? '‹ 合成' : home ? '‹ ドール写真' : '‹ 撮影セット';
+    // 家の画面では、写真はドール写真（元の写真の縮小版）。現地の撮影セットは、前に使った物を選ぶためにだけ読む
+    let set, bg, refs = [], field = null;
     try {
-      const [s, blob, list] = await Promise.all([Store.set(id), Store.photo(id), Store.refs().catch(() => [])]);
+      const [s, list] = await Promise.all([home ? Store.take(id) : Store.set(id), Store.refs().catch(() => [])]);
+      field = home && s ? await Store.set(s.setId) : null;
+      const blob = !s ? null : home ? s.preview : await Store.photo(id);
       if (s && blob && MODES[mode]) { set = s; bg = Photo.reduce(await Photo.decode(blob), PREVIEW); refs = list; }
     } catch (e) { console.error(e); }
     if (ticket !== opening) { if (bg) bg.width = bg.height = 0; return; }
@@ -60,34 +66,36 @@ const LineView = (() => {
     $('#line-title').textContent = title;
     const lacking = needs.filter((k) => r[k] === null);
     if (lacking.length) {
-      $('#line-needs').textContent = `先に、撮影セットで${lacking.map((k) => ({ f: 'カメラの倍率', pitch: 'カメラの上下の傾き' })[k]).join('と')}を補ってください。`;
+      $('#line-needs').textContent = home ? 'このドール写真には撮影情報（倍率・傾き）が残っていないため、測れません。標準カメラで撮った元の写真を使ってください。' : `先に、撮影セットで${lacking.map((k) => ({ f: 'カメラの倍率', pitch: 'カメラの上下の傾き' })[k]).join('と')}を補ってください。`;
       $('#line-needs').hidden = false;
       return;
     }
     // 大きさの基準にする物：箱と長方形は角から、細長い物は「大きさの分かる物」の一覧から使う
     const usable = refs.filter((x) => x.roles?.size), markers = usable.filter((x) => x.shape !== 'stick');
     const objects = [...usable.filter((x) => x.shape === 'stick').map((x) => ({ id: `ref:${x.id}`, label: `${x.name}（${x.dims[0]}cm）`, kind: 'ground', size: x.dims[0] })), ...Lines.OBJECTS];
-    const marked = mode === 'marker' && set.marker && markers.find((x) => x.id === set.marker.refId) ? set.marker : null; // 前に合わせた角
+    const marked = marking(mode) && set.marker && markers.find((x) => x.id === set.marker.refId) ? set.marker : null; // 前に合わせた角
+    const used = marked ?? (home && field?.marker && markers.find((x) => x.id === field.marker.refId) ? { refId: field.marker.refId, pose: field.marker.pose } : null); // 家では、現地で使った物から始める
     const saved = mode === 'tilt' ? set.manual.tiltLine : mode === 'sun' && set.manual.shadowLine ? { kind: 'shadow', points: set.manual.shadowLine }
       : marked ? { kind: marked.pose, points: marked.points } : null;
-    now = { set, mode, bg, markers, objects, back: from ? `compose/${from}` : `set/${id}`, view: { width: set.width, height: set.height, ...r }, points: {}, kind: saved?.kind ?? { tilt: 'horizon', sun: 'shadow', slope: 'road', height: 'ground', marker: 'box' }[mode] };
+    now = { set, mode, bg, markers, objects, back: from ? `compose/${from}` : home ? `take/${id}` : `set/${id}`, view: { width: set.width, height: set.height, ...r }, points: {}, kind: saved?.kind ?? { tilt: 'horizon', sun: 'shadow', slope: 'road', height: 'ground', marker: 'box' }[mode] };
     if (saved) now.points[saved.kind] = saved.points;
     now.zoom = null;
-    $('#line-zoom').hidden = mode !== 'marker';
+    if (home) now.view.slope = null; // 家の床や机は平らとみなす
+    $('#line-zoom').hidden = !marking(mode);
     $('#line-zoom').textContent = '物の周りを拡大する';
     $('#line-kind-field').hidden = mode !== 'tilt';
     $('#line-kind').value = mode === 'tilt' ? now.kind : 'horizon';
     $('#line-object-field').hidden = mode !== 'height';
     $('#line-object').replaceChildren(...objects.map((o) => Object.assign(document.createElement('option'), { value: o.id, textContent: o.label })));
     $('#line-object').value = objects[0].id;
-    $('#line-ref-field').hidden = mode !== 'marker';
+    $('#line-ref-field').hidden = !marking(mode);
     $('#line-ref').replaceChildren(...markers.map((x) => Object.assign(document.createElement('option'), { value: x.id, textContent: `${x.name}（${Marker.sizeText(x)}）` })));
     $('#line-ref').hidden = !markers.length;
-    $('#line-no-ref').hidden = mode !== 'marker' || markers.length > 0;
-    if (markers.length) $('#line-ref').value = marked?.refId ?? markers[0].id;
-    chooseRef(marked?.pose);
+    $('#line-no-ref').hidden = !marking(mode) || markers.length > 0;
+    if (markers.length) $('#line-ref').value = used?.refId ?? markers[0].id;
+    chooseRef(marked?.pose ?? used?.pose);
     $('#line-size').value = '';
-    $('#line-clear').hidden = mode === 'slope' ? !r.slope : mode === 'marker' || !saved;
+    $('#line-clear').hidden = mode === 'slope' ? !r.slope : marking(mode) || !saved;
     $('#line-clear').textContent = mode === 'slope' ? '平らに戻す' : '引いた線を消す';
     $('#line-error').hidden = true;
     $('#line-stage').style.setProperty('--ratio', set.width / set.height);
@@ -111,10 +119,10 @@ const LineView = (() => {
   function chooseRef(pose) {
     const item = ref(), poses = item ? Marker.posesOf(item.shape) : [];
     $('#line-pose').replaceChildren(...poses.map((p) => Object.assign(document.createElement('option'), { value: p, textContent: Marker.POSES[p].label })));
-    $('#line-pose-field').hidden = now.mode !== 'marker' || poses.length < 2;
+    $('#line-pose-field').hidden = !marking(now.mode) || poses.length < 2;
     if (!poses.length) return;
     $('#line-pose').value = poses.includes(pose) ? pose : poses[0];
-    if (now.mode === 'marker') now.kind = $('#line-pose').value;
+    if (marking(now.mode)) now.kind = $('#line-pose').value;
   }
   function chooseObject() {
     if (now.mode === 'height') now.kind = object().kind;
@@ -129,7 +137,7 @@ const LineView = (() => {
     if (mode === 'tilt') return Lines.tilt({ kind, points: points() }, view);
     if (mode === 'sun') return Lines.sun(points(), view);
     if (mode === 'slope') return Lines.slope(points(), view);
-    if (mode === 'marker') {
+    if (marking(mode)) {
       const item = ref();
       return item ? Marker.measure({ pose: kind, size: item.dims, points: points() }, view, Shot.CAMERA_HEIGHT_RANGE) : { ok: false, reason: 'noref' };
     }
@@ -144,7 +152,7 @@ const LineView = (() => {
       : now.mode === 'tilt' ? `上下：${Shot.pitchText(r.pitch)}、左右：${Shot.rollText(r.roll)}`
         : now.mode === 'slope' ? `地面は${Shot.slopeText(r.angle)}${Math.abs(r.angle) < 1.5 ? '（ほぼ平ら。誤差の範囲です）' : ''}`
         : now.mode === 'sun' ? `太陽の光は${Shot.sunText(r.direction)}`
-        : now.mode === 'marker' ? markerText(r) : `カメラの高さは約 ${r.height} cm`;
+        : marking(now.mode) ? markerText(r) : `カメラの高さは約 ${r.height} cm`;
     $('#line-result').classList.toggle('warn', !r.ok);
     $('#line-use').disabled = !r.ok;
     frame ||= requestAnimationFrame(() => { frame = 0; if (now) draw(); });
@@ -153,11 +161,13 @@ const LineView = (() => {
   // 角から求めた結果の文。坂を決められないときは、今の坂のまま求めている
   function markerText(r) {
     const spread = r.spread ? `（±${Math.max(0.1, Math.round(r.spread * 10) / 10)}cm くらい）` : '';
+    const check = '細い線は、求めた値で描き直した物の形です。点の位置と重なっているかを確かめてください。';
+    if (now.mode === 'home') return `家のカメラの高さは約 ${r.height} cm${spread}、物までは約 ${(r.distance / 100).toFixed(1)}m です。${check}`;
     const now0 = Shot.resolve(now.set).slope;
     const slope = r.slope ? `地面は${Shot.slopeText(r.slope.angle)}${Math.abs(r.slope.angle) < 1.5 ? '（ほぼ平ら）' : ''}。`
       : now.kind === 'standing' ? `立てた物からは坂を求められないため、今の坂（${now0 ? Shot.slopeText(now0.angle) : '平ら'}）のまま求めました。`
         : `この写真からは坂をはっきり決められないため、今の坂（${now0 ? Shot.slopeText(now0.angle) : '平ら'}）のまま求めました。`;
-    return `カメラの高さは約 ${r.height} cm${spread}。${slope}細い線は、求めた値で描き直した物の形です。点の位置と重なっているかを確かめてください。`;
+    return `カメラの高さは約 ${r.height} cm${spread}。${slope}${check}`;
   }
 
   // ---- 描画 ----
@@ -178,7 +188,7 @@ const LineView = (() => {
     }
     const edges = KINDS[now.kind].edges;
     // 角から求めた値で、物の形を描き直す（合っていれば点の位置に重なる）
-    if (mode === 'marker' && result.ok) {
+    if (marking(mode) && result.ok) {
       const cs = result.corners.map((c) => c && at(c));
       x.strokeStyle = '#3ad1ff';
       x.lineWidth = 1.5;
@@ -300,7 +310,7 @@ const LineView = (() => {
     const { id } = now.set;
     $('#line-error').hidden = true;
     try {
-      await Store.updateSet(id, changes);
+      await (now.mode === 'home' ? Store.updateTake(id, changes) : Store.updateSet(id, changes));
       if (now?.set.id === id) location.hash = now.back;
     } catch (e) {
       console.error(e);
@@ -311,6 +321,7 @@ const LineView = (() => {
     const { mode, kind, result, set } = now;
     if (!result.ok) return;
     if (mode === 'height') save({ cameraHeight: result.height, cameraChosen: true });
+    else if (mode === 'home') save({ marker: { refId: ref().id, pose: kind, points: points(), height: result.height, distance: result.distance } });
     else if (mode === 'marker') save({ cameraHeight: result.height, cameraChosen: true, ...(result.slope ? { slope: result.slope } : {}), marker: { refId: ref().id, pose: kind, points: points() } });
     else if (mode === 'slope') save({ slope: { angle: result.angle, direction: result.direction } });
     else save({ manual: { ...set.manual, ...(mode === 'tilt' ? { tiltLine: { kind, points: points() } } : { shadowLine: points() }) } });

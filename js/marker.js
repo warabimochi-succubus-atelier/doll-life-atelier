@@ -49,13 +49,16 @@ const Marker = (() => {
   // ---- 物の置き方から、写真の中の角の位置 ----
 
   // q：{ height, x, z, turn, sr, sf }（カメラの高さ、物の手前の左の下の角の位置（右・前）、物の横の向き、坂（右・前へ1進んだときに上がる量））
-  function place(q, [W, D, T], pose) {
+  function frame(q) {
     const { height, x, z, turn, sr, sf } = q;
     const n = Math.hypot(sr, sf, 1), up = [-sr / n, -sf / n, -1 / n]; // 地面の上向き（右・前・下）
     const t = [Math.sin(turn), Math.cos(turn), -(sr * Math.sin(turn) + sf * Math.cos(turn))], tn = Math.hypot(...t);
     const e1 = t.map((v) => v / tn);
     const e2 = [e1[1] * up[2] - e1[2] * up[1], e1[2] * up[0] - e1[0] * up[2], e1[0] * up[1] - e1[1] * up[0]]; // 奥へ
-    const o = [x, z, height - sr * x - sf * z];
+    return { o: [x, z, height - sr * x - sf * z], e1, e2, up };
+  }
+  function place(q, [W, D, T], pose) {
+    const { o, e1, e2, up } = frame(q);
     return POSES[pose].corners([W, D, T]).map(([a, b, c]) => ({
       right: o[0] + a * e1[0] + b * e2[0] + c * up[0], forward: o[1] + a * e1[1] + b * e2[1] + c * up[1], down: o[2] + a * e1[2] + b * e2[2] + c * up[2],
     }));
@@ -174,9 +177,15 @@ const Marker = (() => {
     if (!(height >= min && height <= max)) return { ok: false, reason: 'range' };
     const cov = inverse(best.JtJ);
     return {
-      ok: true, height, spread: cov ? sigma * Math.sqrt(Math.max(0, cov[0][0])) : null, slope, rms,
+      ok: true, height, spread: cov ? sigma * Math.sqrt(Math.max(0, cov[0][0])) : null, slope, rms, distance: distanceOf(best.q, best.dims),
       corners: project(best.q, best.dims, pose, view), edges: def.edges,
     };
+  }
+
+  // カメラから、物が地面に接している面の真ん中までの水平の距離（cm）
+  function distanceOf(q, [W, D]) {
+    const { o, e1, e2 } = frame(q);
+    return Math.hypot(o[0] + (W / 2) * e1[0] + (D / 2) * e2[0], o[1] + (W / 2) * e1[1] + (D / 2) * e2[1]);
   }
 
   // 小さい対称行列の逆行列。解けなければ null

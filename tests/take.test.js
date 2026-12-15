@@ -55,3 +55,16 @@ test('引きの構図：ドールを望遠で撮った違いは問題にしな�
 test('撮影情報のないドール写真は比べられない', () => {
   assert.equal(Take.match(set, { info: none, ...size, windowLight: false }).overall, 'unknown');
 });
+
+test('基準にする物で測った、家と現地の比較', () => {
+  const { Take: T, Camera: C, Shot: S } = load();
+  const set = { info: info({ accel: down(10) }), width: 3024, height: 4032, manual: {}, cameraHeight: 40 };
+  const r = S.resolve(set), view = { width: 3024, height: 4032, f: r.f, pitch: r.pitch, roll: r.roll };
+  const spot = C.project({ right: 0, forward: 120, down: 40 }, view);
+  assert.equal(T.homeCompare(set, { marker: null }), null);
+  const near = T.homeCompare({ ...set, spot }, { marker: { height: 30, distance: 50 } });
+  assert.equal(Math.round(near.field.distance), 120); assert.equal(near.heightOff, true); assert.equal(near.near, true);
+  const same = T.homeCompare({ ...set, spot }, { marker: { height: 42, distance: 110 } });
+  assert.equal(same.heightOff, false); assert.equal(same.near, false);
+  assert.equal(T.homeCompare(set, { marker: { height: 42, distance: 110 } }).field.distance, null); // ドールを置く位置を決めていない
+});

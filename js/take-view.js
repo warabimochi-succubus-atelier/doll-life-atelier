@@ -82,9 +82,32 @@ const TakeView = (() => {
     const odd = Boolean(c) && !Take.fits(take, c);
     $('#cutout-warning').hidden = !odd;
     if (odd) $('#cutout-warning').textContent = `元の写真（${take.width}×${take.height}）より切り抜き（${c.width}×${c.height}）のほうが大きくなっています。別の写真の切り抜きかもしれません。`;
+    showRef();
     $('#take-compose').hidden = !c;
     $('#take-compose').href = `#compose/${take.id}`;
     $('#cutout-text').textContent = c ? '切り抜きを選び直す' : '切り抜きを読み込む';
+  }
+
+  // 基準にする物での比較。物の角を合わせるには、元の写真の縮小版が要る（前の版で読み込んだドール写真にはないので、選び直してもらう）
+  function showRef() {
+    const r = Take.homeCompare(set, take), el = $('#take-ref-result'), m = (cm) => `${(cm / 100).toFixed(1)}m`;
+    $('#take-ref-measure').hidden = !take.preview;
+    $('#take-ref-measure').href = `#line/${take.id}/home`;
+    $('#take-ref-measure').textContent = take.marker ? '物の角を合わせ直す' : '元の写真で物の角を合わせる';
+    $('#take-preview-pick').hidden = Boolean(take.preview);
+    if (!r) {
+      el.textContent = take.preview ? '' : '物の角を合わせるには、このドール写真の元の写真を、もう一度選んでください（前の版で読み込んだ写真のため）。';
+      el.dataset.level = 'unknown';
+      el.hidden = !el.textContent;
+      return;
+    }
+    el.hidden = false;
+    const height = `カメラの高さ：家 ${Math.round(r.home.height)}cm、現地 ${Math.round(r.field.height)}cm`
+      + (r.heightOff ? `（家のほうが${r.heightGap > 0 ? '高い' : '低い'}ため、見下ろす角度が変わります。撮り直すときは、現地の高さに合わせてください）` : '（ほぼ同じです）');
+    const distance = r.field.distance === null ? `ドールまでの距離：家 ${m(r.home.distance)}（現地は、撮影ガイドか合成でドールを置く位置を決めると比べられます）`
+      : `ドールまでの距離：家 ${m(r.home.distance)}、現地 ${m(r.field.distance)}` + (r.near ? '（家のほうがかなり近いため、遠近感が合わないことがあります）' : '');
+    el.textContent = `${height}。${distance}。`;
+    el.dataset.level = r.heightOff || r.near ? 'fix' : 'ok';
   }
 
   async function save(changes, blob) {
@@ -114,6 +137,17 @@ const TakeView = (() => {
     const { part, foot, ...rest } = take.layout ?? {};
     const layout = take.layout ? { ...rest, ...(part === 'up' ? {} : { foot }), marks: null } : null;
     try { await save({ cutout, layout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+  });
+
+  // 元の写真を選び直す：読み込んだときと同じ写真か（画素数と撮った日時）を確かめて、縮小版を残す
+  Photo.bindPicker($('#take-preview-file'), $('#take-preview-error'), async (file) => {
+    const id = take.id, { info, width, height, img } = await Photo.read(file);
+    if (width !== take.width || height !== take.height || (info.time && take.info.time && info.time !== take.info.time)) {
+      throw Photo.fail('読み込んだドール写真とは別の写真です。同じ写真を選んでください。');
+    }
+    const preview = await Photo.preview(img);
+    if (take?.id !== id) return;
+    try { await save({ preview }); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
   });
 
   $('#take-window').addEventListener('change', (e) => change({ windowLight: e.target.checked }));

@@ -212,6 +212,7 @@ const Compose = (() => {
   // 切り抜きが元の写真と同じ画素数なら、印の位置への視線から求める（足元と頭のてっぺんを結ぶ線が、まっすぐ立っているとみなす）。
   // 余白を取ってあれば写真の中の位置が分からないので、f × 高さ ÷ 写っている高さ（画素）でおおよそ求める
   function homeDistance({ take, doll, layout }) {
+    if (take.marker?.distance) return take.marker.distance; // 基準にする物で測っていれば、その値を使う
     const real = realHeight(layout, doll), cut = take.cutout, shot = Shot.resolve(take);
     if (layout.part === 'up' || !layout.marks || !real || !shot.f) return null;
     const { top, foot } = layout.marks, view = viewOf(take, shot);

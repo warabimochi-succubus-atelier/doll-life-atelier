@@ -38,14 +38,17 @@ const Photo = (() => {
   }
 
   // 縮小画像。透明な部分を残すときは type を image/png にする
-  function thumbnail(img, type = 'image/jpeg') {
-    const k = Math.min(1, THUMB / Math.max(img.naturalWidth, img.naturalHeight));
+  function thumbnail(img, type = 'image/jpeg', max = THUMB, quality = 0.8) {
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     return shrink(img, img.naturalWidth * k, img.naturalHeight * k, async (c) => {
-      const blob = await new Promise((resolve) => c.toBlob(resolve, type, 0.8));
+      const blob = await new Promise((resolve) => c.toBlob(resolve, type, quality));
       if (!blob) throw new Error('toBlob');
       return blob;
     });
   }
+
+  // 画面で角を合わせるための縮小版（ドール写真の元の写真。長辺 2048px の JPEG）
+  const preview = (img) => thumbnail(img, 'image/jpeg', 2048, 0.85);
 
   // size × size に縮めた画像の画素（RGBA の並び）
   const pixels = (img, size) => shrink(img, size, size, (c, x) => x.getImageData(0, 0, c.width, c.height).data);
@@ -90,5 +93,5 @@ const Photo = (() => {
     });
   }
 
-  return { read, decode, reduce, thumbnail, pixels, fail, bindPicker, SAVE_FAILED };
+  return { read, decode, reduce, thumbnail, preview, pixels, fail, bindPicker, SAVE_FAILED };
 })();

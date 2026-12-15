@@ -76,3 +76,9 @@ test('登録の確認：名前・寸法・使い方', () => {
   assert.deepEqual(Object.keys(bad.errors).sort(), ['a', 'name', 'roles']);
   assert.equal(Marker.sizeText({ dims: [15, 7.6] }), '15 × 7.6 cm');
 });
+
+test('物までの距離：地面に接している面の真ん中まで', () => {
+  const v = view(-8), points = corners('box', [15, 7, 2.5], v, { height: 40, right: 20, forward: 90 });
+  const r = Marker.measure({ pose: 'box', size: [15, 7, 2.5], points }, v, RANGE);
+  near(r.distance, Math.hypot(20, 93.5), 0.1);
+});

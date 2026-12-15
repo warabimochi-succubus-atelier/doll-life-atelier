@@ -36,11 +36,11 @@ const SetView = (() => {
   Photo.bindPicker($('#take-file'), $('#take-import-error'), async (file) => {
     const setId = current.id;
     const { info, width, height, img } = await Photo.read(file);
-    const thumb = await Photo.thumbnail(img);
+    const [thumb, preview] = await Promise.all([Photo.thumbnail(img), Photo.preview(img)]); // preview は、基準にする物の角を合わせるため
     let item;
     try {
       const dolls = await Store.dolls();
-      item = await Store.addTake({ setId, info, width, height, thumb, windowLight: false, dollId: dolls.length === 1 ? dolls[0].id : null, cutout: null });
+      item = await Store.addTake({ setId, info, width, height, thumb, preview, windowLight: false, dollId: dolls.length === 1 ? dolls[0].id : null, cutout: null });
     } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
     location.hash = `take/${item.id}`;
   });
