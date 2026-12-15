@@ -82,7 +82,6 @@ const SetView = (() => {
     if (!item || !blob) { $('#set-missing').hidden = false; return; }
     current = item;
     $('#set-photo').src = imageUrl('detail', blob);
-    $('#set-lift').href = `#lift/${id}`;
     $('#set-guide').href = `#guide/${id}`;
     for (const mode of ['tilt', 'sun', 'height', 'slope']) $(`#line-${mode}`).href = `#line/${id}/${mode}`;
     $('#set-name').value = item.name;

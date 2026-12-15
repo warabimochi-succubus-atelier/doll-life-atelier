@@ -11,7 +11,7 @@
   function showView() {
     const [hash, id, option, from] = location.hash.slice(1).split('/'); // 例：#sets、#set/撮影セットの id、#line/撮影セットの id/tilt（合成の画面から開いたときは、その後に /ドール写真の id）
     const name = VIEWS.includes(hash) ? hash : VIEWS[0];
-    const tab = ['set', 'line', 'lift', 'guide', 'take', 'compose'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・高さを測る画面・撮影ガイド・ドール写真・合成も、撮影セットのタブの中
+    const tab = ['set', 'line', 'guide', 'take', 'compose'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・撮影ガイド・ドール写真・合成も、撮影セットのタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {
@@ -25,8 +25,6 @@
     else SetView.leave();
     if (name === 'line') LineView.show(id, option, from);
     else LineView.leave();
-    if (name === 'lift') LiftView.show(id);
-    else LiftView.leave();
     if (name === 'guide') GuideView.show(id);
     else GuideView.leave();
     if (name === 'take') TakeView.show(id);

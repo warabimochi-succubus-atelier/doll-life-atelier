@@ -133,7 +133,6 @@
               <p class="error" id="set-camera-error" hidden>1〜500の数値で入力してください</p>
             </div>
             <a class="btn btn-small" id="line-height">側溝のふたや足跡の大きさから求める</a>
-            <a class="btn btn-small" id="set-lift">iPhone を下ろして測る（確認中）</a>
             <a class="btn btn-small" id="line-slope">坂道なら、道の線から坂を求める</a>
           </div>
           <div class="field">
@@ -188,22 +187,6 @@
           <button type="button" class="btn" id="line-clear">引いた線を消す</button>
         </div>
       </div>
-    </section>
-
-    <section class="view" data-view="lift" hidden>
-      <p><a class="back" id="lift-back">‹ 撮影セット</a></p>
-      <h2>iPhone を下ろして高さを測る（確認中）</h2>
-      <p class="hint">どのくらい正確かを確かめるための機能です。測った値は、撮影セットには入りません。メジャーで測った高さと比べてください。</p>
-      <p class="lift-text" id="lift-text" role="status"></p>
-      <button type="button" class="btn btn-primary btn-wide" id="lift-start">測り始める</button>
-      <button type="button" class="btn btn-primary btn-wide" id="lift-done" hidden>置いた</button>
-      <div class="card" id="lift-results" hidden>
-        <h3>測った高さ（地面からレンズまで）</h3>
-        <ol id="lift-list"></ol>
-        <p id="lift-median"></p>
-        <button type="button" class="btn btn-small" id="lift-clear">結果を消す</button>
-      </div>
-      <p class="hint">iPhone は縦に持ったまま下ろします。地面に立てたときのレンズの高さを、約15cm として足しています。</p>
     </section>
 
     <section class="view" data-view="guide" hidden>
@@ -498,7 +481,6 @@
   <script src="js/shot.js"></script>
   <script src="js/store.js"></script>
   <script src="js/guide.js"></script>
-  <script src="js/lift.js"></script>
   <script src="js/take.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/finish.js"></script>
@@ -508,7 +490,6 @@
   <script src="js/set-view.js"></script>
   <script src="js/line-view.js"></script>
   <script src="js/guide-view.js"></script>
-  <script src="js/lift-view.js"></script>
   <script src="js/take-view.js"></script>
   <script src="js/compose-view.js"></script>
   <script src="js/app.js"></script>
