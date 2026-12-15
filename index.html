@@ -132,6 +132,7 @@
               <input id="set-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="set-camera-error">
               <p class="error" id="set-camera-error" hidden>1〜500の数値で入力してください</p>
             </div>
+            <a class="btn btn-small" id="line-marker">登録した物（箱・お札など）の角から求める</a>
             <a class="btn btn-small" id="line-height">側溝のふたや足跡の大きさから求める</a>
             <a class="btn btn-small" id="line-slope">坂道なら、道の線から坂を求める</a>
           </div>
@@ -178,7 +179,17 @@
             <p>千円札や A4 の紙を地面に平らに置いて撮っても測れます。背景に写したくないときは、同じ高さと向きのまま、置いてもう1枚撮ります。その写真を別の撮影セットとして読み込んで測り、出た高さを背景のほうに入力します。</p>
           </details>
         </div>
+        <div class="field" id="line-ref-field">
+          <label for="line-ref">基準にする物</label>
+          <select id="line-ref"></select>
+          <p class="empty" id="line-no-ref" hidden>大きさの基準にする箱や長方形の物が、まだ登録されていません。<a href="#dolls">ドールのタブで登録する</a></p>
+        </div>
+        <div class="field" id="line-pose-field">
+          <label for="line-pose">置き方</label>
+          <select id="line-pose"></select>
+        </div>
         <p class="hint" id="line-text"></p>
+        <button type="button" class="btn btn-small" id="line-zoom" hidden>物の周りを拡大する</button>
         <div class="stage live" id="line-stage"><canvas id="line-canvas" class="pad" role="img" aria-label="背景写真と線"></canvas></div>
         <p class="compose-info" id="line-result" role="status"></p>
         <p class="error" id="line-error" role="alert" hidden>保存できませんでした。もう一度試してください。</p>
@@ -379,6 +390,14 @@
       <ul class="dolls" id="doll-list"></ul>
       <p class="empty" id="doll-empty" hidden>まだドールが登録されていません。</p>
       <p class="error" id="doll-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
+
+      <div class="view-head view-sub">
+        <h2>基準にする物</h2>
+        <button type="button" class="btn" id="ref-add">物を登録</button>
+      </div>
+      <p class="hint">背景とドール写真の両方に写して、大きさや色の基準にする身近な物です。お菓子の箱、千円札、グレーカードなど。角がはっきりしていて、形の崩れない物を選んでください。</p>
+      <ul class="dolls" id="ref-list"></ul>
+      <p class="empty" id="ref-empty" hidden>まだ登録されていません。</p>
     </section>
 
     <section class="view" data-view="settings" hidden>
@@ -437,6 +456,60 @@
     </form>
   </dialog>
 
+  <dialog id="ref-dialog" class="dialog" aria-labelledby="ref-dialog-title">
+    <form id="ref-form" novalidate autocomplete="off">
+      <h2 id="ref-dialog-title"></h2>
+      <div class="field">
+        <label for="ref-name">名前</label>
+        <input id="ref-name" name="name" type="text" placeholder="例：チョコの箱" aria-describedby="ref-name-error">
+        <p class="error" id="ref-name-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="ref-shape">形</label>
+        <select id="ref-shape" name="shape"></select>
+      </div>
+      <p class="hint" id="ref-shape-hint"></p>
+      <div class="field" id="ref-a-field">
+        <label for="ref-a" id="ref-a-label"></label>
+        <input id="ref-a" name="a" type="text" inputmode="decimal" aria-describedby="ref-a-error">
+        <p class="error" id="ref-a-error" hidden></p>
+      </div>
+      <div class="field" id="ref-b-field">
+        <label for="ref-b" id="ref-b-label"></label>
+        <input id="ref-b" name="b" type="text" inputmode="decimal" aria-describedby="ref-b-error">
+        <p class="error" id="ref-b-error" hidden></p>
+      </div>
+      <div class="field" id="ref-c-field">
+        <label for="ref-c" id="ref-c-label"></label>
+        <input id="ref-c" name="c" type="text" inputmode="decimal" aria-describedby="ref-c-error">
+        <p class="error" id="ref-c-error" hidden></p>
+      </div>
+      <fieldset class="field">
+        <legend>使い方</legend>
+        <label class="check"><input type="checkbox" name="size">大きさの基準（カメラの高さを測る）</label>
+        <label class="check"><input type="checkbox" name="color">色の基準（グレーカードや白い紙。色合わせに使うのは次の版から）</label>
+        <p class="error" id="ref-roles-error" hidden></p>
+      </fieldset>
+      <p class="error" id="ref-save-error" role="alert" hidden></p>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-danger" id="ref-delete">削除</button>
+        <span class="grow"></span>
+        <button type="button" class="btn" id="ref-cancel">キャンセル</button>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="ref-delete-dialog" class="dialog" aria-labelledby="ref-delete-title">
+    <h2 id="ref-delete-title">登録した物を削除しますか？</h2>
+    <p id="ref-delete-text"></p>
+    <div class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn" id="ref-delete-cancel">キャンセル</button>
+      <button type="button" class="btn btn-danger" id="ref-delete-ok">削除する</button>
+    </div>
+  </dialog>
+
   <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-title">
     <h2 id="delete-title">ドールを削除しますか？</h2>
     <p id="delete-text"></p>
@@ -492,6 +565,7 @@
   <script src="js/shot.js"></script>
   <script src="js/store.js"></script>
   <script src="js/guide.js"></script>
+  <script src="js/marker.js"></script>
   <script src="js/take.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/finish.js"></script>
@@ -503,6 +577,7 @@
   <script src="js/guide-view.js"></script>
   <script src="js/take-view.js"></script>
   <script src="js/compose-view.js"></script>
+  <script src="js/ref-view.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

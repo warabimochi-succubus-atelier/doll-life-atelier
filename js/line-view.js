@@ -12,12 +12,17 @@ const LineView = (() => {
     road: { start: [[0.15, 0.9], [0.4, 0.55], [0.85, 0.9], [0.6, 0.55]], labels: [], text: 'まっすぐな道の両端や側溝など、実際には平行で、奥へ伸びる地面の線に、2本の線を1本ずつ重ねてください。ドールを置きたい場所の近くの線ほど、その場所の坂に合います。' },
     ground: { start: [[0.4, 0.75], [0.6, 0.75]], labels: ['端', '端'], text: '地面の上にある物の、両端に点を合わせてください。ドールを置きたい場所の近くにある物ほど、大きさが正確になります。' },
     upright: { start: [[0.5, 0.8], [0.5, 0.65]], labels: ['地面', '上'], text: '「地面」を物が地面に接している所、「上」をその真上の、高さの分かる所に合わせてください。' },
+    // 基準にする物の置き方（js/marker.js の POSES と同じ順）。edges は角を結ぶ線
+    box: { start: [[0.42, 0.7], [0.58, 0.7], [0.6, 0.76], [0.4, 0.76], [0.4, 0.8], [0.6, 0.8]], labels: ['奥左', '奥右', '手前右', '手前左', '左下', '右下'], edges: Marker.POSES.box.edges, text: '箱の上の面の4つの角（奥左・奥右・手前右・手前左）と、手前の面の下の2つの角（左下・右下）に、点を合わせてください。点を押さえると、その点の名前と拡大が出ます。' },
+    lying: { start: [[0.42, 0.72], [0.58, 0.72], [0.6, 0.78], [0.4, 0.78]], labels: ['奥左', '奥右', '手前右', '手前左'], edges: Marker.POSES.lying.edges, text: '地面に寝かせた物の4つの角に、点を合わせてください。点を押さえると、その点の名前と拡大が出ます。' },
+    standing: { start: [[0.42, 0.8], [0.58, 0.8], [0.58, 0.7], [0.42, 0.7]], labels: ['左下', '右下', '右上', '左上'], edges: Marker.POSES.standing.edges, text: 'カメラに向けて立てた物の4つの角（下の2つは地面に接している所）に、点を合わせてください。点を押さえると、その点の名前と拡大が出ます。' },
   };
   const MODES = {
     tilt: { title: 'カメラの傾きを線で求める', needs: ['f'] },
     sun: { title: '太陽の向きを影で求める', needs: ['f', 'pitch'] },
     slope: { title: '地面の坂を道の線で求める', needs: ['f', 'pitch'] },
     height: { title: 'カメラの高さを求める', needs: ['f', 'pitch'] },
+    marker: { title: '登録した物の角からカメラの高さを求める', needs: ['f', 'pitch'] },
   };
   const REASONS = {
     short: '線が短すぎます。2つの点をもっと離してください。',
@@ -28,6 +33,8 @@ const LineView = (() => {
     aside: '線が横に伸びすぎています。奥へ伸びる道の線を選んでください。',
     steep: '坂が急すぎます。2本とも、地面の上の平行な線に合っているかを確かめてください。',
     range: 'カメラの高さが 1〜500cm に収まりません。点の位置と大きさを確かめてください。',
+    fit: '角の位置と、登録した物の大きさが合いません。点がそれぞれの角に合っているか、置き方と登録した大きさを確かめてください。',
+    noref: '基準にする物を登録してください。',
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
@@ -42,10 +49,10 @@ const LineView = (() => {
     for (const e of ['#line-body', '#line-missing', '#line-needs']) $(e).hidden = true;
     $('#line-back').href = from ? `#compose/${from}` : `#set/${id}`;
     $('#line-back').textContent = from ? '‹ 合成' : '‹ 撮影セット';
-    let set, bg;
+    let set, bg, refs = [];
     try {
-      const [s, blob] = await Promise.all([Store.set(id), Store.photo(id)]);
-      if (s && blob && MODES[mode]) { set = s; bg = Photo.reduce(await Photo.decode(blob), PREVIEW); }
+      const [s, blob, list] = await Promise.all([Store.set(id), Store.photo(id), Store.refs().catch(() => [])]);
+      if (s && blob && MODES[mode]) { set = s; bg = Photo.reduce(await Photo.decode(blob), PREVIEW); refs = list; }
     } catch (e) { console.error(e); }
     if (ticket !== opening) { if (bg) bg.width = bg.height = 0; return; }
     if (!set || !bg) { $('#line-missing').hidden = false; return; }
@@ -57,15 +64,30 @@ const LineView = (() => {
       $('#line-needs').hidden = false;
       return;
     }
-    const saved = mode === 'tilt' ? set.manual.tiltLine : mode === 'sun' && set.manual.shadowLine ? { kind: 'shadow', points: set.manual.shadowLine } : null;
-    now = { set, mode, bg, back: from ? `compose/${from}` : `set/${id}`, view: { width: set.width, height: set.height, ...r }, points: {}, kind: saved?.kind ?? { tilt: 'horizon', sun: 'shadow', slope: 'road', height: 'ground' }[mode] };
+    // 大きさの基準にする物：箱と長方形は角から、細長い物は「大きさの分かる物」の一覧から使う
+    const usable = refs.filter((x) => x.roles?.size), markers = usable.filter((x) => x.shape !== 'stick');
+    const objects = [...usable.filter((x) => x.shape === 'stick').map((x) => ({ id: `ref:${x.id}`, label: `${x.name}（${x.dims[0]}cm）`, kind: 'ground', size: x.dims[0] })), ...Lines.OBJECTS];
+    const marked = mode === 'marker' && set.marker && markers.find((x) => x.id === set.marker.refId) ? set.marker : null; // 前に合わせた角
+    const saved = mode === 'tilt' ? set.manual.tiltLine : mode === 'sun' && set.manual.shadowLine ? { kind: 'shadow', points: set.manual.shadowLine }
+      : marked ? { kind: marked.pose, points: marked.points } : null;
+    now = { set, mode, bg, markers, objects, back: from ? `compose/${from}` : `set/${id}`, view: { width: set.width, height: set.height, ...r }, points: {}, kind: saved?.kind ?? { tilt: 'horizon', sun: 'shadow', slope: 'road', height: 'ground', marker: 'box' }[mode] };
     if (saved) now.points[saved.kind] = saved.points;
+    now.zoom = null;
+    $('#line-zoom').hidden = mode !== 'marker';
+    $('#line-zoom').textContent = '物の周りを拡大する';
     $('#line-kind-field').hidden = mode !== 'tilt';
     $('#line-kind').value = mode === 'tilt' ? now.kind : 'horizon';
     $('#line-object-field').hidden = mode !== 'height';
-    $('#line-object').value = Lines.OBJECTS[0].id;
+    $('#line-object').replaceChildren(...objects.map((o) => Object.assign(document.createElement('option'), { value: o.id, textContent: o.label })));
+    $('#line-object').value = objects[0].id;
+    $('#line-ref-field').hidden = mode !== 'marker';
+    $('#line-ref').replaceChildren(...markers.map((x) => Object.assign(document.createElement('option'), { value: x.id, textContent: `${x.name}（${Marker.sizeText(x)}）` })));
+    $('#line-ref').hidden = !markers.length;
+    $('#line-no-ref').hidden = mode !== 'marker' || markers.length > 0;
+    if (markers.length) $('#line-ref').value = marked?.refId ?? markers[0].id;
+    chooseRef(marked?.pose);
     $('#line-size').value = '';
-    $('#line-clear').hidden = mode === 'slope' ? !r.slope : !saved;
+    $('#line-clear').hidden = mode === 'slope' ? !r.slope : mode === 'marker' || !saved;
     $('#line-clear').textContent = mode === 'slope' ? '平らに戻す' : '引いた線を消す';
     $('#line-error').hidden = true;
     $('#line-stage').style.setProperty('--ratio', set.width / set.height);
@@ -82,7 +104,18 @@ const LineView = (() => {
     frame = 0;
   }
 
-  const object = () => Lines.OBJECTS.find((o) => o.id === $('#line-object').value);
+  const object = () => now.objects.find((o) => o.id === $('#line-object').value);
+  const ref = () => now.markers.find((x) => x.id === $('#line-ref').value) ?? null;
+
+  // 基準にする物を選んだとき：形に合う置き方を並べる（箱は1つだけなので出さない）
+  function chooseRef(pose) {
+    const item = ref(), poses = item ? Marker.posesOf(item.shape) : [];
+    $('#line-pose').replaceChildren(...poses.map((p) => Object.assign(document.createElement('option'), { value: p, textContent: Marker.POSES[p].label })));
+    $('#line-pose-field').hidden = now.mode !== 'marker' || poses.length < 2;
+    if (!poses.length) return;
+    $('#line-pose').value = poses.includes(pose) ? pose : poses[0];
+    if (now.mode === 'marker') now.kind = $('#line-pose').value;
+  }
   function chooseObject() {
     if (now.mode === 'height') now.kind = object().kind;
     $('#line-size-field').hidden = now.mode !== 'height' || object().size !== null;
@@ -96,6 +129,10 @@ const LineView = (() => {
     if (mode === 'tilt') return Lines.tilt({ kind, points: points() }, view);
     if (mode === 'sun') return Lines.sun(points(), view);
     if (mode === 'slope') return Lines.slope(points(), view);
+    if (mode === 'marker') {
+      const item = ref();
+      return item ? Marker.measure({ pose: kind, size: item.dims, points: points() }, view, Shot.CAMERA_HEIGHT_RANGE) : { ok: false, reason: 'noref' };
+    }
     const size = object().size ?? Shot.parseNumber($('#line-size').value, Lines.SIZE_RANGE);
     return size === null ? { ok: false, reason: 'size' } : Lines.cameraHeight({ kind, points: points(), size }, view, Shot.CAMERA_HEIGHT_RANGE);
   }
@@ -106,29 +143,51 @@ const LineView = (() => {
     $('#line-result').textContent = !r.ok ? (r.reason === 'size' ? '大きさを入力してください。' : REASONS[r.reason])
       : now.mode === 'tilt' ? `上下：${Shot.pitchText(r.pitch)}、左右：${Shot.rollText(r.roll)}`
         : now.mode === 'slope' ? `地面は${Shot.slopeText(r.angle)}${Math.abs(r.angle) < 1.5 ? '（ほぼ平ら。誤差の範囲です）' : ''}`
-        : now.mode === 'sun' ? `太陽の光は${Shot.sunText(r.direction)}` : `カメラの高さは約 ${r.height} cm`;
+        : now.mode === 'sun' ? `太陽の光は${Shot.sunText(r.direction)}`
+        : now.mode === 'marker' ? markerText(r) : `カメラの高さは約 ${r.height} cm`;
     $('#line-result').classList.toggle('warn', !r.ok);
     $('#line-use').disabled = !r.ok;
     frame ||= requestAnimationFrame(() => { frame = 0; if (now) draw(); });
   }
 
+  // 角から求めた結果の文。坂を決められないときは、今の坂のまま求めている
+  function markerText(r) {
+    const spread = r.spread ? `（±${Math.max(0.1, Math.round(r.spread * 10) / 10)}cm くらい）` : '';
+    const now0 = Shot.resolve(now.set).slope;
+    const slope = r.slope ? `地面は${Shot.slopeText(r.slope.angle)}${Math.abs(r.slope.angle) < 1.5 ? '（ほぼ平ら）' : ''}。`
+      : now.kind === 'standing' ? `立てた物からは坂を求められないため、今の坂（${now0 ? Shot.slopeText(now0.angle) : '平ら'}）のまま求めました。`
+        : `この写真からは坂をはっきり決められないため、今の坂（${now0 ? Shot.slopeText(now0.angle) : '平ら'}）のまま求めました。`;
+    return `カメラの高さは約 ${r.height} cm${spread}。${slope}細い線は、求めた値で描き直した物の形です。点の位置と重なっているかを確かめてください。`;
+  }
+
   // ---- 描画 ----
 
-  // 写真と線を描く。x の単位は画面の px、k は写真の1画素の大きさ
-  function scene(x, k) {
-    const { set, bg, result, mode, view } = now, ps = points().map((p) => ({ x: p.x * k, y: p.y * k }));
-    x.drawImage(bg, 0, 0, set.width * k, set.height * k);
+  // 写真と線を描く。x の単位は画面の px、k は写真の1画素の大きさ、o は画面の左上に来る写真の位置（拡大したとき）
+  function scene(x, k, o = { x: 0, y: 0 }) {
+    const { set, bg, result, mode, view } = now, at = (p) => ({ x: (p.x - o.x) * k, y: (p.y - o.y) * k }), ps = points().map(at);
+    x.drawImage(bg, -o.x * k, -o.y * k, set.width * k, set.height * k);
     // 道の線を奥へ伸ばして、交わる所まで見せる
     if (mode === 'slope' && result.ok) {
       const a = result.direction * Math.PI / 180, far = Camera.project({ right: Math.sin(a), forward: Math.cos(a), down: -Math.tan(result.angle * Math.PI / 180) }, view);
-      if (far) for (const i of [0, 2]) Pad.stroke(x, 1, () => { x.moveTo(ps[i].x, ps[i].y); x.lineTo(far.x * k, far.y * k); });
+      if (far) for (const i of [0, 2]) Pad.stroke(x, 1, () => { x.moveTo(ps[i].x, ps[i].y); x.lineTo(at(far).x, at(far).y); });
     }
     // 縦の線から求めた水平線。写真と見比べられるように出す
     if (mode === 'tilt' && now.kind === 'vertical' && result.ok) {
       const line = Camera.horizon({ ...view, pitch: result.pitch, roll: result.roll });
-      if (line) Pad.stroke(x, 1, () => { x.moveTo(line[0].x * k, line[0].y * k); x.lineTo(line[1].x * k, line[1].y * k); });
+      if (line) Pad.stroke(x, 1, () => { x.moveTo(at(line[0]).x, at(line[0]).y); x.lineTo(at(line[1]).x, at(line[1]).y); });
     }
-    for (let i = 0; i < ps.length; i += 2) {
+    const edges = KINDS[now.kind].edges;
+    // 角から求めた値で、物の形を描き直す（合っていれば点の位置に重なる）
+    if (mode === 'marker' && result.ok) {
+      const cs = result.corners.map((c) => c && at(c));
+      x.strokeStyle = '#3ad1ff';
+      x.lineWidth = 1.5;
+      x.beginPath();
+      for (const [i, j] of result.edges) if (cs[i] && cs[j]) { x.moveTo(cs[i].x, cs[i].y); x.lineTo(cs[j].x, cs[j].y); }
+      x.stroke();
+    }
+    if (edges) for (const [i, j] of edges) Pad.stroke(x, 2, () => { x.moveTo(ps[i].x, ps[i].y); x.lineTo(ps[j].x, ps[j].y); });
+    else for (let i = 0; i < ps.length; i += 2) {
       const [a, b] = [ps[i], ps[i + 1]];
       Pad.stroke(x, 2, () => { x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); }, false);
     }
@@ -146,13 +205,16 @@ const LineView = (() => {
   }
 
   function draw() {
-    const canvas = $('#line-canvas'), { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), k = width / now.set.width;
+    const canvas = $('#line-canvas'), { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), { k, o } = scale(width);
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     x.imageSmoothingQuality = 'high';
-    const ps = scene(x, k);
+    const ps = scene(x, k, o);
     x.font = '700 13px sans-serif';
     x.textAlign = 'center';
+    // 点どうしが近いと名前が重なって読めないので、動かしている点の名前だけを出す
+    const crowded = ps.some((p, i) => ps.some((q, j) => j > i && Math.hypot(p.x - q.x, p.y - q.y) < 56));
     KINDS[now.kind].labels.forEach((label, i) => {
+      if (crowded && i !== held) return;
       const p = ps[i], w = x.measureText(label).width + 12, cx = Math.min(width - w / 2, Math.max(w / 2, p.x)), y = p.y > 44 ? p.y - 38 : p.y + 18;
       x.fillStyle = '#d00e57';
       x.fillRect(cx - w / 2, y, w, 20);
@@ -170,7 +232,7 @@ const LineView = (() => {
     x.fillStyle = '#000';
     x.fillRect(left, top, size, size);
     x.translate(left + r - p.x * LOUPE_ZOOM, top + r - p.y * LOUPE_ZOOM);
-    scene(x, k * LOUPE_ZOOM);
+    scene(x, k * LOUPE_ZOOM, o);
     x.restore();
     x.strokeStyle = '#fff';
     x.lineWidth = 3;
@@ -179,20 +241,41 @@ const LineView = (() => {
     x.stroke();
   }
 
+  // 画面の幅 width のときの、写真の1画素の大きさ k と、画面の左上に来る写真の位置 o
+  function scale(width) {
+    const z = now.zoom;
+    return { k: (width / now.set.width) * (z?.z ?? 1), o: z ? { x: z.x, y: z.y } : { x: 0, y: 0 } };
+  }
+
+  // 物の周りを拡大する：点の範囲が画面の6割ほどになるように（4倍まで）。もう一度押すと全体に戻す
+  $('#line-zoom').addEventListener('click', () => {
+    if (!now) return;
+    if (now.zoom) now.zoom = null;
+    else {
+      const ps = points(), { width, height } = now.set, xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+      const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+      const z = Math.max(1, Math.min(4, (width * 0.6) / Math.max(w, 1), (height * 0.6) / Math.max(h, 1)));
+      const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2, clamp = (v, max) => Math.min(max, Math.max(0, v));
+      now.zoom = { z, x: clamp(cx - width / z / 2, width - width / z), y: clamp(cy - height / z / 2, height - height / z) };
+    }
+    $('#line-zoom').textContent = now.zoom ? '写真の全体を見る' : '物の周りを拡大する';
+    update();
+  });
+
   // ---- 操作 ----
 
   // いちばん近い点を、指の動きに合わせて動かす（指の下に隠れないように、点を指の真下には持ってこない）。
   // ゆっくり動かしたときは、指より細かく動かす（縦の線では、画面の 1px のずれで傾きが1° 近く変わるため）
   Pad.drag($('#line-canvas'), () => Boolean(now), {
     start: (e) => {
-      const r = $('#line-canvas').getBoundingClientRect(), k = r.width / now.set.width, x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
+      const r = $('#line-canvas').getBoundingClientRect(), { k, o } = scale(r.width), x = (e.clientX - r.left) / k + o.x, y = (e.clientY - r.top) / k + o.y;
       const gaps = points().map((p) => Math.hypot(p.x - x, p.y - y));
       held = gaps.indexOf(Math.min(...gaps));
       last = { dx: 0, dy: 0 };
       update();
     },
     move: (e, dx, dy) => {
-      const { set, kind } = now, k = $('#line-canvas').clientWidth / set.width, clamp = (v, max) => Math.min(max, Math.max(0, v));
+      const { set, kind } = now, { k } = scale($('#line-canvas').clientWidth), clamp = (v, max) => Math.min(max, Math.max(0, v));
       const sx = dx - last.dx, sy = dy - last.dy, speed = Math.min(1, Math.max(0.35, Math.hypot(sx, sy) / 4)), p = points()[held];
       const moved = { x: clamp(p.x + (sx * speed) / k, set.width), y: clamp(p.y + (sy * speed) / k, set.height) };
       last = { dx, dy };
@@ -202,9 +285,10 @@ const LineView = (() => {
     end: () => { held = null; update(); },
   }, 0);
 
-  $('#line-object').append(...Lines.OBJECTS.map((o) => Object.assign(document.createElement('option'), { value: o.id, textContent: o.label })));
   $('#line-kind').addEventListener('change', (e) => { now.kind = e.target.value; update(); });
   $('#line-object').addEventListener('change', () => { chooseObject(); update(); });
+  $('#line-ref').addEventListener('change', () => { chooseRef($('#line-pose').value); update(); });
+  $('#line-pose').addEventListener('change', (e) => { now.kind = e.target.value; update(); });
   $('#line-size').addEventListener('input', () => {
     const text = $('#line-size').value.trim();
     $('#line-size-error').hidden = !text || Shot.parseNumber(text, Lines.SIZE_RANGE) !== null;
@@ -227,6 +311,7 @@ const LineView = (() => {
     const { mode, kind, result, set } = now;
     if (!result.ok) return;
     if (mode === 'height') save({ cameraHeight: result.height, cameraChosen: true });
+    else if (mode === 'marker') save({ cameraHeight: result.height, cameraChosen: true, ...(result.slope ? { slope: result.slope } : {}), marker: { refId: ref().id, pose: kind, points: points() } });
     else if (mode === 'slope') save({ slope: { angle: result.angle, direction: result.direction } });
     else save({ manual: { ...set.manual, ...(mode === 'tilt' ? { tiltLine: { kind, points: points() } } : { shadowLine: points() }) } });
   });

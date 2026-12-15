@@ -14,7 +14,7 @@
 // アプリ名（仮称）を変えても、この名前は変えない（変えると、保存したデータが見えなくなる）
 const Store = (() => {
   const DB_NAME = 'doa.atelier';
-  const DB_VERSION = 3; // 2：sets と photos、3：takes を追加
+  const DB_VERSION = 4; // 2：sets と photos、3：takes、4：refs（基準にする物）を追加
   const BLOCKED_MS = 4000;
   let opening = null;
   let onLost = null; // 別のタブで新しい版が開かれ、このタブでは保存できなくなったとき
@@ -25,7 +25,7 @@ const Store = (() => {
       let timer = null, gaveUp = false;
       req.onupgradeneeded = () => {
         const names = req.result.objectStoreNames;
-        for (const name of ['dolls', 'sets', 'photos']) {
+        for (const name of ['dolls', 'sets', 'photos', 'refs']) {
           if (!names.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' });
         }
         if (!names.contains('takes')) req.result.createObjectStore('takes', { keyPath: 'id' }).createIndex('setId', 'setId');
@@ -73,6 +73,18 @@ const Store = (() => {
   }
 
   const deleteDoll = (id) => run('dolls', 'readwrite', (s) => s.delete(id));
+
+  // ---- 基準にする物（登録した順） ----
+
+  const refs = async () => (await run('refs', 'readonly', (s) => s.getAll())).sort((a, b) => a.createdAt - b.createdAt);
+  // value は Marker.check の戻り値
+  async function saveRef(value, old = null) {
+    const now = Date.now();
+    const item = { ...old, ...value, id: old?.id ?? newId(), createdAt: old?.createdAt ?? now, updatedAt: now };
+    await run('refs', 'readwrite', (s) => s.put(item));
+    return item;
+  }
+  const deleteRef = (id) => run('refs', 'readwrite', (s) => s.delete(id));
 
   // 新しいものが先
   const sets = async () => (await run('sets', 'readonly', (s) => s.getAll())).sort((a, b) => b.createdAt - a.createdAt);
@@ -135,5 +147,5 @@ const Store = (() => {
     try { if (v) localStorage.setItem(HOME_KEY, String(v)); else localStorage.removeItem(HOME_KEY); } catch (e) { console.error(e); }
   }
 
-  return { dolls, saveDoll, deleteDoll, sets, set, photo, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, homeDistance, setHomeDistance, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
+  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, homeDistance, setHomeDistance, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
 })();
