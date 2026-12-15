@@ -383,6 +383,22 @@
         </div>
 
         <div class="card">
+          <h3>切り取り</h3>
+          <p>背景の端に置いた基準の物などを、書き出す画像から外します。大きさや色の計算は、切り取る前の写真のまま行います。</p>
+          <div class="field">
+            <label for="crop-ratio">縦横比</label>
+            <select id="crop-ratio"></select>
+          </div>
+          <div class="tools">
+            <button type="button" class="btn btn-small" id="crop-edit" aria-pressed="false">範囲を決める</button>
+            <button type="button" class="btn btn-small" id="crop-reset">切り取らない</button>
+          </div>
+          <p class="hint" id="crop-hint" hidden>上の写真で、四隅の印をドラッグして大きさを、内側をドラッグして位置を決めます。終わったら「範囲を決め終える」を押します。</p>
+          <p class="compose-look" id="crop-size"></p>
+          <p class="note" id="crop-warning" hidden></p>
+        </div>
+
+        <div class="card">
           <h3>書き出し</h3>
           <div class="field">
             <label for="compose-type">形式</label>
@@ -581,6 +597,7 @@
   <script src="js/marker.js"></script>
   <script src="js/take.js"></script>
   <script src="js/compose.js"></script>
+  <script src="js/crop.js"></script>
   <script src="js/tint.js"></script>
   <script src="js/finish.js"></script>
   <script src="js/photo.js"></script>

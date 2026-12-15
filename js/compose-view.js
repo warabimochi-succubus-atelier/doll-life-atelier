@@ -18,6 +18,7 @@ const ComposeView = (() => {
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
+  let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
   let now = null; // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺）, bg, cut（画面用の Canvas）, layers, placed }
   let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
   let frame = 0, saveTimer = null, result = null;
@@ -85,6 +86,11 @@ const ComposeView = (() => {
   function leave() {
     flush();
     opening++;
+    cropping = false;
+    grab = null;
+    $('#crop-edit').setAttribute('aria-pressed', 'false');
+    $('#crop-edit').textContent = '範囲を決める';
+    $('#crop-hint').hidden = true;
     now?.layers.dispose();
     if (now) for (const c of [now.bg, now.cut]) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     now = center = null;
@@ -100,6 +106,7 @@ const ComposeView = (() => {
     $('#compose-stage').style.setProperty('--ratio', set.width / set.height);
     $('#compose-fixed').checked = !layout.auto;
     $('#compose-flip').checked = layout.flip;
+    $('#crop-ratio').value = layout.cropRatio ?? 'free';
     $('#compose-doll').replaceChildren(...[{ id: '', name: '選んでください' }, ...dolls].map((d) => Object.assign(document.createElement('option'), { value: d.id, textContent: d.name })));
     $('#compose-doll').value = doll?.id ?? '';
     fillPart();
@@ -182,6 +189,7 @@ const ComposeView = (() => {
     $('#compose-look').dataset.level = look.level;
     showDistance(p);
     finishNotes();
+    showCrop();
     draw();
     if (!save) return;
     clearTimeout(saveTimer);
@@ -238,6 +246,54 @@ const ComposeView = (() => {
     if ($('#compose-frame').checked && now.placed.frame) {
       Pad.stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
     }
+    drawCrop(x, v);
+  }
+
+  // 切り取る範囲の外を暗くする。範囲を決めている間は、枠と四隅の印も描く
+  function drawCrop(x, v) {
+    const { set, layout } = now;
+    if (!cropping && Crop.isFull(layout.crop, set)) return;
+    const r = Crop.fit(layout.crop, set);
+    x.fillStyle = cropping ? 'rgba(0,0,0,.55)' : 'rgba(0,0,0,.4)';
+    x.beginPath();
+    x.rect(0, 0, set.width, set.height);
+    x.rect(r.x, r.y, r.width, r.height);
+    x.fill('evenodd');
+    if (!cropping) return;
+    Pad.stroke(x, 2 / v.k, () => x.rect(r.x, r.y, r.width, r.height));
+    const s = 22 / v.k;
+    for (const c of corners(r)) {
+      x.fillStyle = '#fff';
+      x.fillRect(c.x - s / 2, c.y - s / 2, s, s);
+      x.strokeStyle = '#d00e57';
+      x.lineWidth = 3 / v.k;
+      x.strokeRect(c.x - s / 2, c.y - s / 2, s, s);
+    }
+  }
+  const corners = (r) => [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y }, { x: r.x + r.width, y: r.y + r.height }, { x: r.x, y: r.y + r.height }];
+
+  // 書き出す大きさと、基準の物が残っていないか・ドールが切れていないかを知らせる
+  function showCrop() {
+    const { set, layout, placed } = now, r = Crop.fit(layout.crop, set), size = Compose.outputSize(r), full = Crop.isFull(layout.crop, set);
+    $('#crop-size').textContent = `${full ? '切り取っていません。' : ''}書き出す大きさ：${size.width}×${size.height}`;
+    const marker = (set.marker?.points ?? set.tint?.points) ?? null;
+    const left = marker && !full ? Crop.countInside(r, marker) : 0;
+    const warn = [
+      left ? '基準にした物の角が、まだ範囲の中にあります。' : '',
+      placed.frame && !full && Crop.cutsOff(r, placed.frame) && layout.part !== 'up' ? 'ドールの一部が範囲の外に出ています。' : '',
+    ].join('');
+    $('#crop-warning').textContent = warn;
+    $('#crop-warning').hidden = !warn;
+  }
+
+  function setCropping(on) {
+    cropping = on;
+    if (on && center) setZoom(false);
+    $('#crop-edit').setAttribute('aria-pressed', String(on));
+    $('#crop-edit').textContent = on ? '範囲を決め終える' : '範囲を決める';
+    $('#crop-hint').hidden = !on;
+    if (on) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    draw();
   }
 
   // 仕上げの欄の見本：スライダーを動かす間も見えるように、ドールの周りだけを出す
@@ -265,10 +321,45 @@ const ComposeView = (() => {
     update();
   }
   // タップした位置に足元を置く（足元のないアップでは、ドラッグだけ）。ドラッグでは、指の動いた分だけ動かす（指でドールが隠れないように）
+  // 範囲を決めている間は、四隅の印の近く（画面で 32px 以内）なら角を、内側なら範囲を動かす
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
-    start: () => { origin = now.layout.foot; },
-    move: (e, dx, dy) => { const { k } = viewport(); moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); },
-    end: (e, moved, cancelled) => { if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e)); },
+    start: (e) => {
+      if (!cropping) { origin = now.layout.foot; return; }
+      const r = Crop.fit(now.layout.crop, now.set), p = toPhoto(e), { k } = viewport();
+      const near = corners(r).map((c) => Math.hypot(c.x - p.x, c.y - p.y) * k), i = near.indexOf(Math.min(...near));
+      grab = near[i] <= 32 ? { corner: i, rect: r } : Crop.countInside(r, [p]) ? { corner: 'move', rect: r } : null;
+    },
+    move: (e, dx, dy) => {
+      const { k } = viewport();
+      if (!cropping) { moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); return; }
+      if (!grab) return;
+      const { set, layout } = now;
+      layout.crop = grab.corner === 'move' ? Crop.move(grab.rect, dx / k, dy / k, set) : Crop.drag(grab.rect, grab.corner, toPhoto(e), layout.cropRatio ?? 'free', set);
+      update();
+    },
+    end: (e, moved, cancelled) => {
+      if (cropping) { grab = null; return; }
+      if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e));
+    },
+  });
+
+  $('#crop-ratio').append(...Crop.RATIOS.map((r) => Object.assign(document.createElement('option'), { value: r.id, textContent: r.label })));
+  $('#crop-ratio').addEventListener('change', (e) => {
+    if (!now) return;
+    const { layout, set } = now;
+    layout.cropRatio = e.target.value;
+    layout.crop = Crop.withRatio(Crop.fit(layout.crop, set), layout.cropRatio, set);
+    if (Crop.isFull(layout.crop, set)) layout.crop = null;
+    if (layout.crop && !cropping) setCropping(true);
+    update();
+  });
+  $('#crop-edit').addEventListener('click', () => { if (now) setCropping(!cropping); });
+  $('#crop-reset').addEventListener('click', () => {
+    if (!now) return;
+    Object.assign(now.layout, { crop: null, cropRatio: 'free' });
+    $('#crop-ratio').value = 'free';
+    setCropping(false);
+    update();
   });
 
   // ---- 操作 ----
@@ -279,7 +370,7 @@ const ComposeView = (() => {
     $('#compose-zoom').setAttribute('aria-pressed', String(on));
     $('#compose-zoom').textContent = on ? '全体を見る' : '拡大して見る';
   }
-  $('#compose-zoom').addEventListener('click', () => { setZoom(!center); draw(); });
+  $('#compose-zoom').addEventListener('click', () => { if (cropping) setCropping(false); setZoom(!center); draw(); });
   $('#compose-frame').addEventListener('change', draw);
 
   const bind = (id, event, change) => $(id).addEventListener(event, (e) => { if (now) { change(now.layout, e.target); update(); } });
@@ -506,16 +597,18 @@ const ComposeView = (() => {
   // ---- 書き出し ----
 
   async function render(type) {
-    const s = now, size = Compose.outputSize(s.set);
+    const s = now, crop = Crop.fit(s.layout.crop, s.set), size = Compose.outputSize(crop);
     const c = Object.assign(document.createElement('canvas'), size);
     let layers = null;
     try {
       const x = c.getContext('2d');
       if (!x) throw new Error('context');
       const [bg, cut] = [await Photo.decode(await Store.photo(s.set.id)), await Photo.decode(await Store.photo(s.take.id))];
-      x.scale(size.width / s.set.width, size.height / s.set.height);
+      // 切り取る範囲だけを描く（計算は切り取る前の写真の画素のまま）
+      x.scale(size.width / crop.width, size.height / crop.height);
+      x.translate(-crop.x, -crop.y);
       // 切り抜きは、書き出す画像の中での大きさまで縮めてから処理する
-      const { box } = s, [a, b] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, b) * (size.width / s.set.width));
+      const { box } = s, [a, b] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, b) * (size.width / crop.width));
       layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box, cutScale, shadowEdge: SHADOW_EXPORT });
       layers.paint(x, s);
       // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない
