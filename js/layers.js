@@ -64,15 +64,49 @@ const Layers = (() => {
       const { brightness, contrast, warmth, saturation, sunSide } = finish;
       return cached('doll', [finish.defringe, brightness, contrast, warmth, saturation, sunSide, sunSide && light], () => {
         const image = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
-        Finish.adjust(image.data, image.width, image.height, finish, light);
+        // 光の当たる側は、切り抜きの形から推し量ったふくらみの向きで明るくする
+        const shape = sunSide && light ? cached('relief', 0, () => Finish.relief(alphaOf(base), base.width, base.height)) : null;
+        Finish.adjust(image.data, image.width, image.height, finish, light, shape);
         const c = canvas(image.width, image.height);
         context(c).putImageData(image, 0, 0);
         return { canvas: c };
       }).canvas;
     }
 
+    const alphaOf = (image) => { const a = new Uint8ClampedArray(image.width * image.height); for (let i = 0; i < a.length; i++) a[i] = image.data[i * 4 + 3]; return a; };
+
+    // 縁に背景の光を回り込ませる（ライトラップ）。ぼかした背景を、ドールの縁のすぐ内側にだけ重ねる。
+    // 背景をドールの切り抜きの向きに描き戻してから、縁の形で切り取り、ドールと同じ置き方で描く
+    function drawWrap(x, finish, matrix) {
+      const base = cache.base?.value;
+      if (!base) return;
+      const edge = cached('rim', finish.defringe, () => {
+        const a = Finish.rim(alphaOf(base), base.width, base.height), image = new ImageData(base.width, base.height);
+        for (let i = 0; i < a.length; i++) { image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = 255; image.data[i * 4 + 3] = a[i]; }
+        const c = canvas(base.width, base.height);
+        context(c).putImageData(image, 0, 0);
+        return { canvas: c };
+      }).canvas;
+      const t = cached('wrap', [base.width, base.height], () => ({ canvas: canvas(base.width, base.height) })).canvas, tx = context(t);
+      const [a, b, c, d, e, f] = matrix, det = a * d - b * c, k = base.width / rect.width;
+      tx.setTransform(1, 0, 0, 1, 0, 0);
+      tx.globalCompositeOperation = 'copy';
+      tx.setTransform(k, 0, 0, k, -rect.x * k, -rect.y * k);
+      tx.transform(d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det);
+      tx.drawImage(blurred(40, 'wrapBg'), 0, 0, bgSize.width, bgSize.height); // 背景のぼかしとは別に持つ（交互に作り直さないように）
+      tx.setTransform(1, 0, 0, 1, 0, 0);
+      tx.globalCompositeOperation = 'destination-in';
+      tx.drawImage(edge, 0, 0);
+      tx.globalCompositeOperation = 'source-over';
+      x.save();
+      x.transform(...matrix);
+      x.globalAlpha *= (finish.wrap / 100) * 0.5;
+      x.drawImage(t, rect.x, rect.y, rect.width, rect.height);
+      x.restore();
+    }
+
     // ぼかした背景。小さくした画像をぼかして拡大する
-    const blurred = (strength) => cached('bg', strength, () => {
+    const blurred = (strength, name = 'bg') => cached(name, strength, () => {
       const sigma = Finish.blurSigma(strength), long = Math.max(bgSize.width, bgSize.height);
       const edge = Math.min(1600, long, 3 / sigma), c = canvas((bgSize.width * edge) / long, (bgSize.height * edge) / long), x = context(c);
       x.imageSmoothingQuality = 'high';
@@ -178,6 +212,7 @@ const Layers = (() => {
       x.transform(...matrix);
       x.drawImage(doll(finish, Finish.lightVector(sun, layout.flip)), rect.x, rect.y, rect.width, rect.height);
       x.restore();
+      if (finish.wrap) drawWrap(x, finish, matrix);
 
       if (foreground) {
         const f = cached('front', foreground.version ?? 0, () => front(foreground));

@@ -9,13 +9,13 @@ const Finish = (() => {
     { id: 'color', title: '色合わせ', items: [
       { key: 'brightness', label: '明るさ', signed: true }, { key: 'contrast', label: 'コントラスト', signed: true },
       { key: 'warmth', label: '色温度（右が暖色）', signed: true }, { key: 'saturation', label: '彩度', signed: true },
-      { key: 'sunSide', label: '光の当たる側を明るく' },
+      { key: 'sunSide', label: '光の当たる側を明るく（立体的に）' }, { key: 'wrap', label: '縁に背景の光を回り込ませる' },
     ] },
     { id: 'edge', title: '縁と背景', items: [{ key: 'defringe', label: '縁の色かぶりを取る' }, { key: 'blur', label: '背景のぼかし' }] },
   ];
 
   // 天候メモごとの初めの値（仮の値。実写で調整する）。夜はまだ決めていないので、色は変えない
-  const NEUTRAL = { brightness: 0, contrast: 0, warmth: 0, saturation: 0, sunSide: 0 };
+  const NEUTRAL = { brightness: 0, contrast: 0, warmth: 0, saturation: 0, sunSide: 0, wrap: 0 };
   const CLOUDY = { shadow: 20, softness: 70, brightness: 0, contrast: -10, warmth: -8, saturation: -10, sunSide: 0 };
   const WEATHER = {
     晴れ: { shadow: 55, softness: 15, brightness: 10, contrast: 10, warmth: 10, saturation: 5, sunSide: 30 },
@@ -27,11 +27,13 @@ const Finish = (() => {
   // 仕上げの初めの値。手で持つ構図は地面に接していないので影を付けず、背景を少しぼかす。
   // tint（Tint.suggest の戻り値）があれば、明るさと色温度は天候メモの代わりにそれを使う
   function initial({ weather, template }, tint = null) {
-    const v = { ...NEUTRAL, shadow: 40, softness: 30, contact: 60, defringe: 50, blur: 0, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
+    const v = { ...NEUTRAL, shadow: 40, softness: 30, contact: 60, defringe: 50, blur: 0, wrap: 25, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
     return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
   }
 
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+  const RELIEF = 0.04; // ふくらみを作るぼかしの幅（切り抜きの長辺に対する割合）
+  const RIM = 0.008; // 背景の光を回り込ませる幅（同じ）
 
   // ---- ぼかし ----
 
@@ -190,9 +192,28 @@ const Finish = (() => {
 
   // ---- 色合わせ ----
 
+  // 切り抜きの形から、ふくらみの向き（法線）を推し量る。不透明さをぼかすと、縁から内側へなめらかに上がる「ふくらみ」になる。
+  // その傾きを法線にする。縁は横を向き、内側はカメラを向く。alpha：不透明さ（0〜255）の並び。
+  // 戻り値：{ nx, ny, nz }（x は右、y は下、z はカメラの向きが正）
+  function relief(alpha, width, height) {
+    const r = Math.max(2, Math.round(Math.max(width, height) * RELIEF));
+    const h = blur(Float32Array.from(alpha, (a) => a / 255), width, height, 1, r, false);
+    const n = width * height, nx = new Float32Array(n), ny = new Float32Array(n), nz = new Float32Array(n), s = r * 2.5;
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        const gx = (h[i + (x < width - 1 ? 1 : 0)] - h[i - (x > 0 ? 1 : 0)]) / 2, gy = (h[i + (y < height - 1 ? width : 0)] - h[i - (y > 0 ? width : 0)]) / 2;
+        const a = -gx * s, b = -gy * s, len = Math.hypot(a, b, 1);
+        nx[i] = a / len; ny[i] = b / len; nz[i] = 1 / len;
+      }
+    }
+    return { nx, ny, nz };
+  }
+
   // data（RGBA の並び）を書き換える。
-  // light：光の来る向き { x, y }（切り抜きの中の向き。長さ 1 以下）か null
-  function adjust(data, width, height, v, light) {
+  // light：光の来る向き { x, y, z }（切り抜きの中の向き。z はカメラの側が正）か null。
+  // shape：relief の戻り値。あれば、光の当たる側をふくらみの向きで明るくする（縁が光の側を向く所ほど明るく、逆光では縁が光る）。
+  // なければ、切り抜き全体に一方向の明るさの差を付ける
+  function adjust(data, width, height, v, light, shape = null) {
     const gamma = 2 ** (-v.brightness / 100), slope = 1 + (v.contrast / 100) * 0.8, warm = (v.warmth / 100) * 0.15, sat = 1 + v.saturation / 100;
     const table = [1 + warm, 1, 1 - warm].map((gain) => Float32Array.from({ length: 256 }, (_, i) => clamp((((i / 255) ** gamma - 0.5) * slope + 0.5) * gain, 0, 1) * 255));
     const side = light ? (v.sunSide / 100) * 0.5 : 0;
@@ -201,8 +222,10 @@ const Finish = (() => {
         if (!data[i + 3]) continue;
         const r = table[0][data[i]], g = table[1][data[i + 1]], b = table[2][data[i + 2]];
         const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        // 光の当たる側は明るく、反対側は同じだけ暗く
-        const k = side ? 1 + side * (light.x * (x / width - 0.5) + light.y * (y / height - 0.5)) : 1;
+        // 光の当たる側は明るく、反対側は同じだけ暗く。カメラを向いた所（真ん中）の明るさは変えない
+        const j = i / 4;
+        const k = !side ? 1 : shape ? Math.max(0.3, 1 + side * 1.2 * (shape.nx[j] * light.x + shape.ny[j] * light.y + (shape.nz[j] - 1) * light.z))
+          : 1 + side * (light.x * (x / width - 0.5) + light.y * (y / height - 0.5));
         data[i] = (l + (r - l) * sat) * k; // Uint8ClampedArray なので 0〜255 に収まる
         data[i + 1] = (l + (g - l) * sat) * k;
         data[i + 2] = (l + (b - l) * sat) * k;
@@ -210,10 +233,20 @@ const Finish = (() => {
     }
   }
 
-  // 光の来る向きを、切り抜きの中の向きにする（x は右、y は下が正）
+  // 光の来る向きを、切り抜きの中の向きにする（x は右、y は下、z はカメラの側が正）。
+  // direction はカメラから見た太陽の向き（0 はカメラの正面＝ドールの後ろから当たる逆光、180 はカメラの後ろから当たる順光）
   function lightVector({ direction, elevation }, flip) {
     if (direction === null) return null;
-    return { x: Math.sin(direction * RAD) * Math.cos(elevation * RAD) * (flip ? -1 : 1), y: -Math.sin(elevation * RAD) };
+    const c = Math.cos(elevation * RAD);
+    return { x: Math.sin(direction * RAD) * c * (flip ? -1 : 1), y: -Math.sin(elevation * RAD), z: -Math.cos(direction * RAD) * c };
+  }
+
+  // 縁に背景の光を回り込ませる所（ライトラップ）：縁のすぐ内側ほど強い（0〜255）。alpha：不透明さ（0〜255）の並び
+  function rim(alpha, width, height) {
+    const r = Math.max(1, Math.round(Math.max(width, height) * RIM));
+    const h = blur(Float32Array.from(alpha, (a) => a / 255), width, height, 1, r, false), out = new Uint8ClampedArray(alpha.length);
+    for (let i = 0; i < out.length; i++) out[i] = alpha[i] * clamp((1 - h[i]) * 2, 0, 1);
+    return out;
   }
 
   // ---- 縁の色かぶり除去 ----
@@ -247,5 +280,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, initial, blur, blurSigma, ground, sun, shadow, contact, adjust, lightVector, defringe };
+  return { GROUPS, NEUTRAL, initial, blur, blurSigma, ground, sun, shadow, contact, adjust, relief, rim, lightVector, defringe };
 })();

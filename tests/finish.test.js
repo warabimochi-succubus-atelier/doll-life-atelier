@@ -151,3 +151,44 @@ test('坂の影：後ろからの光の影は、上り坂では短く、下り�
   };
   for (const angle of [0, 8, -8]) near(length(angle), 1 / (1 + Math.tan((angle * Math.PI) / 180)), 0.03, String(angle));
 });
+
+// 半径 r の円の切り抜き（不透明さだけ）
+const disk = (n, r) => Uint8ClampedArray.from({ length: n * n }, (_, i) => (Math.hypot((i % n) - n / 2 + 0.5, Math.floor(i / n) - n / 2 + 0.5) < r ? 255 : 0));
+
+test('ふくらみの向き：縁は外を向き、真ん中はカメラを向く', () => {
+  const n = 80, s = Finish.relief(disk(n, 30), n, n), at = (x, y) => y * n + x;
+  assert.ok(s.nz[at(40, 40)] > 0.99);
+  assert.ok(s.nx[at(68, 40)] > 0.5 && Math.abs(s.ny[at(68, 40)]) < 0.1); // 右の縁は右を向く
+  assert.ok(s.ny[at(40, 12)] < -0.5); // 上の縁は上を向く
+});
+
+test('立体的な陰影：光の側の縁が明るく、反対の縁が暗い。逆光では縁が光り、真ん中は変えない', () => {
+  const n = 80, a = disk(n, 30), shape = Finish.relief(a, n, n), at = (x, y) => (y * n + x) * 4;
+  const run = (light) => {
+    const d = new Uint8ClampedArray(n * n * 4);
+    for (let i = 0; i < n * n; i++) d.set([120, 120, 120, a[i]], i * 4);
+    Finish.adjust(d, n, n, { ...Finish.NEUTRAL, sunSide: 100 }, light, shape);
+    return d;
+  };
+  const side = run(Finish.lightVector({ direction: 90, elevation: 0 }, false));
+  assert.ok(side[at(68, 40)] > 130 && side[at(12, 40)] < 110);
+  assert.equal(side[at(40, 40)], 120);
+  const back = run(Finish.lightVector({ direction: 0, elevation: 10 }, false));
+  assert.ok(back[at(68, 40)] > 125 && back[at(12, 40)] > 125); // 両側の縁が明るい
+  assert.equal(back[at(40, 40)], 120);
+  const v = Finish.lightVector({ direction: 180, elevation: 0 }, false);
+  assert.ok(v.z > 0.99); // 順光はカメラの側から
+});
+
+test('縁に背景の光を回り込ませる所：縁のすぐ内側だけ', () => {
+  const n = 200, a = disk(n, 80), r = Finish.rim(a, n, n), at = (x, y) => y * n + x;
+  assert.ok(r[at(178, 100)] > 100); // 縁のすぐ内側
+  assert.equal(r[at(100, 100)], 0); // 真ん中
+  assert.equal(r[at(190, 100)], 0); // 外
+});
+
+test('縁に回り込ませる初めの値：夜は 0、それ以外は 25', () => {
+  assert.equal(Finish.initial({ weather: '晴れ', template: null }).wrap, 25);
+  assert.equal(Finish.initial({ weather: null, template: null }).wrap, 25);
+  assert.equal(Finish.initial({ weather: '夜', template: null }).wrap, 0);
+});
