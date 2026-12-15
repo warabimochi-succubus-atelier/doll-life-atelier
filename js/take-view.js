@@ -93,8 +93,13 @@ const TakeView = (() => {
     const r = Take.homeCompare(set, take), el = $('#take-ref-result'), m = (cm) => `${(cm / 100).toFixed(1)}m`;
     $('#take-ref-measure').hidden = !take.preview;
     $('#take-ref-measure').href = `#line/${take.id}/home`;
-    $('#take-ref-measure').textContent = take.marker ? '物の角を合わせ直す' : '元の写真で物の角を合わせる';
+    $('#take-ref-measure').textContent = take.marker || take.tint ? '物の角を合わせ直す' : '元の写真で物の角を合わせる';
     $('#take-preview-pick').hidden = Boolean(take.preview);
+    const color = $('#take-tint-result');
+    color.textContent = set.tint && take.tint ? '色の基準：背景とドール写真の両方で測りました。合成で、明るさと色温度の初めの値に使います。'
+      : take.tint ? '色の基準：背景ではまだ測っていません。撮影セットの「登録した物（箱・お札など）の角から求める」で、背景でも測ってください。'
+        : set.tint ? '色の基準：背景で測っています。この写真でも色の基準の角を合わせると、明るさと色温度の初めの値に使えます。' : '';
+    color.hidden = !color.textContent;
     if (!r) {
       el.textContent = take.preview ? '' : '物の角を合わせるには、このドール写真の元の写真を、もう一度選んでください（前の版で読み込んだ写真のため）。';
       el.dataset.level = 'unknown';

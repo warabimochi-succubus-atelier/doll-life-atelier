@@ -274,8 +274,9 @@
 
         <div class="card">
           <h3>基準にする物で比べる</h3>
-          <p>現地で背景に写した物を、家でもドールの横（同じ奥行き）に置いて撮ると、カメラの高さとドールまでの距離を、現地と数値で比べられます。物は切り抜きで消えます。</p>
+          <p>現地で背景に写した物を、家でもドールの横（同じ奥行き）に置いて撮ると、カメラの高さとドールまでの距離を、現地と数値で比べられます。色の基準（グレーカードなど）も写すと、合成で明るさと色温度を合わせる初めの値に使えます。物は切り抜きで消えます。</p>
           <p class="compose-look" id="take-ref-result" role="status"></p>
+          <p class="note" id="take-tint-result" hidden></p>
           <p class="error" id="take-preview-error" role="alert" hidden></p>
           <a class="btn" id="take-ref-measure" hidden>元の写真で物の角を合わせる</a>
           <label class="btn" id="take-preview-pick" hidden>
@@ -580,6 +581,7 @@
   <script src="js/marker.js"></script>
   <script src="js/take.js"></script>
   <script src="js/compose.js"></script>
+  <script src="js/tint.js"></script>
   <script src="js/finish.js"></script>
   <script src="js/photo.js"></script>
   <script src="js/pad.js"></script>

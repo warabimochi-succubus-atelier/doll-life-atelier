@@ -24,9 +24,10 @@ const Finish = (() => {
     夜: { ...NEUTRAL, shadow: 0, softness: 50 },
   };
 
-  // 仕上げの初めの値。手で持つ構図は地面に接していないので影を付けず、背景を少しぼかす
-  function initial({ weather, template }) {
-    const v = { ...NEUTRAL, shadow: 40, softness: 30, contact: 60, defringe: 50, blur: 0, ...WEATHER[weather] };
+  // 仕上げの初めの値。手で持つ構図は地面に接していないので影を付けず、背景を少しぼかす。
+  // tint（Tint.suggest の戻り値）があれば、明るさと色温度は天候メモの代わりにそれを使う
+  function initial({ weather, template }, tint = null) {
+    const v = { ...NEUTRAL, shadow: 40, softness: 30, contact: 60, defringe: 50, blur: 0, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
     return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
   }
 

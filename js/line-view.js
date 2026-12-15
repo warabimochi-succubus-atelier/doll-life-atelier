@@ -16,6 +16,16 @@ const LineView = (() => {
     box: { start: [[0.42, 0.7], [0.58, 0.7], [0.6, 0.76], [0.4, 0.76], [0.4, 0.8], [0.6, 0.8]], labels: ['奥左', '奥右', '手前右', '手前左', '左下', '右下'], edges: Marker.POSES.box.edges, text: '箱の上の面の4つの角（奥左・奥右・手前右・手前左）と、手前の面の下の2つの角（左下・右下）に、点を合わせてください。点を押さえると、その点の名前と拡大が出ます。' },
     lying: { start: [[0.42, 0.72], [0.58, 0.72], [0.6, 0.78], [0.4, 0.78]], labels: ['奥左', '奥右', '手前右', '手前左'], edges: Marker.POSES.lying.edges, text: '地面に寝かせた物の4つの角に、点を合わせてください。点を押さえると、その点の名前と拡大が出ます。' },
     standing: { start: [[0.42, 0.8], [0.58, 0.8], [0.58, 0.7], [0.42, 0.7]], labels: ['左下', '右下', '右上', '左上'], edges: Marker.POSES.standing.edges, text: 'カメラに向けて立てた物の4つの角（下の2つは地面に接している所）に、点を合わせてください。点を押さえると、その点の名前と拡大が出ます。' },
+    // 色だけの基準：測る面の4つの角
+    patch: { start: [[0.44, 0.7], [0.56, 0.7], [0.56, 0.78], [0.44, 0.78]], labels: ['左上', '右上', '右下', '左下'], edges: [[0, 1], [1, 2], [2, 3], [3, 0]], text: '色の基準の面の4つの角に、点を合わせてください。点を押さえると、その点の名前と拡大が出ます。' },
+  };
+  // 色を測る面（点の番号）。箱は手前の面（カメラに向いた面）
+  const FACES = { box: [3, 2, 5, 4], lying: [0, 1, 2, 3], standing: [0, 1, 2, 3], patch: [0, 1, 2, 3] };
+  const COLOR_REASONS = {
+    small: '面が小さく写っているため、色を測れません。物の近くで撮ってください。',
+    blown: '色の基準が白く飛んでいるため、色は測れません。',
+    dark: '色の基準が暗すぎるため、色は測れません。',
+    uneven: '色の基準の面に、日なたと日陰（または光のむら）がまたがっているため、色は測れません。',
   };
   const MODES = {
     tilt: { title: 'カメラの傾きを線で求める', needs: ['f'] },
@@ -70,11 +80,13 @@ const LineView = (() => {
       $('#line-needs').hidden = false;
       return;
     }
-    // 大きさの基準にする物：箱と長方形は角から、細長い物は「大きさの分かる物」の一覧から使う
-    const usable = refs.filter((x) => x.roles?.size), markers = usable.filter((x) => x.shape !== 'stick');
+    // 大きさの基準にする物：箱と長方形は角から、細長い物は「大きさの分かる物」の一覧から使う。色の基準にする物も、角を合わせる画面に並べる
+    const usable = refs.filter((x) => x.roles?.size), markers = refs.filter((x) => (x.roles?.size || x.roles?.color) && x.shape !== 'stick');
     const objects = [...usable.filter((x) => x.shape === 'stick').map((x) => ({ id: `ref:${x.id}`, label: `${x.name}（${x.dims[0]}cm）`, kind: 'ground', size: x.dims[0] })), ...Lines.OBJECTS];
-    const marked = marking(mode) && set.marker && markers.find((x) => x.id === set.marker.refId) ? set.marker : null; // 前に合わせた角
-    const used = marked ?? (home && field?.marker && markers.find((x) => x.id === field.marker.refId) ? { refId: field.marker.refId, pose: field.marker.pose } : null); // 家では、現地で使った物から始める
+    const known = (m) => (m && markers.find((x) => x.id === m.refId) ? m : null);
+    const marked = marking(mode) ? known(set.marker) ?? known(set.tint) : null; // 前に合わせた角
+    const first = home ? known(field?.marker) ?? known(field?.tint) : null;
+    const used = marked ?? (first ? { refId: first.refId, pose: first.pose } : null); // 家では、現地で使った物から始める
     const saved = mode === 'tilt' ? set.manual.tiltLine : mode === 'sun' && set.manual.shadowLine ? { kind: 'shadow', points: set.manual.shadowLine }
       : marked ? { kind: marked.pose, points: marked.points } : null;
     now = { set, mode, bg, markers, objects, back: from ? `compose/${from}` : home ? `take/${id}` : `set/${id}`, view: { width: set.width, height: set.height, ...r }, points: {}, kind: saved?.kind ?? { tilt: 'horizon', sun: 'shadow', slope: 'road', height: 'ground', marker: 'box' }[mode] };
@@ -117,12 +129,14 @@ const LineView = (() => {
 
   // 基準にする物を選んだとき：形に合う置き方を並べる（箱は1つだけなので出さない）
   function chooseRef(pose) {
-    const item = ref(), poses = item ? Marker.posesOf(item.shape) : [];
-    $('#line-pose').replaceChildren(...poses.map((p) => Object.assign(document.createElement('option'), { value: p, textContent: Marker.POSES[p].label })));
+    const item = ref(), poses = !item ? [] : item.roles?.size ? Marker.posesOf(item.shape) : ['patch']; // 色だけの物は、面の4つの角だけを合わせる
+    $('#line-pose').replaceChildren(...poses.map((p) => Object.assign(document.createElement('option'), { value: p, textContent: Marker.POSES[p]?.label ?? '面の4つの角' })));
     $('#line-pose-field').hidden = !marking(now.mode) || poses.length < 2;
     if (!poses.length) return;
     $('#line-pose').value = poses.includes(pose) ? pose : poses[0];
     if (marking(now.mode)) now.kind = $('#line-pose').value;
+    // 色だけの物では、カメラの高さは求めない
+    if (now.mode === 'marker') $('#line-title').textContent = item.roles?.size ? MODES.marker.title : '登録した物の角から色の基準を測る';
   }
   function chooseObject() {
     if (now.mode === 'height') now.kind = object().kind;
@@ -139,16 +153,35 @@ const LineView = (() => {
     if (mode === 'slope') return Lines.slope(points(), view);
     if (marking(mode)) {
       const item = ref();
-      return item ? Marker.measure({ pose: kind, size: item.dims, points: points() }, view, Shot.CAMERA_HEIGHT_RANGE) : { ok: false, reason: 'noref' };
+      if (!item) return { ok: false, reason: 'noref' };
+      const color = item.roles?.color ? measureColor() : null;
+      if (!item.roles?.size) return color.ok ? { ok: true, color } : { ok: false, reason: 'color', color };
+      return { ...Marker.measure({ pose: kind, size: item.dims, points: points() }, view, Shot.CAMERA_HEIGHT_RANGE), color };
     }
     const size = object().size ?? Shot.parseNumber($('#line-size').value, Lines.SIZE_RANGE);
     return size === null ? { ok: false, reason: 'size' } : Lines.cameraHeight({ kind, points: points(), size }, view, Shot.CAMERA_HEIGHT_RANGE);
   }
 
+  // 色の基準の面の色を、画面用の写真（縮小したもの）から測る
+  const face = () => FACES[now.kind].map((i) => points()[i]);
+  function measureColor() {
+    const { bg, set } = now, k = bg.width / set.width, ps = face().map((p) => ({ x: p.x * k, y: p.y * k }));
+    const x0 = Math.max(0, Math.floor(Math.min(...ps.map((p) => p.x)))), y0 = Math.max(0, Math.floor(Math.min(...ps.map((p) => p.y))));
+    const x1 = Math.min(bg.width, Math.ceil(Math.max(...ps.map((p) => p.x)))), y1 = Math.min(bg.height, Math.ceil(Math.max(...ps.map((p) => p.y))));
+    if (x1 - x0 < 2 || y1 - y0 < 2) return { ok: false, reason: 'small' };
+    const key = ps.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    if (now.colorCache?.key !== key) {
+      const data = bg.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, x1 - x0, y1 - y0).data;
+      now.colorCache = { key, value: Tint.sample(data, x1 - x0, y1 - y0, ps.map((p) => ({ x: p.x - x0, y: p.y - y0 }))) };
+    }
+    return now.colorCache.value;
+  }
+
   function update() {
     const r = now.result = compute();
     $('#line-text').textContent = KINDS[now.kind].text;
-    $('#line-result').textContent = !r.ok ? (r.reason === 'size' ? '大きさを入力してください。' : REASONS[r.reason])
+    $('#line-result').textContent = !r.ok ? (r.reason === 'size' ? '大きさを入力してください。' : r.reason === 'color' ? COLOR_REASONS[r.color.reason] : REASONS[r.reason])
+      : r.color && !r.reason && !r.height ? '色の基準の色を測りました。点の内側の点線で囲んだ所を測っています。'
       : now.mode === 'tilt' ? `上下：${Shot.pitchText(r.pitch)}、左右：${Shot.rollText(r.roll)}`
         : now.mode === 'slope' ? `地面は${Shot.slopeText(r.angle)}${Math.abs(r.angle) < 1.5 ? '（ほぼ平ら。誤差の範囲です）' : ''}`
         : now.mode === 'sun' ? `太陽の光は${Shot.sunText(r.direction)}`
@@ -160,6 +193,10 @@ const LineView = (() => {
 
   // 角から求めた結果の文。坂を決められないときは、今の坂のまま求めている
   function markerText(r) {
+    const color = !r.color ? '' : r.color.ok ? '色の基準の色も測りました（点線で囲んだ所）。' : COLOR_REASONS[r.color.reason];
+    return sizeText(r) + color;
+  }
+  function sizeText(r) {
     const spread = r.spread ? `（±${Math.max(0.1, Math.round(r.spread * 10) / 10)}cm くらい）` : '';
     const check = '細い線は、求めた値で描き直した物の形です。点の位置と重なっているかを確かめてください。';
     if (now.mode === 'home') return `家のカメラの高さは約 ${r.height} cm${spread}、物までは約 ${(r.distance / 100).toFixed(1)}m です。${check}`;
@@ -188,13 +225,27 @@ const LineView = (() => {
     }
     const edges = KINDS[now.kind].edges;
     // 角から求めた値で、物の形を描き直す（合っていれば点の位置に重なる）
-    if (marking(mode) && result.ok) {
+    if (marking(mode) && result.ok && result.corners) {
       const cs = result.corners.map((c) => c && at(c));
       x.strokeStyle = '#3ad1ff';
       x.lineWidth = 1.5;
       x.beginPath();
       for (const [i, j] of result.edges) if (cs[i] && cs[j]) { x.moveTo(cs[i].x, cs[i].y); x.lineTo(cs[j].x, cs[j].y); }
       x.stroke();
+    }
+    // 色を測る所（面の内側）を点線で示す
+    if (marking(mode) && ref()?.roles?.color) {
+      const f = face(), c = { x: f.reduce((s, p) => s + p.x, 0) / 4, y: f.reduce((s, p) => s + p.y, 0) / 4 };
+      const inset = f.map((p) => at({ x: c.x + (p.x - c.x) * 0.75, y: c.y + (p.y - c.y) * 0.75 }));
+      x.save();
+      x.setLineDash([4, 3]);
+      x.strokeStyle = '#fff';
+      x.lineWidth = 1.5;
+      x.beginPath();
+      inset.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)));
+      x.closePath();
+      x.stroke();
+      x.restore();
     }
     if (edges) for (const [i, j] of edges) Pad.stroke(x, 2, () => { x.moveTo(ps[i].x, ps[i].y); x.lineTo(ps[j].x, ps[j].y); });
     else for (let i = 0; i < ps.length; i += 2) {
@@ -321,8 +372,14 @@ const LineView = (() => {
     const { mode, kind, result, set } = now;
     if (!result.ok) return;
     if (mode === 'height') save({ cameraHeight: result.height, cameraChosen: true });
-    else if (mode === 'home') save({ marker: { refId: ref().id, pose: kind, points: points(), height: result.height, distance: result.distance } });
-    else if (mode === 'marker') save({ cameraHeight: result.height, cameraChosen: true, ...(result.slope ? { slope: result.slope } : {}), marker: { refId: ref().id, pose: kind, points: points() } });
+    else if (marking(mode)) {
+      // 大きさの基準なら高さ（と坂・距離）を、色の基準で色を測れたら色を残す
+      const item = ref(), base = { refId: item.id, pose: kind, points: points() };
+      const tint = result.color?.ok ? { tint: { ...base, color: result.color.color } } : {};
+      const size = !item.roles?.size ? {} : mode === 'home' ? { marker: { ...base, height: result.height, distance: result.distance } }
+        : { cameraHeight: result.height, cameraChosen: true, ...(result.slope ? { slope: result.slope } : {}), marker: base };
+      save({ ...size, ...tint });
+    }
     else if (mode === 'slope') save({ slope: { angle: result.angle, direction: result.direction } });
     else save({ manual: { ...set.manual, ...(mode === 'tilt' ? { tiltLine: { kind, points: points() } } : { shadowLine: points() }) } });
   });

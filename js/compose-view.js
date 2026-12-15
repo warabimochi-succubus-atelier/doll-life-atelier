@@ -60,7 +60,7 @@ const ComposeView = (() => {
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
     return {
       set, take, dolls, doll, layout, auto: marks, box, sides, bg, cut, layers,
-      finish: { ...Finish.initial(set), ...take.finish }, touched: Boolean(take.finish),
+      finish: { ...Finish.initial(set, tintOf(set, take)), ...take.finish }, touched: Boolean(take.finish),
     };
   }
 
@@ -422,10 +422,16 @@ const ComposeView = (() => {
     output.textContent = signed && v > 0 ? `+${v}` : String(v);
   }
 
+  // 背景とドール写真の両方で測った色の基準から、明るさと色温度の初めの値を決める（片方だけなら null）
+  const tintOf = (set, take) => Tint.suggest(set.tint?.color, take.tint?.color);
+
   function fillFinish() {
-    const { weather } = now.set;
+    const { set, take } = now, { weather } = set, tint = tintOf(set, take);
     for (const [key, { input }] of sliders) { input.value = now.finish[key]; showValue(key); }
-    $('#finish-weather').textContent = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。手で調整してください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
+    const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。手で調整してください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
+    const one = !tint && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
+    $('#finish-weather').textContent = !tint ? one + rest
+      : `明るさと色温度は、背景とドール写真の色の基準から決めています${tint.limited ? '（差が大きく、スライダーの端で止めています。家の照明の色が強すぎるかもしれません）' : ''}。ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
   }
 
   // 影が付かない理由などを知らせる
@@ -441,7 +447,7 @@ const ComposeView = (() => {
     notes.shadow.hidden = !note;
   }
 
-  $('#finish-reset').addEventListener('click', () => { now.finish = Finish.initial(now.set); now.touched = false; fillFinish(); update(); });
+  $('#finish-reset').addEventListener('click', () => { now.finish = Finish.initial(now.set, tintOf(now.set, now.take)); now.touched = false; fillFinish(); update(); });
   $('#finish-plain').addEventListener('click', () => { Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
 
   // ---- 切り抜きの印 ----
