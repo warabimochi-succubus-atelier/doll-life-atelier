@@ -18,6 +18,10 @@ const ComposeView = (() => {
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
+  // 前景をなぞっている途中か、前回の指の位置（背景の画素）、保存を待つタイマー。
+  // fgVersion：前景を描き直すかを決める番号（消して作り直しても重ならない）
+  let painting = false, stroke = null, fgTimer = 0, fgVersion = 0;
+  const withVersion = (m) => (m ? Object.assign(m, { version: ++fgVersion }) : null);
   let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
   let now = null; // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺）, bg, cut（画面用の Canvas）, layers, placed }
   let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
@@ -60,7 +64,7 @@ const ComposeView = (() => {
     const cut = Photo.reduce(img, PREVIEW);
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
     return {
-      set, take, dolls, doll, layout, auto: marks, box, sides, bg, cut, layers,
+      set, take, dolls, doll, layout, auto: marks, box, sides, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
       finish: { ...Finish.initial(set, tintOf(set, take)), ...take.finish }, touched: Boolean(take.finish),
     };
   }
@@ -86,8 +90,12 @@ const ComposeView = (() => {
   function leave() {
     flush();
     opening++;
-    cropping = false;
-    grab = null;
+    if (fgTimer) saveForeground();
+    cropping = painting = false;
+    grab = stroke = null;
+    $('#fg-edit').setAttribute('aria-pressed', 'false');
+    $('#fg-edit').textContent = 'なぞる';
+    $('#fg-hint').hidden = true;
     $('#crop-edit').setAttribute('aria-pressed', 'false');
     $('#crop-edit').textContent = '範囲を決める';
     $('#crop-hint').hidden = true;
@@ -246,7 +254,66 @@ const ComposeView = (() => {
     if ($('#compose-frame').checked && now.placed.frame) {
       Pad.stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
     }
+    if (painting) drawSelection(x);
     drawCrop(x, v);
+  }
+
+  // なぞっている間は、手前に重ねる所を桃色で示す（マスクの大きさで作る）
+  function drawSelection(x) {
+    const m = now.foreground;
+    if (!m) return;
+    if (now.selection?.version !== m.version) {
+      if (!now.maskBg) {
+        const c = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), cx = c.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(now.bg, 0, 0, m.width, m.height);
+        now.maskBg = cx.getImageData(0, 0, m.width, m.height).data;
+        c.width = c.height = 0;
+      }
+      const c = now.selection?.canvas ?? Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), cx = c.getContext('2d');
+      const image = cx.createImageData(m.width, m.height), d = image.data, b = now.maskBg;
+      for (let i = 0, o = 0; i < m.color.length; i++, o += 4) {
+        const a = Math.max(m.color[i] ? (m.color[i] / 255) * Mask.key(b[o], b[o + 1], b[o + 2]) : 0, m.whole[i] / 255);
+        if (!a) continue;
+        d[o] = 255; d[o + 1] = 40; d[o + 2] = 140; d[o + 3] = Math.round(a * 150);
+      }
+      cx.putImageData(image, 0, 0);
+      now.selection = { version: m.version, canvas: c };
+    }
+    x.drawImage(now.selection.canvas, 0, 0, now.set.width, now.set.height);
+  }
+
+  function setPainting(on) {
+    painting = on;
+    if (on && cropping) setCropping(false);
+    $('#fg-edit').setAttribute('aria-pressed', String(on));
+    $('#fg-edit').textContent = on ? 'なぞり終える' : 'なぞる';
+    $('#fg-hint').hidden = !on;
+    if (on) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    draw();
+  }
+
+  // 前景を、指の位置 a から b までなぞる（背景の画素）。ブラシの太さは画面の大きさで決める（拡大していれば細かく塗れる）
+  function paintTo(a, b) {
+    const { set } = now;
+    now.foreground ??= Mask.create(set);
+    const m = now.foreground, s = m.width / set.width, { k } = viewport();
+    const radius = ((4 + Number($('#fg-size').value) * 0.36) / k) * s;
+    Mask.stroke(m, { x: a.x * s, y: a.y * s }, { x: b.x * s, y: b.y * s }, radius, $('#fg-mode').value);
+    withVersion(m);
+    draw();
+  }
+
+  function saveForeground() {
+    clearTimeout(fgTimer);
+    fgTimer = 0;
+    const { take, foreground: m } = now ?? {};
+    if (!take) return;
+    const value = m && Mask.bounds(m) ? { width: m.width, height: m.height, color: m.color.slice(), whole: m.whole.slice() } : null;
+    take.foreground = value;
+    Store.updateTake(take.id, { foreground: value }).then(() => { $('#fg-error').hidden = true; }).catch((e) => {
+      console.error(e);
+      $('#fg-error').hidden = false;
+    });
   }
 
   // 切り取る範囲の外を暗くする。範囲を決めている間は、枠と四隅の印も描く
@@ -288,6 +355,7 @@ const ComposeView = (() => {
 
   function setCropping(on) {
     cropping = on;
+    if (on && painting) setPainting(false);
     if (on && center) setZoom(false);
     $('#crop-edit').setAttribute('aria-pressed', String(on));
     $('#crop-edit').textContent = on ? '範囲を決め終える' : '範囲を決める';
@@ -324,6 +392,7 @@ const ComposeView = (() => {
   // 範囲を決めている間は、四隅の印の近く（画面で 32px 以内）なら角を、内側なら範囲を動かす
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: (e) => {
+      if (painting) { stroke = toPhoto(e); paintTo(stroke, stroke); return; }
       if (!cropping) { origin = now.layout.foot; return; }
       const r = Crop.fit(now.layout.crop, now.set), p = toPhoto(e), { k } = viewport();
       const near = corners(r).map((c) => Math.hypot(c.x - p.x, c.y - p.y) * k), i = near.indexOf(Math.min(...near));
@@ -331,6 +400,7 @@ const ComposeView = (() => {
     },
     move: (e, dx, dy) => {
       const { k } = viewport();
+      if (painting) { const p = toPhoto(e); if (stroke) paintTo(stroke, p); stroke = p; return; }
       if (!cropping) { moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); return; }
       if (!grab) return;
       const { set, layout } = now;
@@ -338,6 +408,7 @@ const ComposeView = (() => {
       update();
     },
     end: (e, moved, cancelled) => {
+      if (painting) { stroke = null; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
       if (cropping) { grab = null; return; }
       if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e));
     },
@@ -354,6 +425,13 @@ const ComposeView = (() => {
     update();
   });
   $('#crop-edit').addEventListener('click', () => { if (now) setCropping(!cropping); });
+  $('#fg-edit').addEventListener('click', () => { if (now) setPainting(!painting); });
+  $('#fg-clear').addEventListener('click', () => {
+    if (!now?.foreground) return;
+    now.foreground = null;
+    saveForeground();
+    draw();
+  });
   $('#crop-reset').addEventListener('click', () => {
     if (!now) return;
     Object.assign(now.layout, { crop: null, cropRatio: 'free' });

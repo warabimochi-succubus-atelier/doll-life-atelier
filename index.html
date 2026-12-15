@@ -383,6 +383,29 @@
         </div>
 
         <div class="card">
+          <h3>手前に重ねる（草・枝葉）</h3>
+          <p>ドールの手前に来る草や枝を指でなぞると、背景のその部分をドールの上に重ねます。草の中や枝葉の中にいるように見せられます。</p>
+          <div class="field">
+            <label for="fg-mode">塗り方</label>
+            <select id="fg-mode">
+              <option value="color">緑の所だけ（草・葉）</option>
+              <option value="whole">なぞった所すべて（枯れ草・枝）</option>
+              <option value="erase">戻す</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fg-size">ブラシの太さ</label>
+            <input type="range" id="fg-size" min="1" max="100" value="35">
+          </div>
+          <div class="tools">
+            <button type="button" class="btn btn-small" id="fg-edit" aria-pressed="false">なぞる</button>
+            <button type="button" class="btn btn-small" id="fg-clear">すべて消す</button>
+          </div>
+          <p class="hint" id="fg-hint" hidden>上の写真をなぞります。手前に重ねる所は桃色で示します。細い草は「拡大して見る」で大きくしてからなぞると楽です。終わったら「なぞり終える」を押します。</p>
+          <p class="error" id="fg-error" role="alert" hidden>前景を保存できませんでした。端末の空き容量を確かめてください。</p>
+        </div>
+
+        <div class="card">
           <h3>切り取り</h3>
           <p>背景の端に置いた基準の物などを、書き出す画像から外します。大きさや色の計算は、切り取る前の写真のまま行います。</p>
           <div class="field">
@@ -598,6 +621,7 @@
   <script src="js/take.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/crop.js"></script>
+  <script src="js/mask.js"></script>
   <script src="js/tint.js"></script>
   <script src="js/finish.js"></script>
   <script src="js/photo.js"></script>

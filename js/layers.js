@@ -1,4 +1,4 @@
-// 合成の描画：背景（ぼかし）→ 影 → 接地影 → 仕上げをしたドール の順に重ねる。画面の見本と書き出しで同じものを使う
+// 合成の描画：背景（ぼかし）→ 影 → 接地影 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）の順に重ねる。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
   const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
@@ -101,8 +101,37 @@ const Layers = (() => {
       x.restore();
     }
 
-    // 背景の画素を単位にした x に、全部を重ねて描く。state：{ set, layout, placed, finish }
-    function paint(x, { set, layout, placed, finish }) {
+    // 前景：前景マスクで選んだ所だけを残した背景（ぼかさない）。塗ってある範囲だけを、背景の画像の画素のまま作る
+    function front(m) {
+      const b = Mask.bounds(m);
+      if (!b) return null;
+      const s = bgSize.width / m.width, bw = bg.naturalWidth || bg.width, k = bw / bgSize.width;
+      const mx = Math.max(0, b.x - 1), my = Math.max(0, b.y - 1), mw = Math.min(m.width, b.x + b.width + 1) - mx, mh = Math.min(m.height, b.y + b.height + 1) - my;
+      const area = { x: mx * s, y: my * s, width: mw * s, height: mh * s };
+      const c = canvas(area.width * k, area.height * k), x = context(c);
+      x.drawImage(bg, area.x * k, area.y * k, area.width * k, area.height * k, 0, 0, c.width, c.height);
+      // マスクを、背景の画像の画素まで広げる（R に color、G に whole）
+      const small = canvas(mw, mh), sx = context(small), cover = sx.createImageData(mw, mh);
+      for (let y = 0; y < mh; y++) {
+        for (let xx = 0; xx < mw; xx++) {
+          const i = (my + y) * m.width + mx + xx, o = (y * mw + xx) * 4;
+          cover.data[o] = m.color[i]; cover.data[o + 1] = m.whole[i]; cover.data[o + 3] = 255;
+        }
+      }
+      sx.putImageData(cover, 0, 0);
+      const big = canvas(c.width, c.height), bx = context(big);
+      bx.imageSmoothingQuality = 'high';
+      bx.drawImage(small, 0, 0, big.width, big.height);
+      const image = x.getImageData(0, 0, c.width, c.height);
+      Mask.apply(image.data, bx.getImageData(0, 0, big.width, big.height).data);
+      x.putImageData(image, 0, 0);
+      release({ canvas: small });
+      release({ canvas: big });
+      return { canvas: c, ...area };
+    }
+
+    // 背景の画素を単位にした x に、全部を重ねて描く。state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める） }
+    function paint(x, { set, layout, placed, finish, foreground }) {
       const sun = Finish.sun(Shot.resolve(set), set.weather), { height, matrix } = placed;
       x.imageSmoothingQuality = 'high';
       x.drawImage(finish.blur ? blurred(finish.blur) : bg, 0, 0, bgSize.width, bgSize.height);
@@ -120,6 +149,11 @@ const Layers = (() => {
       x.transform(...matrix);
       x.drawImage(doll(finish, Finish.lightVector(sun, layout.flip)), rect.x, rect.y, rect.width, rect.height);
       x.restore();
+
+      if (foreground) {
+        const f = cached('front', foreground.version ?? 0, () => front(foreground));
+        if (f) x.drawImage(f.canvas, f.x, f.y, f.width, f.height);
+      }
     }
 
     function dispose() { for (const k of Object.keys(cache)) { release(cache[k].value); delete cache[k]; } }
