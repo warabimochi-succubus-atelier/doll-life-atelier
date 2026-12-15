@@ -73,6 +73,8 @@ js/set-view.js              撮影セットの画面
 js/line-view.js             写真に線を引く画面
 js/guide.js                 撮影ガイドの計算と文（傾きの差、光、布の色）
 js/guide-view.js            撮影ガイドの画面（カメラ映像、背景の重ね表示）
+js/lift.js                  動きのセンサーから、下ろした距離を求める計算（確認中）
+js/lift-view.js             iPhone を下ろして高さを測る画面（確認中）
 js/take.js                  ドール写真と切り抜きのペアの確認、背景との照合
 js/compose.js               合成の計算（切り抜きの印、ドールの大きさと置き方）
 js/finish.js                仕上げの計算（影、色合わせ、縁の色かぶり除去、ぼかし）
