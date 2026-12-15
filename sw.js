@@ -18,6 +18,9 @@ const ASSETS = [
 ];
 const DEV = self.location.hostname === 'localhost';
 const assetUrls = new Set(ASSETS.map((a) => new URL(a, self.location.href).href));
+// 検証用のページ（prototypes/。8th Wall など本体と別のもの）は扱わない。
+// 扱うと、そのページの HTML をキャッシュから返し、JS だけ新しくなって食い違う。大きなファイルもキャッシュに入ってしまう
+const PROTOTYPES = new URL('./prototypes/', self.location.href).href;
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
@@ -63,7 +66,7 @@ function networkFirst(e, cached) {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   // 同じサイトのファイルだけを扱う（外部へのリンクなどはブラウザに任せる）
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin || req.url.startsWith(PROTOTYPES)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     // 画面（index.html）は、URL に ?… が付いていても同じものを返す
