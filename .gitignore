@@ -22,3 +22,9 @@ test-photos/
 
 # Self-signed certificate made by tools/dev-server.py --https (contains a private key; never commit it)
 .dev-cert/
+
+# 8th Wall Engine copied from node_modules by prototypes/height-check (about 30 MB; restored by npm ci)
+prototypes/height-check/vendor/
+
+# Private keys made by mkcert (never commit them)
+*-key.pem

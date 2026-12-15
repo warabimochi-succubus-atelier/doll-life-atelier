@@ -12,6 +12,7 @@ MVP の機能がそろい、iPhone の実機で動作を確認しました。実
 - 使い方：[USER_MANUAL.md](USER_MANUAL.md)
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 検証用ツール：[tools/exif-test/](tools/exif-test/)（写真の撮影情報がどこまで読めるかを確かめるページ）
+- 検証用ページ：[prototypes/height-check/](prototypes/height-check/)（8th Wall Engine でカメラの高さを測れるかを確かめる。本体とは別。準備はその README）
 - 経緯：[docs/history/](docs/history/)（旧構想「Doll Motion Atelier」の元の仕様書）
 
 ## Overview (English)
@@ -87,14 +88,17 @@ sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト
 icons/                      アイコン（icons/source/icon.png から作る。favicon は顔に寄せて切り出す）
 tests/                      テスト（fixtures.js が合成データを組み立てる）
-tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う）
+tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う。--cert / --key で mkcert の証明書も使える）
 tools/exif-test/index.html  撮影情報（EXIF）の確認ページ（js/ のモジュールを使う）
+prototypes/height-check/    カメラの高さの検証ページ（8th Wall Engine のバイナリ版。本体とは別。node_modules と vendor/ はコミットしない）
 docs/history/               旧構想の仕様書（参照用。実装の根拠にはしない）
 ```
 
 ## ライセンス
 
 [MIT License](LICENSE)
+
+`prototypes/height-check/` が使う 8th Wall Engine（バイナリ版）は MIT License の対象外で、Niantic Spatial, Inc. の [XR Engine License Agreement](https://github.com/8thwall/engine/blob/main/LICENSE) に従います（リポジトリには含めず、npm から入れます）。
 
 アイコンの絵（`icons/` の画像）は MIT License の対象外です。無断での転載・再利用はご遠慮ください。
 

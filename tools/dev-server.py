@@ -1,6 +1,6 @@
 """開発用のサーバー
 
-使い方: python tools/dev-server.py [ポート番号] [--https]   （既定は 8766。--https では 8767）
+使い方: python tools/dev-server.py [ポート番号] [--https] [--cert 証明書 --key 秘密鍵]   （既定は 8766。--https では 8767）
 
 python -m http.server と違い、すべての応答に Cache-Control: no-cache を付け、毎回サーバーに確かめさせる
 （iPhone の Safari が古いファイルを使い続けないように。変わっていないファイルは 304 で返すので軽い）。
@@ -12,6 +12,7 @@ Service Worker を2つのアプリで取り合うため。
 同じ Wi-Fi の端末からも開けるので、位置情報を含む写真（test-photos/）と、. で始まるファイル（.git など）は配信しない。
 """
 import argparse
+import json
 import os
 import shutil
 import socket
@@ -41,6 +42,21 @@ class DevHandler(SimpleHTTPRequestHandler):
             self.send_error(404)
             return None
         return super().send_head()
+
+    def do_POST(self):
+        # 検証ページ（prototypes/height-check/）が CSP で止めた読み込み・通信を、この画面に出す。ほかの POST は受け付けない
+        if self.path != '/csp-report':
+            self.send_error(405)
+            return
+        length = min(int(self.headers.get('Content-Length') or 0), 16384)
+        try:
+            report = json.loads(self.rfile.read(length) or b'{}')
+        except ValueError:
+            report = {}
+        print(f'[CSP] 止めた読み込み・通信: {report.get("directive")} {report.get("blocked")}'
+              f'（{report.get("page")}、{report.get("source")}:{report.get("line")}）')
+        self.send_response(204)
+        self.end_headers()
 
 
 class DevServer(ThreadingHTTPServer):
@@ -97,7 +113,13 @@ def main():
     parser = argparse.ArgumentParser(description='開発用のサーバー')
     parser.add_argument('port', nargs='?', type=int, help='ポート番号（既定は 8766、--https では 8767）')
     parser.add_argument('--https', action='store_true', help='自己署名証明書を使い、https で配信する')
+    parser.add_argument('--cert', help='--https で使う証明書（mkcert で作ったものなど）。省くと自己署名証明書を作る')
+    parser.add_argument('--key', help='--cert の秘密鍵')
     args = parser.parse_args()
+    if bool(args.cert) != bool(args.key):
+        sys.exit('--cert と --key は両方指定してください')
+    if args.cert:
+        args.https = True
     port = args.port or int(os.environ.get('PORT') or (8767 if args.https else 8766))
     scheme = 'https' if args.https else 'http'
     ip = lan_address()
@@ -107,7 +129,7 @@ def main():
         sys.exit(f'ポート {port} で起動できません（すでに起動しているかもしれません）: {e}')
     with server as httpd:
         if args.https:
-            cert, key = certificate(ip)
+            cert, key = (args.cert, args.key) if args.cert else certificate(ip)
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             context.load_cert_chain(cert, key)
             # 接続の手続きは接続ごとのスレッドで行う（警告の画面で止まっている端末が、ほかの端末を待たせないように）
@@ -119,11 +141,13 @@ def main():
             print('           PC と同じ Wi-Fi につなぎ、Safari で開く。開けないときは、PC のファイアウォールで')
             print('           Python の通信（プライベート ネットワーク）を許可する')
             if args.https:
-                print('           「接続はプライベートではありません」と出たら、アドレスが上と同じことを確かめ、')
-                print('           「詳細を表示」→「このWebサイトを閲覧」で進む（この PC で作った証明書のため）')
+                if not args.cert:
+                    print('           「接続はプライベートではありません」と出たら、アドレスが上と同じことを確かめ、')
+                    print('           「詳細を表示」→「このWebサイトを閲覧」で進む（この PC で作った証明書のため）')
             else:
                 print('           http では、オフライン動作・カメラ映像・傾きのセンサーは使えない。使うときは --https を付ける')
         print(f'撮影情報の確認ページ: {scheme}://localhost:{port}/tools/exif-test/')
+        print(f'カメラの高さの検証ページ（8th Wall）: /prototypes/height-check/（準備は prototypes/height-check/README.md）')
         print('PC での確認には JPEG を使う（HEIC は PC のブラウザでは表示できないことがある。撮影情報は読める）')
         print('止めるときは Ctrl+C')
         try:

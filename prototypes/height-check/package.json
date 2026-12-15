@@ -1,0 +1,12 @@
+{
+  "name": "height-check",
+  "private": true,
+  "description": "カメラの高さ測定の検証ページ（8th Wall Engine のバイナリ版を使う）",
+  "scripts": {
+    "postinstall": "node scripts/copy-engine.mjs",
+    "copy-engine": "node scripts/copy-engine.mjs"
+  },
+  "dependencies": {
+    "@8thwall/engine-binary": "1.0.0"
+  }
+}

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!-- 外へ通信しない：読み込み・通信は同じサーバーだけに限る。止めたものは画面と開発サーバーに出す（height-check.js）。
+     8th Wall Engine が内部で使う可能性のある eval・WebAssembly・blob の Worker は許す -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>カメラの高さの検証（8th Wall）</title>
+<!--
+  This product includes the XR Engine software developed by Niantic Spatial, Inc.
+  Copyright © 2026 Niantic Spatial, Inc. All rights reserved.
+  License: https://github.com/8thwall/engine/blob/main/LICENSE
+-->
+<link rel="stylesheet" href="style.css">
+<script src="pose.js"></script>
+<script src="height-check.js" defer></script>
+<script src="vendor/xr/xr.js" async data-preload-chunks="slam"></script>
+</head>
+<body>
+<canvas id="camera"></canvas>
+
+<div id="hud">
+  <div class="height"><span id="height">--.-</span><small> cm</small></div>
+  <div class="row">上下 <b id="pitch">--</b>°　左右 <b id="roll">--</b>°</div>
+  <div class="row">トラッキング：<b id="status">待機中</b> <span id="reason" class="dim"></span></div>
+  <div class="row dim">y <span id="raw-y">--</span> m（起動時 <span id="start-y">--</span> m）</div>
+</div>
+
+<div id="guide" hidden></div>
+<div id="blocked" hidden></div>
+
+<div id="start-screen">
+  <h1>カメラの高さの検証</h1>
+  <p>8th Wall Engine（バイナリ版）の SLAM と Absolute Scale で、iPhone のカメラの地面からの高さを表示します。メジャーで測った高さと比べるための検証ページです。</p>
+  <p id="engine-state">8th Wall Engine を読み込んでいます…</p>
+  <button id="start" type="button" disabled>カメラを起動</button>
+  <p class="dim">カメラと動きのセンサーの使用を求められたら許可してください。映像・位置は端末の外に送りません。</p>
+</div>
+
+<div id="controls">
+  <button id="record" type="button" disabled>記録</button>
+  <button id="reset" type="button" disabled>リセット</button>
+  <button id="toggle-list" type="button">一覧（<span id="count">0</span>）</button>
+</div>
+
+<section id="list" hidden>
+  <div class="list-head">
+    <h2>記録の一覧</h2>
+    <button id="close-list" type="button">閉じる</button>
+  </div>
+  <p class="dim">「実測」にメジャーで測ったレンズの中心の高さ（cm）を入れてください。一覧はこの端末の中にだけ保存します。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>時刻</th><th>高さ</th><th>実測</th><th>差</th><th>上下/左右</th><th>状態</th><th>メモ</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="list-actions">
+    <button id="download" type="button">CSV を保存</button>
+    <button id="clear" type="button">すべて消す</button>
+  </div>
+
+  <details id="about">
+    <summary>このページについて</summary>
+    <p>このページは 8th Wall Engine のバイナリ版を使っています。</p>
+    <p class="notice">This product includes the XR Engine software developed by Niantic Spatial, Inc.<br>
+      Copyright © 2026 Niantic Spatial, Inc. All rights reserved.<br>
+      The software is provided “AS IS” without any warranties (see the License).<br>
+      License: <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">XR Engine License Agreement</a>
+      （<a href="vendor/xr/LICENSE" target="_blank">同梱の LICENSE</a>）</p>
+    <p>版：@8thwall/engine-binary 1.0.0（このサーバーから配信。CDN は使いません）</p>
+    <p>高さは、Absolute Scale のカメラの y 座標（メートル）を cm にしたものです。ドキュメントには地面が y=0 とは明記されていないため、実測と比べて確かめます。</p>
+    <p>外への通信：<span id="blocked-count">止めたものはありません</span></p>
+  </details>
+</section>
+
+<div id="credit">Powered by 8th Wall Engine © Niantic Spatial, Inc.</div>
+</body>
+</html>
