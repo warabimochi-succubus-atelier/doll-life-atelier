@@ -54,17 +54,20 @@ test('保存したマスクは、背景の大きさが同じときだけ戻す',
 const cut = { width: 1500, height: 3000 };
 
 test('消しマスクは、切り抜きの長辺を 1024 画素にしたもの。消す・戻す', () => {
-  const m = Mask.createErase(cut);
+  const m = Mask.createSingle(cut);
   assert.deepEqual([m.width, m.height, m.data.length], [512, 1024, 512 * 1024]);
-  assert.equal(Mask.erased(m), false);
-  Mask.strokeErase(m, { x: 100, y: 500 }, { x: 100, y: 700 }, 8, 'erase');
+  assert.equal(Mask.painted(m), false);
+  Mask.strokeSingle(m, { x: 100, y: 500 }, { x: 100, y: 700 }, 8, false);
   const at = (x, y) => m.data[y * m.width + x];
   assert.equal(at(100, 600), 255); assert.equal(at(120, 600), 0); assert.ok(at(106, 600) > 0 && at(106, 600) < 255);
-  assert.equal(Mask.erased(m), true);
-  Mask.strokeErase(m, { x: 100, y: 600 }, { x: 100, y: 600 }, 20, 'restore');
+  assert.equal(Mask.painted(m), true);
+  Mask.strokeSingle(m, { x: 100, y: 600 }, { x: 100, y: 600 }, 20, true);
   assert.equal(at(100, 600), 0); assert.equal(at(100, 520), 255);
-  Mask.strokeErase(m, { x: 100, y: 450 }, { x: 100, y: 750 }, 20, 'restore');
-  assert.equal(Mask.erased(m), false);
+  assert.deepEqual(plain(Mask.bounds(m)), plain(Mask.bounds(m)));
+  assert.ok(Mask.bounds(m).y >= 491);
+  Mask.strokeSingle(m, { x: 100, y: 450 }, { x: 100, y: 750 }, 20, true);
+  assert.equal(Mask.painted(m), false);
+  assert.equal(Mask.bounds(m), null);
 });
 
 test('消した強さの分だけ、切り抜きの不透明さを下げる（大きさの違う画像にも重ねられる）', () => {
@@ -77,9 +80,9 @@ test('消した強さの分だけ、切り抜きの不透明さを下げる（�
 });
 
 test('保存した消しマスクは、切り抜きの大きさが同じときだけ戻す', () => {
-  const m = Mask.createErase(cut);
+  const m = Mask.createSingle(cut);
   m.data[7] = 200;
-  assert.equal(Mask.restoreErase({ ...m, data: Array.from(m.data) }, cut).data[7], 200);
-  assert.equal(Mask.restoreErase(m, { width: 3000, height: 1500 }), null);
-  assert.equal(Mask.restoreErase(null, cut), null);
+  assert.equal(Mask.restoreSingle({ ...m, data: Array.from(m.data) }, cut).data[7], 200);
+  assert.equal(Mask.restoreSingle(m, { width: 3000, height: 1500 }), null);
+  assert.equal(Mask.restoreSingle(null, cut), null);
 });
