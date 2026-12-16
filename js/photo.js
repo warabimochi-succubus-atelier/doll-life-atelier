@@ -37,10 +37,10 @@ const Photo = (() => {
     return c;
   }
 
-  // 縮小画像。透明な部分を残すときは type を image/png にする
+  // 縮小画像。透明な部分を残すときは type を image/png にする。img は画像か Canvas
   function thumbnail(img, type = 'image/jpeg', max = THUMB, quality = 0.8) {
-    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    return shrink(img, img.naturalWidth * k, img.naturalHeight * k, async (c) => {
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, k = Math.min(1, max / Math.max(w, h));
+    return shrink(img, w * k, h * k, async (c) => {
       const blob = await new Promise((resolve) => c.toBlob(resolve, type, quality));
       if (!blob) throw new Error('toBlob');
       return blob;

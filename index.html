@@ -239,7 +239,7 @@
           <h3>撮り方</h3>
           <ul class="tips" id="guide-tips"></ul>
           <p>切り抜き用の布：<span class="cloth" id="guide-cloth-color"></span><b id="guide-cloth-name"></b></p>
-          <p class="hint">背景の明るさに近い色です。ドールの髪や服と同じ色は、輪郭が欠けやすいので避けてください。</p>
+          <p class="hint">背景の明るさに近い色です。ドールの髪や服と同じ色は、輪郭が欠けやすいので避けてください。このアプリの「グリーンバックで切り抜く」を使うときは、緑の布（髪・服・アイに緑があれば青の布）をドールの後ろと足の下に敷き、ドールを後ろの布から 30cm ほど離して、画面の外まで布が続くように撮ります。</p>
         </div>
       </div>
     </section>
@@ -264,7 +264,7 @@
 
         <div class="card">
           <h3>切り抜き</h3>
-          <p>写真アプリで同じ写真を開き、ドールを長押しして「共有」→「画像を保存」で切り抜きを保存してから、ここで選びます。</p>
+          <p>写真アプリで同じ写真を開き、ドールを長押しして「共有」→「画像を保存」で切り抜きを保存してから、ここで選びます。緑か青の布の前で撮った写真なら、「グリーンバックで切り抜く」でこのアプリの中で切り抜けます。</p>
           <img id="cutout-photo" class="cutout checker" alt="切り抜いたドール" hidden>
           <p class="note" id="cutout-warning" hidden></p>
           <p class="error" id="cutout-error" role="alert" hidden></p>
@@ -272,6 +272,31 @@
             <input type="file" id="cutout-file" accept="image/*" class="visually-hidden">
             <span id="cutout-text">切り抜きを読み込む</span>
           </label>
+          <label class="btn" id="key-pick">
+            <input type="file" id="key-file" accept="image/*,.heic,.heif" class="visually-hidden">
+            <span>グリーンバックで切り抜く</span>
+          </label>
+          <p class="error" id="key-error" role="alert" hidden></p>
+          <div id="key-panel" hidden>
+            <p class="hint">このドール写真の元の写真から切り抜きました。スライダーで直してから「この切り抜きを使う」を押します。</p>
+            <canvas id="key-canvas" class="cutout checker"></canvas>
+            <p class="note" id="key-note" hidden></p>
+            <div class="field">
+              <label for="key-under">下地</label>
+              <select id="key-under">
+                <option value="checker">市松模様</option>
+                <option value="set">撮影セットの背景</option>
+              </select>
+            </div>
+            <label class="slider">切り抜きの強さ <output id="key-strength-value"></output><input type="range" id="key-strength" min="0" max="100" value="50"></label>
+            <p class="hint">上げると、布に遠い色まで透明にします。布が残るときは上げ、ドールが欠けるときは下げます。</p>
+            <label class="slider">縁のやわらかさ <output id="key-softness-value"></output><input type="range" id="key-softness" min="0" max="100" value="50"></label>
+            <p class="hint">上げると、髪の毛先などの縁を半透明に残します。</p>
+            <div class="tools">
+              <button type="button" class="btn btn-primary btn-small" id="key-use">この切り抜きを使う</button>
+              <button type="button" class="btn btn-small" id="key-cancel">やめる</button>
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -713,6 +738,7 @@
   <script src="js/plate.js"></script>
   <script src="js/tint.js"></script>
   <script src="js/finish.js"></script>
+  <script src="js/key.js"></script>
   <script src="js/photo.js"></script>
   <script src="js/pad.js"></script>
   <script src="js/layers.js"></script>
