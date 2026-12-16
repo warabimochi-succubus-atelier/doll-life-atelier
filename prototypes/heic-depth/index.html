@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!-- 外へ通信しない。選んだ写真は端末の中だけで読む -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HEIC の奥行きの検証</title>
+<style>
+  body { margin: 0; padding: 16px; font: 15px/1.6 -apple-system, system-ui, sans-serif; color: #222; background: #f6f7fb; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  h2 { font-size: 16px; margin: 20px 0 6px; }
+  .btn { display: inline-block; padding: 10px 16px; border-radius: 10px; background: #3b5bdb; color: #fff; font-weight: 700; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .card { margin-top: 12px; padding: 12px; border-radius: 12px; background: #fff; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  figure { margin: 0; flex: 1 1 240px; }
+  figure img, figure canvas { display: block; width: 100%; height: auto; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: 8px; }
+  figcaption { font-size: 13px; color: #555; }
+  .ok { color: #1b7d3a; font-weight: 700; }
+  .ng { color: #c02c2c; font-weight: 700; }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; background: #fff; padding: 12px; border-radius: 12px; }
+  .hint { font-size: 13px; color: #555; }
+</style>
+<script src="heic.js" defer></script>
+<script src="heic-depth.js" defer></script>
+</head>
+<body>
+<h1>HEIC の奥行きの検証</h1>
+<p class="hint">ポートレートか空間で撮った写真を、フォトライブラリから選びます。写真の中の奥行き（と空のマスク）を、2つの読み方で取り出せるかを試します。写真は端末の外に出しません。</p>
+<label class="btn"><input type="file" id="file" accept="image/*,.heic,.heif" class="visually-hidden"><span>写真を選ぶ</span></label>
+<div id="out"></div>
+<h2>結果（コピーして伝えてください）</h2>
+<pre id="log">まだ写真を選んでいません。</pre>
+</body>
+</html>
