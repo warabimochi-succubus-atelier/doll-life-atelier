@@ -68,7 +68,7 @@ const ComposeView = (() => {
     return {
       set, take, dolls, doll, layout, auto: marks, box, sides, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
       fronts: await loadFronts(take), front: 0,
-      finish: { ...Finish.initial(set, tintOf(set, take)), ...take.finish }, touched: Boolean(take.finish),
+      finish: { ...initialFinish(set, take), ...take.finish }, touched: Boolean(take.finish), plate: await loadPlate(take),
     };
   }
 
@@ -702,12 +702,21 @@ const ComposeView = (() => {
     output.textContent = signed && v > 0 ? `+${v}` : String(v);
   }
 
+  // 仕上げの初めの値。実写の影があれば、それを撮ったときの濃さで使う
+  const initialFinish = (set, take) => ({ ...Finish.initial(set, tintOf(set, take)), ...(take.plate ? { shadowSource: 'real', shadow: 100 } : { shadowSource: 'pseudo' }) });
+  async function loadPlate(take) {
+    if (!take.plate) return null;
+    try { return { ...take.plate, img: await Photo.decode(take.plate.image) }; } catch (e) { console.error(e); return null; }
+  }
+
   // 背景とドール写真の両方で測った色の基準から、明るさと色温度の初めの値を決める（片方だけなら null）
   const tintOf = (set, take) => Tint.suggest(set.tint?.color, take.tint?.color);
 
   function fillFinish() {
     const { set, take } = now, { weather } = set, tint = tintOf(set, take);
     for (const [key, { input }] of sliders) { input.value = now.finish[key]; showValue(key); }
+    $('#finish-source-field').hidden = !now.plate;
+    $('#finish-source').value = now.finish.shadowSource === 'real' ? 'real' : 'pseudo';
     const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。手で調整してください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
     const one = !tint && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
     $('#finish-weather').textContent = !tint ? one + rest
@@ -718,6 +727,7 @@ const ComposeView = (() => {
   function finishNotes() {
     const { set, layout, placed, finish } = now, sun = Finish.sun(Shot.resolve(set), set.weather);
     const note = layout.part === 'up' ? '足元が写っていないアップでは、地面の影を付けません。'
+      : now.plate && finish.shadowSource === 'real' ? '実写の影を使っています（影の濃さ 100 で、撮ったときの濃さ）。影の向きは家で撮ったときのままなので、背景の太陽の向きと合っているかを確かめてください。接地影は付けません。'
       : !finish.shadow && !finish.contact ? ''
       : !Finish.ground({ set, layout, height: placed.height }) ? '足元が地面の上にないため、影を付けられません。'
         : !finish.shadow ? ''
@@ -727,7 +737,8 @@ const ComposeView = (() => {
     notes.shadow.hidden = !note;
   }
 
-  $('#finish-reset').addEventListener('click', () => { now.finish = Finish.initial(now.set, tintOf(now.set, now.take)); now.touched = false; fillFinish(); update(); });
+  $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; update(); });
+  $('#finish-reset').addEventListener('click', () => { now.finish = initialFinish(now.set, now.take); now.touched = false; fillFinish(); update(); });
   $('#finish-plain').addEventListener('click', () => { Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
 
   // ---- 切り抜きの印 ----

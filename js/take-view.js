@@ -83,6 +83,7 @@ const TakeView = (() => {
     $('#cutout-warning').hidden = !odd;
     if (odd) $('#cutout-warning').textContent = `元の写真（${take.width}×${take.height}）より切り抜き（${c.width}×${c.height}）のほうが大きくなっています。別の写真の切り抜きかもしれません。`;
     showRef();
+    showPlate();
     $('#take-compose').hidden = !c;
     $('#take-compose').href = `#compose/${take.id}`;
     $('#cutout-text').textContent = c ? '切り抜きを選び直す' : '切り抜きを読み込む';
@@ -114,6 +115,62 @@ const TakeView = (() => {
     el.textContent = `${height}。${distance}。`;
     el.dataset.level = r.heightOff || r.near ? 'fix' : 'ok';
   }
+
+  // ---- 実写の影（クリーンプレート） ----
+
+  function showPlate() {
+    const p = take.plate, ready = take.preview && take.cutout;
+    $('#plate-photo').hidden = !p;
+    if (p) $('#plate-photo').src = imageUrl(p.image);
+    $('#plate-text').hidden = !p && ready;
+    $('#plate-text').textContent = p ? '取り出した影です（黒い所が影）。合成の「仕上げ」で、太陽の向きから作る影の代わりに使います。'
+      : !take.preview ? '先に「基準にする物で比べる」の「元の写真を選び直す」で、このドール写真の元の写真を選び直してください（前の版で読み込んだ写真のため）。'
+        : '先に切り抜きを読み込んでください。影の所と、ドールの所を見分けるのに使います。';
+    $('#plate-pick').hidden = !ready;
+    $('#plate-label').textContent = p ? 'ドールのいない写真を選び直す' : 'ドールのいない写真を読み込む';
+    $('#plate-delete').hidden = !p;
+  }
+
+  // 画像を w × h の Canvas に描いて、画素を読む
+  function pixelsOf(img, w, h) {
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, w, h);
+    const data = x.getImageData(0, 0, w, h).data;
+    c.width = c.height = 0;
+    return data;
+  }
+
+  Photo.bindPicker($('#plate-file'), $('#plate-error'), async (file) => {
+    const t = take, { info, width, height, img } = await Photo.read(file);
+    if (!Plate.sameFrame(t, { width, height, info })) throw Photo.fail('ドール写真と同じ構図の写真ではないようです。三脚で固定したまま、ドールだけをどけて撮った写真を選んでください。');
+    // 元の写真の縮小版の大きさで比べる（影はやわらかいので、この大きさで足りる）
+    const original = await Photo.decode(t.preview), pw = original.naturalWidth, ph = original.naturalHeight, k = pw / t.width;
+    const withDoll = pixelsOf(original, pw, ph), clean = pixelsOf(img, pw, ph);
+    // 切り抜きが元の写真のどこにあったか
+    const cutImg = await Photo.decode(await Store.photo(t.id)), cw = Math.max(1, Math.round(t.cutout.width * k)), ch = Math.max(1, Math.round(t.cutout.height * k));
+    const cut = pixelsOf(cutImg, cw, ch), alpha = Uint8ClampedArray.from({ length: cw * ch }, (_, i) => cut[i * 4 + 3]);
+    const same = t.cutout.width === t.width && t.cutout.height === t.height;
+    const at = same ? { x: 0, y: 0, error: 0 } : Plate.align({ values: Plate.gray(withDoll), width: pw, height: ph }, { values: Plate.gray(cut), alpha, width: cw, height: ch });
+    if (!at || at.error > 25) throw Photo.fail('切り抜きが、元の写真のどこにあるか見つかりませんでした。このドール写真の切り抜きか確かめてください。');
+    // ドールの所（少し広げる）は影に入れない
+    const doll = new Float32Array(pw * ph);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const X = at.x + x, Y = at.y + y; if (X < pw && Y < ph) doll[Y * pw + X] = alpha[y * cw + x] / 255; }
+    const grown = Finish.blur(doll, pw, ph, 1, Math.max(2, pw * 0.003), false).map((v) => (v > 0.02 ? 1 : 0));
+    const dark = Finish.blur(Float32Array.from(Plate.extract(withDoll, clean, pw, ph, grown)), pw, ph, 1, 1, false);
+    const box = Plate.bounds(dark, pw, ph);
+    if (!box) throw Photo.fail('影が見つかりませんでした。2枚の間に明るさが変わっていないか、床に影が落ちているかを確かめてください。');
+    const c = Object.assign(document.createElement('canvas'), { width: box.width, height: box.height }), x = c.getContext('2d'), image = x.createImageData(box.width, box.height);
+    for (let y = 0; y < box.height; y++) for (let xx = 0; xx < box.width; xx++) image.data[(y * box.width + xx) * 4 + 3] = dark[(box.y + y) * pw + box.x + xx];
+    x.putImageData(image, 0, 0);
+    const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+    c.width = c.height = 0;
+    if (!blob) throw Photo.fail('影を保存できませんでした。');
+    if (take?.id !== t.id) return;
+    // 影の画像は縮小版の画素（box）で持ち、scale で元の写真の画素に、offset で切り抜きの画素に直す
+    const plate = { image: blob, ...box, scale: 1 / k, offset: { x: at.x / k, y: at.y / k } };
+    try { await save({ plate }); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+  });
+  $('#plate-delete').addEventListener('click', () => change({ plate: null }));
 
   async function save(changes, blob) {
     const id = take.id;
