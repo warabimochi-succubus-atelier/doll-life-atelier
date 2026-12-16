@@ -19,13 +19,17 @@ const ComposeView = (() => {
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
-  // 前景をなぞっている途中か、前回の指の位置（背景の画素）、保存を待つタイマー。
-  // fgVersion：前景を描き直すかを決める番号（消して作り直しても重ならない）
-  let painting = false, stroke = null, fgTimer = 0, fgVersion = 0;
+  // なぞっている道具（'fg'：前景、'erase'：切り抜きの消しブラシ。なぞっていなければ false）、前回の指の位置（背景の画素）、保存を待つタイマー。
+  // fgVersion：前景を描き直すかを決める番号（消して作り直しても重ならない）。eraseVersion：消した所を描き直すかを決める番号
+  let painting = false, stroke = null, fgTimer = 0, fgVersion = 0, eraseTimer = 0, eraseVersion = 0;
   const withVersion = (m) => (m ? Object.assign(m, { version: ++fgVersion }) : null);
+  // 描くのに使う、消しマスクの写し（消した所がなければ null）。なぞる間は写さず、指を離したときにドールから消す（毎回描き直すと重いため）
+  const eraseCopy = (m) => (Mask.erased(m) ? { width: m.width, height: m.height, data: m.data.slice(), version: ++eraseVersion } : null);
   let moving = false, frontFrom = null, frontTimer = 0; // 手前のぼけを動かしている途中か。動かし始めの置き方
   let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
-  let now = null; // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺）, bg, cut（画面用の Canvas）, layers, placed }
+  // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺。box と sides は消したあとの切り抜きで決める）,
+  //   fullBox（消す前の box）, pixels（印を調べる縮小した切り抜きの画素）, eraseMask（なぞっている消しマスク）, erase（描くのに使う写し）, bg, cut（画面用の Canvas）, layers, placed }
+  let now = null;
   let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
   let frame = 0, saveTimer = null, result = null;
 
@@ -55,18 +59,19 @@ const ComposeView = (() => {
     const [set, dolls, bgBlob, cutBlob] = await Promise.all([Store.set(take.setId), Store.dolls(), Store.photo(take.setId), Store.photo(id)]);
     if (!set || !bgBlob || !cutBlob) return null;
     const bg = Photo.reduce(await Photo.decode(bgBlob), PREVIEW);
-    const img = await Photo.decode(cutBlob);
-    const marks = scan(img, take.cutout);
-    if (!marks) return null;
+    const img = await Photo.decode(cutBlob), pixels = scanPixels(img), full = scan(pixels, take.cutout);
+    if (!full) return null;
+    const eraseMask = Mask.restoreErase(take.erase, take.cutout), erase = eraseCopy(eraseMask);
+    const marks = (erase && scan(pixels, take.cutout, erase)) || full;
     const layout = { ...Compose.initial(set), ...take.layout };
     layout.marks ??= { top: marks.top, foot: marks.foot };
     const doll = dolls.find((d) => d.id === take.dollId) ?? null, { box, sides } = marks;
     // まだ決めていなければ（前の版で保存した置き方も）、切り抜きの下端が切れているかどうかで決める
     if (!take.layout?.part && sides.bottom) startPart({ set, take, doll, layout, box, sides }, 'up');
     const cut = Photo.reduce(img, PREVIEW);
-    const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
+    const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box: full.box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
     return {
-      set, take, dolls, doll, layout, auto: marks, box, sides, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
+      set, take, dolls, doll, layout, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
       fronts: await loadFronts(take), front: 0,
       finish: { ...initialFinish(set, take), ...take.finish }, touched: Boolean(take.finish), plate: await loadPlate(take),
     };
@@ -78,13 +83,19 @@ const ComposeView = (() => {
     s.layout.foot = part === 'up' ? Compose.upFoot({ ...s, cut: s.sides }) : Compose.initial(s.set).foot;
   }
 
-  // 切り抜きの印・枠と、切れている辺を、切り抜きの画素で返す
-  function scan(img, { width, height }) {
-    const c = Photo.reduce(img, SCAN);
-    const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
-    const m = Compose.findMarks(data, c.width, c.height), sides = m && Compose.findCut(data, c.width, c.height, m.box);
-    const kx = width / c.width, ky = height / c.height;
+  // 切り抜きの印を調べるための、縮小した切り抜きの画素
+  function scanPixels(img) {
+    const c = Photo.reduce(img, SCAN), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height), r = { data, width: c.width, height: c.height };
     c.width = c.height = 0;
+    return r;
+  }
+
+  // 切り抜きの印・枠と、切れている辺を、切り抜きの画素で返す。erase（消しマスク）があれば、消したあとの切り抜きで決める
+  function scan(px, { width, height }, erase = null) {
+    let { data } = px;
+    if (erase) { data = data.slice(); Mask.applyErase(data, px.width, px.height, erase); }
+    const m = Compose.findMarks(data, px.width, px.height), sides = m && Compose.findCut(data, px.width, px.height, m.box);
+    const kx = width / px.width, ky = height / px.height;
     if (!m) return null;
     const point = (p) => ({ x: p.x * kx, y: p.y * ky });
     return { sides, top: point(m.top), foot: point(m.foot), box: { left: m.box.left * kx, right: m.box.right * kx, top: m.box.top * ky, bottom: m.box.bottom * ky } };
@@ -94,6 +105,7 @@ const ComposeView = (() => {
     flush();
     opening++;
     if (fgTimer) saveForeground();
+    if (eraseTimer) saveErase();
     if (frontTimer) saveFronts();
     cropping = painting = moving = false;
     frontFrom = null;
@@ -101,14 +113,16 @@ const ComposeView = (() => {
     $('#front-move').textContent = '動かす';
     $('#front-hint').hidden = true;
     grab = stroke = null;
-    $('#fg-edit').setAttribute('aria-pressed', 'false');
-    $('#fg-edit').textContent = 'なぞる';
-    $('#fg-hint').hidden = true;
+    for (const t of ['fg', 'erase']) {
+      $(`#${t}-edit`).setAttribute('aria-pressed', 'false');
+      $(`#${t}-edit`).textContent = 'なぞる';
+      $(`#${t}-hint`).hidden = true;
+    }
     $('#crop-edit').setAttribute('aria-pressed', 'false');
     $('#crop-edit').textContent = '範囲を決める';
     $('#crop-hint').hidden = true;
     now?.layers.dispose();
-    if (now) for (const c of [now.bg, now.cut]) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
+    if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     now = center = null;
     cancelAnimationFrame(frame);
     frame = 0;
@@ -263,7 +277,8 @@ const ComposeView = (() => {
     if ($('#compose-frame').checked && now.placed.frame) {
       Pad.stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
     }
-    if (painting) drawSelection(x);
+    if (painting === 'fg') drawSelection(x);
+    if (painting === 'erase') drawErased(x);
     drawCrop(x, v);
   }
 
@@ -291,15 +306,104 @@ const ComposeView = (() => {
     x.drawImage(now.selection.canvas, 0, 0, now.set.width, now.set.height);
   }
 
-  function setPainting(on) {
-    painting = on;
-    if (on && cropping) setCropping(false);
-    if (on && moving) setMoving(false);
-    $('#fg-edit').setAttribute('aria-pressed', String(on));
-    $('#fg-edit').textContent = on ? 'なぞり終える' : 'なぞる';
-    $('#fg-hint').hidden = !on;
-    if (on) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  // なぞる道具を選ぶ（'fg' か 'erase'。やめるときは false）
+  function setPainting(tool) {
+    painting = tool;
+    if (tool && cropping) setCropping(false);
+    if (tool && moving) setMoving(false);
+    for (const t of ['fg', 'erase']) {
+      const on = tool === t;
+      $(`#${t}-edit`).setAttribute('aria-pressed', String(on));
+      $(`#${t}-edit`).textContent = on ? 'なぞり終える' : 'なぞる';
+      $(`#${t}-hint`).hidden = !on;
+    }
+    if (tool) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     draw();
+  }
+
+  // ---- 切り抜きの消しブラシ ----
+
+  // なぞっている間は、消す所を青で示す（消しマスクの大きさで作り、ドールと同じ置き方で描く）。切り抜きの不透明な所ほど濃く示す
+  function drawErased(x) {
+    const m = now.eraseMask, { cutout } = now.take;
+    if (!m) return;
+    if (!now.eraseShown) {
+      if (!now.cutAlpha) {
+        const c = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), cx = c.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(now.cut, 0, 0, m.width, m.height);
+        const d = cx.getImageData(0, 0, m.width, m.height).data;
+        now.cutAlpha = new Uint8Array(m.width * m.height).map((_, i) => d[i * 4 + 3]);
+        c.width = c.height = 0;
+      }
+      const c = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), cx = c.getContext('2d');
+      const image = cx.createImageData(m.width, m.height), d = image.data;
+      for (let i = 0, o = 0; i < m.data.length; i++, o += 4) {
+        if (!m.data[i]) continue;
+        d[o] = 40; d[o + 1] = 120; d[o + 2] = 255; d[o + 3] = Math.round((m.data[i] / 255) * (0.3 + (0.7 * now.cutAlpha[i]) / 255) * 170);
+      }
+      cx.putImageData(image, 0, 0);
+      now.eraseShown = c;
+    }
+    x.save();
+    x.transform(...now.placed.matrix);
+    x.drawImage(now.eraseShown, 0, 0, cutout.width, cutout.height);
+    x.restore();
+  }
+
+  // 消しマスクを、指の位置 a から b までなぞる（背景の画素）。置き方の逆変換で切り抜きの画素に直す。ブラシの太さは画面の大きさで決める
+  function eraseTo(a, b) {
+    const { cutout } = now.take, [ma, mb, mc, md, me, mf] = now.placed.matrix, det = ma * md - mb * mc;
+    if (!det) return;
+    now.eraseMask ??= Mask.createErase(cutout);
+    const m = now.eraseMask, s = m.width / cutout.width, { k } = viewport();
+    const toCut = (p) => { const x = p.x - me, y = p.y - mf; return { x: ((md * x - mc * y) / det) * s, y: ((ma * y - mb * x) / det) * s }; };
+    const radius = (((3 + Number($('#erase-size').value) * 0.3) / k) / Math.sqrt(Math.abs(det))) * s;
+    Mask.strokeErase(m, toCut(a), toCut(b), radius, $('#erase-mode').value);
+    if (now.eraseShown) now.eraseShown.width = now.eraseShown.height = 0;
+    now.eraseShown = null;
+    draw();
+  }
+
+  // 指を離したとき：ドールから消し、消したあとの切り抜きで枠と印を決め直す（印を手で動かしていれば、印はそのまま）
+  function finishErase() {
+    now.erase = eraseCopy(now.eraseMask);
+    const next = scan(now.pixels, now.take.cutout, now.erase);
+    if (next) { // すべて消したときは、前の枠と印のまま
+      const same = (p, q) => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01, { marks } = now.layout;
+      if (same(marks.top, now.auto.top) && same(marks.foot, now.auto.foot)) now.layout.marks = { top: next.top, foot: next.foot };
+      Object.assign(now, { auto: next, box: next.box, sides: next.sides });
+    }
+    update();
+    clearTimeout(eraseTimer);
+    eraseTimer = setTimeout(saveErase, SAVE_DELAY);
+  }
+
+  function saveErase() {
+    clearTimeout(eraseTimer);
+    eraseTimer = 0;
+    const { take, erase } = now ?? {};
+    if (!take) return;
+    const value = erase ? { width: erase.width, height: erase.height, data: erase.data.slice() } : null;
+    take.erase = value;
+    Store.updateTake(take.id, { erase: value }).then(() => { $('#erase-error').hidden = true; }).catch((e) => {
+      console.error(e);
+      $('#erase-error').hidden = false;
+    });
+  }
+
+  // 消した所を、不透明さに消した強さを持つ画像にする（印の画面で使う）
+  function eraseImage() {
+    const e = now.erase;
+    if (!e) return null;
+    if (now.eraseImage?.version !== e.version) {
+      const c = now.eraseImage?.canvas ?? document.createElement('canvas');
+      Object.assign(c, { width: e.width, height: e.height });
+      const cx = c.getContext('2d'), image = cx.createImageData(e.width, e.height);
+      for (let i = 0; i < e.data.length; i++) image.data[i * 4 + 3] = e.data[i];
+      cx.putImageData(image, 0, 0);
+      now.eraseImage = { version: e.version, canvas: c };
+    }
+    return now.eraseImage.canvas;
   }
 
   // 前景を、指の位置 a から b までなぞる（背景の画素）。ブラシの太さは画面の大きさで決める（拡大していれば細かく塗れる）
@@ -404,7 +508,7 @@ const ComposeView = (() => {
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: (e) => {
       if (moving) { pickFront(toPhoto(e)); frontFrom = now.fronts[now.front] ?? null; return; }
-      if (painting) { stroke = toPhoto(e); paintTo(stroke, stroke); return; }
+      if (painting) { stroke = toPhoto(e); (painting === 'fg' ? paintTo : eraseTo)(stroke, stroke); return; }
       if (!cropping) { origin = now.layout.foot; return; }
       const r = Crop.fit(now.layout.crop, now.set), p = toPhoto(e), { k } = viewport();
       const near = corners(r).map((c) => Math.hypot(c.x - p.x, c.y - p.y) * k), i = near.indexOf(Math.min(...near));
@@ -416,7 +520,7 @@ const ComposeView = (() => {
         if (frontFrom) { Object.assign(now.fronts[now.front], Front.move(frontFrom, dx / k, dy / k, now.set)); draw(); }
         return;
       }
-      if (painting) { const p = toPhoto(e); if (stroke) paintTo(stroke, p); stroke = p; return; }
+      if (painting) { const p = toPhoto(e); if (stroke) (painting === 'fg' ? paintTo : eraseTo)(stroke, p); stroke = p; return; }
       if (!cropping) { moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); return; }
       if (!grab) return;
       const { set, layout } = now;
@@ -425,7 +529,8 @@ const ComposeView = (() => {
     },
     end: (e, moved, cancelled) => {
       if (moving) { frontFrom = null; changedFronts(); return; }
-      if (painting) { stroke = null; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
+      if (painting === 'fg') { stroke = null; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
+      if (painting) { stroke = null; finishErase(); return; }
       if (cropping) { grab = null; return; }
       if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e));
     },
@@ -442,7 +547,14 @@ const ComposeView = (() => {
     update();
   });
   $('#crop-edit').addEventListener('click', () => { if (now) setCropping(!cropping); });
-  $('#fg-edit').addEventListener('click', () => { if (now) setPainting(!painting); });
+  for (const t of ['fg', 'erase']) $(`#${t}-edit`).addEventListener('click', () => { if (now) setPainting(painting === t ? false : t); });
+  $('#erase-clear').addEventListener('click', () => {
+    if (!now?.eraseMask) return;
+    now.eraseMask = null;
+    if (now.eraseShown) now.eraseShown.width = now.eraseShown.height = 0;
+    now.eraseShown = null;
+    finishErase();
+  });
 
   // ---- 手前のぼけ（前景レイヤー） ----
 
@@ -757,6 +869,12 @@ const ComposeView = (() => {
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     x.clearRect(0, 0, width, height);
     x.drawImage(now.cut, v.x, v.y, cutout.width * v.k, cutout.height * v.k);
+    const erased = eraseImage();
+    if (erased) {
+      x.globalCompositeOperation = 'destination-out';
+      x.drawImage(erased, v.x, v.y, cutout.width * v.k, cutout.height * v.k);
+      x.globalCompositeOperation = 'source-over';
+    }
     x.font = '700 13px sans-serif';
     for (const [key, label] of [['top', '上端'], ['foot', '足元']]) {
       const p = now.layout.marks[key], px = p.x * v.k + v.x, py = p.y * v.k + v.y;
@@ -808,7 +926,7 @@ const ComposeView = (() => {
       x.scale(size.width / crop.width, size.height / crop.height);
       x.translate(-crop.x, -crop.y);
       // 切り抜きは、書き出す画像の中での大きさまで縮めてから処理する
-      const { box } = s, [a, b] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, b) * (size.width / crop.width));
+      const { fullBox: box } = s, [a, b] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, b) * (size.width / crop.width));
       layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box, cutScale, shadowEdge: SHADOW_EXPORT });
       layers.paint(x, s);
       // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない

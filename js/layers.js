@@ -10,7 +10,7 @@ const Layers = (() => {
     return x;
   };
 
-  // bg / cut：背景と切り抜きの画像か Canvas。bgSize / cutSize：それぞれの元の画素数。box：切り抜きの不透明な部分（元の画素）。
+  // bg / cut：背景と切り抜きの画像か Canvas。bgSize / cutSize：それぞれの元の画素数。box：切り抜きの不透明な部分（元の画素。消しブラシで消す前）。
   // cutScale：切り抜きを何倍に縮めて処理するか、shadowEdge：影を計算する大きさ
   function create({ bg, bgSize, cut, cutSize, box, cutScale, shadowEdge }) {
     // 処理は重いので、関係する値が変わったときだけやり直す
@@ -35,17 +35,36 @@ const Layers = (() => {
     rect.width = rect.right - rect.x;
     rect.height = rect.bottom - rect.y;
 
+    // 消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。paint のたびに決める
+    let erase = null;
+    const ev = () => erase?.version ?? 0;
+    // 消しマスクを、不透明さに消した強さを持つ画像にする
+    const eraser = () => cached('erase', ev(), () => {
+      const c = canvas(erase.width, erase.height), x = context(c), image = x.createImageData(c.width, c.height);
+      for (let i = 0; i < erase.data.length; i++) image.data[i * 4 + 3] = erase.data[i];
+      x.putImageData(image, 0, 0);
+      return { canvas: c };
+    }).canvas;
+    // 切り抜き全体を (dx, dy, dw, dh) に描き、消した所を抜く。描いたあとの不透明さは 元 ×（1 − 消した強さ）
+    function drawCut(x, dx, dy, dw, dh) {
+      x.drawImage(cut, dx, dy, dw, dh);
+      if (!erase) return;
+      x.globalCompositeOperation = 'destination-out';
+      x.drawImage(eraser(), dx, dy, dw, dh);
+      x.globalCompositeOperation = 'source-over';
+    }
+
     function cropped(scale) {
       const c = canvas(rect.width * scale, rect.height * scale), x = context(c);
       x.imageSmoothingQuality = 'high';
-      x.drawImage(cut, -rect.x * (c.width / rect.width), -rect.y * (c.height / rect.height), cutSize.width * (c.width / rect.width), cutSize.height * (c.height / rect.height));
+      drawCut(x, -rect.x * (c.width / rect.width), -rect.y * (c.height / rect.height), cutSize.width * (c.width / rect.width), cutSize.height * (c.height / rect.height));
       return { canvas: c, x };
     }
 
     // 影に使うシルエット（切り抜き全体の座標で読めるようにする）
-    const mask = () => cached('mask', 0, () => {
+    const mask = () => cached('mask', ev(), () => {
       const scale = Math.min(1, 512 / Math.max(cutSize.width, cutSize.height)), c = canvas(cutSize.width * scale, cutSize.height * scale), x = context(c);
-      x.drawImage(cut, 0, 0, c.width, c.height);
+      drawCut(x, 0, 0, c.width, c.height);
       const rgba = x.getImageData(0, 0, c.width, c.height).data, data = new Uint8Array(rgba.length / 4);
       for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4 + 3];
       const m = { data, width: c.width, height: c.height, scale: c.width / cutSize.width };
@@ -55,17 +74,17 @@ const Layers = (() => {
 
     // 縁の色かぶりを取り、色を合わせたドール
     function doll(finish, light) {
-      const base = cached('base', finish.defringe, () => {
+      const base = cached('base', [finish.defringe, ev()], () => {
         const { canvas: c, x } = cropped(cutScale), image = x.getImageData(0, 0, c.width, c.height);
         Finish.defringe(image.data, c.width, c.height, finish.defringe, Math.max(1, c.height * (0.0015 + finish.defringe * 0.00005)));
         release({ canvas: c });
         return image;
       });
       const { brightness, contrast, warmth, saturation, sunSide } = finish;
-      return cached('doll', [finish.defringe, brightness, contrast, warmth, saturation, sunSide, sunSide && light], () => {
+      return cached('doll', [finish.defringe, ev(), brightness, contrast, warmth, saturation, sunSide, sunSide && light], () => {
         const image = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
         // 光の当たる側は、切り抜きの形から推し量ったふくらみの向きで明るくする
-        const shape = sunSide && light ? cached('relief', 0, () => Finish.relief(alphaOf(base), base.width, base.height)) : null;
+        const shape = sunSide && light ? cached('relief', ev(), () => Finish.relief(alphaOf(base), base.width, base.height)) : null;
         Finish.adjust(image.data, image.width, image.height, finish, light, shape);
         const c = canvas(image.width, image.height);
         context(c).putImageData(image, 0, 0);
@@ -80,7 +99,7 @@ const Layers = (() => {
     function drawWrap(x, finish, matrix) {
       const base = cache.base?.value;
       if (!base) return;
-      const edge = cached('rim', finish.defringe, () => {
+      const edge = cached('rim', [finish.defringe, ev()], () => {
         const a = Finish.rim(alphaOf(base), base.width, base.height), image = new ImageData(base.width, base.height);
         for (let i = 0; i < a.length; i++) { image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = 255; image.data[i * 4 + 3] = a[i]; }
         const c = canvas(base.width, base.height);
@@ -213,8 +232,10 @@ const Layers = (() => {
 
     // 背景の画素を単位にした x に、全部を重ねて描く。
     // state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める）, fronts（手前のぼけ。置き方と img・width・height） }
-    // plate：実写の影（{ img, x, y, width, height, scale, offset }。take.plate に画像を足したもの）
-    function paint(x, { set, layout, placed, finish, foreground, fronts, plate }) {
+    // plate：実写の影（{ img, x, y, width, height, scale, offset }。take.plate に画像を足したもの）。
+    // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない
+    function paint(x, { set, layout, placed, finish, foreground, fronts, plate, erase: e }) {
+      erase = e ?? null;
       const sun = Finish.sun(Shot.resolve(set), set.weather), { height, matrix } = placed;
       x.imageSmoothingQuality = 'high';
       x.drawImage(finish.blur ? blurred(finish.blur) : bg, 0, 0, bgSize.width, bgSize.height);
@@ -224,7 +245,7 @@ const Layers = (() => {
       if (real && finish.shadow) drawPlate(x, plate, matrix, finish.shadow);
       const g = !real && (finish.shadow || finish.contact) ? Finish.ground({ set, layout, height }) : null;
       if (g) {
-        const where = [layout, height, matrix], args = { g, layout, height, matrix, box, mask: mask(), edge: shadowEdge };
+        const where = [layout, height, matrix, ev()], args = { g, layout, height, matrix, box, mask: mask(), edge: shadowEdge };
         if (finish.shadow && sun.direction !== null) {
           drawShadow(x, cached('shadow', [where, sun, finish.softness], () => tinted(Finish.shadow({ ...args, sun, softness: finish.softness }))), finish.shadow);
         }

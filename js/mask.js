@@ -2,7 +2,8 @@
 // マスクは背景写真に重なる小さい画像（長辺 EDGE 画素）で、2つの塗り方を別々に持つ。
 //   color：塗った範囲のうち、緑の画素（草や葉）だけを手前にする
 //   whole：塗った範囲をそのまま手前にする（枯れ草や茶色い枝など）
-// 手前にする強さは、描くときに背景の画素ごとに max(color × 緑らしさ, whole) で決める
+// 手前にする強さは、描くときに背景の画素ごとに max(color × 緑らしさ, whole) で決める。
+// 切り抜きの消しブラシのマスク（erase）もここで扱う。こちらは切り抜きに重なる長辺 EDGE 画素の画像で、data に消した強さを持つ
 const Mask = (() => {
   const EDGE = 1024;
   const SOFT = 0.35; // ブラシの縁をぼかす幅（半径に対する割合）
@@ -22,22 +23,27 @@ const Mask = (() => {
   // 緑らしさ（0〜1）。緑が赤と青のどちらよりも、どれだけ強いか。暗すぎる所は選ばない
   const key = (r, g, b) => smooth(4, 22, g - Math.max(r, b)) * smooth(10, 28, g);
 
-  // 線分 a→b（マスクの画素）に沿ってブラシで塗る。mode：'color' | 'whole' | 'erase'。radius はマスクの画素
-  function stroke(m, a, b, radius, mode) {
+  // 線分 a→b（マスクの画素）に沿って、半径 radius（マスクの画素）のブラシが触れる画素ごとに paint(i, 強さ 0〜1) を呼ぶ。縁はぼかす
+  function brush(width, height, a, b, radius, paint) {
     const r = Math.max(0.5, radius), soft = Math.max(0.5, r * SOFT);
-    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x) - r)), x1 = Math.min(m.width - 1, Math.ceil(Math.max(a.x, b.x) + r));
-    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y) - r)), y1 = Math.min(m.height - 1, Math.ceil(Math.max(a.y, b.y) + r));
+    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x) - r)), x1 = Math.min(width - 1, Math.ceil(Math.max(a.x, b.x) + r));
+    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y) - r)), y1 = Math.min(height - 1, Math.ceil(Math.max(a.y, b.y) + r));
     const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy;
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const px = x + 0.5, py = y + 0.5, t = len2 ? clamp(((px - a.x) * dx + (py - a.y) * dy) / len2, 0, 1) : 0;
         const d = Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy)), v = clamp((r - d) / soft, 0, 1);
-        if (!v) continue;
-        const i = y * m.width + x;
-        if (mode === 'erase') { m.color[i] = Math.round(m.color[i] * (1 - v)); m.whole[i] = Math.round(m.whole[i] * (1 - v)); }
-        else { const arr = m[mode]; arr[i] = Math.max(arr[i], Math.round(v * 255)); }
+        if (v) paint(y * width + x, v);
       }
     }
+  }
+
+  // 前景マスクを塗る。mode：'color' | 'whole' | 'erase'（戻す）
+  function stroke(m, a, b, radius, mode) {
+    brush(m.width, m.height, a, b, radius, (i, v) => {
+      if (mode === 'erase') { m.color[i] = Math.round(m.color[i] * (1 - v)); m.whole[i] = Math.round(m.whole[i] * (1 - v)); }
+      else { const arr = m[mode]; arr[i] = Math.max(arr[i], Math.round(v * 255)); }
+    });
   }
 
   // 塗ってある範囲（マスクの画素）。なければ null
@@ -68,5 +74,35 @@ const Mask = (() => {
     return { width: s.width, height: s.height, color: new Uint8Array(saved.color), whole: new Uint8Array(saved.whole) };
   }
 
-  return { EDGE, size, create, key, stroke, bounds, apply, restore };
+  // ---- 切り抜きの消しブラシ ----
+
+  // 切り抜きの大きさ（cutSize）に重なる、空の消しマスク
+  function createErase(cutSize) {
+    const { width, height } = size(cutSize);
+    return { width, height, data: new Uint8Array(width * height) };
+  }
+  // 消す（mode：'erase'）か、消した所を戻す（'restore'）
+  function strokeErase(m, a, b, radius, mode) {
+    brush(m.width, m.height, a, b, radius, (i, v) => { m.data[i] = mode === 'restore' ? Math.round(m.data[i] * (1 - v)) : Math.max(m.data[i], Math.round(v * 255)); });
+  }
+  // 消した所があるか
+  const erased = (m) => Boolean(m?.data.some((v) => v));
+  // 切り抜き全体に重なる画素（RGBA。width×height）の不透明さに、（1 − 消した強さ）を掛ける。消しマスクの最も近い画素を使う
+  function applyErase(rgba, width, height, m) {
+    for (let y = 0; y < height; y++) {
+      const row = Math.min(m.height - 1, Math.floor(((y + 0.5) * m.height) / height)) * m.width;
+      for (let x = 0; x < width; x++) {
+        const e = m.data[row + Math.min(m.width - 1, Math.floor(((x + 0.5) * m.width) / width))];
+        if (e) { const o = (y * width + x) * 4 + 3; rgba[o] = Math.round(rgba[o] * (1 - e / 255)); }
+      }
+    }
+  }
+  // 保存してあった消しマスクを、今の切り抜きの大きさに合うか確かめて返す（合わなければ null）
+  function restoreErase(saved, cutSize) {
+    const s = size(cutSize);
+    if (!saved || saved.width !== s.width || saved.height !== s.height || saved.data?.length !== s.width * s.height) return null;
+    return { width: s.width, height: s.height, data: new Uint8Array(saved.data) };
+  }
+
+  return { EDGE, size, create, key, stroke, bounds, apply, restore, createErase, strokeErase, erased, applyErase, restoreErase };
 })();

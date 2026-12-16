@@ -49,3 +49,37 @@ test('保存したマスクは、背景の大きさが同じときだけ戻す',
   assert.equal(Mask.restore(m, { width: 3024, height: 4032 }), null);
   assert.equal(Mask.restore(null, bg), null);
 });
+
+// ---- 切り抜きの消しブラシ ----
+const cut = { width: 1500, height: 3000 };
+
+test('消しマスクは、切り抜きの長辺を 1024 画素にしたもの。消す・戻す', () => {
+  const m = Mask.createErase(cut);
+  assert.deepEqual([m.width, m.height, m.data.length], [512, 1024, 512 * 1024]);
+  assert.equal(Mask.erased(m), false);
+  Mask.strokeErase(m, { x: 100, y: 500 }, { x: 100, y: 700 }, 8, 'erase');
+  const at = (x, y) => m.data[y * m.width + x];
+  assert.equal(at(100, 600), 255); assert.equal(at(120, 600), 0); assert.ok(at(106, 600) > 0 && at(106, 600) < 255);
+  assert.equal(Mask.erased(m), true);
+  Mask.strokeErase(m, { x: 100, y: 600 }, { x: 100, y: 600 }, 20, 'restore');
+  assert.equal(at(100, 600), 0); assert.equal(at(100, 520), 255);
+  Mask.strokeErase(m, { x: 100, y: 450 }, { x: 100, y: 750 }, 20, 'restore');
+  assert.equal(Mask.erased(m), false);
+});
+
+test('消した強さの分だけ、切り抜きの不透明さを下げる（大きさの違う画像にも重ねられる）', () => {
+  const m = { width: 4, height: 2, data: new Uint8Array([255, 0, 0, 0, 0, 0, 0, 128]) };
+  const rgba = new Uint8ClampedArray(8 * 4 * 4).fill(255);
+  Mask.applyErase(rgba, 8, 4, m);
+  const a = (x, y) => rgba[(y * 8 + x) * 4 + 3];
+  assert.deepEqual([a(0, 0), a(1, 1), a(2, 0), a(7, 3), a(6, 2)], [0, 0, 255, 127, 127]);
+  assert.equal(rgba[0], 255); // 色は変えない
+});
+
+test('保存した消しマスクは、切り抜きの大きさが同じときだけ戻す', () => {
+  const m = Mask.createErase(cut);
+  m.data[7] = 200;
+  assert.equal(Mask.restoreErase({ ...m, data: Array.from(m.data) }, cut).data[7], 200);
+  assert.equal(Mask.restoreErase(m, { width: 3000, height: 1500 }), null);
+  assert.equal(Mask.restoreErase(null, cut), null);
+});
