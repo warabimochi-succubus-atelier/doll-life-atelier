@@ -1,4 +1,4 @@
-// ドール写真の画面：背景との照合の結果、切り抜き PNG の読み込み、ドールの選択
+// ドール写真の画面：背景との照合の結果、切り抜き PNG の読み込み、グリーンバックでの切り抜き、ドールの選択
 const TakeView = (() => {
   const $ = (s) => document.querySelector(s);
   const LABELS = { ok: 'このままでよい', fix: '合成で補正できる', retake: '撮り直し推奨', unknown: '比べられない' };
@@ -43,6 +43,7 @@ const TakeView = (() => {
     $('#take-back').href = `#set/${s.id}`;
     showError('');
     $('#cutout-error').hidden = true;
+    $('#key-error').hidden = true;
     $('#take-window').checked = take.windowLight;
     $('#take-doll').replaceChildren(el('option', { value: '', textContent: '選んでください' }), ...dolls.map((d) => el('option', { value: d.id, textContent: `${d.name}（${d.height} cm）` })));
     $('#take-doll').value = dolls.some((d) => d.id === take.dollId) ? take.dollId : '';
@@ -53,6 +54,7 @@ const TakeView = (() => {
 
   function leave() {
     opening++;
+    closeKey();
     set = take = null;
     release();
     for (const i of ['#take-bg', '#take-original', '#cutout-photo']) $(i).removeAttribute('src');
@@ -194,20 +196,121 @@ const TakeView = (() => {
     if (!Take.hasTransparency(await Photo.pixels(img, 64))) throw Photo.fail('透明な部分がありません。写真アプリでドールを切り抜いて保存した画像を選んでください。');
     const thumb = await Photo.thumbnail(img, 'image/png');
     if (take?.id !== id) return; // 読み込みの間に別の画面へ移った
-    const cutout = { width, height, thumb };
+    await useCutout({ width, height, thumb }, blob);
+  });
+
+  // 切り抜きを保存する（読み込んだときも、グリーンバックで切り抜いたときも）。more はほかに一緒に保存するもの
+  async function useCutout(cutout, blob, more = {}) {
     // 印と写っている範囲は、新しい切り抜きから決め直す。置いた位置などは残す（アップの位置は切り抜きの形で決まるので残さない）
     const { part, foot, ...rest } = take.layout ?? {};
     const layout = take.layout ? { ...rest, ...(part === 'up' ? {} : { foot }), marks: null } : null;
     // 消しブラシで消した所は、前の切り抜きに付けたものなので捨てる
-    try { await save({ cutout, layout, erase: null }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    try { await save({ ...more, cutout, layout, erase: null }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+  }
+
+  // 読み込んだドール写真と同じ写真か（画素数と撮った日時）
+  const sameOriginal = (t, { info, width, height }) => width === t.width && height === t.height && !(info.time && t.info.time && info.time !== t.info.time);
+  const OTHER_PHOTO = '読み込んだドール写真とは別の写真です。同じ写真を選んでください。';
+
+  // ---- グリーンバックで切り抜く ----
+  // 画面では長辺 1024px の縮小版で切り抜いて見せ、「この切り抜きを使う」で元の画素数のまま切り抜く
+
+  const PREVIEW = 1024;
+  let keyed = null; // { id, img, width, height, data（縮小版の画素）, w, h, cloth, under（撮影セットの背景） }
+  let keyFrame = 0;
+
+  const keySettings = () => ({ strength: Number($('#key-strength').value), softness: Number($('#key-softness').value) });
+
+  function closeKey() {
+    keyed = null;
+    cancelAnimationFrame(keyFrame);
+    $('#key-panel').hidden = true;
+    $('#key-note').hidden = true;
+  }
+
+  Photo.bindPicker($('#key-file'), $('#key-error'), async (file) => {
+    const id = take.id, { info, width, height, img } = await Photo.read(file);
+    if (!sameOriginal(take, { info, width, height })) throw Photo.fail(OTHER_PHOTO);
+    if (Key.tooLarge(width, height)) throw Photo.fail('画素数が多すぎて切り抜けません（48MP で撮った写真など）。カメラの設定を 12MP か 24MP にして撮った写真を使ってください。');
+    const k = Math.min(1, PREVIEW / Math.max(width, height)), w = Math.max(1, Math.round(width * k)), h = Math.max(1, Math.round(height * k));
+    const data = pixelsOf(img, w, h), cloth = Key.screen(data, w, h);
+    if (!cloth) throw Photo.fail('布の色が見つかりません。緑か青の布を、写真の縁まで写るように敷いて撮った写真を選んでください。');
+    const under = await Photo.decode(set.thumb);
+    if (take?.id !== id) return;
+    const key = take.cutout?.key ?? Key.DEFAULTS;
+    $('#key-strength').value = key.strength;
+    $('#key-softness').value = key.softness;
+    keyed = { id, img, width, height, data, w, h, cloth, under };
+    $('#key-panel').hidden = false;
+    drawKey();
+    $('#key-panel').scrollIntoView({ block: 'nearest' });
+  });
+
+  function drawKey() {
+    if (!keyed) return;
+    const { data, w, h, cloth, under } = keyed, settings = keySettings();
+    $('#key-strength-value').textContent = settings.strength;
+    $('#key-softness-value').textContent = settings.softness;
+    const pixels = new Uint8ClampedArray(data), r = Key.cut(pixels, w, h, cloth, settings);
+    const layer = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    layer.getContext('2d').putImageData(new ImageData(pixels, w, h), 0, 0);
+    const c = $('#key-canvas'), x = c.getContext('2d');
+    c.width = w; c.height = h;
+    if ($('#key-under').value === 'set') {
+      // 背景を、切り抜きの画面いっぱいに広げて描く（はみ出す所は切る）
+      const s = Math.max(w / under.naturalWidth, h / under.naturalHeight), bw = under.naturalWidth * s, bh = under.naturalHeight * s;
+      x.drawImage(under, (w - bw) / 2, (h - bh) / 2, bw, bh);
+    }
+    x.drawImage(layer, 0, 0);
+    layer.width = layer.height = 0;
+    const note = !r.found ? 'ドールが見つかりません。「切り抜きの強さ」を下げてください。'
+      : r.warnHoles ? 'ドールの中に、透明に抜けた所があります。腕と体の間などのすき間でなければ、髪・服・アイに布と近い色があります。青の布（緑の髪や服なら）で撮り直してください。' : '';
+    $('#key-note').textContent = note;
+    $('#key-note').hidden = !note;
+    $('#key-use').disabled = !r.found;
+  }
+  const redrawKey = () => { cancelAnimationFrame(keyFrame); keyFrame = requestAnimationFrame(drawKey); };
+  for (const i of ['#key-strength', '#key-softness', '#key-under']) $(i).addEventListener('input', redrawKey);
+  $('#key-cancel').addEventListener('click', closeKey);
+
+  $('#key-use').addEventListener('click', async () => {
+    const k = keyed, button = $('#key-use'), text = button.textContent;
+    if (!k || take?.id !== k.id) return;
+    const settings = keySettings();
+    button.disabled = true;
+    button.textContent = '切り抜き中…';
+    $('#key-error').hidden = true;
+    const c = Object.assign(document.createElement('canvas'), { width: k.width, height: k.height });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 30)); // 「切り抜き中…」を先に描く
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(k.img, 0, 0);
+      const image = x.getImageData(0, 0, k.width, k.height), r = Key.cut(image.data, k.width, k.height, k.cloth, settings);
+      if (!r.found) throw Photo.fail('ドールが見つかりません。「切り抜きの強さ」を下げてください。');
+      x.putImageData(image, 0, 0);
+      const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+      if (!blob) throw Photo.fail('切り抜きを保存できませんでした。');
+      const thumb = await Photo.thumbnail(c, 'image/png');
+      const more = take.preview ? {} : { preview: await Photo.preview(k.img) };
+      if (keyed !== k || take?.id !== k.id) return;
+      const key = { blue: k.cloth.blue, color: k.cloth.color, ...settings };
+      await useCutout({ width: k.width, height: k.height, thumb, key }, blob, more);
+      closeKey();
+    } catch (e) {
+      console.error(e);
+      $('#key-error').textContent = e.userMessage || '切り抜けませんでした。';
+      $('#key-error').hidden = false;
+    } finally {
+      c.width = c.height = 0;
+      button.disabled = !keyed;
+      button.textContent = text;
+    }
   });
 
   // 元の写真を選び直す：読み込んだときと同じ写真か（画素数と撮った日時）を確かめて、縮小版を残す
   Photo.bindPicker($('#take-preview-file'), $('#take-preview-error'), async (file) => {
     const id = take.id, { info, width, height, img } = await Photo.read(file);
-    if (width !== take.width || height !== take.height || (info.time && take.info.time && info.time !== take.info.time)) {
-      throw Photo.fail('読み込んだドール写真とは別の写真です。同じ写真を選んでください。');
-    }
+    if (!sameOriginal(take, { info, width, height })) throw Photo.fail(OTHER_PHOTO);
     const preview = await Photo.preview(img);
     if (take?.id !== id) return;
     try { await save({ preview }); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
