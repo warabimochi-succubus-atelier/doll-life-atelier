@@ -136,6 +136,73 @@ const Layers = (() => {
       return { canvas: c };
     }).canvas;
 
+    // 距離に応じたぼかしの1段：無限遠に対する割合 level の強さでぼかした背景。標準偏差は背景の画素。
+    // 小さくした画像をぼかして拡大する（ぼかしの幅が 3 画素ほどになる大きさまで縮める。iPhone での速さのため、長辺は 1024 まで。
+    // 足りない細かさは拡大のぼけで補う。強さが同じ段は 1 つの画像を使う）
+    const SIGMA_STEP = 8; // ドールを動かすたびに作り直さないように、標準偏差を 2 の 1/8 乗きざみにそろえる
+    // 戻り値：{ name（cache の名前）, canvas }
+    const level = (sigma) => {
+      const q = 2 ** (Math.round(Math.log2(sigma) * SIGMA_STEP) / SIGMA_STEP), name = `depth:${q}`;
+      return { name, canvas: cached(name, q, () => {
+        const long = Math.max(bgSize.width, bgSize.height), edge = Math.min(1024, long, (long * 3.5) / q), c = canvas((bgSize.width * edge) / long, (bgSize.height * edge) / long), x = context(c);
+        x.imageSmoothingQuality = 'high';
+        x.drawImage(bg, 0, 0, c.width, c.height);
+        // 3回重ねた平均の幅 r の標準偏差は √(r(r+1))。縮めた分のぼけがあるので、足りない分だけぼかす
+        const s = (q * c.width) / bgSize.width, r = Math.floor(Math.sqrt(s * s + 0.25) - 0.5);
+        if (r >= 1) {
+          const image = x.getImageData(0, 0, c.width, c.height);
+          image.data.set(Finish.blur(image.data, c.width, c.height, 4, r));
+          x.putImageData(image, 0, 0);
+        }
+        return { canvas: c };
+      }).canvas };
+    };
+    // 作った段のうち、今使っていないものを捨てる（iPhone のメモリのため）
+    function keepLevels(used) {
+      for (const k of Object.keys(cache)) if (k.startsWith('depth:') && !used.includes(k)) { release(cache[k].value); delete cache[k]; }
+    }
+
+    // 距離に応じたぼかし：くっきりした背景の上に、段ごとにぼかした背景を、地平線に垂直なグラデーションで重ねる（Finish.depth の戻り値 d）
+    function drawDepth(x, d) {
+      x.drawImage(bg, 0, 0, bgSize.width, bgSize.height);
+      const used = [];
+      for (let k = 1; k < Finish.DEPTH_LEVELS.length; k++) {
+        const sigma = d.sigma * Finish.DEPTH_LEVELS[k];
+        if (sigma < 0.3) continue; // ぼかしても見分けられない
+        const { name, canvas: src } = level(sigma);
+        used.push(name);
+        const t = cached(`depthMix:${k}`, [src.width, src.height], () => ({ canvas: canvas(src.width, src.height) })).canvas, tx = context(t), sx = t.width / bgSize.width, sy = t.height / bgSize.height;
+        tx.globalCompositeOperation = 'copy';
+        tx.drawImage(src, 0, 0);
+        tx.globalCompositeOperation = 'destination-in';
+        const g = tx.createLinearGradient(d.from.x * sx, d.from.y * sy, d.to.x * sx, d.to.y * sy);
+        for (const [at, a] of Finish.depthStops(k)) g.addColorStop(at, `rgba(0,0,0,${a})`);
+        tx.fillStyle = g;
+        tx.fillRect(0, 0, t.width, t.height);
+        tx.globalCompositeOperation = 'source-over';
+        x.drawImage(t, 0, 0, bgSize.width, bgSize.height);
+      }
+      keepLevels(used);
+    }
+
+    // くっきり残す所：塗った所だけを残した、ぼかさない背景。塗ってある範囲だけを、背景の画像の画素のまま作る
+    function sharpLayer(m) {
+      const b = Mask.bounds(m);
+      if (!b) return null;
+      const s = bgSize.width / m.width, bw = bg.naturalWidth || bg.width, k = bw / bgSize.width;
+      const mx = Math.max(0, b.x - 1), my = Math.max(0, b.y - 1), mw = Math.min(m.width, b.x + b.width + 1) - mx, mh = Math.min(m.height, b.y + b.height + 1) - my;
+      const area = { x: mx * s, y: my * s, width: mw * s, height: mh * s };
+      const c = canvas(area.width * k, area.height * k), x = context(c), small = canvas(mw, mh), sx = context(small), image = sx.createImageData(mw, mh);
+      for (let y = 0; y < mh; y++) for (let xx = 0; xx < mw; xx++) image.data[(y * mw + xx) * 4 + 3] = m.data[(my + y) * m.width + mx + xx];
+      sx.putImageData(image, 0, 0);
+      x.drawImage(bg, area.x * k, area.y * k, area.width * k, area.height * k, 0, 0, c.width, c.height);
+      x.globalCompositeOperation = 'destination-in';
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(small, 0, 0, c.width, c.height);
+      release({ canvas: small });
+      return { canvas: c, ...area };
+    }
+
     // 影の濃さの並びを、影の色の画像にする
     function tinted(r) {
       if (!r) return null;
@@ -233,12 +300,20 @@ const Layers = (() => {
     // 背景の画素を単位にした x に、全部を重ねて描く。
     // state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める）, fronts（手前のぼけ。置き方と img・width・height） }
     // plate：実写の影（{ img, x, y, width, height, scale, offset }。take.plate に画像を足したもの）。
-    // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない
-    function paint(x, { set, layout, placed, finish, foreground, fronts, plate, erase: e }) {
+    // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
+    // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う
+    function paint(x, { set, layout, placed, finish, foreground, fronts, plate, erase: e, sharp }) {
       erase = e ?? null;
       const sun = Finish.sun(Shot.resolve(set), set.weather), { height, matrix } = placed;
       x.imageSmoothingQuality = 'high';
-      x.drawImage(finish.blur ? blurred(finish.blur) : bg, 0, 0, bgSize.width, bgSize.height);
+      // 背景：前の版で保存した仕上げ（blurDepth がない）と、奥行きを決められないときは、全体を同じ強さでぼかす
+      const depth = finish.blur && finish.blurDepth ? Finish.depth({ set, layout, height }, finish.blur) : null;
+      if (depth) drawDepth(x, depth);
+      else { keepLevels([]); x.drawImage(finish.blur ? blurred(finish.blur) : bg, 0, 0, bgSize.width, bgSize.height); }
+      if (finish.blur && sharp) {
+        const k = cached('sharp', sharp.version, () => sharpLayer(sharp));
+        if (k) x.drawImage(k.canvas, k.x, k.y, k.width, k.height);
+      }
 
       // 実写の影を使うときは、太陽の向きから作る影と接地影は付けない（二重になるため）
       const real = plate && finish.shadowSource === 'real' && layout.part !== 'up';

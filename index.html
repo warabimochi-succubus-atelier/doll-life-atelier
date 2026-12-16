@@ -424,6 +424,28 @@
         </div>
 
         <div class="card">
+          <h3>くっきり残す</h3>
+          <p>背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろに立つ草や物まで遠くとみなしてぼけてしまうときは、そこを指でなぞると、ぼかさずに残します。</p>
+          <div class="field">
+            <label for="sharp-mode">塗り方</label>
+            <select id="sharp-mode">
+              <option value="paint">くっきり残す</option>
+              <option value="restore">戻す</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sharp-size">ブラシの太さ</label>
+            <input type="range" id="sharp-size" min="1" max="100" value="35">
+          </div>
+          <div class="tools">
+            <button type="button" class="btn btn-small" id="sharp-edit" aria-pressed="false">なぞる</button>
+            <button type="button" class="btn btn-small" id="sharp-clear">すべて戻す</button>
+          </div>
+          <p class="hint" id="sharp-hint" hidden>上の写真の、ぼかさずに残したい所をなぞります。くっきり残す所は黄色で示します。終わったら「なぞり終える」を押します。</p>
+          <p class="error" id="sharp-error" role="alert" hidden>くっきり残す所を保存できませんでした。端末の空き容量を確かめてください。</p>
+        </div>
+
+        <div class="card">
           <h3>手前に重ねる（草・枝葉）</h3>
           <p>ドールの手前に来る草や枝を指でなぞると、背景のその部分をドールの上に重ねます。草の中や枝葉の中にいるように見せられます。</p>
           <div class="field">

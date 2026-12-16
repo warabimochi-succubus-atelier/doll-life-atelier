@@ -25,9 +25,10 @@ const Finish = (() => {
   };
 
   // 仕上げの初めの値。手で持つ構図は地面に接していないので影を付けず、背景を少しぼかす。
-  // tint（Tint.suggest の戻り値）があれば、明るさと色温度は天候メモの代わりにそれを使う
-  function initial({ weather, template }, tint = null) {
-    const v = { ...NEUTRAL, shadow: 40, softness: 30, contact: 60, defringe: 50, blur: 0, wrap: 25, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
+  // tint（Tint.suggest の戻り値）があれば、明るさと色温度は天候メモの代わりにそれを使う。
+  // depth が true（距離に応じてぼかせる）なら、遠くのぼかしを 50 から始める。新しく作る仕上げは blurDepth を持つ（前の版の仕上げは一様にぼかす）
+  function initial({ weather, template }, tint = null, depth = false) {
+    const v = { ...NEUTRAL, shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
     return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
   }
 
@@ -68,6 +69,39 @@ const Finish = (() => {
 
   // 背景のぼかしの強さ（標準偏差）を、写真の長辺に対する割合で返す
   const blurSigma = (strength) => (strength / 100) * 0.0125;
+
+  // ---- 距離に応じた背景ぼかし ----
+  // 地面の点までの奥行きは Camera.toward に反比例する。toward は写真の中で直線的に変わるので、足元で 1、地平線で 0 になる s も直線的に変わる。
+  // ぼかしの割合は min(1, |1 − s|)（s < 0、つまり地平線より上は 1）。足元と同じ距離で 0、無限遠で 1
+  const DEPTH_INITIAL = 50;
+  const DEPTH_SIGMA = 0.0023; // 値 50 での無限遠のぼかしの標準偏差（背景に置いたドールの高さに対する割合）
+  const DEPTH_LEVELS = [0, 0.25, 0.5, 0.75, 1]; // ぼかした背景を作る段（無限遠に対する割合）
+
+  // 距離に応じてぼかせるか：アップでなく、手で持つ構図でなく、背景の倍率と上下の傾きが分かるとき（仮の値では奥行きを決めない）
+  function depthReady(set, part) {
+    if (part === 'up' || set.template === 'hand') return false;
+    const r = Shot.resolve(set);
+    return r.f !== null && r.pitch !== null;
+  }
+
+  // 距離に応じたぼかしの決め方。height は背景に置いたドールの高さ（背景の画素）、strength はスライダーの値。
+  // 戻り値：{ sigma（無限遠のぼかしの標準偏差。背景の画素）, from（s = 0 の点）, to（s = 2 の点） }。使えないときは null
+  function depth({ set, layout, height }, strength) {
+    if (!depthReady(set, layout.part)) return null;
+    const r = Shot.resolve(set), view = { width: set.width, height: set.height, f: r.f, pitch: r.pitch, roll: r.roll, slope: r.slope };
+    const t = (x, y) => Camera.toward(Camera.ray({ x, y }, view), view);
+    const c = t(0, 0), a = (t(set.width, 0) - c) / set.width, b = (t(0, set.height) - c) / set.height, t0 = t(layout.foot.x, layout.foot.y), n = a * a + b * b;
+    if (!(t0 > 0) || !(n > 0)) return null;
+    const at = (s) => ({ x: layout.foot.x + ((s - 1) * t0 * a) / n, y: layout.foot.y + ((s - 1) * t0 * b) / n });
+    return { sigma: height * DEPTH_SIGMA * (strength / DEPTH_INITIAL), from: at(0), to: at(2) };
+  }
+
+  // 段 k（1〜）のぼかした背景を、1つ前の段の上にどれだけ重ねるか。from（0）から to（1）までのグラデーションの [位置, 重ねる割合]。
+  // 割合が段 k−1 と k の間なら、その間で直線的に変わる
+  function depthStops(k) {
+    const lo = DEPTH_LEVELS[k - 1], hi = DEPTH_LEVELS[k];
+    return [[0, 1], [(1 - hi) / 2, 1], [(1 - lo) / 2, 0], [(1 + lo) / 2, 0], [(1 + hi) / 2, 1], [1, 1]];
+  }
 
   // ---- 影 ----
 
@@ -280,5 +314,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, initial, blur, blurSigma, ground, sun, shadow, contact, adjust, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depth, depthStops, ground, sun, shadow, contact, adjust, relief, rim, lightVector, defringe };
 })();

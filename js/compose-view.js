@@ -19,16 +19,18 @@ const ComposeView = (() => {
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
-  // なぞっている道具（'fg'：前景、'erase'：切り抜きの消しブラシ。なぞっていなければ false）、前回の指の位置（背景の画素）、保存を待つタイマー。
-  // fgVersion：前景を描き直すかを決める番号（消して作り直しても重ならない）。eraseVersion：消した所を描き直すかを決める番号
-  let painting = false, stroke = null, fgTimer = 0, fgVersion = 0, eraseTimer = 0, eraseVersion = 0;
+  // なぞっている道具（'fg'：前景、'erase'：切り抜きの消しブラシ、'sharp'：くっきり残す所。なぞっていなければ false）、前回の指の位置（背景の画素）、保存を待つタイマー。
+  // fgVersion：前景を描き直すかを決める番号（消して作り直しても重ならない）。singleVersion：消した所・くっきり残す所を描き直すかを決める番号
+  let painting = false, stroke = null, fgTimer = 0, fgVersion = 0, eraseTimer = 0, sharpTimer = 0, singleVersion = 0;
+  const TOOLS = ['fg', 'erase', 'sharp'];
   const withVersion = (m) => (m ? Object.assign(m, { version: ++fgVersion }) : null);
-  // 描くのに使う、消しマスクの写し（消した所がなければ null）。なぞる間は写さず、指を離したときにドールから消す（毎回描き直すと重いため）
-  const eraseCopy = (m) => (Mask.erased(m) ? { width: m.width, height: m.height, data: m.data.slice(), version: ++eraseVersion } : null);
+  // 描くのに使う、1枚だけのマスクの写し（塗った所がなければ null）。なぞる間は写さず、指を離したときに描き直す（毎回描き直すと重いため）
+  const snapshot = (m) => (Mask.painted(m) ? { width: m.width, height: m.height, data: m.data.slice(), version: ++singleVersion } : null);
   let moving = false, frontFrom = null, frontTimer = 0; // 手前のぼけを動かしている途中か。動かし始めの置き方
   let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
   // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺。box と sides は消したあとの切り抜きで決める）,
-  //   fullBox（消す前の box）, pixels（印を調べる縮小した切り抜きの画素）, eraseMask（なぞっている消しマスク）, erase（描くのに使う写し）, bg, cut（画面用の Canvas）, layers, placed }
+  //   fullBox（消す前の box）, pixels（印を調べる縮小した切り抜きの画素）, eraseMask（なぞっている消しマスク）, erase（描くのに使う写し）,
+  //   sharpMask（なぞっている、くっきり残す所）, sharp（描くのに使う写し）, bg, cut（画面用の Canvas）, layers, placed }
   let now = null;
   let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
   let frame = 0, saveTimer = null, result = null;
@@ -61,7 +63,7 @@ const ComposeView = (() => {
     const bg = Photo.reduce(await Photo.decode(bgBlob), PREVIEW);
     const img = await Photo.decode(cutBlob), pixels = scanPixels(img), full = scan(pixels, take.cutout);
     if (!full) return null;
-    const eraseMask = Mask.restoreErase(take.erase, take.cutout), erase = eraseCopy(eraseMask);
+    const eraseMask = Mask.restoreSingle(take.erase, take.cutout), erase = snapshot(eraseMask), sharpMask = Mask.restoreSingle(take.sharp, set), sharp = snapshot(sharpMask);
     const marks = (erase && scan(pixels, take.cutout, erase)) || full;
     const layout = { ...Compose.initial(set), ...take.layout };
     layout.marks ??= { top: marks.top, foot: marks.foot };
@@ -71,9 +73,10 @@ const ComposeView = (() => {
     const cut = Photo.reduce(img, PREVIEW);
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box: full.box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
     return {
-      set, take, dolls, doll, layout, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
+      set, take, dolls, doll, layout, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
       fronts: await loadFronts(take), front: 0,
-      finish: { ...initialFinish(set, take), ...take.finish }, touched: Boolean(take.finish), plate: await loadPlate(take),
+      // 前の版で保存した仕上げ（blurDepth がない）は、背景を一様にぼかすまま（初めの値の blurDepth を引き継がない）
+      finish: { ...initialFinish(set, take, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth) } : {}) }, touched: Boolean(take.finish), plate: await loadPlate(take),
     };
   }
 
@@ -106,6 +109,7 @@ const ComposeView = (() => {
     opening++;
     if (fgTimer) saveForeground();
     if (eraseTimer) saveErase();
+    if (sharpTimer) saveSharp();
     if (frontTimer) saveFronts();
     cropping = painting = moving = false;
     frontFrom = null;
@@ -113,7 +117,7 @@ const ComposeView = (() => {
     $('#front-move').textContent = '動かす';
     $('#front-hint').hidden = true;
     grab = stroke = null;
-    for (const t of ['fg', 'erase']) {
+    for (const t of TOOLS) {
       $(`#${t}-edit`).setAttribute('aria-pressed', 'false');
       $(`#${t}-edit`).textContent = 'なぞる';
       $(`#${t}-hint`).hidden = true;
@@ -122,7 +126,7 @@ const ComposeView = (() => {
     $('#crop-edit').textContent = '範囲を決める';
     $('#crop-hint').hidden = true;
     now?.layers.dispose();
-    if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
+    if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas, now.sharpShown]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     now = center = null;
     cancelAnimationFrame(frame);
     frame = 0;
@@ -279,6 +283,7 @@ const ComposeView = (() => {
     }
     if (painting === 'fg') drawSelection(x);
     if (painting === 'erase') drawErased(x);
+    if (painting === 'sharp') drawSharp(x);
     drawCrop(x, v);
   }
 
@@ -306,12 +311,12 @@ const ComposeView = (() => {
     x.drawImage(now.selection.canvas, 0, 0, now.set.width, now.set.height);
   }
 
-  // なぞる道具を選ぶ（'fg' か 'erase'。やめるときは false）
+  // なぞる道具を選ぶ（TOOLS のどれか。やめるときは false）
   function setPainting(tool) {
     painting = tool;
     if (tool && cropping) setCropping(false);
     if (tool && moving) setMoving(false);
-    for (const t of ['fg', 'erase']) {
+    for (const t of TOOLS) {
       const on = tool === t;
       $(`#${t}-edit`).setAttribute('aria-pressed', String(on));
       $(`#${t}-edit`).textContent = on ? 'なぞり終える' : 'なぞる';
@@ -354,11 +359,11 @@ const ComposeView = (() => {
   function eraseTo(a, b) {
     const { cutout } = now.take, [ma, mb, mc, md, me, mf] = now.placed.matrix, det = ma * md - mb * mc;
     if (!det) return;
-    now.eraseMask ??= Mask.createErase(cutout);
+    now.eraseMask ??= Mask.createSingle(cutout);
     const m = now.eraseMask, s = m.width / cutout.width, { k } = viewport();
     const toCut = (p) => { const x = p.x - me, y = p.y - mf; return { x: ((md * x - mc * y) / det) * s, y: ((ma * y - mb * x) / det) * s }; };
     const radius = (((3 + Number($('#erase-size').value) * 0.3) / k) / Math.sqrt(Math.abs(det))) * s;
-    Mask.strokeErase(m, toCut(a), toCut(b), radius, $('#erase-mode').value);
+    Mask.strokeSingle(m, toCut(a), toCut(b), radius, $('#erase-mode').value === 'restore');
     if (now.eraseShown) now.eraseShown.width = now.eraseShown.height = 0;
     now.eraseShown = null;
     draw();
@@ -366,7 +371,7 @@ const ComposeView = (() => {
 
   // 指を離したとき：ドールから消し、消したあとの切り抜きで枠と印を決め直す（印を手で動かしていれば、印はそのまま）
   function finishErase() {
-    now.erase = eraseCopy(now.eraseMask);
+    now.erase = snapshot(now.eraseMask);
     const next = scan(now.pixels, now.take.cutout, now.erase);
     if (next) { // すべて消したときは、前の枠と印のまま
       const same = (p, q) => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01, { marks } = now.layout;
@@ -388,6 +393,56 @@ const ComposeView = (() => {
     Store.updateTake(take.id, { erase: value }).then(() => { $('#erase-error').hidden = true; }).catch((e) => {
       console.error(e);
       $('#erase-error').hidden = false;
+    });
+  }
+
+  // ---- くっきり残す所（距離に応じた背景ぼかし） ----
+
+  // なぞっている間は、くっきり残す所を黄色で示す（マスクの大きさで作る）
+  function drawSharp(x) {
+    const m = now.sharpMask;
+    if (!m) return;
+    if (!now.sharpShown) {
+      const c = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), cx = c.getContext('2d'), image = cx.createImageData(m.width, m.height), d = image.data;
+      for (let i = 0, o = 0; i < m.data.length; i++, o += 4) {
+        if (!m.data[i]) continue;
+        d[o] = 255; d[o + 1] = 200; d[o + 2] = 0; d[o + 3] = Math.round((m.data[i] / 255) * 150);
+      }
+      cx.putImageData(image, 0, 0);
+      now.sharpShown = c;
+    }
+    x.drawImage(now.sharpShown, 0, 0, now.set.width, now.set.height);
+  }
+
+  // くっきり残す所を、指の位置 a から b までなぞる（背景の画素）。ブラシの太さは画面の大きさで決める
+  function sharpTo(a, b) {
+    const { set } = now;
+    now.sharpMask ??= Mask.createSingle(set);
+    const m = now.sharpMask, s = m.width / set.width, { k } = viewport();
+    const radius = ((4 + Number($('#sharp-size').value) * 0.36) / k) * s;
+    Mask.strokeSingle(m, { x: a.x * s, y: a.y * s }, { x: b.x * s, y: b.y * s }, radius, $('#sharp-mode').value === 'restore');
+    if (now.sharpShown) now.sharpShown.width = now.sharpShown.height = 0;
+    now.sharpShown = null;
+    draw();
+  }
+
+  function finishSharp() {
+    now.sharp = snapshot(now.sharpMask);
+    draw();
+    clearTimeout(sharpTimer);
+    sharpTimer = setTimeout(saveSharp, SAVE_DELAY);
+  }
+
+  function saveSharp() {
+    clearTimeout(sharpTimer);
+    sharpTimer = 0;
+    const { take, sharp } = now ?? {};
+    if (!take) return;
+    const value = sharp ? { width: sharp.width, height: sharp.height, data: sharp.data.slice() } : null;
+    take.sharp = value;
+    Store.updateTake(take.id, { sharp: value }).then(() => { $('#sharp-error').hidden = true; }).catch((e) => {
+      console.error(e);
+      $('#sharp-error').hidden = false;
     });
   }
 
@@ -495,6 +550,7 @@ const ComposeView = (() => {
   }
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
+  const brushes = { fg: (a, b) => paintTo(a, b), erase: (a, b) => eraseTo(a, b), sharp: (a, b) => sharpTo(a, b) };
   let origin = null;
   function moveFoot(p) {
     const { set, layout } = now;
@@ -508,7 +564,7 @@ const ComposeView = (() => {
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: (e) => {
       if (moving) { pickFront(toPhoto(e)); frontFrom = now.fronts[now.front] ?? null; return; }
-      if (painting) { stroke = toPhoto(e); (painting === 'fg' ? paintTo : eraseTo)(stroke, stroke); return; }
+      if (painting) { stroke = toPhoto(e); brushes[painting](stroke, stroke); return; }
       if (!cropping) { origin = now.layout.foot; return; }
       const r = Crop.fit(now.layout.crop, now.set), p = toPhoto(e), { k } = viewport();
       const near = corners(r).map((c) => Math.hypot(c.x - p.x, c.y - p.y) * k), i = near.indexOf(Math.min(...near));
@@ -520,7 +576,7 @@ const ComposeView = (() => {
         if (frontFrom) { Object.assign(now.fronts[now.front], Front.move(frontFrom, dx / k, dy / k, now.set)); draw(); }
         return;
       }
-      if (painting) { const p = toPhoto(e); if (stroke) (painting === 'fg' ? paintTo : eraseTo)(stroke, p); stroke = p; return; }
+      if (painting) { const p = toPhoto(e); if (stroke) brushes[painting](stroke, p); stroke = p; return; }
       if (!cropping) { moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); return; }
       if (!grab) return;
       const { set, layout } = now;
@@ -530,7 +586,7 @@ const ComposeView = (() => {
     end: (e, moved, cancelled) => {
       if (moving) { frontFrom = null; changedFronts(); return; }
       if (painting === 'fg') { stroke = null; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
-      if (painting) { stroke = null; finishErase(); return; }
+      if (painting) { stroke = null; (painting === 'erase' ? finishErase : finishSharp)(); return; }
       if (cropping) { grab = null; return; }
       if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e));
     },
@@ -547,13 +603,20 @@ const ComposeView = (() => {
     update();
   });
   $('#crop-edit').addEventListener('click', () => { if (now) setCropping(!cropping); });
-  for (const t of ['fg', 'erase']) $(`#${t}-edit`).addEventListener('click', () => { if (now) setPainting(painting === t ? false : t); });
+  for (const t of TOOLS) $(`#${t}-edit`).addEventListener('click', () => { if (now) setPainting(painting === t ? false : t); });
   $('#erase-clear').addEventListener('click', () => {
     if (!now?.eraseMask) return;
     now.eraseMask = null;
     if (now.eraseShown) now.eraseShown.width = now.eraseShown.height = 0;
     now.eraseShown = null;
     finishErase();
+  });
+  $('#sharp-clear').addEventListener('click', () => {
+    if (!now?.sharpMask) return;
+    now.sharpMask = null;
+    if (now.sharpShown) now.sharpShown.width = now.sharpShown.height = 0;
+    now.sharpShown = null;
+    finishSharp();
   });
 
   // ---- 手前のぼけ（前景レイヤー） ----
@@ -682,6 +745,7 @@ const ComposeView = (() => {
   });
   bind('#compose-part', 'change', (l, t) => {
     startPart(now, t.value);
+    if (!now.touched) now.finish = initialFinish(now.set, now.take, l); // 全身とアップでは、背景のぼかし方が違う
     fill();
   });
 
@@ -814,8 +878,8 @@ const ComposeView = (() => {
     output.textContent = signed && v > 0 ? `+${v}` : String(v);
   }
 
-  // 仕上げの初めの値。実写の影があれば、それを撮ったときの濃さで使う
-  const initialFinish = (set, take) => ({ ...Finish.initial(set, tintOf(set, take)), ...(take.plate ? { shadowSource: 'real', shadow: 100 } : { shadowSource: 'pseudo' }) });
+  // 仕上げの初めの値。実写の影があれば、それを撮ったときの濃さで使う。距離に応じてぼかせるなら、背景のぼかしを 50 から始める
+  const initialFinish = (set, take, layout) => ({ ...Finish.initial(set, tintOf(set, take), Finish.depthReady(set, layout.part)), ...(take.plate ? { shadowSource: 'real', shadow: 100 } : { shadowSource: 'pseudo' }) });
   async function loadPlate(take) {
     if (!take.plate) return null;
     try { return { ...take.plate, img: await Photo.decode(take.plate.image) }; } catch (e) { console.error(e); return null; }
@@ -847,10 +911,19 @@ const ComposeView = (() => {
             : sun.assumed ? '太陽の高さが分からないため、45° とみなして影を付けています。' : '';
     notes.shadow.textContent = note;
     notes.shadow.hidden = !note;
+    const blur = !finish.blur ? ''
+      : !finish.blurDepth ? '前の版で保存した仕上げなので、背景全体を同じ強さでぼかしています。「初めの値に戻す」と、足元はくっきり、遠くほどぼかすようになります。'
+        : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物がぼけるときは、下の「くっきり残す」でなぞります。'
+          : layout.part === 'up' ? 'アップでは、背景全体を同じ強さでぼかします。'
+            : set.template === 'hand' ? '手で持つ構図では、背景全体を同じ強さでぼかします。'
+              : Finish.depthReady(set, layout.part) ? '足元が地面の上にないため、背景全体を同じ強さでぼかしています。'
+                : '背景の倍率か上下の傾きが分からないため、背景全体を同じ強さでぼかしています。';
+    notes.edge.textContent = blur;
+    notes.edge.hidden = !blur;
   }
 
   $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; update(); });
-  $('#finish-reset').addEventListener('click', () => { now.finish = initialFinish(now.set, now.take); now.touched = false; fillFinish(); update(); });
+  $('#finish-reset').addEventListener('click', () => { now.finish = initialFinish(now.set, now.take, now.layout); now.touched = false; fillFinish(); update(); });
   $('#finish-plain').addEventListener('click', () => { Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
 
   // ---- 切り抜きの印 ----

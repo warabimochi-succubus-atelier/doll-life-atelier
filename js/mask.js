@@ -3,7 +3,8 @@
 //   color：塗った範囲のうち、緑の画素（草や葉）だけを手前にする
 //   whole：塗った範囲をそのまま手前にする（枯れ草や茶色い枝など）
 // 手前にする強さは、描くときに背景の画素ごとに max(color × 緑らしさ, whole) で決める。
-// 切り抜きの消しブラシのマスク（erase）もここで扱う。こちらは切り抜きに重なる長辺 EDGE 画素の画像で、data に消した強さを持つ
+// 1枚だけのマスク（{ width, height, data }。0〜255）もここで扱う。切り抜きの消しブラシ（erase。切り抜きに重なる）と、
+// 背景をくっきり残す所（sharp。背景に重なる）に使う
 const Mask = (() => {
   const EDGE = 1024;
   const SOFT = 0.35; // ブラシの縁をぼかす幅（半径に対する割合）
@@ -46,12 +47,12 @@ const Mask = (() => {
     });
   }
 
-  // 塗ってある範囲（マスクの画素）。なければ null
+  // 塗ってある範囲（マスクの画素）。なければ null。前景マスクにも1枚だけのマスクにも使える
   function bounds(m) {
     let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
     for (let y = 0, i = 0; y < m.height; y++) {
       for (let x = 0; x < m.width; x++, i++) {
-        if (!m.color[i] && !m.whole[i]) continue;
+        if (m.data ? !m.data[i] : !m.color[i] && !m.whole[i]) continue;
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
     }
@@ -74,19 +75,19 @@ const Mask = (() => {
     return { width: s.width, height: s.height, color: new Uint8Array(saved.color), whole: new Uint8Array(saved.whole) };
   }
 
-  // ---- 切り抜きの消しブラシ ----
+  // ---- 1枚だけのマスク（切り抜きの消しブラシ・くっきり残す所） ----
 
-  // 切り抜きの大きさ（cutSize）に重なる、空の消しマスク
-  function createErase(cutSize) {
-    const { width, height } = size(cutSize);
+  // 画像の大きさ（切り抜きか背景）に重なる、空のマスク
+  function createSingle(imageSize) {
+    const { width, height } = size(imageSize);
     return { width, height, data: new Uint8Array(width * height) };
   }
-  // 消す（mode：'erase'）か、消した所を戻す（'restore'）
-  function strokeErase(m, a, b, radius, mode) {
-    brush(m.width, m.height, a, b, radius, (i, v) => { m.data[i] = mode === 'restore' ? Math.round(m.data[i] * (1 - v)) : Math.max(m.data[i], Math.round(v * 255)); });
+  // 塗る（remove が false）か、塗った所を戻す（true）
+  function strokeSingle(m, a, b, radius, remove) {
+    brush(m.width, m.height, a, b, radius, (i, v) => { m.data[i] = remove ? Math.round(m.data[i] * (1 - v)) : Math.max(m.data[i], Math.round(v * 255)); });
   }
-  // 消した所があるか
-  const erased = (m) => Boolean(m?.data.some((v) => v));
+  // 塗った所があるか
+  const painted = (m) => Boolean(m?.data.some((v) => v));
   // 切り抜き全体に重なる画素（RGBA。width×height）の不透明さに、（1 − 消した強さ）を掛ける。消しマスクの最も近い画素を使う
   function applyErase(rgba, width, height, m) {
     for (let y = 0; y < height; y++) {
@@ -97,12 +98,12 @@ const Mask = (() => {
       }
     }
   }
-  // 保存してあった消しマスクを、今の切り抜きの大きさに合うか確かめて返す（合わなければ null）
-  function restoreErase(saved, cutSize) {
-    const s = size(cutSize);
+  // 保存してあったマスクを、今の画像の大きさに合うか確かめて返す（合わなければ null）
+  function restoreSingle(saved, imageSize) {
+    const s = size(imageSize);
     if (!saved || saved.width !== s.width || saved.height !== s.height || saved.data?.length !== s.width * s.height) return null;
     return { width: s.width, height: s.height, data: new Uint8Array(saved.data) };
   }
 
-  return { EDGE, size, create, key, stroke, bounds, apply, restore, createErase, strokeErase, erased, applyErase, restoreErase };
+  return { EDGE, size, create, key, stroke, bounds, apply, restore, createSingle, strokeSingle, painted, applyErase, restoreSingle };
 })();

@@ -192,3 +192,47 @@ test('縁に回り込ませる初めの値：夜は 0、それ以外は 25', () 
   assert.equal(Finish.initial({ weather: null, template: null }).wrap, 25);
   assert.equal(Finish.initial({ weather: '夜', template: null }).wrap, 0);
 });
+
+// ---- 距離に応じた背景ぼかし ----
+
+test('距離に応じたぼかし：足元で 0、地平線で 1。強さはドールの高さに比例する', () => {
+  const s = { ...scene(), set }, d = Finish.depth(s, 50);
+  near(d.sigma, s.height * 0.0023, 1e-9);
+  near(Finish.depth(s, 100).sigma, d.sigma * 2, 1e-9);
+  // from は地平線の上（視線が地面に向かわない）、to は足元の2倍の速さで地面に向かう所
+  const r = Finish.ground({ set, layout: s.layout, height: s.height }).view, t = (p) => Camera.toward(Camera.ray(p, r), r), t0 = t(s.layout.foot);
+  near(t(d.from) / t0, 0, 1e-9);
+  near(t(d.to) / t0, 2, 1e-9);
+  // 傾けずに撮ったので、地平線は足元の真上。地平線は from を通る
+  near(d.from.x, s.layout.foot.x, 1e-6);
+  assert.ok(d.from.y < s.layout.foot.y && d.to.y > s.layout.foot.y);
+  near(Camera.horizon(r)[0].y, d.from.y, 1);
+});
+
+test('距離に応じたぼかしを使わないとき：アップ・手で持つ構図・傾きが分からない背景', () => {
+  assert.equal(Finish.depth({ ...scene({ part: 'up' }), set }, 50), null);
+  assert.equal(Finish.depthReady({ ...set, template: 'hand' }, 'full'), false);
+  assert.equal(Finish.depthReady({ ...set, info: { ...set.info, accel: null } }, 'full'), false);
+  assert.equal(Finish.depthReady(set, 'full'), true);
+  // 初めの値：距離に応じてぼかせるときは 50。新しい仕上げは blurDepth を持つ
+  assert.deepEqual([Finish.initial(set, null, true).blur, Finish.initial(set, null, false).blur, Finish.initial(set).blurDepth], [50, 0, true]);
+  assert.equal(Finish.initial({ ...set, template: 'hand' }, null, false).blur, 25);
+});
+
+test('段の重ね方：割合が段の間なら、その間で直線的に変わる', () => {
+  // グラデーションの位置 g（0〜1）の割合は |1 − 2g|。段 k を重ねる割合を、段の値で確かめる
+  const alpha = (stops, g) => {
+    for (let i = 1; i < stops.length; i++) {
+      const [p0, a0] = stops[i - 1], [p1, a1] = stops[i];
+      if (g <= p1) return p1 === p0 ? a1 : a0 + ((a1 - a0) * (g - p0)) / (p1 - p0);
+    }
+    return stops.at(-1)[1];
+  };
+  const levels = Finish.DEPTH_LEVELS;
+  for (const g of [0, 0.1, 0.3, 0.45, 0.5, 0.6, 0.8, 1]) {
+    const f = Math.min(1, Math.abs(1 - 2 * g));
+    let v = 0; // 重ねたあとの、ぼかしの段（段の値で）
+    for (let k = 1; k < levels.length; k++) { const a = alpha(plain(Finish.depthStops(k)), g); v = v * (1 - a) + levels[k] * a; }
+    near(v, f, 1e-9, `g=${g}`);
+  }
+});
