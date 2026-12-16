@@ -1,0 +1,8 @@
+{
+  "name": "ml-cutout",
+  "private": true,
+  "description": "端末内の機械学習での切り抜き（BiRefNet_lite）の検証ページ",
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
+  }
+}

@@ -28,3 +28,6 @@ prototypes/height-check/vendor/
 
 # Private keys made by mkcert (never commit them)
 *-key.pem
+
+# Machine-learning models for the checks in prototypes/ (hundreds of MB; downloaded by hand, see each README)
+prototypes/*/models/
