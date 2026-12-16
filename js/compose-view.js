@@ -65,7 +65,7 @@ const ComposeView = (() => {
     if (!full) return null;
     const eraseMask = Mask.restoreSingle(take.erase, take.cutout), erase = snapshot(eraseMask), sharpMask = Mask.restoreSingle(take.sharp, set), sharp = snapshot(sharpMask);
     const marks = (erase && scan(pixels, take.cutout, erase)) || full;
-    const layout = { ...Compose.initial(set), ...take.layout };
+    const layout = { ...Compose.initial(set), ...take.layout }, colors = await loadColors(set, take);
     layout.marks ??= { top: marks.top, foot: marks.foot };
     const doll = dolls.find((d) => d.id === take.dollId) ?? null, { box, sides } = marks;
     // まだ決めていなければ（前の版で保存した置き方も）、切り抜きの下端が切れているかどうかで決める
@@ -76,7 +76,7 @@ const ComposeView = (() => {
       set, take, dolls, doll, layout, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
       fronts: await loadFronts(take), front: 0,
       // 前の版で保存した仕上げは見た目を変えない：blurDepth がなければ背景を一様にぼかし、shadowSource がなければ太陽の向きから作る影（初めの値から引き継がない）
-      finish: { ...initialFinish(set, take, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo' } : {}) }, touched: Boolean(take.finish), plate: await loadPlate(take),
+      colors, finish: { ...initialFinish({ set, take, colors }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo' } : {}) }, touched: Boolean(take.finish), plate: await loadPlate(take),
     };
   }
 
@@ -745,7 +745,7 @@ const ComposeView = (() => {
   });
   bind('#compose-part', 'change', (l, t) => {
     startPart(now, t.value);
-    if (!now.touched) now.finish = initialFinish(now.set, now.take, l); // 全身とアップでは、背景のぼかし方が違う
+    if (!now.touched) now.finish = initialFinish(now, l); // 全身とアップでは、背景のぼかし方が違う
     fill();
   });
 
@@ -879,25 +879,46 @@ const ComposeView = (() => {
   }
 
   // 仕上げの初めの値。実写の影があれば、それを撮ったときの濃さで使う。距離に応じてぼかせるなら、背景のぼかしを 50 から始める
-  const initialFinish = (set, take, layout) => ({ ...Finish.initial(set, tintOf(set, take), Finish.depthReady(set, layout.part)), ...(take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
+  // s は { set, take, colors }（now か、読み込みの途中の値）
+  const initialFinish = (s, layout) => ({ ...Finish.initial(s.set, tintOf(s, layout), Finish.depthReady(s.set, layout.part)), ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
   async function loadPlate(take) {
     if (!take.plate) return null;
     try { return { ...take.plate, img: await Photo.decode(take.plate.image) }; } catch (e) { console.error(e); return null; }
   }
 
-  // 背景とドール写真の両方で測った色の基準から、明るさと色温度の初めの値を決める（片方だけなら null）
-  const tintOf = (set, take) => Tint.suggest(set.tint?.color, take.tint?.color);
+  // 明るさと色温度の初めの値。背景とドール写真の両方で測った色の基準があればそれから、なければ背景の光とドール写真の布の色から推し量る。
+  // どちらもできなければ null（天候メモの値を使う）。夜の背景は人工の光で推し量れないので、推し量らない
+  const tintOf = ({ set, take, colors }, layout) => Tint.suggest(set.tint?.color, take.tint?.color) ?? (set.weather === '夜' ? null : guessOf(colors, layout));
+  const COLOR_SIZE = 128; // 推し量るのに使う縮小画像の大きさ（縦横。平均を取るだけなので小さくてよい）
+
+  // 背景の画素と、ドール写真の布の色（グリーンバックの布や、色の強い布なら null）。縮小画像から測る
+  async function loadColors(set, take) {
+    try {
+      const [bg, doll] = await Promise.all([Photo.decode(set.thumb), Photo.decode(take.thumb)]);
+      const home = take.cutout?.key ? null : Tint.cloth(await Photo.pixels(doll, COLOR_SIZE), COLOR_SIZE, COLOR_SIZE);
+      return { bg: await Photo.pixels(bg, COLOR_SIZE), home, sx: COLOR_SIZE / set.width, sy: COLOR_SIZE / set.height };
+    } catch (e) { console.error(e); return null; }
+  }
+
+  // 全身では足元の辺りの光を使う。アップでは背景全体
+  function guessOf(colors, layout) {
+    if (!colors?.home) return null;
+    const foot = layout.part === 'up' ? null : { x: layout.foot.x * colors.sx, y: layout.foot.y * colors.sy };
+    return Tint.guess(Tint.scene(colors.bg, COLOR_SIZE, COLOR_SIZE, foot), colors.home);
+  }
 
   function fillFinish() {
-    const { set, take } = now, { weather } = set, tint = tintOf(set, take);
+    const { set, take } = now, { weather } = set, tint = tintOf(now, now.layout);
     for (const [key, { input }] of sliders) { input.value = now.finish[key]; showValue(key); }
     $('#finish-source').querySelector('[value="real"]').hidden = !now.plate;
     $('#finish-source').value = now.finish.shadowSource === 'real' && !now.plate ? 'pseudo' : now.finish.shadowSource;
     showSoftness();
     const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。手で調整してください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
-    const one = !tint && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
+    const one = (!tint || tint.guessed) && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
+    const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
     $('#finish-weather').textContent = !tint ? one + rest
-      : `明るさと色温度は、背景とドール写真の色の基準から決めています${tint.limited ? '（差が大きく、スライダーの端で止めています。家の照明の色が強すぎるかもしれません）' : ''}。ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
+      : tint.guessed ? `明るさと色温度は、背景${now.layout.part === 'up' ? '' : 'のドールを置く辺り'}の明るさと色味、ドール写真の布の色から推し量った値です（控えめにしています）。${one || '色の基準（グレーカードなど）を背景とドール写真の両方に写して測ると、より確かになります。'}${others}`
+      : `明るさと色温度は、背景とドール写真の色の基準から決めています${tint.limited ? '（差が大きく、スライダーの端で止めています。家の照明の色が強すぎるかもしれません）' : ''}。${others}`;
   }
 
   // 影が付かない理由などを知らせる
@@ -928,7 +949,7 @@ const ComposeView = (() => {
   $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; showSoftness(); update(); });
   // 向きのない影では、影のぼかしは使わない
   function showSoftness() { sliders.get('softness').input.closest('.slider').hidden = now.finish.shadowSource === 'soft'; }
-  $('#finish-reset').addEventListener('click', () => { now.finish = initialFinish(now.set, now.take, now.layout); now.touched = false; fillFinish(); update(); });
+  $('#finish-reset').addEventListener('click', () => { now.finish = initialFinish(now, now.layout); now.touched = false; fillFinish(); update(); });
   $('#finish-plain').addEventListener('click', () => { Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
 
   // ---- 切り抜きの印 ----
