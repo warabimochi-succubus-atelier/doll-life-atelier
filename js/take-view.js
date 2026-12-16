@@ -198,7 +198,8 @@ const TakeView = (() => {
     // 印と写っている範囲は、新しい切り抜きから決め直す。置いた位置などは残す（アップの位置は切り抜きの形で決まるので残さない）
     const { part, foot, ...rest } = take.layout ?? {};
     const layout = take.layout ? { ...rest, ...(part === 'up' ? {} : { foot }), marks: null } : null;
-    try { await save({ cutout, layout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    // 消しブラシで消した所は、前の切り抜きに付けたものなので捨てる
+    try { await save({ cutout, layout, erase: null }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
   });
 
   // 元の写真を選び直す：読み込んだときと同じ写真か（画素数と撮った日時）を確かめて、縮小版を残す

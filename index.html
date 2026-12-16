@@ -402,6 +402,28 @@
         </div>
 
         <div class="card">
+          <h3>切り抜きを消す</h3>
+          <p>ドールスタンドの支柱や、腕と髪の間に残った元の背景など、ドールと一緒に切り抜かれた物を指でなぞって消します。元の切り抜きの画像は変えないので、いつでも戻せます。</p>
+          <div class="field">
+            <label for="erase-mode">塗り方</label>
+            <select id="erase-mode">
+              <option value="erase">消す</option>
+              <option value="restore">戻す</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="erase-size">ブラシの太さ</label>
+            <input type="range" id="erase-size" min="1" max="100" value="25">
+          </div>
+          <div class="tools">
+            <button type="button" class="btn btn-small" id="erase-edit" aria-pressed="false">なぞる</button>
+            <button type="button" class="btn btn-small" id="erase-clear">すべて戻す</button>
+          </div>
+          <p class="hint" id="erase-hint" hidden>上の写真のドールをなぞります。消す所は青で示し、指を離すとドールから消えます。細かい所は「拡大して見る」で大きくしてからなぞると楽です。終わったら「なぞり終える」を押します。</p>
+          <p class="error" id="erase-error" role="alert" hidden>消した所を保存できませんでした。端末の空き容量を確かめてください。</p>
+        </div>
+
+        <div class="card">
           <h3>手前に重ねる（草・枝葉）</h3>
           <p>ドールの手前に来る草や枝を指でなぞると、背景のその部分をドールの上に重ねます。草の中や枝葉の中にいるように見せられます。</p>
           <div class="field">
