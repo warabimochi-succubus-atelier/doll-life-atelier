@@ -1,4 +1,4 @@
-// 合成の描画：背景（ぼかし）→ 影 → 接地影 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
+// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
   const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
@@ -318,7 +318,12 @@ const Layers = (() => {
       // 実写の影を使うときは、太陽の向きから作る影と接地影は付けない（二重になるため）
       const real = plate && finish.shadowSource === 'real' && layout.part !== 'up';
       if (real && finish.shadow) drawPlate(x, plate, matrix, finish.shadow);
-      const g = !real && (finish.shadow || finish.contact) ? Finish.ground({ set, layout, height }) : null;
+      // 向きのない影（曇り）：画面上で足元に付ける。アップと手で持つ構図では付けない。太陽の向きから作る影と接地影は付けない
+      const soft = !real && finish.shadowSource === 'soft';
+      if (soft && layout.part !== 'up' && set.template !== 'hand' && (finish.shadow || finish.contact)) {
+        drawShadow(x, cached('soft', [layout.marks, height, matrix, ev(), finish.shadow, finish.contact], () => tinted(Finish.soft({ layout, height, matrix, mask: mask(), shadow: finish.shadow, contact: finish.contact, edge: shadowEdge }))), 100);
+      }
+      const g = !real && !soft && (finish.shadow || finish.contact) ? Finish.ground({ set, layout, height }) : null;
       if (g) {
         const where = [layout, height, matrix, ev()], args = { g, layout, height, matrix, box, mask: mask(), edge: shadowEdge };
         if (finish.shadow && sun.direction !== null) {

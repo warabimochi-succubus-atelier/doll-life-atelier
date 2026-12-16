@@ -75,8 +75,8 @@ const ComposeView = (() => {
     return {
       set, take, dolls, doll, layout, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
       fronts: await loadFronts(take), front: 0,
-      // 前の版で保存した仕上げ（blurDepth がない）は、背景を一様にぼかすまま（初めの値の blurDepth を引き継がない）
-      finish: { ...initialFinish(set, take, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth) } : {}) }, touched: Boolean(take.finish), plate: await loadPlate(take),
+      // 前の版で保存した仕上げは見た目を変えない：blurDepth がなければ背景を一様にぼかし、shadowSource がなければ太陽の向きから作る影（初めの値から引き継がない）
+      finish: { ...initialFinish(set, take, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo' } : {}) }, touched: Boolean(take.finish), plate: await loadPlate(take),
     };
   }
 
@@ -879,7 +879,7 @@ const ComposeView = (() => {
   }
 
   // 仕上げの初めの値。実写の影があれば、それを撮ったときの濃さで使う。距離に応じてぼかせるなら、背景のぼかしを 50 から始める
-  const initialFinish = (set, take, layout) => ({ ...Finish.initial(set, tintOf(set, take), Finish.depthReady(set, layout.part)), ...(take.plate ? { shadowSource: 'real', shadow: 100 } : { shadowSource: 'pseudo' }) });
+  const initialFinish = (set, take, layout) => ({ ...Finish.initial(set, tintOf(set, take), Finish.depthReady(set, layout.part)), ...(take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
   async function loadPlate(take) {
     if (!take.plate) return null;
     try { return { ...take.plate, img: await Photo.decode(take.plate.image) }; } catch (e) { console.error(e); return null; }
@@ -891,8 +891,9 @@ const ComposeView = (() => {
   function fillFinish() {
     const { set, take } = now, { weather } = set, tint = tintOf(set, take);
     for (const [key, { input }] of sliders) { input.value = now.finish[key]; showValue(key); }
-    $('#finish-source-field').hidden = !now.plate;
-    $('#finish-source').value = now.finish.shadowSource === 'real' ? 'real' : 'pseudo';
+    $('#finish-source').querySelector('[value="real"]').hidden = !now.plate;
+    $('#finish-source').value = now.finish.shadowSource === 'real' && !now.plate ? 'pseudo' : now.finish.shadowSource;
+    showSoftness();
     const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。手で調整してください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
     const one = !tint && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
     $('#finish-weather').textContent = !tint ? one + rest
@@ -905,6 +906,8 @@ const ComposeView = (() => {
     const note = layout.part === 'up' ? '足元が写っていないアップでは、地面の影を付けません。'
       : now.plate && finish.shadowSource === 'real' ? '実写の影を使っています（影の濃さ 100 で、撮ったときの濃さ）。影の向きは家で撮ったときのままなので、背景の太陽の向きと合っているかを確かめてください。接地影は付けません。'
       : !finish.shadow && !finish.contact ? ''
+      : finish.shadowSource === 'soft' ? (set.template === 'hand' ? '手で持つ構図では、影を付けません。'
+        : '向きのない、やわらかい影を足元に付けています（曇り・雨・日陰の光）。「影の濃さ」で服の下の広い影、「接地影」で足の輪郭に沿う影の濃さを変えます。')
       : !Finish.ground({ set, layout, height: placed.height }) ? '足元が地面の上にないため、影を付けられません。'
         : !finish.shadow ? ''
           : sun.direction === null ? `${Guide.light(Shot.resolve(set), set.weather).text}。太陽の影は付きません。`
@@ -922,7 +925,9 @@ const ComposeView = (() => {
     notes.edge.hidden = !blur;
   }
 
-  $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; update(); });
+  $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; showSoftness(); update(); });
+  // 向きのない影では、影のぼかしは使わない
+  function showSoftness() { sliders.get('softness').input.closest('.slider').hidden = now.finish.shadowSource === 'soft'; }
   $('#finish-reset').addEventListener('click', () => { now.finish = initialFinish(now.set, now.take, now.layout); now.touched = false; fillFinish(); update(); });
   $('#finish-plain').addEventListener('click', () => { Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
 

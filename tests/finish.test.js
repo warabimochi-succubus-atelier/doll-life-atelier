@@ -38,7 +38,9 @@ test('初めの値：晴れは暖かくくっきり、曇り・雨は青寄り�
   const sunny = at('晴れ'), cloudy = at('曇り');
   assert.ok(sunny.brightness > 0 && sunny.warmth > 0 && sunny.contrast > 0);
   assert.ok(cloudy.warmth < 0 && cloudy.contrast < 0 && cloudy.saturation < 0);
-  assert.ok(cloudy.shadow < sunny.shadow && cloudy.softness > sunny.softness);
+  // 曇りは向きのない影。影の濃さ（広い影）と接地影（足の輪郭に沿う影）はどちらも 30
+  assert.deepEqual([sunny.shadowSource, cloudy.shadowSource, cloudy.shadow, cloudy.contact], ['pseudo', 'soft', 30, 30]);
+  assert.equal(at('日陰').shadowSource, 'soft');
   assert.deepEqual(at('雨'), cloudy);
   assert.equal(at('夜').shadow, 0);
   const hand = at('晴れ', 'hand');
@@ -235,4 +237,27 @@ test('段の重ね方：割合が段の間なら、その間で直線的に変�
     for (let k = 1; k < levels.length; k++) { const a = alpha(plain(Finish.depthStops(k)), g); v = v * (1 - a) + levels[k] * a; }
     near(v, f, 1e-9, `g=${g}`);
   }
+});
+
+// ---- 向きのない影（曇り） ----
+
+test('向きのない影：前後にずれた両足のそれぞれの下に付き、手は使わない', () => {
+  // 切り抜き 1000×2000（そのまま背景に置く）。左足の下端 y=2000、右足は前後にずれて y=1950、手の下端は y=1300
+  const W = 1000, H = 2000, m = { width: W, height: H, scale: 1, data: new Uint8Array(W * H) };
+  const fill = (x0, x1, y0, y1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) m.data[y * W + x] = 255; };
+  fill(400, 450, 1500, 2000); fill(550, 600, 1500, 1950); fill(200, 230, 1000, 1300);
+  const layout = { marks: { top: { x: 500, y: 0 }, foot: { x: 500, y: 2000 } } };
+  const r = Finish.soft({ layout, height: H, matrix: [1, 0, 0, 1, 0, 0], mask: m, shadow: 85, contact: 85, edge: 384 });
+  const at = (x, y) => r.data[Math.floor((y - r.y) / r.scale) * r.width + Math.floor((x - r.x) / r.scale)] / 255;
+  // 両足のすぐ下は濃い（片足だけにならない）。足の間の下は、足の下より薄い
+  assert.ok(at(425, 2012) > 0.6, `左足 ${at(425, 2012)}`);
+  assert.ok(at(575, 1962) > 0.6, `右足 ${at(575, 1962)}`);
+  assert.ok(at(500, 1962) < at(575, 1962) - 0.1);
+  // 広い影は、足（手を除く）の左右の真ん中を中心に左右同じ。下へ行くほど薄い
+  near(at(200, 1960), at(800, 1960), 0.03);
+  assert.ok(at(500, 2150) < at(500, 2060) && at(500, 2150) > 0.05);
+  // 濃さは値に比例する。0 なら付かない
+  const lighter = Finish.soft({ layout, height: H, matrix: [1, 0, 0, 1, 0, 0], mask: m, shadow: 40, contact: 0, edge: 384 });
+  assert.ok(lighter.data.every((v, i) => v <= r.data[i]));
+  assert.equal(Finish.soft({ layout, height: H, matrix: [1, 0, 0, 1, 0, 0], mask: m, shadow: 0, contact: 0, edge: 384 }), null);
 });
