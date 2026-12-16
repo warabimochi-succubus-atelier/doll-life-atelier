@@ -16,7 +16,9 @@ const Finish = (() => {
 
   // 天候メモごとの初めの値（仮の値。実写で調整する）。夜はまだ決めていないので、色は変えない
   const NEUTRAL = { brightness: 0, contrast: 0, warmth: 0, saturation: 0, sunSide: 0, wrap: 0 };
-  const CLOUDY = { shadow: 20, softness: 70, brightness: 0, contrast: -10, warmth: -8, saturation: -10, sunSide: 0 };
+  // 曇り・雨・日陰は、向きのない影（shadowSource: 'soft'）。影の濃さで広い影、接地影で足の輪郭に沿う影を決める。
+  // 初めの値 30 は、試作の期待画像の明るさ（背景に対する比）に合わせた
+  const CLOUDY = { shadowSource: 'soft', shadow: 30, contact: 30, softness: 70, brightness: 0, contrast: -10, warmth: -8, saturation: -10, sunSide: 0 };
   const WEATHER = {
     晴れ: { shadow: 55, softness: 15, brightness: 10, contrast: 10, warmth: 10, saturation: 5, sunSide: 30 },
     夕方: { shadow: 50, softness: 25, brightness: 0, contrast: 5, warmth: 25, saturation: 5, sunSide: 30 },
@@ -28,7 +30,7 @@ const Finish = (() => {
   // tint（Tint.suggest の戻り値）があれば、明るさと色温度は天候メモの代わりにそれを使う。
   // depth が true（距離に応じてぼかせる）なら、遠くのぼかしを 50 から始める。新しく作る仕上げは blurDepth を持つ（前の版の仕上げは一様にぼかす）
   function initial({ weather, template }, tint = null, depth = false) {
-    const v = { ...NEUTRAL, shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
+    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
     return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
   }
 
@@ -210,6 +212,63 @@ const Finish = (() => {
   }
 
   // 接地影：足元に接している部分のすぐ下の、濃い影
+  // ---- 向きのない影（曇り・雨・日陰） ----
+  // 画面上で描く（地面に投影しない）。大きさは背景に置いたドールの高さ H に対する割合（試作の値）
+  const SOFT = {
+    band: 0.03, // 足の輪郭に沿う影に使う、列ごとのいちばん下の不透明な画素から上の幅
+    reach: 0.08, // いちばん下の不透明な画素が足元の印からこれより上の列（手やすそ）は使わない
+    layers: [{ offset: 0.0027, sigma: 0.0027, density: 0.9 }, { offset: 0.0053, sigma: 0.0074, density: 0.75 }, { offset: 0.0085, sigma: 0.018, density: 0.6 }],
+    gain: 1.35, // 足の輪郭に沿う影は、ぼかしたあとの値をこの倍にして 1 で止める（細い足でも薄くなりすぎないように）
+    // 服の下の広い影（楕円のぼかし。中心は足元より up 上）。試作の exp(−(x/a)²) の a は 横 22.9%・縦 7.2% なので、標準偏差はその 1/√2
+    wide: { up: 0.029, sx: 0.229 / Math.SQRT2, sy: 0.072 / Math.SQRT2, density: 0.55 },
+  };
+
+  // 向きのない影。shadow（広い影）と contact（足の輪郭に沿う影）はスライダーの値（0〜100）。height は H、matrix は Compose.place の戻り値。
+  // 戻り値は cast と同じ形 { data, width, height, x, y, scale }。描けないときは null
+  function soft({ layout, height: H, matrix, mask, shadow, contact, edge }) {
+    const [a, b, c, d, e, f] = matrix, det = a * d - b * c;
+    if (!det || !(H > 0) || (!shadow && !contact)) return null;
+    const foot = { x: a * layout.marks.foot.x + c * layout.marks.foot.y + e, y: b * layout.marks.foot.x + d * layout.marks.foot.y + f };
+    const toCut = (X, Y) => { const x = X - e, y = Y - f; return { x: (d * x - c * y) / det, y: (a * y - b * x) / det }; };
+    const { band, reach, layers, gain, wide } = SOFT, last = layers.at(-1), alpha = sampler(mask);
+    // 描く範囲：広い影の 3σ と、足の輪郭を調べる高さ
+    const half = (3 * wide.sx + 0.5) * H, left = foot.x - half, top = foot.y - Math.max(reach + band, wide.up + 3 * wide.sy) * H;
+    const bottom = foot.y + Math.max(3 * wide.sy - wide.up, last.offset + 3 * last.sigma) * H;
+    const scale = Math.max((2 * half) / Math.max(edge, 768), H * 0.001), W = Math.ceil((2 * half) / scale), R = Math.ceil((bottom - top) / scale);
+    const at = (i, j) => alpha(toCut(left + (i + 0.5) * scale, top + (j + 0.5) * scale));
+    // 列ごとに、いちばん下の不透明な画素から上へ band H までの不透明さ
+    const feet = new Float32Array(W * R), rows = Math.max(1, Math.round((band * H) / scale));
+    let x0 = Infinity, x1 = -Infinity;
+    for (let i = 0; i < W; i++) {
+      let low = -1;
+      for (let j = R - 1; j >= 0 && low < 0; j--) if (at(i, j) > 0.5) low = j;
+      if (low < 0 || top + (low + 0.5) * scale < foot.y - reach * H) continue;
+      x0 = Math.min(x0, i); x1 = Math.max(x1, i);
+      for (let j = Math.max(0, low - rows + 1); j <= low; j++) feet[j * W + i] = at(i, j);
+    }
+    if (x1 < 0) return null;
+    // 画面の下へずらしてぼかした3枚と、広い影を重ねる：1 −（1 − a）（1 − b）…
+    const keep = new Float32Array(W * R).fill(1);
+    if (contact) {
+      for (const { offset, sigma, density } of layers) {
+        const dy = Math.round((offset * H) / scale), moved = new Float32Array(W * R);
+        for (let j = 0; j + dy < R; j++) moved.set(feet.subarray(j * W, (j + 1) * W), (j + dy) * W);
+        const blurred = blur(moved, W, R, 1, (sigma * H) / scale - 0.5, false), k = density * (contact / 100);
+        for (let i = 0; i < keep.length; i++) keep[i] *= 1 - Math.min(1, blurred[i] * gain) * k;
+      }
+    }
+    if (shadow) {
+      const cx = left + ((x0 + x1 + 1) / 2) * scale, cy = foot.y - wide.up * H, sx = wide.sx * H, sy = wide.sy * H, k = wide.density * (shadow / 100);
+      for (let j = 0; j < R; j++) {
+        const v = (top + (j + 0.5) * scale - cy) / sy;
+        for (let i = 0; i < W; i++) { const u = (left + (i + 0.5) * scale - cx) / sx; keep[j * W + i] *= 1 - k * Math.exp(-(u * u + v * v) / 2); }
+      }
+    }
+    const data = new Uint8ClampedArray(W * R);
+    for (let i = 0; i < data.length; i++) data[i] = Math.round((1 - keep[i]) * 255);
+    return { data, width: W, height: R, x: left, y: top, scale };
+  }
+
   function contact({ g, layout, height, matrix, box, mask, edge }) {
     const b = board({ g, height, matrix, marks: layout.marks }), alpha = sampler(mask);
     const us = [[box.left, box.bottom], [box.right, box.bottom], [box.left, box.top], [box.right, box.top]].map(([x, y]) => b.from({ x, y }).u);
@@ -314,5 +373,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depth, depthStops, ground, sun, shadow, contact, adjust, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depth, depthStops, ground, sun, shadow, contact, soft, adjust, relief, rim, lightVector, defringe };
 })();
