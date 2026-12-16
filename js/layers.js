@@ -127,6 +127,25 @@ const Layers = (() => {
       return { ...r, data: null, canvas: c };
     }
 
+    // 実写の影：元の写真の画素の影を、切り抜きの画素に直してから、ドールと同じ置き方で描く。100 で撮ったときの濃さ
+    function drawPlate(x, p, matrix, strength) {
+      const c = cached('plate', p.img, () => {
+        const t = canvas(p.img.naturalWidth || p.img.width, p.img.naturalHeight || p.img.height), tx = context(t);
+        tx.drawImage(p.img, 0, 0);
+        tx.globalCompositeOperation = 'source-in';
+        tx.fillStyle = `rgb(${SHADOW_COLOR.join(',')})`;
+        tx.fillRect(0, 0, t.width, t.height);
+        return { canvas: t };
+      }).canvas;
+      x.save();
+      x.transform(...matrix);
+      x.translate(-p.offset.x, -p.offset.y);
+      x.scale(p.scale, p.scale);
+      x.globalAlpha *= strength / 100;
+      x.drawImage(c, p.x, p.y, p.width, p.height);
+      x.restore();
+    }
+
     function drawShadow(x, r, strength) {
       if (!r) return;
       x.save();
@@ -194,12 +213,16 @@ const Layers = (() => {
 
     // 背景の画素を単位にした x に、全部を重ねて描く。
     // state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める）, fronts（手前のぼけ。置き方と img・width・height） }
-    function paint(x, { set, layout, placed, finish, foreground, fronts }) {
+    // plate：実写の影（{ img, x, y, width, height, scale, offset }。take.plate に画像を足したもの）
+    function paint(x, { set, layout, placed, finish, foreground, fronts, plate }) {
       const sun = Finish.sun(Shot.resolve(set), set.weather), { height, matrix } = placed;
       x.imageSmoothingQuality = 'high';
       x.drawImage(finish.blur ? blurred(finish.blur) : bg, 0, 0, bgSize.width, bgSize.height);
 
-      const g = finish.shadow || finish.contact ? Finish.ground({ set, layout, height }) : null;
+      // 実写の影を使うときは、太陽の向きから作る影と接地影は付けない（二重になるため）
+      const real = plate && finish.shadowSource === 'real' && layout.part !== 'up';
+      if (real && finish.shadow) drawPlate(x, plate, matrix, finish.shadow);
+      const g = !real && (finish.shadow || finish.contact) ? Finish.ground({ set, layout, height }) : null;
       if (g) {
         const where = [layout, height, matrix], args = { g, layout, height, matrix, box, mask: mask(), edge: shadowEdge };
         if (finish.shadow && sun.direction !== null) {
