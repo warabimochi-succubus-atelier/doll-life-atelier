@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!-- 外へ通信しない。モデルと onnxruntime-web は同じサーバーから読む。選んだ写真は端末の中だけで扱う -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>機械学習での切り抜きの検証</title>
+<style>
+  body { margin: 0; padding: 16px; font: 15px/1.6 -apple-system, system-ui, sans-serif; color: #222; background: #f6f7fb; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  h2 { font-size: 16px; margin: 20px 0 6px; }
+  .btn { display: inline-block; margin: 4px 8px 4px 0; padding: 10px 16px; border-radius: 10px; background: #3b5bdb; color: #fff; font-weight: 700; border: 0; font-size: 15px; }
+  .btn.sub { background: #e7ebf8; color: #223; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .card { margin-top: 12px; padding: 12px; border-radius: 12px; background: #fff; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  figure { margin: 0; flex: 1 1 260px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 8px; }
+  .checker { background: repeating-conic-gradient(#d9deea 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
+  .gray { background: #808080; } .dark { background: #1d2a1d; } .bright { background: #f4f1e8; }
+  figcaption { font-size: 13px; color: #555; }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; background: #fff; padding: 12px; border-radius: 12px; }
+  .hint { font-size: 13px; color: #555; }
+  select { font-size: 15px; padding: 6px; }
+</style>
+<script src="node_modules/onnxruntime-web/dist/ort.all.min.js"></script>
+<script src="ml-cutout.js" defer></script>
+</head>
+<body>
+<h1>機械学習での切り抜きの検証（BiRefNet_lite）</h1>
+<p class="hint">元のドール写真を選ぶと、端末の中で BiRefNet_lite（16ビット版は約 115MB）を動かして切り抜きます。写真アプリの切り抜きも選ぶと、並べて比べられます。写真は端末の外に出しません。</p>
+<p>
+  <label>動かし方 <select id="backend"><option value="webgpu">WebGPU</option><option value="wasm">WebAssembly</option></select></label>
+  <label>モデル <select id="model"><option value="models/birefnet-lite-fp16.onnx">16ビット（115MB）</option><option value="models/birefnet-lite.onnx">32ビット（224MB）</option></select></label>
+  <label>下地 <select id="under"><option value="checker">市松模様</option><option value="gray">グレー</option><option value="dark">暗い緑</option><option value="bright">明るい</option></select></label>
+</p>
+<label class="btn"><input type="file" id="photo" accept="image/*,.heic,.heif" class="visually-hidden"><span>元のドール写真を選ぶ</span></label>
+<label class="btn sub"><input type="file" id="app" accept="image/*" class="visually-hidden"><span>写真アプリの切り抜きを選ぶ（任意）</span></label>
+<div class="row" id="out">
+  <figure><canvas id="ml" class="checker"></canvas><figcaption id="ml-text">機械学習の切り抜き</figcaption></figure>
+  <figure><canvas id="appc" class="checker"></canvas><figcaption>写真アプリの切り抜き</figcaption></figure>
+</div>
+<p class="hint">写真をタップすると、その辺りを拡大して下に出します（両方の切り抜きで、ドールの大きさに対して同じ位置）。</p>
+<div class="row">
+  <figure><canvas id="ml-zoom" class="checker"></canvas><figcaption>機械学習（拡大）</figcaption></figure>
+  <figure><canvas id="app-zoom" class="checker"></canvas><figcaption>写真アプリ（拡大）</figcaption></figure>
+</div>
+<p><a class="btn sub" id="save" hidden download="ml-cutout.png">機械学習の切り抜きを PNG で保存</a></p>
+<h2>結果（コピーして伝えてください）</h2>
+<pre id="log">まだ写真を選んでいません。</pre>
+</body>
+</html>
