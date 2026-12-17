@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!-- 外へ通信しない。モデルと onnxruntime-web は同じサーバーから読む。選んだ写真は端末の中だけで扱う -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>背景の奥行き推定の検証</title>
+<style>
+  body { margin: 0; padding: 16px; font: 15px/1.6 -apple-system, system-ui, sans-serif; color: #222; background: #f6f7fb; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  h2 { font-size: 16px; margin: 20px 0 6px; }
+  .btn { display: inline-block; margin: 4px 8px 4px 0; padding: 10px 16px; border-radius: 10px; background: #3b5bdb; color: #fff; font-weight: 700; border: 0; font-size: 15px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  figure { margin: 0; flex: 1 1 260px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 8px; background: #ddd; }
+  figcaption, .hint { font-size: 13px; color: #555; }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; background: #fff; padding: 12px; border-radius: 12px; }
+  select, input[type=range] { font-size: 15px; }
+  input[type=range] { width: 100%; }
+</style>
+<script src="node_modules/onnxruntime-web/dist/ort.all.min.js"></script>
+<script src="depth-check.js" defer></script>
+</head>
+<body>
+<h1>背景の奥行き推定の検証（Depth Anything V2 Small）</h1>
+<p class="hint">背景写真を選ぶと、端末の中で奥行きを推定します。写真は端末の外に出しません。同じ写真を続けて選ぶと、2回目からの速さが分かります。</p>
+<p>
+  <label>動かし方 <select id="backend"><option value="webgpu">WebGPU</option><option value="wasm">WebAssembly</option></select></label>
+  <label>モデル <select id="model"><option value="models/depth-anything-v2-small-fp16.onnx">16ビット（50MB）</option><option value="models/depth-anything-v2-small.onnx">32ビット（99MB）</option></select></label>
+  <label>大きさ <select id="side"><option value="518">短い辺 518</option><option value="364">短い辺 364</option></select></label>
+</p>
+<label class="btn"><input type="file" id="photo" accept="image/*,.heic,.heif" class="visually-hidden"><span>背景写真を選ぶ</span></label>
+<div class="row">
+  <figure><canvas id="view"></canvas><figcaption>写真をタップすると、そこをドールの足元にします（白い丸）。緑＝足元と同じくらいの距離、桃色＝地面から立っている物（ドールの距離の4倍まで）、青い線＝地平線</figcaption></figure>
+  <figure><canvas id="depth"></canvas><figcaption>奥行き（白いほど近い）</figcaption></figure>
+</div>
+<p><label>地平線の高さ <span id="horizon-text"></span><input type="range" id="horizon" min="0" max="100" value="33"></label></p>
+<h2>結果（コピーして伝えてください）</h2>
+<pre id="log">まだ写真を選んでいません。</pre>
+</body>
+</html>

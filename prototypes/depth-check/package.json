@@ -1,0 +1,8 @@
+{
+  "name": "depth-check",
+  "private": true,
+  "description": "端末内の機械学習での背景の奥行き推定（Depth Anything V2 Small）の検証ページ",
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
+  }
+}
