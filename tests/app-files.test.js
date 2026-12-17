@@ -27,10 +27,20 @@ test('オフライン用の一覧に、画面が使うファイルがすべて�
   for (const f of fs.readdirSync(path.join(ROOT, 'js'))) assert.ok(assets.includes(`js/${f}`), `js/${f} が sw.js の ASSETS にない`);
 });
 
-test('外部のファイルを読み込まない', () => {
+// 例外：機械学習のファイル（js/depth-model.js）だけは、版を固定した外のアドレスから取る（CLAUDE.md・SPECIFICATION.md）
+const ML_HOSTS = ['https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co'];
+test('外部のファイルを読み込まない（機械学習のファイルだけは例外）', () => {
   for (const f of ['index.html', 'css/style.css', 'sw.js', ...fs.readdirSync(path.join(ROOT, 'js')).map((x) => `js/${x}`)]) {
-    assert.doesNotMatch(read(f).replaceAll('http://www.w3.org/2000/svg', ''), /https?:\/\/[a-z]/, f);
+    if (f === 'js/depth-model.js') continue;
+    let text = read(f).replaceAll('http://www.w3.org/2000/svg', '');
+    if (f === 'index.html') for (const h of ML_HOSTS) text = text.replace(` ${h}`, '');
+    assert.doesNotMatch(text, /https?:\/\/[a-z]/, f);
   }
+  // 取るアドレスは版を固定し、ハッシュを持つ
+  const model = read('js/depth-model.js'), urls = [...model.matchAll(/https:\/\/[^'`\s]+/g)].map((m) => m[0]);
+  assert.ok(urls.length >= 2);
+  for (const u of urls) assert.match(u, /^https:\/\/(cdn\.jsdelivr\.net\/npm\/onnxruntime-web@\d+\.\d+\.\d+\/|huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/)/, u);
+  assert.equal([...model.matchAll(/sha256: '[0-9a-f]{64}'/g)].length, 4);
 });
 
 test('Service Worker は検証用のページ（prototypes/）を扱わず、アプリのページは扱う', () => {

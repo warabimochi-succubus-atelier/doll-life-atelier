@@ -86,6 +86,9 @@ const Finish = (() => {
     return r.f !== null && r.pitch !== null;
   }
 
+  // 無限遠のぼかしの標準偏差（背景の画素）。背景に置いたドールの高さ height に比例させる（置く距離を変えても合う）
+  const depthSigma = (height, strength) => height * DEPTH_SIGMA * (strength / DEPTH_INITIAL);
+
   // 距離に応じたぼかしの決め方。height は背景に置いたドールの高さ（背景の画素）、strength はスライダーの値。
   // 戻り値：{ sigma（無限遠のぼかしの標準偏差。背景の画素）, from（s = 0 の点）, to（s = 2 の点） }。使えないときは null
   function depth({ set, layout, height }, strength) {
@@ -95,7 +98,7 @@ const Finish = (() => {
     const c = t(0, 0), a = (t(set.width, 0) - c) / set.width, b = (t(0, set.height) - c) / set.height, t0 = t(layout.foot.x, layout.foot.y), n = a * a + b * b;
     if (!(t0 > 0) || !(n > 0)) return null;
     const at = (s) => ({ x: layout.foot.x + ((s - 1) * t0 * a) / n, y: layout.foot.y + ((s - 1) * t0 * b) / n });
-    return { sigma: height * DEPTH_SIGMA * (strength / DEPTH_INITIAL), from: at(0), to: at(2) };
+    return { sigma: depthSigma(height, strength), from: at(0), to: at(2) };
   }
 
   // 段 k（1〜）のぼかした背景を、1つ前の段の上にどれだけ重ねるか。from（0）から to（1）までのグラデーションの [位置, 重ねる割合]。
@@ -373,5 +376,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depth, depthStops, ground, sun, shadow, contact, soft, adjust, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, shadow, contact, soft, adjust, relief, rim, lightVector, defringe };
 })();

@@ -9,6 +9,7 @@
 //     cutout は切り抜き PNG。まだなければ null、あれば { width, height, thumb }。元のドール写真は撮影情報と縮小画像だけを残す
 //   photos … 大きい画像（keyPath: id）。{ id, blob }。一覧を軽くするため分けて保存する。
 //     撮影セットと同じ id なら背景写真、ドール写真と同じ id なら切り抜き PNG
+//   photos には背景の奥行きも入れる。{ id（撮影セットの id + '.depth'）, depth（js/depth.js の pack の形と backend） }
 //
 // github.io のドメインは同じアカウントのほかのアプリと共有するため、名前に doa. を付ける。
 // アプリ名（仮称）を変えても、この名前は変えない（変えると、保存したデータが見えなくなる）
@@ -91,6 +92,10 @@ const Store = (() => {
   const set = (id) => run('sets', 'readonly', (s) => s.get(id));
   const photo = async (id) => (await run('photos', 'readonly', (s) => s.get(id)))?.blob;
 
+  // 背景の奥行き（機械学習の推定。なければ null）。背景写真は変えられないので、撮影セットごとに1つ
+  const depth = async (setId) => (await run('photos', 'readonly', (s) => s.get(`${setId}.depth`)))?.depth ?? null;
+  const saveDepth = (setId, value) => run('photos', 'readwrite', (p) => p.put({ id: `${setId}.depth`, depth: value }));
+
   // 新しい撮影セットを、背景写真と一緒に保存する
   async function addSet(value, blob) {
     const now = Date.now();
@@ -121,6 +126,7 @@ const Store = (() => {
   const deleteSet = (id) => run(['sets', 'takes', 'photos'], 'readwrite', (s, t, p) => {
     t.index('setId').getAllKeys(id).onsuccess = (e) => { for (const k of e.target.result) { t.delete(k); p.delete(k); } };
     p.delete(id);
+    p.delete(`${id}.depth`);
     return s.delete(id);
   });
 
@@ -147,5 +153,5 @@ const Store = (() => {
     try { if (v) localStorage.setItem(HOME_KEY, String(v)); else localStorage.removeItem(HOME_KEY); } catch (e) { console.error(e); }
   }
 
-  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, homeDistance, setHomeDistance, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
+  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, homeDistance, setHomeDistance, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
 })();

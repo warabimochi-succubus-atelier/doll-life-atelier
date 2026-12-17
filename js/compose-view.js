@@ -53,6 +53,7 @@ const ComposeView = (() => {
     fill();
     $('#compose-body').hidden = false;
     update(false);
+    autoDepth(s);
   }
 
   async function load(id) {
@@ -66,6 +67,7 @@ const ComposeView = (() => {
     const eraseMask = Mask.restoreSingle(take.erase, take.cutout), erase = snapshot(eraseMask), sharpMask = Mask.restoreSingle(take.sharp, set), sharp = snapshot(sharpMask);
     const marks = (erase && scan(pixels, take.cutout, erase)) || full;
     const layout = { ...Compose.initial(set), ...take.layout }, colors = await loadColors(set, take);
+    const depthMap = await Store.depth(set.id).then((m) => m && { ...m, version: ++depthVersion }).catch((e) => { console.error(e); return null; });
     layout.marks ??= { top: marks.top, foot: marks.foot };
     const doll = dolls.find((d) => d.id === take.dollId) ?? null, { box, sides } = marks;
     // まだ決めていなければ（前の版で保存した置き方も）、切り抜きの下端が切れているかどうかで決める
@@ -73,10 +75,10 @@ const ComposeView = (() => {
     const cut = Photo.reduce(img, PREVIEW);
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box: full.box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
     return {
-      set, take, dolls, doll, layout, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
+      set, take, dolls, doll, layout, depthMap, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
       fronts: await loadFronts(take), front: 0,
       // 前の版で保存した仕上げは見た目を変えない：blurDepth がなければ背景を一様にぼかし、shadowSource がなければ太陽の向きから作る影（初めの値から引き継がない）
-      colors, finish: { ...initialFinish({ set, take, colors }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo' } : {}) }, touched: Boolean(take.finish), plate: await loadPlate(take),
+      colors, finish: { ...initialFinish({ set, take, colors, depthMap }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo' } : {}) }, touched: Boolean(take.finish), plate: await loadPlate(take),
     };
   }
 
@@ -879,8 +881,8 @@ const ComposeView = (() => {
   }
 
   // 仕上げの初めの値。実写の影があれば、それを撮ったときの濃さで使う。距離に応じてぼかせるなら、背景のぼかしを 50 から始める
-  // s は { set, take, colors }（now か、読み込みの途中の値）
-  const initialFinish = (s, layout) => ({ ...Finish.initial(s.set, tintOf(s, layout), Finish.depthReady(s.set, layout.part)), ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
+  // s は { set, take, colors, depthMap }。奥行きの推定があれば、背景の倍率や傾きが分からなくても距離に応じてぼかせる
+  const initialFinish = (s, layout) => ({ ...Finish.initial(s.set, tintOf(s, layout), Finish.depthReady(s.set, layout.part) || Boolean(s.depthMap && Depth.ready(s.set, layout.part))), ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
   async function loadPlate(take) {
     if (!take.plate) return null;
     try { return { ...take.plate, img: await Photo.decode(take.plate.image) }; } catch (e) { console.error(e); return null; }
@@ -937,14 +939,74 @@ const ComposeView = (() => {
     notes.shadow.hidden = !note;
     const blur = !finish.blur ? ''
       : !finish.blurDepth ? '前の版で保存した仕上げなので、背景全体を同じ強さでぼかしています。「初めの値に戻す」と、足元はくっきり、遠くほどぼかすようになります。'
-        : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物がぼけるときは、下の「くっきり残す」でなぞります。'
+        : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、下の「くっきり残す」でなぞります。'
+        : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます（地面の傾きから決めています）。ドールのすぐ後ろの草や物がぼけるときは、下の「くっきり残す」でなぞるか、奥行きを推定します。'
           : layout.part === 'up' ? 'アップでは、背景全体を同じ強さでぼかします。'
             : set.template === 'hand' ? '手で持つ構図では、背景全体を同じ強さでぼかします。'
               : Finish.depthReady(set, layout.part) ? '足元が地面の上にないため、背景全体を同じ強さでぼかしています。'
                 : '背景の倍率か上下の傾きが分からないため、背景全体を同じ強さでぼかしています。';
     notes.edge.textContent = blur;
     notes.edge.hidden = !blur;
+    showDepth();
   }
+
+  // ---- 背景の奥行きの推定（機械学習。js/depth-model.js） ----
+
+  let depthVersion = 0, depthBusy = null, depthError = ''; // depthBusy：推定している撮影セットの id
+  const MB = (n) => Math.round(n / 1e6);
+
+  // 推定のボタンと様子。距離に応じてぼかせる構図で出す（背景のぼかしが 0 でも出す：撮影情報がなく、初めの値が 0 の背景でも推定できるように）
+  function showDepth() {
+    const s = now, box = $('#depth-box');
+    if (!s) return;
+    box.hidden = !(s.finish.blurDepth && Depth.ready(s.set, s.layout.part));
+    const busy = depthBusy === s.set.id;
+    $('#depth-run').hidden = Boolean(s.depthMap) || busy;
+    if (!busy) $('#depth-progress').hidden = true;
+    $('#depth-status').textContent = busy ? $('#depth-status').textContent
+      : s.depthMap ? 'この背景の奥行きは推定してあります。'
+        : depthError || `機械学習で背景の奥行きを推定すると、ドールのすぐ後ろの草や物も距離に合わせてぼかせます。初めての推定では、機械学習のファイル（約 ${MB(DepthModel.TOTAL)} MB）をダウンロードします（写真は送りません）。2回目からは、背景を開くと自動で推定します。`;
+  }
+
+  // 機械学習のファイルが端末にあれば、まだ推定していない背景を自動で推定する
+  async function autoDepth(s) {
+    if (s.depthMap || !s.finish.blurDepth || !Depth.ready(s.set, s.layout.part) || !(await DepthModel.ready())) return;
+    if (now === s) estimateDepth();
+  }
+
+  async function estimateDepth() {
+    const s = now;
+    if (!s || depthBusy) return;
+    depthBusy = s.set.id;
+    depthError = '';
+    const status = (t) => { if (now === s) $('#depth-status').textContent = t; };
+    const bar = $('#depth-progress');
+    showDepth();
+    try {
+      if (!(await DepthModel.ready())) {
+        status('機械学習のファイルをダウンロードしています…');
+        bar.hidden = false;
+        await DepthModel.download((done, total) => { bar.value = done / total; status(`機械学習のファイルをダウンロードしています… ${MB(done)} / ${MB(total)} MB`); });
+        bar.hidden = true;
+      }
+      status('背景の奥行きを推定しています…');
+      const map = await DepthModel.estimate(s.bg, s.set);
+      await Store.saveDepth(s.set.id, map);
+      if (now === s) {
+        s.depthMap = { ...map, version: ++depthVersion };
+        if (!s.touched) { s.finish = initialFinish(s, s.layout); fillFinish(); }
+        update(false);
+      }
+    } catch (e) {
+      console.error(e);
+      depthError = e.message === 'hash' ? 'ダウンロードしたファイルが、決まった中身と違いました。推定をやめ、今までのぼかし方を使います。'
+        : '奥行きを推定できませんでした。通信できる所で、もう一度試してください。それまでは今までのぼかし方を使います。';
+    } finally {
+      depthBusy = null;
+      if (now === s) showDepth();
+    }
+  }
+  $('#depth-run').addEventListener('click', estimateDepth);
 
   $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; showSoftness(); update(); });
   // 向きのない影では、影のぼかしは使わない

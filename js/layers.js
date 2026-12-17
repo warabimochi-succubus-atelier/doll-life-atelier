@@ -185,6 +185,34 @@ const Layers = (() => {
       keepLevels(used);
     }
 
+    // 奥行きでのぼかし：くっきりした背景の上に、段ごとにぼかした背景を、画素ごとのぼかしの割合（Depth.ratio）で重ねる。
+    // p は Depth.plan の戻り値、map は背景の奥行き（version で作り直しを決める）。重ねる割合は奥行きの大きさで作り、拡大してなめらかにする
+    function drawDepthMap(x, p, map) {
+      x.drawImage(bg, 0, 0, bgSize.width, bgSize.height);
+      const used = [], key = [map.version, p.foot], ratio = cached('depthRatio', key, () => ({ ratio: Depth.ratio(map, p.foot) })).ratio;
+      for (let k = 1; k < Finish.DEPTH_LEVELS.length; k++) {
+        const sigma = p.sigma * Finish.DEPTH_LEVELS[k];
+        if (sigma < 0.3) continue; // ぼかしても見分けられない
+        const { name, canvas: src } = level(sigma);
+        used.push(name);
+        const a = cached(`depthAlpha:${k}`, key, () => {
+          const c = canvas(map.width, map.height), cx = context(c), image = cx.createImageData(c.width, c.height), alpha = Depth.stage(ratio, k);
+          for (let i = 0; i < alpha.length; i++) image.data[i * 4 + 3] = alpha[i];
+          cx.putImageData(image, 0, 0);
+          return { canvas: c };
+        }).canvas;
+        const t = cached(`depthMix:${k}`, [src.width, src.height], () => ({ canvas: canvas(src.width, src.height) })).canvas, tx = context(t);
+        tx.globalCompositeOperation = 'copy';
+        tx.drawImage(src, 0, 0);
+        tx.globalCompositeOperation = 'destination-in';
+        tx.imageSmoothingQuality = 'high';
+        tx.drawImage(a, 0, 0, t.width, t.height);
+        tx.globalCompositeOperation = 'source-over';
+        x.drawImage(t, 0, 0, bgSize.width, bgSize.height);
+      }
+      keepLevels(used);
+    }
+
     // くっきり残す所：塗った所だけを残した、ぼかさない背景。塗ってある範囲だけを、背景の画像の画素のまま作る
     function sharpLayer(m) {
       const b = Mask.bounds(m);
@@ -301,14 +329,19 @@ const Layers = (() => {
     // state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める）, fronts（手前のぼけ。置き方と img・width・height） }
     // plate：実写の影（{ img, x, y, width, height, scale, offset }。take.plate に画像を足したもの）。
     // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
-    // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う
-    function paint(x, { set, layout, placed, finish, foreground, fronts, plate, erase: e, sharp }) {
+    // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う。
+    // depthMap：背景の奥行き（js/depth.js の pack の形と version。なければ null）。あれば、距離に応じたぼかしに使う
+    function paint(x, { set, layout, placed, finish, foreground, fronts, plate, erase: e, sharp, depthMap = null }) {
       erase = e ?? null;
       const sun = Finish.sun(Shot.resolve(set), set.weather), { height, matrix } = placed;
       x.imageSmoothingQuality = 'high';
-      // 背景：前の版で保存した仕上げ（blurDepth がない）と、奥行きを決められないときは、全体を同じ強さでぼかす
-      const depth = finish.blur && finish.blurDepth ? Finish.depth({ set, layout, height }, finish.blur) : null;
-      if (depth) drawDepth(x, depth);
+      // 背景：奥行きの推定があればそれで、なければ地面の式でぼかす。
+      // 前の版で保存した仕上げ（blurDepth がない）と、どちらも決められないときは、全体を同じ強さでぼかす
+      const byDepth = finish.blur && finish.blurDepth;
+      const map = byDepth ? Depth.plan({ set, layout, height, map: depthMap }, finish.blur) : null;
+      const depth = byDepth && !map ? Finish.depth({ set, layout, height }, finish.blur) : null;
+      if (map) drawDepthMap(x, map, depthMap);
+      else if (depth) drawDepth(x, depth);
       else { keepLevels([]); x.drawImage(finish.blur ? blurred(finish.blur) : bg, 0, 0, bgSize.width, bgSize.height); }
       if (finish.blur && sharp) {
         const k = cached('sharp', sharp.version, () => sharpLayer(sharp));
