@@ -219,3 +219,6 @@ a.btn-primary { color: var(--on-primary); }
   .saved { bottom: calc(72px + env(safe-area-inset-bottom)); }
   main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
+
+/* 背景の奥行きの推定（ファイルのダウンロードの進み具合） */
+#depth-progress { width: 100%; }

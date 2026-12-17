@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- 読み込めるのはこのサイトのファイルだけにする（写真や位置情報を外へ送らない。インラインのスクリプトも動かさない） -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- 名前は js/app-info.js と同じにする（tests/app-files.test.js で確かめる）。画面の中の名前は data-app-name に入れる -->
   <title>Doll Outing Atelier</title>
@@ -420,6 +420,11 @@
             <select id="finish-source"><option value="real">実写の影（クリーンプレート）</option><option value="soft">向きのない影（曇り・雨・日陰）</option><option value="pseudo">太陽の向きから作る</option></select>
           </div>
           <div id="finish-groups"></div>
+          <div id="depth-box" hidden>
+            <p class="finish-note" id="depth-status" role="status"></p>
+            <progress id="depth-progress" max="1" value="0" hidden></progress>
+            <div class="tools"><button type="button" class="btn btn-small" id="depth-run">奥行きを推定する</button></div>
+          </div>
           <div class="tools">
             <button type="button" class="btn btn-small" id="finish-reset">初めの値に戻す</button>
             <button type="button" class="btn btn-small" id="finish-plain">元の色にする</button>
@@ -450,7 +455,7 @@
 
         <div class="card">
           <h3>くっきり残す</h3>
-          <p>背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろに立つ草や物まで遠くとみなしてぼけてしまうときは、そこを指でなぞると、ぼかさずに残します。</p>
+          <p>背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろに立つ草や物までぼけてしまうときは、仕上げで背景の奥行きを推定するか、そこを指でなぞると、ぼかさずに残します。</p>
           <div class="field">
             <label for="sharp-mode">塗り方</label>
             <select id="sharp-mode">
@@ -738,6 +743,8 @@
   <script src="js/plate.js"></script>
   <script src="js/tint.js"></script>
   <script src="js/finish.js"></script>
+  <script src="js/depth.js"></script>
+  <script src="js/depth-model.js"></script>
   <script src="js/key.js"></script>
   <script src="js/photo.js"></script>
   <script src="js/pad.js"></script>
