@@ -1,4 +1,4 @@
-// 撮影ガイドの重ね合わせの試作（仕様書「重ね合わせを見やすくする（検討）」）。
+// 撮影ガイドの重ね合わせの試作（結果は仕様書「重ね合わせの改善」）。
 // カメラ映像と背景写真を WebGL で重ねる。重ね方：その場で合成（布の色を抜く）・半透明・輪郭の線・左右に分ける・交互に切り替え。
 // 映像は表示だけに使い、保存も送信もしない。
 (() => {
@@ -299,6 +299,7 @@ void main() {
         el.setAttribute('class', c);
         Object.entries(attrs).forEach(([n, v]) => el.setAttribute(n, v));
         el.setAttribute('stroke-width', (c === 'edge' ? 3 : 1.5) * k);
+        if (c === 'back') el.setAttribute('stroke-dasharray', `${5 * k} ${4 * k}`); // 写真の画素で決めるので、画面での長さに合わせる
         svg.append(el);
       }
     };
@@ -316,12 +317,50 @@ void main() {
     }
     text.textContent = `足元まで約 ${(r.distance / 100).toFixed(1)}m。ドールは写真の高さの ${Math.round((r.height / bg.height) * 100)}%。`;
     if (!$('#show-frame').checked) return;
-    // 足元から頭までを軸にした、幅が高さの 3 割の四角
-    const dx = r.head.x - foot.x, dy = r.head.y - foot.y, len = Math.hypot(dx, dy) || 1;
-    const nx = (-dy / len) * r.height * 0.15, ny = (dx / len) * r.height * 0.15;
-    const pts = [[foot.x + nx, foot.y + ny], [r.head.x + nx, r.head.y + ny], [r.head.x - nx, r.head.y - ny], [foot.x - nx, foot.y - ny]];
-    add('polygon', { points: pts.map((p) => p.join(',')).join(' ') }, ['frame']);
+    const c = cylinder(foot, bg.view, cameraHeight(), +$('#doll-height').value || 60, +$('#doll-width').value || 18);
+    if (!c) return;
+    const path = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    // 側面（輪郭の2本の線と、上下の円の手前の半分で囲む）を薄く塗り、奥の半分は点線、手前は実線で描く
+    add('path', { d: `${path([...c.bottom.front, ...c.top.front.slice().reverse()])} Z` }, ['side']);
+    add('path', { d: path(c.bottom.back) }, ['back']);
+    add('path', { d: path(c.top.back) }, ['edge', 'frame']);
+    add('path', { d: path(c.top.front) }, ['edge', 'frame']);
+    add('path', { d: path(c.bottom.front) }, ['edge', 'frame']);
+    for (const side of [0, c.bottom.front.length - 1]) {
+      add('line', { x1: c.bottom.front[side].x, y1: c.bottom.front[side].y, x2: c.top.front[side].x, y2: c.top.front[side].y }, ['edge', 'frame']);
+    }
     add('circle', { cx: foot.x, cy: foot.y, r: 4 * k }, ['foot']);
+  }
+
+  // ドールを包む円柱（直径 width、高さ height。cm）を、足元の地面に立てて写真に投影する。
+  // 上下の円を、カメラから見た輪郭の2点で手前（front）と奥（back）に分ける。どちらも同じ向きに並ぶ
+  function cylinder(point, view, above, height, width) {
+    const g = Camera.groundPoint(point, view, above);
+    if (!g) return null;
+    const len = Math.hypot(g.right, g.forward) || 1;
+    const toward = { right: -g.right / len, forward: -g.forward / len }; // 円柱の軸からカメラへの水平の向き
+    const side = { right: toward.forward, forward: -toward.right }; // それに直角（輪郭の点の向き）
+    const ring = (down, from, to) => {
+      const out = [];
+      for (let i = 0; i <= 24; i++) {
+        const a = from + ((to - from) * i) / 24;
+        const p = Camera.project({
+          right: g.right + (width / 2) * (Math.cos(a) * side.right + Math.sin(a) * toward.right),
+          forward: g.forward + (width / 2) * (Math.cos(a) * side.forward + Math.sin(a) * toward.forward),
+          down,
+        }, view);
+        if (!p) return null;
+        out.push(p);
+      }
+      return out;
+    };
+    // 角度 0 と π が輪郭の点。0〜π はカメラ側（手前）、π〜2π は奥。奥は向きをそろえるため π から 0 へ戻る形にする
+    const make = (down) => {
+      const front = ring(down, 0, Math.PI), back = ring(down, 0, -Math.PI);
+      return front && back ? { front, back } : null;
+    };
+    const bottom = make(g.down), top = make(g.down - height);
+    return bottom && top ? { bottom, top } : null;
   }
 
   const cameraHeight = () => {
