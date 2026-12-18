@@ -50,3 +50,45 @@ PC の Chromium（アプリ内のブラウザ、Intel の内蔵 GPU）で、32�
 - PC で切り抜く（このスクリプトのような、PC の中だけで動く道具）。できた PNG を、AirDrop やファイルAppで iPhone に渡し、今の「切り抜きを読み込む」で使う
 - 写真は PC と iPhone の中だけで扱い、サーバーには送らない（今の方針のまま）
 - 照合には、これまでどおり元のドール写真の撮影情報を使う
+
+## ほかのモデルと比べる（2026年12月18日）
+
+BiRefNet_lite がブラウザで動かないので、ブラウザで動きそうな形のモデルを探した。どれもライセンスは Apache-2.0 か MIT。`models/` に置き、版を固定したアドレスから取った。
+
+| 名前（`models/` のファイル） | 取ったところ | ライセンス | 大きさ |
+|---|---|---|---|
+| anime-seg（`anime-seg.onnx`） | [skytnt/anime-seg](https://huggingface.co/skytnt/anime-seg) の `isnetis.onnx`（版 493cb60） | Apache-2.0 | 176MB |
+| ormbg（`ormbg.onnx`） | [schirrmacher/ormbg](https://huggingface.co/schirrmacher/ormbg) の `ormbg.onnx`（版 6253b31） | Apache-2.0 | 176MB |
+| MODNet（`modnet-fp16.onnx`） | [Xenova/modnet](https://huggingface.co/Xenova/modnet) の `onnx/model_fp16.onnx`（版 fa2fa54） | Apache-2.0 | 13MB |
+| BEN2（`ben2-fp16.onnx`） | [onnx-community/BEN2-ONNX](https://huggingface.co/onnx-community/BEN2-ONNX) の `onnx/model_fp16.onnx`（版 c552aa8） | MIT | 219MB |
+
+RMBG-1.4 は非商用だけ、onnx-community/ISNet-ONNX は AGPL-3.0 なので外した。
+
+### PC で品質を見る（compare-models.py）
+
+```
+.venv\Scripts\python compare-models.py 元の写真.jpg --out 出力フォルダ
+```
+
+部屋で撮ったドール写真（1500×2000。後ろにクッションとテレビ）で比べた。PC の CPU での推論の時間と結果：
+
+| モデル | 推論 | 結果 |
+|---|---|---|
+| BiRefNet_lite | 11s | きれい（前と同じ） |
+| BEN2 | 14s | BiRefNet_lite と同じくらいきれい。髪の縁も自然 |
+| ormbg | 1.7s | ドールはよいが、後ろのクッション・テレビ・床の一部まで残る |
+| MODNet | 0.4s | ドールはおおむね取れるが、髪の周りに背景がうっすら残り（にじみ）、クッションの一部も残る |
+| anime-seg | 1.8s | ドール全体が半透明になる（写真のドールを、アニメの人物とみなさない） |
+
+### ブラウザで動くか（index.html）
+
+検証ページでモデルを選べるようにした（入力の大きさ・正規化・出力の扱いは、選択肢の `data-*` に書いた）。PC のアプリ内のブラウザ（Chromium、Intel の内蔵 GPU、WebGPU）で：
+
+- **MODNet：動く**。準備 1.9s、推論は初回 8.3s（GPU のプログラムを作る時間を含む）、2回目 0.2s
+- **BEN2：動く**。モデルの読み込み 0.5s、準備 1.5s、推論は初回 16.3s。結果は PC の CPU と同じ（半透明の画素 3.7%）。2回目は、画面が隠れていたためか終わらず、測れなかった
+- **ormbg：動かない**。WebGPU の MaxPool が ceil_mode に対応していない（WebAssembly なら動くはず）
+
+### 次に確かめること
+
+- iPhone の Safari で BEN2 が動くか（219MB を読み込めるか、メモリが足りるか、時間）。PC より GPU のメモリが少ない
+- 写真を増やす（全身・別の服・黒髪・屋外。写真アプリの切り抜きとも並べる）
