@@ -16,6 +16,10 @@
   .item { background: #fff; border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: .85rem; white-space: pre-wrap; word-break: break-all; }
   .bad { color: #b42318; }
   .good { color: #067647; }
+  h2 { font-size: 1.1rem; margin-top: 28px; }
+  button { font: inherit; font-weight: 600; padding: 12px 16px; border-radius: 10px; border: 0; background: #3b5bdb; color: #fff; }
+  .out { background: #fff; border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: .85rem; }
+  .out img { display: block; max-width: 100%; max-height: 360px; margin: 8px 0; border-radius: 6px; }
 </style>
 </head>
 <body>
@@ -31,6 +35,11 @@
 <p class="note">「JPEG で送る」は、HEIC の写真を iPhone が JPEG に変えて渡します。「そのまま送る」は、iPhone の判断に任せます。同じ写真を両方で送ると比べられます。フォトライブラリの「オプション」で位置情報を外さないでください。</p>
 
 <div id="log"></div>
+
+<h2>完成した画像を受け取る</h2>
+<p class="note">PC で置いた完成画像を受け取ります。「写真に保存」を押すと共有の画面が開くので、「画像を保存」を選ぶと写真アプリに入ります。開かないときは、画像を長押しして「"写真"に追加」でも保存できます。</p>
+<button id="outbox">完成した画像を見る</button>
+<div id="outs"></div>
 
 <script>
   const log = document.getElementById('log');
@@ -73,6 +82,52 @@
       }
     }
   }
+
+  const outs = document.getElementById('outs');
+  document.getElementById('outbox').addEventListener('click', async () => {
+    const code = document.getElementById('code').value.trim();
+    outs.textContent = '';
+    if (!/^\d{6}$/.test(code)) { line('PC の画面に出ている6桁の番号を入れてください', 'bad'); return; }
+    try {
+      const res = await fetch('/outbox', { headers: { 'X-Code': code } });
+      const list = await res.json();
+      if (!res.ok) throw new Error(list.error);
+      if (!list.length) { outs.textContent = 'まだ完成した画像がありません'; return; }
+      for (const entry of list) {
+        const box = document.createElement('div');
+        box.className = 'out';
+        box.textContent = `${entry.name}（${(entry.bytes / 1048576).toFixed(1)}MB）を読んでいます…`;
+        outs.append(box);
+        // 共有の画面は、押したときにすぐ開く必要がある。先に中身を読んでおく
+        const r = await fetch(`/outbox/${encodeURIComponent(entry.name)}`, { headers: { 'X-Code': code } });
+        if (!r.ok) { box.textContent = `${entry.name}：読めませんでした（${r.status}）`; box.classList.add('bad'); continue; }
+        const blob = await r.blob();
+        const file = new File([blob], entry.name, { type: blob.type });
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(file);
+        img.alt = entry.name;
+        const save = document.createElement('button');
+        save.textContent = '写真に保存';
+        const result = document.createElement('div');
+        const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+        save.addEventListener('click', async () => {
+          if (!canShare) { result.textContent = 'このブラウザでは共有の画面を開けません。画像を長押しして「"写真"に追加」で保存してください'; result.className = 'bad'; return; }
+          try {
+            await navigator.share({ files: [file] });
+            result.textContent = '共有の画面を閉じました（保存したかは写真アプリで確かめてください）';
+            result.className = 'good';
+          } catch (e) {
+            result.textContent = `共有の画面：${e.name}（${e.message}）`;
+            result.className = e.name === 'AbortError' ? '' : 'bad';
+          }
+        });
+        box.textContent = `${entry.name}（${file.type}、${(file.size / 1048576).toFixed(1)}MB）。共有の画面：${canShare ? '使える' : '使えない'}、安全な接続：${window.isSecureContext ? 'はい' : 'いいえ'}`;
+        box.append(img, save, result);
+      }
+    } catch (e) {
+      line(`完成した画像を読めませんでした：${e.message}`, 'bad');
+    }
+  });
 
   for (const [id, picker] of [['jpeg', 'JPEG で送る'], ['any', 'そのまま送る']]) {
     const input = document.getElementById(id);
