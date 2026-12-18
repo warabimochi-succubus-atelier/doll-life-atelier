@@ -60,6 +60,15 @@ python prototypes/receive-check/receive.py
 - HEIC は、撮影情報は読めるが、PC の Chromium では画像として表示できなかった（iPhone の「オプション」を自動にして JPEG で送れば困らない）
 - ALLOWED にない場所からの読み出しは 403、`..` を含む名前は 404 になった
 
-### まだ確かめていないこと
+### 公開しているアプリの場所から（2026年12月18日）
 
-- **公開しているアプリの場所（`https://warabimochi-succubus-atelier.github.io`）から読めるか**。https の公開ページから `http://127.0.0.1` を読むので、Chrome が「ローカル ネットワークへのアクセス」の許可をたずねるか、断るかを見る。`read.html` を公開してから、PC の Chrome で `https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/prototypes/receive-check/read.html` を開いて確かめる
+PC の Chrome と Edge で、公開ページ（`https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/prototypes/receive-check/read.html`）から読めた。
+
+- 初めて読むとき、ブラウザが「（サイト名）は次のことを求めています：このデバイス上の他のアプリとサービスにアクセスする」とたずねる。「許可」を押すと、5枚とも、開発用のサーバーのページと同じに読めた（1枚 11〜31ms）。許可を次も覚えているかは、まだ確かめていない
+- Claude のアプリ内のブラウザでは、ブラウザそのものが止める（`ERR_BLOCKED_BY_CLIENT`）。確かめるときは、ふだんの Chrome・Edge を使う
+
+### わかったこと（B の形）
+
+- アプリを exe に入れなくても、公開しているアプリから、同じ PC の受け取り係（`http://127.0.0.1`）の写真を読める。必要なのは、ブラウザの許可を1回押すことだけ
+- アプリは今の静的な PWA のまま、受け取り係だけを別の道具（exe など）にできる
+- 残っていること：受け取り係を exe にまとめるか、アプリから起動する方法（専用リンクの登録）、仕様に書く写真の例外、PC で開いたアプリの画面（広い画面向けの配置、HEIC の扱い）
