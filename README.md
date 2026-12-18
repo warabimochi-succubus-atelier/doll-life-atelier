@@ -109,6 +109,7 @@ tests/                      テスト（fixtures.js が合成データを組み�
 tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う。--cert / --key で mkcert の証明書も使える）
 tools/exif-test/index.html  撮影情報（EXIF）の確認ページ（js/ のモジュールを使う）
 prototypes/height-check/    カメラの高さの検証ページ（8th Wall Engine のバイナリ版。本体とは別。node_modules と vendor/ はコミットしない）
+prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その場で合成・輪郭の線・左右に分けるなど。本体とは別）
 docs/history/               旧構想の仕様書（参照用。実装の根拠にはしない）
 ```
 
