@@ -33,11 +33,11 @@ function extent(r, foot = { x: 1512, y: 2800 }) {
 }
 const cast = (direction, elevation, softness = 0, s = scene()) => Finish.shadow({ ...s, sun: { direction, elevation }, softness });
 
-test('初めの値：晴れは暖かくくっきり、曇り・雨は青寄りでやわらかく', () => {
+test('初めの値：晴れは暖かくくっきり、曇り・雨は明るく青寄りでやわらかく', () => {
   const at = (weather, template = null) => plain(Finish.initial({ weather, template }));
   const sunny = at('晴れ'), cloudy = at('曇り');
   assert.ok(sunny.brightness > 0 && sunny.warmth > 0 && sunny.contrast > 0);
-  assert.ok(cloudy.warmth < 0 && cloudy.contrast < 0 && cloudy.saturation < 0);
+  assert.ok(cloudy.brightness > 0 && cloudy.warmth < 0 && cloudy.contrast < 0 && cloudy.saturation === 0);
   // 曇りは向きのない影。影の濃さ（広い影）と接地影（足の輪郭に沿う影）はどちらも 30
   assert.deepEqual([sunny.shadowSource, cloudy.shadowSource, cloudy.shadow, cloudy.contact], ['pseudo', 'soft', 30, 30]);
   assert.equal(at('日陰').shadowSource, 'soft');

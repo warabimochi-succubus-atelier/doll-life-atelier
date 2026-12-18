@@ -17,8 +17,9 @@ const Finish = (() => {
   // 天候メモごとの初めの値（仮の値。実写で調整する）。夜はまだ決めていないので、色は変えない
   const NEUTRAL = { brightness: 0, contrast: 0, warmth: 0, saturation: 0, sunSide: 0, wrap: 0 };
   // 曇り・雨・日陰は、向きのない影（shadowSource: 'soft'）。影の濃さで広い影、接地影で足の輪郭に沿う影を決める。
-  // 初めの値 30 は、試作の期待画像の明るさ（背景に対する比）に合わせた
-  const CLOUDY = { shadowSource: 'soft', shadow: 30, contact: 30, softness: 70, brightness: 0, contrast: -10, warmth: -8, saturation: -10, sunSide: 0 };
+  // 影の初めの値 30 は、試作の期待画像の明るさ（背景に対する比）に合わせた。明るさ・コントラスト・色温度・彩度も、
+  // 試作（白い服を基準に合わせた色）に、ドールの所の色の分かれ方が一番近くなる値（prototypes/harmonize-check/cloudy.py）
+  const CLOUDY = { shadowSource: 'soft', shadow: 30, contact: 30, softness: 70, brightness: 14, contrast: -19, warmth: -25, saturation: 0, sunSide: 0 };
   const WEATHER = {
     晴れ: { shadow: 55, softness: 15, brightness: 10, contrast: 10, warmth: 10, saturation: 5, sunSide: 30 },
     夕方: { shadow: 50, softness: 25, brightness: 0, contrast: 5, warmth: 25, saturation: 5, sunSide: 30 },
