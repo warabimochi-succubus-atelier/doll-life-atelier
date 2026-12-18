@@ -1,9 +1,9 @@
-// 機械学習での切り抜きの検証ページ：BiRefNet_lite（onnx-community/BiRefNet_lite-ONNX の model.onnx）を
-// onnxruntime-web で動かし、元のドール写真からドールを切り抜く。写真アプリの切り抜きと並べて比べる
+// 機械学習での切り抜きの検証ページ：選んだモデル（BiRefNet_lite・BEN2・ormbg・MODNet）を onnxruntime-web で動かし、
+// 元のドール写真からドールを切り抜く。写真アプリの切り抜きと並べて比べる。モデルごとの入力の作り方は、選択肢の data-* に書く
 (() => {
   const $ = (s) => document.querySelector(s);
-  const SIZE = 1024; // モデルの入力の大きさ
-  const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
+  const SIZE = 1024; // モデルの入力の大きさ（MODNet だけは短辺 512・32 の倍数）
+  const NORMS = { imagenet: [[0.485, 0.456, 0.406], [0.229, 0.224, 0.225]], half: [[0.5, 0.5, 0.5], [0.5, 0.5, 0.5]], ormbg: [[0.5, 0.5, 0.5], [1, 1, 1]] };
   const lines = [];
   const log = (s) => { lines.push(s); $('#log').textContent = lines.join('\n'); };
 
@@ -94,19 +94,26 @@
       session = null;
       s = await getSession('wasm');
     }
-    // 1024×1024 に縮め（縦横比は変える。モデルの使い方の例と同じ）、ImageNet の平均と標準偏差でならす
-    const t0 = performance.now(), small = canvasOf(SIZE, SIZE), sx = small.getContext('2d', { willReadFrequently: true });
-    sx.drawImage(img, 0, 0, SIZE, SIZE);
-    const px = sx.getImageData(0, 0, SIZE, SIZE).data, input = new Float32Array(3 * SIZE * SIZE);
-    for (let i = 0, n = SIZE * SIZE; i < n; i++) for (let c = 0; c < 3; c++) input[c * n + i] = (px[i * 4 + c] / 255 - MEAN[c]) / STD[c];
+    // モデルの入力の大きさに縮め（縦横比は変える。モデルの使い方の例と同じ）、平均と標準偏差でならす
+    const opt = $('#model').selectedOptions[0].dataset, [MEAN, STD] = NORMS[opt.norm];
+    const k = 512 / Math.min(W, H), IW = opt.size === 'short512' ? Math.max(32, Math.round((W * k) / 32) * 32) : SIZE, IH = opt.size === 'short512' ? Math.max(32, Math.round((H * k) / 32) * 32) : SIZE;
+    const t0 = performance.now(), small = canvasOf(IW, IH), sx = small.getContext('2d', { willReadFrequently: true });
+    sx.drawImage(img, 0, 0, IW, IH);
+    const px = sx.getImageData(0, 0, IW, IH).data, input = new Float32Array(3 * IW * IH);
+    for (let i = 0, n = IW * IH; i < n; i++) for (let c = 0; c < 3; c++) input[c * n + i] = (px[i * 4 + c] / 255 - MEAN[c]) / STD[c];
     const t1 = performance.now();
     const type = s.inputMetadata?.[0]?.type ?? 'float32';
-    const result = await s.run({ [s.inputNames[0]]: type === 'float16' ? new ort.Tensor('float16', toHalf(input), [1, 3, SIZE, SIZE]) : new ort.Tensor('float32', input, [1, 3, SIZE, SIZE]) });
+    const result = await s.run({ [s.inputNames[0]]: type === 'float16' ? new ort.Tensor('float16', toHalf(input), [1, 3, IH, IW]) : new ort.Tensor('float32', input, [1, 3, IH, IW]) });
     const t2 = performance.now();
-    const out = result[s.outputNames[s.outputNames.length - 1]], logits = out.type === 'float16' ? fromHalf(out.data) : out.data, side = Math.round(Math.sqrt(logits.length));
-    // 不透明さ（シグモイド）を、元の写真の大きさに広げる
-    const mask = canvasOf(side, side), mx = mask.getContext('2d'), m = mx.createImageData(side, side);
-    for (let i = 0; i < side * side; i++) { m.data[i * 4 + 3] = 255 / (1 + Math.exp(-logits[i])); }
+    // BiRefNet は最後の出力（ロジット）、ほかは最初の出力（0〜1。ormbg は最小と最大で 0〜1 に直す）
+    const out = result[s.outputNames[opt.out === 'sigmoid' ? s.outputNames.length - 1 : 0]], values = out.type === 'float16' ? fromHalf(out.data) : out.data;
+    const OH = out.dims[out.dims.length - 2], OW = out.dims[out.dims.length - 1];
+    let lo = 0, hi = 1;
+    if (opt.out === 'minmax') { lo = Infinity; hi = -Infinity; for (const v of values) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+    const alpha = (v) => (opt.out === 'sigmoid' ? 1 / (1 + Math.exp(-v)) : (v - lo) / Math.max(hi - lo, 1e-6));
+    // 不透明さを、元の写真の大きさに広げる
+    const mask = canvasOf(OW, OH), mx = mask.getContext('2d'), m = mx.createImageData(OW, OH);
+    for (let i = 0; i < OW * OH; i++) { m.data[i * 4 + 3] = 255 * alpha(values[i]); }
     mx.putImageData(m, 0, 0);
     const canvas = canvasOf(W, H), x = canvas.getContext('2d');
     x.imageSmoothingQuality = 'high';
