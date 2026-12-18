@@ -45,7 +45,7 @@
 
 試作の `test-photos/received/` はリポジトリの中なので、正式にするときは変える。
 
-- Python のまま：ユーザーのフォルダの中（例：`ドキュメント\Doll Outing Atelier\received`）。起動時に場所を表示する
+- Python のまま：ユーザーのフォルダの中（例：`ドキュメント\Doll Outing Atelier\received`）。起動時に場所を表示する → 作るときに、OneDrive で同期されることがある「ドキュメント」を避け、`C:\Users\<名前>\Doll Outing Atelier` にした（2026年12月19日）
 - Electron にしたら：アプリのデータのフォルダ（`%APPDATA%` の中）か、利用者が選んだフォルダ
 
 ## 2. PC のアプリを Electron にする時期

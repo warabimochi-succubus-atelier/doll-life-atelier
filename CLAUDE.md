@@ -13,7 +13,7 @@
   - PC：編集・仕上げのアプリ。今は Web（GitHub Pages、Windows の Chrome・Edge）。将来 Electron にし、画面と計算は GitHub Pages から読み、外側には受け取り・ファイル・GPU だけを入れる。署名はしない（zip で配る）。「ビルド不要」は iPhone の PWA に向けた決まりで、PC のアプリは Electron にするときに決め直す。
   - 入口（ページ）は iPhone 用と PC 用に分け、iPhone の PWA のキャッシュに PC 用のファイルを入れない。計算のファイル（`js/`）は共通にする。
 - 外部サービス・外部 API・CDN を使わない。フォントやライブラリも同梱する。写真・位置情報・撮影記録は自分の端末（iPhone と自分の PC）の中にだけ保存し、インターネットのサーバーへ送らない。
-  - 例外：写真は、同じネットワークにある自分の PC（受け取りサーバー）にだけ送れる。起動のたびに作る番号が合う通信だけを受け付け、PC のアプリが写真を読む口は PC の中（`127.0.0.1`）だけで開く。位置情報の入った画像は iPhone へ送り出さない。決まりは SPECIFICATION.md の「自分の PC への写真の送信」、試作は `prototypes/receive-check/`。受け取りサーバーは別の道具で、「ビルド不要」の決まりの外。
+  - 例外：写真は、同じネットワークにある自分の PC（受け取りサーバー）にだけ送れる。起動のたびに作る番号が合う通信だけを受け付け、PC のアプリが写真を読む口は PC の中（`127.0.0.1`）だけで開く。位置情報の入った画像は iPhone へ送り出さない。決まりは SPECIFICATION.md の「自分の PC への写真の送信」、受け取りサーバーは `tools/receive/`（試作は `prototypes/receive-check/`）。受け取りサーバーは別の道具で、「ビルド不要」の決まりの外。
   - 外部サービスの例外は機械学習のファイル（モデルと onnxruntime-web）だけ。大きいのでリポジトリに入れず、版を固定したアドレス（Hugging Face・jsDelivr）から取り、SHA-256 を確かめてから端末に保存する。写真などは送らない。アドレスとハッシュは `js/depth-model.js`、決まりは SPECIFICATION.md の「機械学習のファイル」。同じファイルを GitHub のリリース `ml-files-1` に保管する。ほかの外部サービスや CDN は使わない。
 - 書き出す画像には撮影情報（特に位置情報）を書き込まない。
 - 3D は扱わない（スキャン・3Dモデルの読み込みはしない）。
@@ -31,6 +31,6 @@
 - MVP の機能は実装済み（ドール登録、撮影セット、写真の線での補助、撮影ガイド、照合、合成、書き出し）。GitHub Pages で main をそのまま公開している（push すると反映される）。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。今はまだ iPhone のアプリ1つで、PC への移行の段階は「開発ロードマップ」の「PC への移行」。
 - `js/` のファイルは通常のスクリプト（ES モジュールではない）。1ファイルに1つの定数（`Exif`・`Camera` など）を作る。計算のファイルは画面（DOM）に依存させない。
 - 起動: `python tools/dev-server.py` → http://localhost:8766/（iPhone でカメラやセンサーを使うときは `--https`）
-- テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。
+- テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。受け取りサーバー（`tools/receive/`）を変えたら `python -m unittest discover -s tools/receive` も実行する。
 - アプリ名は仮称。名前は `js/app-info.js` の `APP_INFO` から取り、ほかのファイルに直接書かない（定数を参照できない `index.html` の `<title>` などと `manifest.webmanifest` は、一致をテストで確かめる）。
 - アプリのファイル（HTML / CSS / JS / アイコンなど）を変えたら、`js/version.js` の `APP_VERSION` を上げる。ファイルを増やしたら `sw.js` の `ASSETS` にも加える（テストで確かめる）。localhost では毎回サーバーから取るので、公開と同じ動きは http://127.0.0.1:8766/ で確かめる。
