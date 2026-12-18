@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 通信するのは、この PC の受け取りサーバー（127.0.0.1）だけ -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src http://127.0.0.1:8771; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>受け取りサーバーの確認（PC）</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.6 system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 900px; }
+  h1 { font-size: 1.2rem; }
+  h2 { font-size: 1.05rem; margin-top: 24px; }
+  .note { font-size: .88rem; opacity: .8; }
+  button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #8886; background: Canvas; color: CanvasText; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { border-bottom: 1px solid #8884; padding: 4px 6px; text-align: left; vertical-align: top; }
+  img { max-width: 96px; max-height: 96px; }
+  .bad { color: #d33; }
+</style>
+</head>
+<body>
+<h1>受け取りサーバーの確認（PC）</h1>
+<p class="note">PC のアプリができるまで、受け取りサーバーの口（一覧・中身・消す・送り出し）を確かめるページです。受け取りサーバー（<code>python tools/receive/receive.py</code>）を動かしてから開きます。初めに、ブラウザが「このデバイス上の他のアプリとサービスにアクセスする」をたずねたら「許可」を押します。撮影情報は、アプリと同じ <code>js/exif.js</code> で読み、位置情報は「あり・なし」だけを出します。</p>
+<p id="error" class="bad"></p>
+
+<h2>受け取った写真</h2>
+<p><button id="reload">一覧を読む</button> <button id="all">すべて消す</button> <span id="folder" class="note"></span></p>
+<table>
+  <thead><tr><th>名前</th><th>種類</th><th>受け取った日</th><th>大きさ</th><th>撮影情報</th><th></th></tr></thead>
+  <tbody id="list"></tbody>
+</table>
+
+<h2>送り出し（完成画像を iPhone へ）</h2>
+<p><button id="sample">見本の画像を作って送り出す</button> <button id="outs">送り出しの一覧を読む</button></p>
+<ul id="outbox"></ul>
+
+<script src="../../js/exif.js"></script>
+<script src="check.js"></script>
+</body>
+</html>

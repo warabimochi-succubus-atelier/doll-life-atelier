@@ -47,6 +47,16 @@ python tools/dev-server.py
 - **PC で確かめる**：JPEG を使います。HEIC は PC のブラウザでは表示できないことがあります（撮影情報は読めます）。
 - `test-photos/` と `.` で始まるファイルは、同じ Wi-Fi の端末から見えないよう配信しません。
 
+## 写真の受け取りサーバー
+
+iPhone で撮った写真を同じ Wi-Fi の PC へ送り、PC で仕上げた画像を iPhone に戻す道具です（撮影は iPhone、編集は PC に分ける移行の途中）。
+
+```bash
+python tools/receive/receive.py
+```
+
+使い方・置き場所・口の一覧は [tools/receive/README.md](tools/receive/README.md)。テストは `python -m unittest discover -s tools/receive`。
+
 ## 公開
 
 GitHub Pages で、main ブランチの内容をそのまま配信しています。main に push すると数分で反映されます。アプリのファイルを変えたときは、push の前に `js/version.js` の版を上げます（利用中の端末には「新しい版があります」と表示されます）。
@@ -108,6 +118,7 @@ icons/                      アイコン（icons/source/icon.png から作る。
 tests/                      テスト（fixtures.js が合成データを組み立てる）
 tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う。--cert / --key で mkcert の証明書も使える）
 tools/exif-test/index.html  撮影情報（EXIF）の確認ページ（js/ のモジュールを使う）
+tools/receive/              写真の受け取りサーバー（receive.py）、iPhone の受け取りのページ（page.html）、PC で口を確かめるページ（check.html）、テスト
 prototypes/height-check/    カメラの高さの検証ページ（8th Wall Engine のバイナリ版。本体とは別。node_modules と vendor/ はコミットしない）
 prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その場で合成・輪郭の線・左右に分けるなど。本体とは別）
 docs/history/               旧構想の仕様書（参照用。実装の根拠にはしない）

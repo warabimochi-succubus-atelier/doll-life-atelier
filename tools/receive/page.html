@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>写真の受け取り</title>
+<style>
+  :root { color-scheme: light dark; --accent: #d0508a; --soft: #8882; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; padding: 16px 16px 48px; max-width: 640px; line-height: 1.6; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 28px 0 6px; }
+  .note { font-size: .88rem; opacity: .8; margin: 4px 0; }
+  .code { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+  .code input { font-size: 1.4rem; letter-spacing: .2em; width: 7.5em; padding: 6px 10px; border: 1px solid #8888; border-radius: 8px; background: Canvas; color: CanvasText; }
+  .button, button { display: inline-block; font: inherit; font-weight: 600; padding: 11px 16px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+  .button.sub, button.sub { background: var(--soft); color: CanvasText; }
+  .button input { display: none; }
+  button:disabled { opacity: .4; }
+  .card { border: 1px solid var(--soft); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+  .pair { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; margin: 8px 0; }
+  .pair figure { margin: 0; width: 120px; font-size: .8rem; text-align: center; }
+  .pair img { width: 120px; height: 120px; object-fit: contain; background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 12px 12px; border-radius: 8px; }
+  .log div { font-size: .85rem; padding: 6px 10px; border-left: 4px solid var(--soft); margin: 6px 0; }
+  .good { border-color: #2a9d5a !important; }
+  .bad { border-color: #d33 !important; color: #d33; }
+  .out img { display: block; max-width: 100%; max-height: 360px; margin: 8px 0; border-radius: 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<h1>写真の受け取り</h1>
+<p class="note">同じ Wi-Fi の自分の PC へ写真を送ります。写真は PC の中にだけ置き、ほかへは送りません。公共の Wi-Fi では使わないでください。</p>
+
+<div class="code">
+  <label for="code">PC の画面の番号</label>
+  <input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="6">
+</div>
+<p class="note">フォトライブラリで写真を選ぶとき、「オプション」の位置情報は外さないでください（太陽の向きの計算に使います）。形式は「自動」のままで送れます。</p>
+
+<h2>背景を送る</h2>
+<label class="button">背景写真を選んで送る<input id="bg" type="file" accept="image/*" multiple></label>
+<p class="note">何枚でもまとめて送れます。</p>
+
+<h2>ドールを送る</h2>
+<p class="note">元のドール写真と、写真アプリで切り抜いた PNG を組にして送ります。切り抜きには撮影情報が残らないので、元の写真と組にしておきます。切り抜きは、あとで PC で作るなら選ばなくてかまいません。</p>
+<div class="row">
+  <label class="button sub">ドール写真を選ぶ<input id="doll" type="file" accept="image/*"></label>
+  <label class="button sub">切り抜きを選ぶ（任意）<input id="cutout" type="file" accept="image/png"></label>
+</div>
+<div class="pair" id="pair"></div>
+<button id="send-doll" disabled>この組を送る</button>
+<p class="note">切り抜きが PNG で届かないときは、フォトライブラリの「オプション」を「現在のフォーマット」にしてから選び直してください。</p>
+
+<div class="log" id="log"></div>
+
+<h2>完成した画像を受け取る</h2>
+<p class="note">PC で仕上げて送り出した画像を受け取ります。「写真に保存」で共有の画面が開くので、「画像を保存」を選びます。保存したら「保存した」を押すと、PC の送り出しから消します。</p>
+<button id="outbox" class="sub">完成した画像を見る</button>
+<div id="outs"></div>
+
+<script>
+  const $ = (s) => document.querySelector(s);
+  const KIND = { background: '背景', doll: 'ドール写真', cutout: '切り抜き' };
+  const mb = (n) => `${(n / 1048576).toFixed(1)}MB`;
+  let boot = null;
+
+  function line(text, cls = '') {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.textContent = text;
+    $('#log').prepend(d);
+    return d;
+  }
+
+  // 番号：同じ起動のあいだは覚えておく（起動し直すと番号が変わるので、そのときは入れ直す）
+  async function loadCode() {
+    try {
+      boot = (await (await fetch('/boot')).json()).boot;
+      const saved = JSON.parse(localStorage.getItem('receive-code') || 'null');
+      if (saved && saved.boot === boot) $('#code').value = saved.code;
+    } catch (e) { console.error(e); }
+  }
+  const code = () => $('#code').value.trim();
+  function rememberCode() { if (boot) localStorage.setItem('receive-code', JSON.stringify({ boot, code: code() })); }
+  function needCode() {
+    if (/^\d{6}$/.test(code())) return false;
+    line('PC の画面に出ている6桁の番号を入れてください', 'bad');
+    $('#code').focus();
+    return true;
+  }
+
+  // 1枚送る。戻り値：PC での名前（送れなければ null）
+  async function send(file, kind, pair = null) {
+    const row = line(`${KIND[kind]}を送っています…（${mb(file.size)}）`);
+    try {
+      const headers = { 'X-Code': code(), 'X-Kind': kind };
+      if (pair) headers['X-Pair'] = encodeURIComponent(pair);
+      const res = await fetch('/upload', { method: 'POST', body: file, headers });
+      const body = await res.json();
+      if (!res.ok) {
+        row.textContent = `${KIND[kind]}：${body.error}`;
+        row.className = 'bad';
+        if (body.stopped) $('#code').value = '';
+        return null;
+      }
+      rememberCode();
+      const info = body.exif === false && kind !== 'cutout' ? '。撮影情報がありません（「オプション」で外していないか確かめてください）' : '';
+      row.textContent = `${KIND[kind]}を送りました（${mb(file.size)}。PC での名前 ${body.name}）${info}`;
+      row.className = info ? 'bad' : 'good';
+      return body.name;
+    } catch (e) {
+      row.textContent = `${KIND[kind]}を送れませんでした。PC の受け取りサーバーが動いているか、同じ Wi-Fi か確かめてください（${e.message}）`;
+      row.className = 'bad';
+      return null;
+    }
+  }
+
+  $('#bg').addEventListener('change', async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (!files.length || needCode()) return;
+    for (const f of files) if (!(await send(f, 'background')) && code() === '') break;
+  });
+
+  // ドールの組
+  const chosen = { doll: null, cutout: null };
+  function showPair() {
+    const box = $('#pair');
+    box.querySelectorAll('img').forEach((img) => URL.revokeObjectURL(img.src));
+    box.replaceChildren();
+    for (const kind of ['doll', 'cutout']) {
+      const f = chosen[kind];
+      if (!f) continue;
+      const fig = document.createElement('figure');
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(f);
+      img.alt = KIND[kind];
+      const cap = document.createElement('figcaption');
+      cap.textContent = `${KIND[kind]}（${mb(f.size)}）`;
+      fig.append(img, cap);
+      box.append(fig);
+    }
+    $('#send-doll').disabled = !chosen.doll;
+  }
+  for (const kind of ['doll', 'cutout']) {
+    $(`#${kind}`).addEventListener('change', (e) => { chosen[kind] = e.target.files[0] || null; e.target.value = ''; showPair(); });
+  }
+  $('#send-doll').addEventListener('click', async () => {
+    if (needCode()) return;
+    const button = $('#send-doll');
+    button.disabled = true;
+    const name = await send(chosen.doll, 'doll');
+    const ok = name && (!chosen.cutout || await send(chosen.cutout, 'cutout', name));
+    if (ok) { chosen.doll = chosen.cutout = null; showPair(); } else button.disabled = false;
+  });
+
+  // 完成した画像
+  $('#outbox').addEventListener('click', async () => {
+    const outs = $('#outs');
+    outs.textContent = '';
+    if (needCode()) return;
+    try {
+      const res = await fetch('/outbox', { headers: { 'X-Code': code() } });
+      const list = await res.json();
+      if (!res.ok) throw new Error(list.error);
+      rememberCode();
+      if (!list.length) { outs.textContent = 'まだ完成した画像がありません'; return; }
+      for (const entry of list) outs.append(await outCard(entry));
+    } catch (e) {
+      line(`完成した画像を読めませんでした：${e.message}`, 'bad');
+    }
+  });
+
+  async function outCard(entry) {
+    const box = document.createElement('div');
+    box.className = 'card out';
+    // 共有の画面は、押したときにすぐ開く必要がある。先に中身を読んでおく
+    const r = await fetch(`/outbox/${encodeURIComponent(entry.name)}`, { headers: { 'X-Code': code() } });
+    if (!r.ok) { box.textContent = `${entry.name}：読めませんでした`; return box; }
+    const blob = await r.blob();
+    const file = new File([blob], entry.name, { type: blob.type });
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(file);
+    img.alt = '完成した画像';
+    const result = document.createElement('div');
+    result.className = 'note';
+    const save = Object.assign(document.createElement('button'), { textContent: '写真に保存' });
+    const done = Object.assign(document.createElement('button'), { textContent: '保存した', className: 'sub' });
+    save.addEventListener('click', async () => {
+      if (!(navigator.canShare && navigator.canShare({ files: [file] }))) {
+        result.textContent = '共有の画面を開けません。画像を長押しして「"写真"に追加」で保存してください';
+        return;
+      }
+      try {
+        await navigator.share({ files: [file] });
+        result.textContent = '写真アプリに入ったら「保存した」を押してください';
+      } catch (e) {
+        if (e.name !== 'AbortError') result.textContent = `共有の画面を開けませんでした（${e.message}）`;
+      }
+    });
+    done.addEventListener('click', async () => {
+      if (!confirm('PC の送り出しから、この画像を消します。写真アプリに保存してありますか？')) return;
+      const d = await fetch(`/outbox/${encodeURIComponent(entry.name)}`, { method: 'DELETE', headers: { 'X-Code': code() } });
+      if (d.ok) { URL.revokeObjectURL(img.src); box.remove(); line('完成した画像を、PC の送り出しから消しました', 'good'); }
+      else result.textContent = '消せませんでした';
+    });
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.append(save, done);
+    const head = document.createElement('div');
+    head.className = 'note';
+    head.textContent = `${entry.name}（${mb(entry.bytes)}）`;
+    box.append(head, img, row, result);
+    return box;
+  }
+
+  loadCode();
+</script>
+</body>
+</html>
