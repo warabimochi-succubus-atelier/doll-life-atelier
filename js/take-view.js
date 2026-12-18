@@ -54,6 +54,7 @@ const TakeView = (() => {
 
   function leave() {
     opening++;
+    picking = false;
     closeKey();
     set = take = null;
     release();
@@ -85,6 +86,7 @@ const TakeView = (() => {
     $('#cutout-warning').hidden = !odd;
     if (odd) $('#cutout-warning').textContent = `元の写真（${take.width}×${take.height}）より切り抜き（${c.width}×${c.height}）のほうが大きくなっています。別の写真の切り抜きかもしれません。`;
     showRef();
+    showWhite();
     showPlate();
     $('#take-compose').hidden = !c;
     $('#take-compose').href = `#compose/${take.id}`;
@@ -117,6 +119,56 @@ const TakeView = (() => {
     el.textContent = `${height}。${distance}。`;
     el.dataset.level = r.heightOff || r.near ? 'fix' : 'ok';
   }
+
+  // ---- 白い服を色の基準にする ----
+  // 切り抜きの白い服をタップすると、その周りの色を測って保存する（take.white：{ x, y（切り抜きの幅・高さに対する 0〜1）, color }）。
+  // 合成で、色温度の初めの値に使う。服が白いかはアプリでは決められないので、利用者が選ぶ
+
+  const WHITE_REASONS = {
+    small: 'ドールの外か、縁に近すぎます。白い服の真ん中あたりをタップしてください。',
+    blown: '白く飛んでいて、色を測れません。影になっていない、少し暗めの所をタップしてください。',
+    dark: '暗すぎて、色を測れません。影になっていない所をタップしてください。',
+    uneven: '明るさのむらが大きすぎます（しわや影にかかっています）。平らな所をタップしてください。',
+    color: '白や灰色ではないようです。白い服の所をタップしてください。',
+  };
+  let picking = false;
+
+  function showWhite(error = '') {
+    const c = take.cutout, w = take.white;
+    $('#white-box').hidden = !c;
+    $('#cutout-wrap').classList.toggle('picking', picking);
+    $('#white-mark').hidden = !c || !w || picking;
+    if (w) Object.assign($('#white-mark').style, { left: `${w.x * 100}%`, top: `${w.y * 100}%` });
+    $('#white-text').textContent = picking ? '切り抜きの白い服（影やしわのない平らな所）をタップしてください。'
+      : w ? '白い服を色の基準にしています（白い丸の所）。合成で、白い服が背景の光と同じ色味になるように、色温度の初めの値を決めます。'
+        : 'ドールが白い服を着ていれば、その色を色の基準にできます。色温度の初めの値が、より確かになります。';
+    $('#white-pick').textContent = picking ? 'やめる' : w ? '白い服をタップし直す' : '白い服をタップして色の基準にする';
+    $('#white-delete').hidden = !w || picking;
+    $('#white-error').textContent = error;
+    $('#white-error').hidden = !error;
+  }
+
+  $('#white-pick').addEventListener('click', () => { picking = !picking; showWhite(); });
+  $('#white-delete').addEventListener('click', () => change({ white: null }));
+  $('#cutout-photo').addEventListener('click', async (e) => {
+    if (!picking || !take?.cutout) return;
+    const t = take, box = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width, y = (e.clientY - box.top) / box.height;
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return;
+    try {
+      // 切り抜きの長辺 512px の縮小版で測る（平均を取るだけなので足りる）
+      const img = await Photo.decode(await Store.photo(t.id)), k = Math.min(1, 512 / Math.max(t.cutout.width, t.cutout.height));
+      const w = Math.max(1, Math.round(t.cutout.width * k)), h = Math.max(1, Math.round(t.cutout.height * k));
+      const r = Tint.spot(pixelsOf(img, w, h), w, h, x * w, y * h);
+      if (take?.id !== t.id) return;
+      if (!r.ok) { showWhite(WHITE_REASONS[r.reason]); return; }
+      picking = false;
+      await save({ white: { x, y, color: r.color } });
+    } catch (err) {
+      console.error(err);
+      showWhite('色を測れませんでした。もう一度試してください。');
+    }
+  });
 
   // ---- 実写の影（クリーンプレート） ----
 
@@ -205,7 +257,7 @@ const TakeView = (() => {
     const { part, foot, ...rest } = take.layout ?? {};
     const layout = take.layout ? { ...rest, ...(part === 'up' ? {} : { foot }), marks: null } : null;
     // 消しブラシで消した所は、前の切り抜きに付けたものなので捨てる
-    try { await save({ ...more, cutout, layout, erase: null }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    try { await save({ ...more, cutout, layout, erase: null, white: null }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
   }
 
   // 読み込んだドール写真と同じ写真か（画素数と撮った日時）

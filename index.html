@@ -265,8 +265,19 @@
         <div class="card">
           <h3>切り抜き</h3>
           <p>写真アプリで同じ写真を開き、ドールを長押しして「共有」→「画像を保存」で切り抜きを保存してから、ここで選びます。緑か青の布の前で撮った写真なら、「グリーンバックで切り抜く」でこのアプリの中で切り抜けます。</p>
-          <img id="cutout-photo" class="cutout checker" alt="切り抜いたドール" hidden>
+          <div class="pick-wrap" id="cutout-wrap">
+            <img id="cutout-photo" class="cutout checker" alt="切り抜いたドール" hidden>
+            <span class="pick-mark" id="white-mark" hidden></span>
+          </div>
           <p class="note" id="cutout-warning" hidden></p>
+          <div id="white-box" hidden>
+            <p class="hint" id="white-text"></p>
+            <p class="error" id="white-error" role="alert" hidden></p>
+            <div class="tools">
+              <button type="button" class="btn btn-small" id="white-pick">白い服をタップして色の基準にする</button>
+              <button type="button" class="btn btn-small" id="white-delete" hidden>白い服の基準を消す</button>
+            </div>
+          </div>
           <p class="error" id="cutout-error" role="alert" hidden></p>
           <label class="btn">
             <input type="file" id="cutout-file" accept="image/*" class="visually-hidden">

@@ -69,6 +69,9 @@ const Tint = (() => {
   const BAND = 0.1; // ドール写真の布を測る、縁の帯の幅（短辺に対する割合）。下の帯は床と影があるので使わない
   const CLOTH_CHROMA = 0.25; // 布の色の鮮やかさ（(最大 − 最小) ÷ 最大）がこれを超えたら、色の基準にならない布（緑・青の布や色のある壁）
   const NEAR = { left: 0.15, right: 0.15, up: 0.3, down: 0.05 }; // ドールを置く辺り：足元から、画像の幅・高さに対するこの割合の範囲
+  const SPOT = 0.03; // 白い服を測る円の半径（切り抜きの短辺に対する割合）
+  const FOLD = 0.25; // 白い服の明るさのばらつき（標準偏差 ÷ 平均）の上限。布のしわがあるので、色の基準の面より緩くする
+  const KEEP = 0.3; // 白い服の、元の赤と青の比を残す割合（生成りの服もあるので、真っ白にはしない。試作と同じ）
 
   // 範囲の中の、飛んでいない・つぶれていない画素の平均。boxes は { x0, y0, x1, y1 }（画素。x1・y1 は含まない）の並び。足りなければ null
   function average(data, width, height, boxes) {
@@ -112,5 +115,41 @@ const Tint = (() => {
     return { brightness: Math.round(s.brightness * GUESS) || 0, warmth: Math.round(s.warmth * GUESS) || 0, limited: false, guessed: true };
   }
 
-  return { sample, suggest, inside, average, scene, cloth, guess };
+  // 切り抜きの白い服の色を、タップした点 (x, y)（画素）の周りの円で測る。不透明な画素だけを使う。
+  // 戻り値：sample と同じ形。reason には、白や灰色でないときの 'color' もある
+  function spot(data, width, height, x, y) {
+    const r = Math.max(4, Math.round(Math.min(width, height) * SPOT));
+    let n = 0, R = 0, G = 0, B = 0, l = 0, l2 = 0, blown = 0, dark = 0;
+    for (let Y = Math.max(0, Math.round(y - r)); Y <= Math.min(height - 1, Math.round(y + r)); Y++) {
+      for (let X = Math.max(0, Math.round(x - r)); X <= Math.min(width - 1, Math.round(x + r)); X++) {
+        const i = (Y * width + X) * 4;
+        if ((X - x) ** 2 + (Y - y) ** 2 > r * r || data[i + 3] < 250) continue;
+        const L = luma(data[i], data[i + 1], data[i + 2]);
+        n++; R += data[i]; G += data[i + 1]; B += data[i + 2]; l += L; l2 += L * L;
+        if (Math.max(data[i], data[i + 1], data[i + 2]) >= BLOWN) blown++;
+        if (L <= DARK) dark++;
+      }
+    }
+    if (n < MIN_SAMPLES) return { ok: false, reason: 'small' };
+    if (blown / n > LIMIT) return { ok: false, reason: 'blown' };
+    if (dark / n > LIMIT) return { ok: false, reason: 'dark' };
+    const mean = l / n, sd = Math.sqrt(Math.max(0, l2 / n - mean * mean));
+    if (sd / mean > FOLD) return { ok: false, reason: 'uneven' };
+    const color = { r: R / n, g: G / n, b: B / n }, max = Math.max(color.r, color.g, color.b);
+    if ((max - Math.min(color.r, color.g, color.b)) / max > CLOTH_CHROMA) return { ok: false, reason: 'color' };
+    return { ok: true, color, count: n };
+  }
+
+  // ドール写真の白い服が、背景の光と同じ赤と青の比になる色温度（−100〜100）。白い服の元の比は KEEP だけ残す。
+  // light：背景の光の色。measured が false（背景全体の平均など、写っている物の色に左右される）なら、比の差を半分にする。
+  // brightness：一緒に使う明るさの値（Finish.adjust と同じ式で、明るさを変えたあとの色で比べる）
+  function white(dress, light, brightness, measured) {
+    if (!dress || !light || !(dress.b > 0) || !(light.b > 0)) return null;
+    const e = clamp(2 ** (-brightness / 100), 2 ** -1, 2);
+    const target = (light.r / light.b) ** (measured ? 1 : 0.5) * (dress.r / dress.b) ** KEEP;
+    const k = target / ((dress.r / 255) ** e / (dress.b / 255) ** e);
+    return Math.round(clamp((((k - 1) / (k + 1)) / WARM_GAIN) * 100, -100, 100)) || 0;
+  }
+
+  return { sample, suggest, inside, average, scene, cloth, guess, spot, white };
 })();
