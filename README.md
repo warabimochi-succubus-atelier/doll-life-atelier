@@ -2,22 +2,31 @@
 
 本物のドールを外に連れ出さずに「ドールとのお出かけ写真」を作るための、撮影アシスタント Web アプリ（PWA）です。
 
-外では iPhone 標準のカメラで風景（背景）だけを撮り、ドールは自宅で撮影して合成します。アプリは写真に残る撮影情報（焦点距離・日時・位置・カメラの向き・傾き）を読み取り、ドールの大きさ・光の向き・カメラの角度を計算して、背景に合う素材を撮れるよう導きます。写真も位置情報も端末の外には送りません。
+外では iPhone 標準のカメラで風景（背景）だけを撮り、ドールは自宅で撮影して合成します。アプリは写真に残る撮影情報（焦点距離・日時・位置・カメラの向き・傾き）を読み取り、ドールの大きさ・光の向き・カメラの角度を計算して、背景に合う素材を撮れるよう導きます。写真も位置情報も、自分の端末（iPhone と、同じ Wi-Fi の自分の PC）の外には送りません。
 
 ## 状態
 
 MVP の機能がそろい、iPhone の実機で動作を確認しました。実際の写真で使いながら調整しています。
 
+**撮影は iPhone、編集・仕上げは PC に分ける移行中です**（仕様の「iPhone と PC の役割」「PC への移行」、案と経緯は [docs/pc-iphone-plan.md](docs/pc-iphone-plan.md)）。
+
+| | 動作環境 | 今 |
+|---|---|---|
+| iPhone | Safari（ホーム画面に追加した PWA）。撮影ガイド | 撮影セットから書き出しまで、今のアプリ1つでできる（PC 版ができるまで残す） |
+| PC | Windows の Chrome・Edge（将来は Electron のアプリ）。編集・仕上げ | これから作る |
+| 写真の行き来 | PC の受け取りサーバー（同じ Wi-Fi の中だけ） | 試作（[prototypes/receive-check/](prototypes/receive-check/)） |
+
 - アプリ：https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/
 - 使い方：[USER_MANUAL.md](USER_MANUAL.md)
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 検証用ツール：[tools/exif-test/](tools/exif-test/)（写真の撮影情報がどこまで読めるかを確かめるページ）
+- 試作：[prototypes/receive-check/](prototypes/receive-check/)（iPhone と PC の間の写真の行き来）、[prototypes/ml-cutout/](prototypes/ml-cutout/)（機械学習での切り抜き。PC のブラウザで BEN2 が動く）
 - 検証用ページ：[prototypes/height-check/](prototypes/height-check/)（8th Wall Engine でカメラの高さを測れるかを確かめた。誤差が大きく使わないと結論。本体とは別。準備はその README）
 - 経緯：[docs/history/](docs/history/)（旧構想「Doll Motion Atelier」の元の仕様書）
 
 ## Overview (English)
 
-**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your device. The specification is in Japanese. Status: all MVP features are implemented and run on a real iPhone; tuning with real photos is ongoing. App: https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/
+**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your own devices (your iPhone and, on the same Wi-Fi, your own PC). The app is moving to a split where the iPhone handles shooting guidance and a PC (Chrome/Edge, later an Electron app) handles editing and finishing. The specification is in Japanese. Status: all MVP features are implemented and run on a real iPhone; tuning with real photos is ongoing. App: https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/
 
 ## 起動
 
