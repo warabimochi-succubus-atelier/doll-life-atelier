@@ -889,8 +889,16 @@ const ComposeView = (() => {
   }
 
   // 明るさと色温度の初めの値。背景とドール写真の両方で測った色の基準があればそれから、なければ背景の光とドール写真の布の色から推し量る。
-  // どちらもできなければ null（天候メモの値を使う）。夜の背景は人工の光で推し量れないので、推し量らない
-  const tintOf = ({ set, take, colors }, layout) => Tint.suggest(set.tint?.color, take.tint?.color) ?? (set.weather === '夜' ? null : guessOf(colors, layout));
+  // どちらもできなければ null（天候メモの値を使う）。夜の背景は人工の光で推し量れないので、推し量らない。
+  // ドール写真で白い服を測ってあれば、色温度はそれで決める（両方の色の基準があるときは、そちらを優先する）。明るさはそのまま
+  function tintOf({ set, take, colors }, layout) {
+    const base = Tint.suggest(set.tint?.color, take.tint?.color) ?? (set.weather === '夜' ? null : guessOf(colors, layout));
+    if (!take.white || set.weather === '夜' || (base && !base.guessed)) return base;
+    const light = set.tint?.color ?? sceneOf(colors, layout);
+    const brightness = base ? base.brightness : Finish.initial(set).brightness;
+    const warmth = Tint.white(take.white.color, light, brightness, Boolean(set.tint));
+    return warmth === null ? base : { brightness, warmth, limited: false, guessed: Boolean(base), white: true };
+  }
   const COLOR_SIZE = 128; // 推し量るのに使う縮小画像の大きさ（縦横。平均を取るだけなので小さくてよい）
 
   // 背景の画素と、ドール写真の布の色（グリーンバックの布や、色の強い布なら null）。縮小画像から測る
@@ -903,11 +911,12 @@ const ComposeView = (() => {
   }
 
   // 全身では足元の辺りの光を使う。アップでは背景全体
-  function guessOf(colors, layout) {
-    if (!colors?.home) return null;
+  function sceneOf(colors, layout) {
+    if (!colors) return null;
     const foot = layout.part === 'up' ? null : { x: layout.foot.x * colors.sx, y: layout.foot.y * colors.sy };
-    return Tint.guess(Tint.scene(colors.bg, COLOR_SIZE, COLOR_SIZE, foot), colors.home);
+    return Tint.scene(colors.bg, COLOR_SIZE, COLOR_SIZE, foot);
   }
+  const guessOf = (colors, layout) => (colors?.home ? Tint.guess(sceneOf(colors, layout), colors.home) : null);
 
   function fillFinish() {
     const { set, take } = now, { weather } = set, tint = tintOf(now, now.layout);
@@ -918,7 +927,9 @@ const ComposeView = (() => {
     const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。手で調整してください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
     const one = (!tint || tint.guessed) && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
     const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
+    const near = now.layout.part === 'up' ? '' : 'のドールを置く辺り';
     $('#finish-weather').textContent = !tint ? one + rest
+      : tint.white ? `色温度は、ドール写真の白い服が${set.tint ? '背景の色の基準' : `背景${near}の色味（控えめにしています）`}と同じ色味になるように決めています。明るさは、${tint.guessed ? `背景${near}の明るさとドール写真の布の色から推し量った値です` : weather && weather !== '夜' ? `天候「${weather}」に合わせた値です` : '標準の値です'}。${one}${others}`
       : tint.guessed ? `明るさと色温度は、背景${now.layout.part === 'up' ? '' : 'のドールを置く辺り'}の明るさと色味、ドール写真の布の色から推し量った値です（控えめにしています）。${one || '色の基準（グレーカードなど）を背景とドール写真の両方に写して測ると、より確かになります。'}${others}`
       : `明るさと色温度は、背景とドール写真の色の基準から決めています${tint.limited ? '（差が大きく、スライダーの端で止めています。家の照明の色が強すぎるかもしれません）' : ''}。${others}`;
   }

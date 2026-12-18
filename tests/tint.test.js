@@ -86,3 +86,42 @@ test('推測：色の基準と同じ式で差を求め、その半分だけに�
   const v = Finish.initial({ weather: '曇り', template: null }, g);
   assert.equal(v.warmth, g.warmth); assert.equal(v.contrast, Finish.initial({ weather: '曇り', template: null }).contrast);
 });
+
+// ---- 白い服を色の基準にする ----
+
+// 真ん中に不透明な円（半径 30）があり、外は透明な切り抜き
+function cutout(color) {
+  const data = image(100, 100, color);
+  for (let y = 0; y < 100; y++) for (let x = 0; x < 100; x++) if ((x - 50) ** 2 + (y - 50) ** 2 > 900) data[(y * 100 + x) * 4 + 3] = 0;
+  return data;
+}
+
+test('白い服：タップした点の周りの、不透明な画素だけを測る', () => {
+  const r = Tint.spot(cutout((x) => (x < 50 ? [200, 190, 180] : [204, 194, 184])), 100, 100, 50, 50);
+  assert.equal(r.ok, true);
+  near(r.color.r, 202, 2); near(r.color.b, 182, 2);
+  // 縁の近くでも、透明な所の色は入れない
+  const edge = Tint.spot(cutout((x, y) => ((x - 50) ** 2 + (y - 50) ** 2 > 900 ? [0, 0, 255] : [200, 190, 180])), 100, 100, 50, 21);
+  assert.equal(edge.ok, true);
+  near(edge.color.b, 180, 0.01);
+});
+
+test('白い服：透明な所、白く飛んだ所、しわや影のむら、色のある服は使わない', () => {
+  assert.equal(Tint.spot(cutout(() => [200, 200, 200]), 100, 100, 5, 5).reason, 'small');
+  assert.equal(Tint.spot(cutout(() => [255, 255, 255]), 100, 100, 50, 50).reason, 'blown');
+  assert.equal(Tint.spot(cutout((x) => (x < 50 ? [220, 220, 220] : [90, 90, 90])), 100, 100, 50, 50).reason, 'uneven');
+  assert.equal(Tint.spot(cutout(() => [200, 120, 140]), 100, 100, 50, 50).reason, 'color');
+});
+
+test('白い服の色温度：背景の光と同じ赤と青の比に近づけ、服の元の比は 3 割残す', () => {
+  const dress = { r: 192, g: 176, b: 163 }, gray = { r: 120, g: 120, b: 120 };
+  const w = Tint.white(dress, gray, 0, true);
+  assert.ok(w < 0, '黄色い服は青へ');
+  const data = new Uint8ClampedArray([dress.r, dress.g, dress.b, 255]);
+  Finish.adjust(data, 1, 1, { ...Finish.NEUTRAL, warmth: w }, null);
+  near(data[0] / data[2], (dress.r / dress.b) ** 0.3, 0.02, '赤と青の比');
+  // 背景の色味が測ったものでないときは、差を半分にする（暖かい背景でも、測ったときほどは暖かくしない）
+  const warm = { r: 140, g: 120, b: 100 };
+  assert.ok(Tint.white(dress, warm, 0, false) < Tint.white(dress, warm, 0, true));
+  assert.equal(Tint.white(null, gray, 0, true), null);
+});
