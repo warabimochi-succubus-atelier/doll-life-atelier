@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>受け取った写真を読む（試作）</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 900px; background: #f4f6fb; color: #1d2333; line-height: 1.6; }
+  h1 { font-size: 1.25rem; }
+  p.note { font-size: .9rem; color: #555; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 0; background: #3b5bdb; color: #fff; cursor: pointer; }
+  .item { display: flex; gap: 12px; background: #fff; border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: .85rem; }
+  .item img { width: 120px; height: 160px; object-fit: contain; background: #e8ebf3; border-radius: 6px; }
+  .item .text { white-space: pre-wrap; word-break: break-all; flex: 1; }
+  .bad { color: #b42318; }
+  .good { color: #067647; }
+</style>
+</head>
+<body>
+<h1>受け取った写真を読む（試作）</h1>
+<p class="note">同じ PC で動いている受け取りサーバー（<code>prototypes/receive-check/receive.py</code>）から、届いた写真をこのページに読み込みます。アプリと同じ読み方（<code>js/exif.js</code>）で撮影情報を読み、位置情報は「あり・なし」だけを出します。写真はこの PC の外に出しません。</p>
+<p><button id="load">届いた写真を読み込む</button></p>
+<p id="status" class="note"></p>
+<div id="list"></div>
+
+<script src="../../js/exif.js"></script>
+<script>
+  const BASE = 'http://127.0.0.1:8771';
+  const status = document.getElementById('status');
+  const list = document.getElementById('list');
+  status.textContent = `このページの場所：${location.origin}`;
+
+  function describe(s) {
+    return [
+      `機種 ${s.make || '-'} ${s.model || ''}`,
+      `画素 ${s.pixelWidth ? `${s.pixelWidth}×${s.pixelHeight}` : '-'}、向き ${s.orientation ?? '-'}`,
+      `撮影日時 ${s.dateTime || '-'}（${s.offset || '時差なし'}）`,
+      `傾き ${s.accel ? s.accel.map((v) => v.toFixed(3)).join(', ') : 'なし'}`,
+      `位置情報 ${s.lat != null ? 'あり' : 'なし'}、方位 ${s.heading != null ? 'あり' : 'なし'}`,
+    ].join('\n');
+  }
+
+  async function show(entry) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    const img = document.createElement('img');
+    img.alt = entry.name;
+    const text = document.createElement('div');
+    text.className = 'text';
+    row.append(img, text);
+    list.append(row);
+    try {
+      const t0 = performance.now();
+      const res = await fetch(`${BASE}/file/${encodeURIComponent(entry.name)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const ms = Math.round(performance.now() - t0);
+      // アプリで写真を選んだときと同じく、File にして読む
+      const file = new File([blob], entry.name, { type: blob.type });
+      const parsed = Exif.parse(await file.arrayBuffer());
+      const s = Exif.shooting(parsed.tags);
+      img.src = URL.createObjectURL(file);
+      img.onerror = () => { img.replaceWith(Object.assign(document.createElement('div'), { textContent: 'このブラウザでは表示できない形式', style: 'width:120px' })); };
+      text.textContent = `${entry.name}（${file.type}、${(file.size / 1048576).toFixed(1)}MB、${ms}ms で読んだ）\n${describe(s)}`;
+      text.classList.add(s.accel && s.lat != null ? 'good' : 'bad');
+    } catch (e) {
+      text.textContent = `${entry.name}\n読めませんでした：${e.message}`;
+      text.classList.add('bad');
+    }
+  }
+
+  document.getElementById('load').addEventListener('click', async () => {
+    list.textContent = '';
+    status.textContent = `このページの場所：${location.origin}。一覧を読んでいます…`;
+    try {
+      const res = await fetch(`${BASE}/list`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}（このページの場所が、受け取りサーバーの ALLOWED にないかもしれません）`);
+      const entries = await res.json();
+      status.textContent = `このページの場所：${location.origin}。届いた写真 ${entries.length} 枚`;
+      for (const entry of entries) await show(entry);
+    } catch (e) {
+      status.textContent = `このページの場所：${location.origin}。受け取りサーバーに届きませんでした：${e.message}。受け取りサーバーが動いているか、ブラウザが「ローカル ネットワークへのアクセス」を断っていないかを確かめてください`;
+      status.className = 'bad';
+    }
+  });
+</script>
+</body>
+</html>

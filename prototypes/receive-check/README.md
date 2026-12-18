@@ -39,3 +39,27 @@ python prototypes/receive-check/receive.py
 - 同じ Wi-Fi の PC へ、ブラウザだけで写真を渡せる。撮影情報も残るので、PC のアプリで照合や大きさの計算にそのまま使える
 - アプリ（GitHub Pages）から PC のサーバーへ直接は送れない（自己署名の証明書をブラウザが通さない）。PC のサーバーのページで選んで送る形になる
 - アプリに入れる前に決めること：仕様の「写真は端末内にだけ保存し、サーバーへ送らない」に、同じネットワークの自分の PC へは送れる、という例外を書くか。PC と iPhone の役割分担をどうするか
+
+## PC のアプリから、届いた写真を読む（B の形）
+
+アプリ（GitHub Pages）は今のまま、受け取りサーバーを PC の受け取り係にする形を試す。受け取りサーバーは、iPhone からの送信（https、同じ Wi-Fi）とは別に、**この PC の中だけ**の読み出し口（`http://127.0.0.1:8771/`）を開く。
+
+- `GET /list`：届いた写真の一覧と撮影情報のまとめ（位置情報は「あり・なし」だけ）
+- `GET /file/名前`：写真の中身。保存先のファイルだけを返す
+- 読めるのは、`receive.py` の `ALLOWED` にあるページの場所（公開しているアプリと、開発用のサーバー）だけ。ほかのサイトのページからの読み出しは 403 で断る（CORS）
+- 公開のページから PC の中を読むときに Chrome が送る確認（Private Network Access の `Access-Control-Request-Private-Network`）には、許可を返す
+- `127.0.0.1` で待ち受けるので、ほかの端末からはつながらない
+
+`read.html` は、読み出し口から写真を読み込み、アプリと同じ `js/exif.js` で撮影情報を読むページ。
+
+### 結果（2026年12月18日）
+
+開発用のサーバーのページ（`http://localhost:8766/prototypes/receive-check/read.html`。読み出し口とは別の場所）から、届いていた5枚（JPEG 2・HEIC 2・PNG 1）を読めた。
+
+- 1枚 20ms 前後。傾き・位置情報・方位など、撮影情報は受け取ったときと同じに読めた
+- HEIC は、撮影情報は読めるが、PC の Chromium では画像として表示できなかった（iPhone の「オプション」を自動にして JPEG で送れば困らない）
+- ALLOWED にない場所からの読み出しは 403、`..` を含む名前は 404 になった
+
+### まだ確かめていないこと
+
+- **公開しているアプリの場所（`https://warabimochi-succubus-atelier.github.io`）から読めるか**。https の公開ページから `http://127.0.0.1` を読むので、Chrome が「ローカル ネットワークへのアクセス」の許可をたずねるか、断るかを見る。`read.html` を公開してから、PC の Chrome で `https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/prototypes/receive-check/read.html` を開いて確かめる
