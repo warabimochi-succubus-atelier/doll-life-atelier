@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>受け取った写真を読む（試作）</title>
+<title>受け取った写真を読む・完成した画像を送り出す（試作）</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 900px; background: #f4f6fb; color: #1d2333; line-height: 1.6; }
   h1 { font-size: 1.25rem; }
@@ -22,6 +22,14 @@
 <p><button id="load">届いた写真を読み込む</button></p>
 <p id="status" class="note"></p>
 <div id="list"></div>
+
+<h1>完成した画像を iPhone へ送り出す（試作）</h1>
+<p class="note">PC のアプリで書き出した画像を、受け取りサーバーに置きます。iPhone の受け取りのページで、番号を入れて受け取れます。位置情報の入った画像は置けません。</p>
+<p>
+  <button id="sample">見本の画像を作って置く</button>
+  <label class="button-like"><input id="pick" type="file" accept="image/jpeg,image/png" hidden><button type="button" onclick="this.previousElementSibling.click()">画像を選んで置く</button></label>
+</p>
+<p id="out-status" class="note"></p>
 
 <script src="../../js/exif.js"></script>
 <script>
@@ -68,6 +76,38 @@
       text.classList.add('bad');
     }
   }
+
+  const outStatus = document.getElementById('out-status');
+  async function put(blob, name) {
+    outStatus.textContent = `${name} を置いています…`;
+    outStatus.className = 'note';
+    try {
+      const res = await fetch(`${BASE}/outbox`, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type, 'X-File-Name': encodeURIComponent(name) } });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      outStatus.textContent = `置きました：${body.saved}（${Math.round(blob.size / 1024)}KB、撮影情報 ${(s => s.make || s.dateTime || s.accel ? 'あり' : 'なし')(body.summary)}）。iPhone の受け取りのページで「完成した画像を見る」を押してください`;
+      outStatus.className = 'good';
+    } catch (e) {
+      outStatus.textContent = `置けませんでした：${e.message}`;
+      outStatus.className = 'bad';
+    }
+  }
+
+  // 見本：書き出しと同じく canvas から作る（撮影情報は入らない）
+  document.getElementById('sample').addEventListener('click', () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1500, height: 2000 });
+    const g = c.getContext('2d');
+    const sky = g.createLinearGradient(0, 0, 0, 2000);
+    sky.addColorStop(0, '#9cc7f0'); sky.addColorStop(0.55, '#e9f1fa'); sky.addColorStop(0.56, '#9bb58a'); sky.addColorStop(1, '#6f8f5e');
+    g.fillStyle = sky; g.fillRect(0, 0, 1500, 2000);
+    g.fillStyle = '#fff'; g.font = 'bold 110px system-ui'; g.textAlign = 'center';
+    g.fillText('送り出しの見本', 750, 900);
+    g.font = '60px system-ui';
+    g.fillText(new Date().toLocaleString('ja-JP'), 750, 1020);
+    c.toBlob((blob) => put(blob, '見本.jpg'), 'image/jpeg', 0.9);
+  });
+  const pick = document.getElementById('pick');
+  pick.addEventListener('change', () => { if (pick.files[0]) put(pick.files[0], pick.files[0].name); pick.value = ''; });
 
   document.getElementById('load').addEventListener('click', async () => {
     list.textContent = '';
