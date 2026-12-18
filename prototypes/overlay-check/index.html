@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 外へは何も送らない。読み込むのは同じ場所のファイルと、選んだ写真（blob:）だけ -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob: mediastream:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>撮影ガイドの重ね合わせ（試作）</title>
+<link rel="stylesheet" href="overlay-check.css">
+</head>
+<body>
+<header>
+  <h1>撮影ガイドの重ね合わせ（試作）</h1>
+  <p class="note">映像は表示だけに使い、保存も送信もしません。写真は端末の中だけで使います。</p>
+</header>
+
+<section class="pick">
+  <label class="button"><input type="file" id="bg-file" accept="image/*" hidden><span>背景写真を選ぶ</span></label>
+  <button type="button" id="start" disabled>カメラを始める</button>
+  <button type="button" id="stop" hidden>止める</button>
+  <select id="resolution" aria-label="映像の大きさ">
+    <option value="1280x960">映像 1280×960</option>
+    <option value="1920x1440" selected>映像 1920×1440</option>
+    <option value="640x480">映像 640×480</option>
+  </select>
+</section>
+<p id="bg-info" class="note"></p>
+<p id="error" class="error" hidden></p>
+
+<div id="stage-wrap">
+  <div id="stage" hidden>
+    <canvas id="view"></canvas>
+    <svg id="lines" preserveAspectRatio="none"></svg>
+  </div>
+</div>
+<p id="aim" class="aim"></p>
+<p id="speed" class="note"></p>
+
+<section id="controls" hidden>
+  <fieldset class="modes">
+    <legend>重ね方</legend>
+    <label><input type="radio" name="mode" value="key" checked> その場で合成</label>
+    <label><input type="radio" name="mode" value="blend"> 半透明</label>
+    <label><input type="radio" name="mode" value="edge"> 輪郭の線</label>
+    <label><input type="radio" name="mode" value="split"> 左右に分ける</label>
+    <label><input type="radio" name="mode" value="flip"> 交互に切り替え</label>
+  </fieldset>
+
+  <div class="panel" data-for="key">
+    <p class="hint">ドールの後ろの布をタップして、抜く色を選びます（緑か青の布がいちばん抜けます。グレーの布でも試せます）。</p>
+    <p>抜く色：<span id="key-chip" class="chip"></span> <span id="key-text">まだ選んでいません</span>
+      <button type="button" id="key-auto">映像の縁から選ぶ</button></p>
+    <label>抜く強さ <input type="range" id="key-th" min="0" max="100" value="30"> <output id="key-th-v"></output></label>
+    <label>縁のなめらかさ <input type="range" id="key-soft" min="0" max="100" value="35"> <output id="key-soft-v"></output></label>
+    <label>明るさの差も見る <input type="range" id="key-luma" min="0" max="100" value="20"> <output id="key-luma-v"></output></label>
+    <label><input type="checkbox" id="key-smooth" checked> 縁をならす（少し重くなります）</label>
+    <label><input type="checkbox" id="key-matte"> 抜けた所を白黒で見る</label>
+  </div>
+  <div class="panel" data-for="blend">
+    <label>背景の濃さ <input type="range" id="opacity" min="0" max="100" value="50"> <output id="opacity-v"></output></label>
+  </div>
+  <div class="panel" data-for="edge">
+    <label>線の量 <input type="range" id="edge-th" min="0" max="100" value="45"> <output id="edge-th-v"></output></label>
+    <label>線の色 <select id="edge-color"><option value="1,0.2,0.8">桃色</option><option value="0.1,1,1">水色</option><option value="1,1,1">白</option><option value="1,0.95,0.1">黄色</option></select></label>
+  </div>
+  <div class="panel" data-for="split">
+    <p class="hint">左が背景、右がカメラ映像です。写真の上をなぞると、分ける位置が動きます。</p>
+  </div>
+  <div class="panel" data-for="flip">
+    <label>切り替えの間隔 <input type="range" id="flip-ms" min="200" max="2000" step="100" value="600"> <output id="flip-ms-v"></output></label>
+  </div>
+
+  <fieldset>
+    <legend>重ねる線</legend>
+    <label><input type="checkbox" id="show-horizon" checked> 水平線</label>
+    <label><input type="checkbox" id="show-frame" checked> ドールを置く枠</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>ドールを置く枠</legend>
+    <p class="hint">「タップしたとき」を「足元を置く」にして、写真の上の、ドールの足元を置きたい地面をタップします。</p>
+    <label>タップしたとき <select id="tap-use"><option value="key">布の色を選ぶ</option><option value="foot">足元を置く</option></select></label>
+    <label>ドールの身長（cm） <input type="number" id="doll-height" min="5" max="200" step="0.1" value="60"></label>
+    <label>背景を撮ったカメラの高さ（cm）
+      <select id="camera-preset">
+        <option value="145">立って撮った（約145cm）</option>
+        <option value="70">しゃがんで撮った（約70cm）</option>
+        <option value="40">ひざより低く構えた（約40cm）</option>
+        <option value="15">地面に立てて撮った（約15cm）</option>
+        <option value="">数値で入れる</option>
+      </select>
+      <input type="number" id="camera-height" min="1" max="500" step="1" value="145" hidden>
+    </label>
+    <p id="frame-text" class="note"></p>
+  </fieldset>
+</section>
+
+<script src="../../js/exif.js"></script>
+<script src="../../js/camera.js"></script>
+<script src="../../js/scale.js"></script>
+<script src="../../js/guide.js"></script>
+<script src="../../js/photo.js"></script>
+<script src="overlay-check.js"></script>
+</body>
+</html>

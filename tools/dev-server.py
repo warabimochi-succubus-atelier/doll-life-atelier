@@ -148,6 +148,7 @@ def main():
                 print('           http では、オフライン動作・カメラ映像・傾きのセンサーは使えない。使うときは --https を付ける')
         print(f'撮影情報の確認ページ: {scheme}://localhost:{port}/tools/exif-test/')
         print(f'カメラの高さの検証ページ（8th Wall）: /prototypes/height-check/（準備は prototypes/height-check/README.md）')
+        print(f'撮影ガイドの重ね合わせの試作: /prototypes/overlay-check/（iPhone では --https で開く）')
         print('PC での確認には JPEG を使う（HEIC は PC のブラウザでは表示できないことがある。撮影情報は読める）')
         print('止めるときは Ctrl+C')
         try:
