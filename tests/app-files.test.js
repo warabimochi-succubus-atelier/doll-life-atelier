@@ -78,3 +78,26 @@ test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れ�
     assert.doesNotMatch(read(f).replaceAll('http://127.0.0.1:8771', ''), /https?:\/\/[a-z0-9]/, f);
   }
 });
+
+// PC のアプリは、iPhone のアプリと同じ画面のファイル（js/*-view.js）を使う。7 で iPhone から外すまでは HTML が2か所にあるので、
+// 同じ部品（id）が両方にあることを確かめる。PC で出さない部品（オフライン動作の行）だけは除く
+test('PC のアプリの画面は、iPhone のアプリと同じ部品を持つ', () => {
+  const pc = read('pc.html');
+  const ids = (text) => [...text.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  const view = (text, name) => text.match(new RegExp(`<section class="view" data-view="${name}"[\\s\\S]*?\\n    </section>`))[0];
+  const dialog = (text, id) => text.match(new RegExp(`<dialog id="${id}"[\\s\\S]*?</dialog>`))[0];
+  const ONLY_PHONE = ['offline-state'];
+  for (const name of ['sets', 'set', 'line', 'take', 'dolls', 'settings']) {
+    assert.deepEqual(ids(view(pc, name)).sort(), ids(view(html, name)).filter((i) => !ONLY_PHONE.includes(i)).sort(), name);
+  }
+  for (const id of ['doll-dialog', 'ref-dialog', 'ref-delete-dialog', 'delete-dialog', 'set-delete-dialog', 'take-delete-dialog']) {
+    assert.deepEqual(ids(dialog(pc, id)).sort(), ids(dialog(html, id)).sort(), id);
+  }
+  // 1つのページの中で、同じ id を2回使わない
+  const all = ids(pc);
+  assert.deepEqual(all.filter((i, n) => all.indexOf(i) !== n), []);
+  // 画面のファイルは両方の入口で読み込む
+  for (const f of ['set-view', 'line-view', 'take-view', 'ref-view', 'doll-view', 'settings-view']) {
+    assert.ok(pc.includes(`src="js/${f}.js"`) && html.includes(`src="js/${f}.js"`), f);
+  }
+});

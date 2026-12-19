@@ -59,7 +59,7 @@ python tools/receive/receive.py
 
 ## PC のアプリ
 
-PC の Chrome・Edge で `pc.html` を開きます（公開しているアプリの `pc.html`、開発中は http://localhost:8766/pc.html）。受け取りサーバーが受け取った写真を一覧にし、背景とドール写真を傾きと倍率が合う順に並べて、撮影セットに取り込みます。書き出した完成画像を、受け取りサーバーから iPhone へ送り出せます。撮影セットの編集・合成・書き出しは、今は `index.html` を PC で開いて行います（「PC への移行」の 6 で PC の画面にします）。
+PC の Chrome・Edge で `pc.html` を開きます（公開しているアプリの `pc.html`、開発中は http://localhost:8766/pc.html）。受け取りサーバーが受け取った写真を一覧にし、背景とドール写真を傾きと倍率が合う順に並べて、撮影セットに取り込みます。書き出した完成画像を、受け取りサーバーから iPhone へ送り出せます。撮影セット・線を引く・ドール写真・ドール・設定も、PC の画面（左に画像、右に操作）で使えます。合成と書き出しは、今は `index.html` の合成の画面で行います（「PC への移行」の 6-2 で PC の画面にします）。
 
 `pc.html` と `pc/` は iPhone の PWA のキャッシュに入れません（`sw.js` が扱わない）。保存場所（IndexedDB）は同じサイトの `index.html` と共通です。
 
@@ -83,7 +83,7 @@ USER_MANUAL.md              使い方
 CLAUDE.md                   Claude Code 向けの作業ルール
 index.html                  画面（iPhone のアプリ。PC でも、移行が終わるまでは編集に使う）
 pc.html                     PC のアプリの入口（受け取った写真の取り込み、組み合わせの候補、送り出し）
-pc/                         PC のアプリの画面（app.js）と受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）。sw.js のキャッシュに入れない
+pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）。sw.js のキャッシュに入れない
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
 js/app-info.js              アプリの名前（仮称。変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）
@@ -109,6 +109,8 @@ js/front.js                 前景レイヤー（手前の花や枝のぼけ）�
 js/plate.js                 実写の影（クリーンプレート）の取り出しと、切り抜きの位置合わせの計算
 js/tint.js                  色の基準の色を測り、合成の明るさと色温度の初めの値を決める計算
 js/ref-view.js              基準にする物の一覧と登録の画面
+js/doll-view.js             ドールの一覧と登録の画面
+js/settings-view.js         設定の画面
 js/take.js                  ドール写真と切り抜きのペアの確認、背景との照合
 js/compose.js               合成の計算（切り抜きの印、ドールの大きさと置き方）
 js/finish.js                仕上げの計算（影、色合わせ、縁の色かぶり除去、ぼかし）
@@ -121,7 +123,7 @@ js/pairing.js               背景とドール写真の組み合わせの候補�
 js/take-view.js             ドール写真の画面
 js/layers.js                合成の描画（背景・影・ドールを重ねる）
 js/compose-view.js          合成の画面（配置、仕上げ、書き出し）
-js/app.js                   画面の切り替え、ドール、設定、更新の案内
+js/app.js                   画面の切り替え、更新の案内（iPhone のアプリ）
 sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト
 icons/                      アイコン（icons/source/icon.png から作る。favicon は顔に寄せて切り出す）
