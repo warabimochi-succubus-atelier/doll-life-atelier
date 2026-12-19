@@ -57,6 +57,12 @@ python tools/receive/receive.py
 
 使い方・置き場所・口の一覧は [tools/receive/README.md](tools/receive/README.md)。テストは `python -m unittest discover -s tools/receive`。
 
+## PC のアプリ
+
+PC の Chrome・Edge で `pc.html` を開きます（公開しているアプリの `pc.html`、開発中は http://localhost:8766/pc.html）。受け取りサーバーが受け取った写真を一覧にし、背景とドール写真を傾きと倍率が合う順に並べて、撮影セットに取り込みます。書き出した完成画像を、受け取りサーバーから iPhone へ送り出せます。撮影セットの編集・合成・書き出しは、今は `index.html` を PC で開いて行います（「PC への移行」の 6 で PC の画面にします）。
+
+`pc.html` と `pc/` は iPhone の PWA のキャッシュに入れません（`sw.js` が扱わない）。保存場所（IndexedDB）は同じサイトの `index.html` と共通です。
+
 ## 公開
 
 GitHub Pages で、main ブランチの内容をそのまま配信しています。main に push すると数分で反映されます。アプリのファイルを変えたときは、push の前に `js/version.js` の版を上げます（利用中の端末には「新しい版があります」と表示されます）。
@@ -75,7 +81,9 @@ Node.js だけで動きます（追加のパッケージは不要）。写真の
 SPECIFICATION.md            仕様書（正本）
 USER_MANUAL.md              使い方
 CLAUDE.md                   Claude Code 向けの作業ルール
-index.html                  画面
+index.html                  画面（iPhone のアプリ。PC でも、移行が終わるまでは編集に使う）
+pc.html                     PC のアプリの入口（受け取った写真の取り込み、組み合わせの候補、送り出し）
+pc/                         PC のアプリの画面（app.js）と受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）。sw.js のキャッシュに入れない
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
 js/app-info.js              アプリの名前（仮称。変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）
@@ -108,6 +116,8 @@ js/depth.js                 背景の奥行き（機械学習の推定）の計�
 js/depth-model.js           機械学習のファイルの取り込み（版を固定し SHA-256 を確かめる）・保存と、奥行きの推論
 js/key.js                   アプリ内での切り抜き（グリーンバック）の計算
 js/photo.js                 写真のファイルの読み込みと縮小画像
+js/imports.js               写真の取り込み（背景から撮影セットを作る、ドール写真と切り抜きを加える。iPhone と PC で共通）
+js/pairing.js               背景とドール写真の組み合わせの候補（傾き・倍率が合う順、続けて撮ったまとまり）
 js/take-view.js             ドール写真の画面
 js/layers.js                合成の描画（背景・影・ドールを重ねる）
 js/compose-view.js          合成の画面（配置、仕上げ、書き出し）

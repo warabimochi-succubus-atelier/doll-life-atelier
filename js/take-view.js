@@ -244,11 +244,9 @@ const TakeView = (() => {
 
   Photo.bindPicker($('#cutout-file'), $('#cutout-error'), async (file) => {
     const id = take.id;
-    const { width, height, blob, img } = await Photo.read(file);
-    if (!Take.hasTransparency(await Photo.pixels(img, 64))) throw Photo.fail('透明な部分がありません。写真アプリでドールを切り抜いて保存した画像を選んでください。');
-    const thumb = await Photo.thumbnail(img, 'image/png');
+    const { cutout, blob } = await Imports.readCutout(file);
     if (take?.id !== id) return; // 読み込みの間に別の画面へ移った
-    await useCutout({ width, height, thumb }, blob);
+    await useCutout(cutout, blob);
   });
 
   // 切り抜きを保存する（読み込んだときも、グリーンバックで切り抜いたときも）。more はほかに一緒に保存するもの

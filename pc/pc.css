@@ -1,0 +1,45 @@
+/* PC のアプリ（pc.html）：広い画面向けの並べ方。色と部品は css/style.css を使う */
+.pc-main { max-width: 1600px; padding: 20px 24px 48px; }
+.pc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pc-actions .btn { margin-top: 0; }
+.pc-code { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--bg); font: 14px/1.5 Consolas, monospace; overflow-x: auto; }
+.pc-help { max-width: 720px; }
+
+/* 背景・ドール写真・選んだ組の3列。狭い窓では縦に並べる */
+.pc-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(300px, 380px); gap: 20px; margin-top: 16px; align-items: start; }
+@media (max-width: 1000px) { .pc-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pc-panel { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .pc-columns { grid-template-columns: minmax(0, 1fr); } }
+.pc-col h3 { margin-bottom: 4px; }
+.pc-sub { margin-top: 24px; }
+.pc-col .empty { padding: 20px 0; }
+.pc-panel { position: sticky; top: 72px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.pc-panel .pc-actions { margin-top: 16px; }
+
+.pc-photos { display: grid; gap: 8px; margin-top: 8px; padding: 0; list-style: none; }
+.pc-photo { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; cursor: pointer; }
+.pc-photo:hover { border-color: var(--primary-line); }
+.pc-photo[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.pc-photo > img, .pc-noimg { flex: none; width: 96px; height: 96px; border-radius: 8px; object-fit: cover; background: var(--bg); }
+.pc-noimg { display: flex; align-items: center; justify-content: center; padding: 6px; color: var(--ink-2); font-size: 12px; text-align: center; }
+.pc-photo > .pc-cut { flex: none; width: 48px; height: 96px; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 0 / 12px 12px; }
+.pc-photo-text { flex: 1; display: grid; gap: 2px; }
+.pc-photo-name { font-weight: 700; overflow-wrap: anywhere; }
+.pc-photo-facts { color: var(--ink-2); font-size: 13px; }
+
+.pc-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.pc-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 12px; font-weight: 700; }
+.pc-badge.ok { color: var(--good); }
+.pc-badge.fix { color: var(--mid); }
+.pc-badge.retake { color: var(--bad); }
+.pc-badge.unknown { color: var(--ink-2); }
+
+.pc-summary { margin-top: 12px; }
+.pc-summary h4 { font-size: 15px; }
+.pc-summary img { display: block; max-width: 100%; max-height: 220px; margin-top: 6px; border-radius: 8px; }
+.pc-match { display: grid; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.pc-done { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: var(--notice); font-size: 14px; }
+.pc-done .btn { margin-top: 8px; }
+
+.pc-file { margin-top: 12px; }
+.pc-outbox { display: grid; gap: 8px; max-width: 720px; margin-top: 12px; padding: 0; list-style: none; }
+.pc-outbox li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 14px; }
