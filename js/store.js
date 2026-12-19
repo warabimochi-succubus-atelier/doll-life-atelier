@@ -3,7 +3,8 @@
 // データベース doa.atelier
 //   dolls … ドール（keyPath: id）。{ id, name, height, fullHeight, createdAt, updatedAt }
 //   sets … 撮影セット（keyPath: id）。
-//     { id, name, info（Exif.shooting の戻り値）, width, height, thumb（Blob）, cameraHeight, cameraChosen（高さを選んだか。前の版で作ったものにはない）, slope（地面の坂 { angle, direction }。なければ平ら）, weather, template, manual, createdAt, updatedAt }
+//     { id, name, info（Exif.shooting の戻り値）, width, height, thumb（Blob）, cameraHeight, cameraChosen（高さを選んだか。前の版で作ったものにはない）, slope（地面の坂 { angle, direction }。なければ平ら）, weather, template, manual,
+//       spot（撮影ガイドでドールを置く位置）, guideDollId（撮影ガイドの円柱に使うドール）, guideWidth（円柱の直径 cm）, createdAt, updatedAt }
 //   takes … ドール写真（keyPath: id、索引: setId）。撮影セットに属し、撮影セットを消すと一緒に消える。
 //     { id, setId, info, width, height, thumb, windowLight, dollId, cutout, layout（置き方。js/compose.js）, finish（仕上げ。js/finish.js。変えるまでは null）, createdAt, updatedAt }
 //     cutout は切り抜き PNG。まだなければ null、あれば { width, height, thumb }。元のドール写真は撮影情報と縮小画像だけを残す

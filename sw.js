@@ -15,7 +15,7 @@ const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './icons/apple-touch-icon.png',
   './js/app-info.js', './js/version.js', './js/exif.js', './js/sun.js', './js/camera.js', './js/scale.js', './js/match.js',
-  './js/doll.js', './js/lines.js', './js/shot.js', './js/weather.js', './js/store.js', './js/guide.js', './js/take.js',
+  './js/doll.js', './js/lines.js', './js/shot.js', './js/weather.js', './js/store.js', './js/guide.js', './js/overlay.js', './js/take.js',
   './js/compose.js', './js/photo.js', './js/imports.js', './js/set-view.js', './js/guide-view.js', './js/doll-view.js',
   './js/settings-view.js', './js/app.js',
 ];

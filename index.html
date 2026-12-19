@@ -149,7 +149,8 @@
         <div class="stage" id="guide-stage">
           <video id="guide-video" muted playsinline aria-label="カメラ映像"></video>
           <img id="guide-photo" alt="背景写真">
-          <svg id="guide-lines" aria-hidden="true"></svg>
+          <canvas id="guide-canvas" aria-label="カメラ映像と背景写真の重ね合わせ" hidden></canvas>
+          <svg id="guide-lines" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="meter" id="guide-meter" aria-hidden="true"><i id="guide-dot" hidden></i></div>
           <p class="aim" id="guide-aim"></p>
         </div>
@@ -158,7 +159,40 @@
         <div class="guide-controls">
           <button type="button" class="btn btn-primary" id="guide-start">ガイドを始める</button>
           <button type="button" class="btn" id="guide-stop" hidden>止める</button>
-          <label class="opacity">背景の濃さ <input type="range" id="guide-opacity" min="0" max="100" value="50"></label>
+        </div>
+        <div class="card guide-overlay">
+          <h3>重ね方</h3>
+          <div class="chips" id="guide-modes" role="group" aria-label="重ね方"></div>
+          <div class="guide-panel" data-mode="edge">
+            <label class="opacity">線の量 <input type="range" id="guide-edge" min="0" max="100" value="45"></label>
+            <label class="opacity">線の色 <select id="guide-edge-color"></select></label>
+          </div>
+          <div class="guide-panel" data-mode="blend">
+            <label class="opacity">背景の濃さ <input type="range" id="guide-opacity" min="0" max="100" value="50"></label>
+          </div>
+          <div class="guide-panel" data-mode="split">
+            <p class="hint">左が背景、右がカメラ映像です。写真の上を左右になぞると、分ける位置が動きます。</p>
+          </div>
+          <div class="guide-panel" data-mode="flip">
+            <label class="opacity">切り替えの間隔 <input type="range" id="guide-flip" min="200" max="2000" step="100" value="600"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="guide-show-horizon" checked> 水平線を出す</label>
+          <p class="hint" id="guide-gl-note" hidden>この端末では、輪郭の線・左右に分ける重ね方が使えません。半透明で重ねます。</p>
+        </div>
+        <div class="card">
+          <h3>ドールを置く円柱</h3>
+          <p>背景の上でドールの足元を置く地面をタップすると、ドールを包む円柱を立てます。円柱の中にドールが収まるように、iPhone の位置と向きを合わせます。</p>
+          <div class="field">
+            <label for="guide-doll">ドール</label>
+            <select id="guide-doll"></select>
+          </div>
+          <div class="field">
+            <label for="guide-width">円柱の直径（cm。ドールの肩幅や裾の広がりくらい）</label>
+            <input id="guide-width" type="text" inputmode="decimal" autocomplete="off" aria-describedby="guide-width-error">
+            <p class="error" id="guide-width-error" hidden>1〜200の数値で入力してください</p>
+          </div>
+          <label class="check"><input type="checkbox" id="guide-show-cylinder" checked> 円柱を出す</label>
+          <p class="hint" id="guide-cylinder-text"></p>
         </div>
         <p class="hint" id="guide-wide" hidden>0.5倍で撮った背景です。カメラ映像は1倍なので、写る範囲は背景より狭くなります。</p>
         <p class="hint">位置と傾きを確かめたら、ドールは iPhone 標準のカメラで撮ってください。線は背景の水平線の高さです。映像の写る範囲は目安です。</p>
@@ -284,6 +318,7 @@
   <script src="js/weather.js"></script>
   <script src="js/store.js"></script>
   <script src="js/guide.js"></script>
+  <script src="js/overlay.js"></script>
   <script src="js/take.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/photo.js"></script>
