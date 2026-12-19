@@ -39,9 +39,17 @@
       </div>
       <p class="error" id="received-error" role="alert" hidden></p>
 
-      <div class="pc-columns" id="columns" hidden>
-        <section class="pc-col" aria-labelledby="bg-title">
-          <h3 id="bg-title">背景</h3>
+      <div class="pc-base" id="base-choice" hidden>
+        <span class="pc-base-label" id="base-label">何を基準に選ぶか</span>
+        <div class="chips" role="group" aria-labelledby="base-label">
+          <button type="button" data-base="doll" aria-pressed="true">ドール写真から、合う背景を探す</button>
+          <button type="button" data-base="background" aria-pressed="false">背景から、合うドール写真を探す</button>
+        </div>
+      </div>
+
+      <div class="pc-columns" id="columns" data-base="doll" hidden>
+        <section class="pc-col pc-col-bg" aria-labelledby="bg-title">
+          <h3 id="bg-title"><span class="pc-step" id="bg-step"></span>背景</h3>
           <p class="hint" id="bg-order"></p>
           <ul class="pc-photos" id="bg-list"></ul>
           <p class="empty" id="bg-empty" hidden>受け取った背景はありません</p>
@@ -49,8 +57,8 @@
           <ul class="pc-photos" id="set-list"></ul>
           <p class="empty" id="set-empty" hidden>まだ撮影セットがありません</p>
         </section>
-        <section class="pc-col" aria-labelledby="doll-title">
-          <h3 id="doll-title">ドール写真</h3>
+        <section class="pc-col pc-col-doll" aria-labelledby="doll-title">
+          <h3 id="doll-title"><span class="pc-step" id="doll-step"></span>ドール写真</h3>
           <p class="hint" id="doll-order"></p>
           <ul class="pc-photos" id="doll-list"></ul>
           <p class="empty" id="doll-empty" hidden>受け取ったドール写真はありません</p>

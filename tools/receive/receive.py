@@ -378,7 +378,11 @@ class LocalHandler(Base):
 
     def send_response(self, code, message=None):
         super().send_response(code, message)
-        origin = self.headers.get('Origin')
+        # 読めない通信（http の口へ https で来たものなど）では、見出しを読む前に断るので headers がない
+        headers = getattr(self, 'headers', None)
+        if headers is None:
+            return
+        origin = headers.get('Origin')
         if origin in ALLOWED:
             self.send_header('Access-Control-Allow-Origin', origin)
             self.send_header('Vary', 'Origin')

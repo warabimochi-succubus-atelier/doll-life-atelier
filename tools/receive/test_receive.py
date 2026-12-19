@@ -201,6 +201,14 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.request(self.phone_server, 'DELETE', f'/outbox/{name}', headers={'X-Code': '123456'})[0], 200)
         self.assertEqual(self.local('GET', '/outbox')[1], [])
 
+    def test_broken_request(self):
+        # http の口へ https で来た通信（TLS の始まり）にも、落ちずに 400 を返す
+        import socket
+        with socket.create_connection(self.local_server.server_address, timeout=5) as sock:
+            sock.sendall(b'\x16\x03\x01\x00\xa5 garbage HTTP/9\r\n\r\n')
+            data = sock.recv(1024)
+        self.assertTrue(data.startswith(b'HTTP/1.0 400'), data[:40])
+
     def test_too_large(self):
         status, _, _ = self.request(self.phone_server, 'POST', '/upload', b'', {'X-Code': '123456', 'X-Kind': 'background'})
         self.assertEqual(status, 413)
