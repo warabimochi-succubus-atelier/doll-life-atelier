@@ -43,7 +43,7 @@ test('外部のファイルを読み込まない（機械学習のファイル�
   assert.equal([...model.matchAll(/sha256: '[0-9a-f]{64}'/g)].length, 4);
 });
 
-test('Service Worker は検証用のページ（prototypes/）を扱わず、アプリのページは扱う', () => {
+test('Service Worker は検証用のページ（prototypes/）と PC のアプリを扱わず、アプリのページは扱う', () => {
   const vm = require('node:vm');
   const listeners = {};
   const self = { location: new URL('https://example.test/app/sw.js'), addEventListener: (type, f) => { listeners[type] = f; } };
@@ -56,6 +56,25 @@ test('Service Worker は検証用のページ（prototypes/）を扱わず、ア
   };
   assert.equal(handled('https://example.test/app/prototypes/height-check/'), false);
   assert.equal(handled('https://example.test/app/prototypes/height-check/vendor/xr/xr.js', 'no-cors'), false);
+  // PC のアプリ（pc.html と pc/）も扱わない（iPhone の PWA のキャッシュに入れない）
+  assert.equal(handled('https://example.test/app/pc.html'), false);
+  assert.equal(handled('https://example.test/app/pc.html?x=1'), false);
+  assert.equal(handled('https://example.test/app/pc/app.js', 'no-cors'), false);
   assert.equal(handled('https://example.test/app/'), true);
   assert.equal(handled('https://example.test/app/js/app.js', 'no-cors'), true);
+});
+
+// PC のアプリ（pc.html）：iPhone の PWA に入れない。名前は js/app-info.js から。読み込むファイルがある
+test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れない', () => {
+  const pc = read('pc.html');
+  assert.equal(pc.match(/<title>(.*?)<\/title>/)[1], `${APP_INFO.name}（PC）`);
+  assert.ok(!assets.includes('pc.html'));
+  assert.ok(!assets.some((a) => a.startsWith('pc/')));
+  assert.doesNotMatch(pc, /manifest|serviceWorker/);
+  const used = [...pc.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]).filter((f) => !f.startsWith('index.html'));
+  for (const f of used) assert.ok(fs.existsSync(path.join(ROOT, f)), `${f} がない`);
+  // 外とは通信しない。受け取りサーバー（この PC の中）だけ
+  for (const f of ['pc.html', ...fs.readdirSync(path.join(ROOT, 'pc')).map((x) => `pc/${x}`)]) {
+    assert.doesNotMatch(read(f).replaceAll('http://127.0.0.1:8771', ''), /https?:\/\/[a-z0-9]/, f);
+  }
 });

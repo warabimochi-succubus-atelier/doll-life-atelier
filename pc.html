@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <!-- PC のアプリの入口。iPhone の PWA（index.html・sw.js のキャッシュ）には入れない。
+       読み込めるのはこのサイトのファイルだけ。通信は、同じ PC の受け取りサーバーの口（127.0.0.1:8771）だけ -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' http://127.0.0.1:8771; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 名前は js/app-info.js と同じにする（tests/app-files.test.js で確かめる） -->
+  <title>Doll Outing Atelier（PC）</title>
+  <meta name="theme-color" content="#edf6fe" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c1b33" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="pc/pc.css">
+</head>
+<body class="pc">
+  <header class="topbar">
+    <img src="icons/icon-192.png" alt="" width="32" height="32" class="brand-icon">
+    <h1 class="brand-name"><span data-app-name></span>（PC）</h1>
+    <a class="btn btn-small" href="index.html#sets" target="_blank" rel="noopener">撮影セットを開く</a>
+  </header>
+
+  <main class="pc-main">
+    <section aria-labelledby="received-title">
+      <div class="view-head">
+        <h2 id="received-title">受け取った写真</h2>
+        <div class="pc-actions">
+          <button type="button" class="btn btn-small" id="reload">読み直す</button>
+          <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>すべて消す</button>
+        </div>
+      </div>
+      <p class="hint" id="server-state">受け取りサーバーを確かめています…</p>
+      <div class="pc-help card" id="server-help" hidden>
+        <h3>受け取りサーバーにつながりません</h3>
+        <p>この PC で受け取りサーバーを起動してから、「読み直す」を押してください。</p>
+        <pre class="pc-code">python tools/receive/receive.py</pre>
+        <p>初めてのときは、ブラウザが「このデバイス上の他のアプリとサービスにアクセスする」をたずねるので、許可してください。</p>
+      </div>
+      <p class="error" id="received-error" role="alert" hidden></p>
+
+      <div class="pc-columns" id="columns" hidden>
+        <section class="pc-col" aria-labelledby="bg-title">
+          <h3 id="bg-title">背景</h3>
+          <p class="hint" id="bg-order"></p>
+          <ul class="pc-photos" id="bg-list"></ul>
+          <p class="empty" id="bg-empty" hidden>受け取った背景はありません</p>
+          <h3 class="pc-sub">取り込んだ撮影セット</h3>
+          <ul class="pc-photos" id="set-list"></ul>
+          <p class="empty" id="set-empty" hidden>まだ撮影セットがありません</p>
+        </section>
+        <section class="pc-col" aria-labelledby="doll-title">
+          <h3 id="doll-title">ドール写真</h3>
+          <p class="hint" id="doll-order"></p>
+          <ul class="pc-photos" id="doll-list"></ul>
+          <p class="empty" id="doll-empty" hidden>受け取ったドール写真はありません</p>
+        </section>
+        <aside class="pc-col pc-panel" aria-labelledby="panel-title">
+          <h3 id="panel-title">選んだ組</h3>
+          <div id="panel"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view-sub" aria-labelledby="outbox-title">
+      <div class="view-head">
+        <h2 id="outbox-title">iPhone へ送る</h2>
+      </div>
+      <p class="hint">書き出した完成画像を、受け取りサーバーの送り出しに置きます。iPhone の受け取りのページの「完成した画像を見る」で受け取れます。撮影情報の入った画像は置けません。</p>
+      <label class="btn btn-primary pc-file">
+        <input type="file" id="outbox-file" accept="image/jpeg,image/png" multiple hidden>
+        <span>完成画像を選んで送り出す</span>
+      </label>
+      <p class="error" id="outbox-error" role="alert" hidden></p>
+      <ul class="pc-outbox" id="outbox-list"></ul>
+      <p class="empty" id="outbox-empty" hidden>送り出しは空です</p>
+    </section>
+  </main>
+
+  <dialog id="confirm" class="dialog">
+    <form method="dialog">
+      <p id="confirm-text"></p>
+      <div class="dialog-foot">
+        <button type="submit" class="btn grow" value="cancel">やめる</button>
+        <button type="submit" class="btn btn-danger grow" value="ok">消す</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="js/app-info.js"></script>
+  <script src="js/version.js"></script>
+  <script src="js/exif.js"></script>
+  <script src="js/sun.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/match.js"></script>
+  <script src="js/lines.js"></script>
+  <script src="js/shot.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/guide.js"></script>
+  <script src="js/take.js"></script>
+  <script src="js/photo.js"></script>
+  <script src="js/imports.js"></script>
+  <script src="js/pairing.js"></script>
+  <script src="pc/receive.js"></script>
+  <script src="pc/app.js"></script>
+</body>
+</html>

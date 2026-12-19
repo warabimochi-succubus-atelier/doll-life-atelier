@@ -21,30 +21,13 @@ const SetView = (() => {
   // ---- 背景写真の読み込み ----
 
   Photo.bindPicker($('#set-file'), $('#set-import-error'), async (file) => {
-    const { info, width, height, blob, img } = await Photo.read(file);
-    const value = {
-      name: Shot.defaultName(info) || file.name.replace(/\.[^.]*$/, '') || '背景写真',
-      info, width, height, thumb: await Photo.thumbnail(img),
-      cameraHeight: Shot.CAMERA_HEIGHTS[0].value, cameraChosen: false, weather: null, template: null, manual: {},
-    };
-    // 天候は、写真から推し量った値を入れておく（weatherAuto：推し量った値のまま。選び直すと false）
-    const guess = Weather.estimate(info, Shot.resolve(value).sunElevation, Weather.stats(await Photo.pixels(img, 64), 64, 64));
-    Object.assign(value, { weather: guess.weather, weatherAuto: true, weatherGuess: guess });
-    let item;
-    try { item = await Store.addSet(value, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    const item = await Imports.background(file, file.name);
     location.hash = `set/${item.id}`;
   });
 
   // 撮影セットに、元のドール写真を加える（切り抜きは、次の画面で読み込む）
   Photo.bindPicker($('#take-file'), $('#take-import-error'), async (file) => {
-    const setId = current.id;
-    const { info, width, height, img } = await Photo.read(file);
-    const [thumb, preview] = await Promise.all([Photo.thumbnail(img), Photo.preview(img)]); // preview は、基準にする物の角を合わせるため
-    let item;
-    try {
-      const dolls = await Store.dolls();
-      item = await Store.addTake({ setId, info, width, height, thumb, preview, windowLight: false, dollId: dolls.length === 1 ? dolls[0].id : null, cutout: null });
-    } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    const item = await Imports.take(current.id, file);
     location.hash = `take/${item.id}`;
   });
 

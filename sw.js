@@ -14,13 +14,15 @@ const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './icons/apple-touch-icon.png',
   './js/app-info.js', './js/version.js', './js/exif.js', './js/sun.js', './js/camera.js', './js/scale.js', './js/match.js',
-  './js/doll.js', './js/lines.js', './js/shot.js', './js/weather.js', './js/store.js', './js/guide.js', './js/marker.js', './js/take.js', './js/compose.js', './js/crop.js', './js/mask.js', './js/front.js', './js/plate.js', './js/tint.js', './js/finish.js', './js/depth.js', './js/depth-model.js', './js/key.js', './js/layers.js', './js/photo.js', './js/pad.js', './js/set-view.js', './js/line-view.js', './js/guide-view.js', './js/take-view.js', './js/compose-view.js', './js/ref-view.js', './js/app.js',
+  './js/doll.js', './js/lines.js', './js/shot.js', './js/weather.js', './js/store.js', './js/guide.js', './js/marker.js', './js/take.js', './js/compose.js', './js/crop.js', './js/mask.js', './js/front.js', './js/plate.js', './js/tint.js', './js/finish.js', './js/depth.js', './js/depth-model.js', './js/key.js', './js/layers.js', './js/photo.js', './js/imports.js', './js/pairing.js', './js/pad.js', './js/set-view.js', './js/line-view.js', './js/guide-view.js', './js/take-view.js', './js/compose-view.js', './js/ref-view.js', './js/app.js',
 ];
 const DEV = self.location.hostname === 'localhost';
 const assetUrls = new Set(ASSETS.map((a) => new URL(a, self.location.href).href));
 // 検証用のページ（prototypes/。8th Wall など本体と別のもの）は扱わない。
 // 扱うと、そのページの HTML をキャッシュから返し、JS だけ新しくなって食い違う。大きなファイルもキャッシュに入ってしまう
 const PROTOTYPES = new URL('./prototypes/', self.location.href).href;
+// PC のアプリ（pc.html と pc/）も扱わない。iPhone の PWA のキャッシュに PC 用のファイルを入れないため（仕様書「iPhone と PC の役割」）
+const PC = [new URL('./pc.html', self.location.href).href, new URL('./pc/', self.location.href).href];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
@@ -66,7 +68,7 @@ function networkFirst(e, cached) {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   // 同じサイトのファイルだけを扱う（外部へのリンクなどはブラウザに任せる）
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin || req.url.startsWith(PROTOTYPES)) return;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin || req.url.startsWith(PROTOTYPES) || PC.some((u) => req.url.startsWith(u))) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     // 画面（index.html）は、URL に ?… が付いていても同じものを返す
