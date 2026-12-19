@@ -20,20 +20,24 @@ test('アプリの名前：定数を参照できないファイルも、js/app-i
   assert.equal(html.split(APP_INFO.name).length - 1, 1);
 });
 
+const scripts = (text) => [...text.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
 test('オフライン用の一覧に、画面が使うファイルがすべてある', () => {
-  const used = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
+  const used = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]).filter((f) => f !== 'pc.html'); // PC のアプリへの案内のリンクは除く
   for (const f of [...used, ...manifest.icons.map((i) => i.src)]) assert.ok(assets.includes(f), `${f} が sw.js の ASSETS にない`);
   for (const f of assets.filter(Boolean)) assert.ok(fs.existsSync(path.join(ROOT, f)), `${f} がない`);
-  for (const f of fs.readdirSync(path.join(ROOT, 'js'))) assert.ok(assets.includes(`js/${f}`), `js/${f} が sw.js の ASSETS にない`);
+  // js/ のファイルは、iPhone のアプリが読むものだけを ASSETS に入れる（PC のアプリだけが使うものは入れない）
+  assert.deepEqual(assets.filter((f) => f.startsWith('js/')).sort(), scripts(html).sort());
+  // js/ のファイルは、どちらかの入口で使う
+  const pcScripts = scripts(read('pc.html'));
+  for (const f of fs.readdirSync(path.join(ROOT, 'js'))) assert.ok(scripts(html).includes(`js/${f}`) || pcScripts.includes(`js/${f}`), `js/${f} をどの入口も読まない`);
 });
 
 // 例外：機械学習のファイル（js/depth-model.js）だけは、版を固定した外のアドレスから取る（CLAUDE.md・SPECIFICATION.md）
 const ML_HOSTS = ['https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co'];
-test('外部のファイルを読み込まない（機械学習のファイルだけは例外）', () => {
+test('外部のファイルを読み込まない（機械学習のファイルだけは例外。iPhone のアプリは取らない）', () => {
   for (const f of ['index.html', 'css/style.css', 'sw.js', ...fs.readdirSync(path.join(ROOT, 'js')).map((x) => `js/${x}`)]) {
     if (f === 'js/depth-model.js') continue;
-    let text = read(f).replaceAll('http://www.w3.org/2000/svg', '');
-    if (f === 'index.html') for (const h of ML_HOSTS) text = text.replace(` ${h}`, '');
+    const text = read(f).replaceAll('http://www.w3.org/2000/svg', '');
     assert.doesNotMatch(text, /https?:\/\/[a-z]/, f);
   }
   // 取るアドレスは版を固定し、ハッシュを持つ
@@ -62,6 +66,8 @@ test('Service Worker は検証用のページ（prototypes/）と PC のアプ�
   assert.equal(handled('https://example.test/app/pc/app.js', 'no-cors'), false);
   assert.equal(handled('https://example.test/app/'), true);
   assert.equal(handled('https://example.test/app/js/app.js', 'no-cors'), true);
+  // PC のアプリだけが使う js/ のファイルも、キャッシュに入れない
+  assert.equal(handled('https://example.test/app/js/finish.js', 'no-cors'), false);
 });
 
 // PC のアプリ（pc.html）：iPhone の PWA に入れない。名前は js/app-info.js から。読み込むファイルがある
@@ -73,12 +79,12 @@ test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れ�
   assert.doesNotMatch(pc, /manifest|serviceWorker/);
   const used = [...pc.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]).filter((f) => !f.startsWith('index.html'));
   for (const f of used) assert.ok(fs.existsSync(path.join(ROOT, f)), `${f} がない`);
-  // 外とは通信しない。受け取りサーバー（この PC の中）と、機械学習のファイルを取る先（index.html と同じ。CSP の中だけ）
-  const ML = ['https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co'];
+  // 外とは通信しない。受け取りサーバー（この PC の中）と、機械学習のファイルを取る先（CSP の中だけ）。iPhone のアプリは取らない
+  const ML = ML_HOSTS;
   const csp = (text) => text.match(/Content-Security-Policy" content="([^"]*)"/)[1];
   const connect = (text) => csp(text).match(/connect-src ([^;]*)/)[1].split(' ');
   assert.deepEqual(connect(pc).filter((s) => s.startsWith('https:')), ML);
-  assert.deepEqual(connect(html).filter((s) => s.startsWith('https:')), ML);
+  assert.deepEqual(connect(html).filter((s) => s.startsWith('https:')), []);
   for (const f of ['pc.html', ...fs.readdirSync(path.join(ROOT, 'pc')).map((x) => `pc/${x}`)]) {
     let text = read(f).replaceAll('http://127.0.0.1:8771', '');
     if (f === 'pc.html') text = text.replace(csp(text), '');
@@ -86,25 +92,33 @@ test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れ�
   }
 });
 
-// PC のアプリは、iPhone のアプリと同じ画面のファイル（js/*-view.js）を使う。7 で iPhone から外すまでは HTML が2か所にあるので、
-// 同じ部品（id）が両方にあることを確かめる。PC で出さない部品（オフライン動作の行）だけは除く
-test('PC のアプリの画面は、iPhone のアプリと同じ部品を持つ', () => {
+// 背景（撮影セット）・ドール・設定の画面は、PC と iPhone で同じ画面のファイル（js/*-view.js）を使う。HTML は2か所にあるので、
+// iPhone の部品（id）が PC にもあることを確かめる。iPhone にだけある部品（オフライン動作の行と、iPhone の案内）は除く。
+// PC だけの画面（線を引く・ドール写真・合成）のファイルは pc/ にあり、iPhone のアプリは読まない
+test('iPhone のアプリの画面は、PC のアプリにも同じ部品がある', () => {
   const pc = read('pc.html');
   const ids = (text) => [...text.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   const view = (text, name) => text.match(new RegExp(`<section class="view" data-view="${name}"[\\s\\S]*?\\n    </section>`))[0];
   const dialog = (text, id) => text.match(new RegExp(`<dialog id="${id}"[\\s\\S]*?</dialog>`))[0];
-  const ONLY_PHONE = ['offline-state'], ONLY_PC = ['export-send', 'export-send-state'];
-  for (const name of ['sets', 'set', 'line', 'take', 'compose', 'dolls', 'settings']) {
-    assert.deepEqual(ids(view(pc, name)).sort(), ids(view(html, name)).filter((i) => !ONLY_PHONE.includes(i)).sort(), name);
+  const ONLY_PHONE = ['offline-state', 'phone-cleared', 'phone-on-pc'];
+  for (const name of ['sets', 'set', 'dolls', 'settings']) {
+    const inPc = ids(view(pc, name));
+    for (const i of ids(view(html, name)).filter((x) => !ONLY_PHONE.includes(x))) assert.ok(inPc.includes(i), `${name} の ${i} が pc.html にない`);
   }
-  for (const id of ['doll-dialog', 'ref-dialog', 'ref-delete-dialog', 'delete-dialog', 'set-delete-dialog', 'take-delete-dialog', 'export-dialog']) {
-    assert.deepEqual(ids(dialog(pc, id)).filter((i) => !ONLY_PC.includes(i)).sort(), ids(dialog(html, id)).sort(), id);
+  for (const id of ['doll-dialog', 'delete-dialog', 'set-delete-dialog']) {
+    assert.deepEqual(ids(dialog(pc, id)).sort(), ids(dialog(html, id)).sort(), id);
   }
   // 1つのページの中で、同じ id を2回使わない
-  const all = ids(pc);
-  assert.deepEqual(all.filter((i, n) => all.indexOf(i) !== n), []);
-  // 画面のファイルは両方の入口で読み込む
-  for (const f of ['set-view', 'line-view', 'take-view', 'compose-view', 'ref-view', 'doll-view', 'settings-view']) {
-    assert.ok(pc.includes(`src="js/${f}.js"`) && html.includes(`src="js/${f}.js"`), f);
+  for (const text of [pc, html]) {
+    const all = ids(text);
+    assert.deepEqual(all.filter((i, n) => all.indexOf(i) !== n), []);
   }
+  for (const f of ['set-view', 'doll-view', 'settings-view']) assert.ok(pc.includes(`src="js/${f}.js"`) && html.includes(`src="js/${f}.js"`), f);
+  for (const f of ['line-view', 'take-view', 'compose-view', 'ref-view']) {
+    assert.ok(pc.includes(`src="pc/${f}.js"`), f);
+    assert.ok(!html.includes(`${f}.js`), f);
+  }
+  // iPhone のアプリは、撮影ガイドの画面を持ち、PC の画面を持たない
+  for (const name of ['line', 'take', 'compose']) assert.ok(!html.includes(`data-view="${name}"`), name);
+  assert.ok(html.includes('data-view="guide"'));
 });

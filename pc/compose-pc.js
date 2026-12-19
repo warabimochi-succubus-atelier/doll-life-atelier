@@ -1,5 +1,5 @@
 // 合成の画面の、PC だけの部分。操作のまとまり（タブ）の切り替えと、書き出した画像を iPhone へ送ること。
-// 合成そのものは iPhone のアプリと同じ js/compose-view.js が動かす
+// 合成そのものは pc/compose-view.js が動かす
 (() => {
   const $ = (s) => document.querySelector(s);
 
@@ -15,7 +15,7 @@
   }
 
   // ---- iPhone へ送る ----
-  // 書き出した画像は、js/compose-view.js が「ファイルに保存」のリンク（blob: の URL と名前）に入れている
+  // 書き出した画像は、pc/compose-view.js が「ファイルに保存」のリンク（blob: の URL と名前）に入れている
   const state = (text) => { $('#export-send-state').textContent = text; };
   $('#export-send').addEventListener('click', async () => {
     const link = $('#export-download'), button = $('#export-send');

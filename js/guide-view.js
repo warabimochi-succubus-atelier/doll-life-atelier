@@ -9,7 +9,7 @@ const GuideView = (() => {
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
   let target = null; // 背景の { pitch, roll }
-  let current = null; // 開いている撮影セット
+  let current = null; // 開いている背景（保存の形は撮影セット）
   let photoUrl = null, stream = null, accel = null, frame = 0, sensorTimer = null;
 
   // ---- 表示 ----
@@ -44,7 +44,7 @@ const GuideView = (() => {
     $('#guide-light-text').textContent = light.text;
     $('#guide-light-figure').toggleAttribute('hidden', light.direction === null);
     if (light.direction !== null) $('#guide-sun').setAttribute('transform', `rotate(${light.direction} 100 100)`);
-    $('#guide-quality').textContent = light.quality ?? (item.weather ? '' : '撮影セットで天候を選ぶと、光の硬さを提案します');
+    $('#guide-quality').textContent = light.quality ?? (item.weather ? '' : '背景の画面で天候を選ぶと、光の硬さを提案します');
     $('#guide-tips').replaceChildren(...Guide.tips(r, item.template).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
     showMeter();
     $('#guide-body').hidden = false;
@@ -68,7 +68,7 @@ const GuideView = (() => {
   // ---- ドールを置く位置と、撮る距離 ----
 
   const SPOT_REASONS = {
-    missing: '背景の倍率か傾きが分からないため、距離を計算できません。撮影セットで補ってください。',
+    missing: '背景の倍率か傾きが分からないため、距離を計算できません。背景の画面で補ってください。',
     horizon: '地面より上の位置です。ドールの足元を置く地面をタップしてください。',
   };
 
