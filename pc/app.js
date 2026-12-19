@@ -1,4 +1,4 @@
-// PC のアプリの画面の切り替え（URL の # で決める）。撮影セット・線・ドール写真・ドール・設定は、iPhone のアプリと同じ画面のファイル（js/*-view.js）が動かす
+// PC のアプリの画面の切り替え（URL の # で決める）。撮影セット・線・ドール写真・合成・ドール・設定は、iPhone のアプリと同じ画面のファイル（js/*-view.js）が動かす
 (() => {
   const $$ = (s) => [...document.querySelectorAll(s)];
   for (const e of $$('[data-app-name]')) e.textContent = APP_INFO.name;
@@ -7,12 +7,10 @@
   const VIEWS = $$('.view').map((v) => v.dataset.view);
   function showView() {
     const [hash, id, option, from] = location.hash.slice(1).split('/'); // 例：#receive、#set/撮影セットの id、#line/撮影セットの id/tilt
-    // 合成は、PC の画面に載せるまで（「PC への移行」の 6-2）iPhone のアプリの画面で開く
-    if (hash === 'compose') { location.replace(`index.html#compose/${id}`); return; }
     // 撮影ガイドは iPhone で使う。PC では撮影セットの詳細を出す
     if (hash === 'guide') { location.replace(`#set/${id}`); return; }
     const name = VIEWS.includes(hash) ? hash : VIEWS[0];
-    const tab = ['set', 'line', 'take'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・ドール写真も、撮影セットのタブの中
+    const tab = ['set', 'line', 'take', 'compose'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・ドール写真・合成も、撮影セットのタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {
@@ -20,6 +18,7 @@
       else a.removeAttribute('aria-current');
     }
     scrollTo(0, 0);
+    if (name !== 'compose') ComposeView.leave(); // 待っている保存を始めてから、次の画面で読む
     if (name === 'receive') ReceiveView.show();
     if (name === 'settings') SettingsView.render();
     if (name === 'dolls') { DollView.render(); RefView.render(); }
@@ -29,6 +28,7 @@
     else LineView.leave();
     if (name === 'take') TakeView.show(id);
     else TakeView.leave();
+    if (name === 'compose') ComposeView.show(id);
     if (name === 'sets') SetView.showList();
   }
   addEventListener('hashchange', showView);

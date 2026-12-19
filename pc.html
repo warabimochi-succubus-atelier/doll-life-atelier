@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <!-- PC のアプリの入口。iPhone の PWA（index.html・sw.js のキャッシュ）には入れない。
-       読み込めるのはこのサイトのファイルだけ。通信は、同じ PC の受け取りサーバーの口（127.0.0.1:8771）だけ -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' http://127.0.0.1:8771; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+       読み込めるのはこのサイトのファイルだけ。通信は、同じ PC の受け取りサーバーの口（127.0.0.1:8771）と、
+       機械学習のファイルを取る先（版を固定した jsDelivr と Hugging Face。js/depth-model.js。写真は送らない）だけ -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: http://127.0.0.1:8771 https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- 名前は js/app-info.js と同じにする（tests/app-files.test.js で確かめる） -->
   <title>Doll Outing Atelier（PC）</title>
@@ -376,6 +377,230 @@
       </div>
     </section>
 
+    <section class="view" data-view="compose" hidden>
+      <p><a class="back" id="compose-back">‹ ドール写真</a></p>
+      <p class="empty" id="compose-loading" hidden>読み込み中…</p>
+      <p class="empty" id="compose-missing" hidden>合成に使う写真を読み込めませんでした。ドール写真の画面で、切り抜きを読み込んでください。</p>
+      <div id="compose-body" class="pc-split" hidden>
+        <div class="pc-left">
+          <p class="hint" id="compose-hint"></p>
+          <div class="stage live" id="compose-stage"><canvas id="compose-canvas" role="img" aria-label="合成の見本"></canvas></div>
+          <p class="compose-info" id="compose-info" role="status"></p>
+          <p class="compose-look" id="compose-look" hidden></p>
+          <p class="compose-look" id="compose-distance" hidden></p>
+          <p class="error" id="compose-error" role="alert" hidden></p>
+          <div class="tools">
+            <button type="button" class="btn btn-small" id="compose-zoom" aria-pressed="false">拡大して見る</button>
+            <label class="check"><input type="checkbox" id="compose-frame" checked> 計算した大きさの枠を表示</label>
+            <label class="check" id="compose-grid-field"><input type="checkbox" id="compose-grid"> <span id="compose-grid-label">地面のます目を表示</span></label>
+          </div>
+        </div>
+        <div class="pc-right">
+          <!-- 操作のまとまりを切り替える（pc/compose-pc.js）。決める順に並べる -->
+          <div class="chips pc-tabs" role="group" aria-label="操作のまとまり">
+            <button type="button" data-panel="size" aria-pressed="true">大きさと向き</button>
+            <button type="button" data-panel="finish" aria-pressed="false">仕上げ</button>
+            <button type="button" data-panel="paint" aria-pressed="false">消す・重ねる</button>
+            <button type="button" data-panel="crop" aria-pressed="false">切り取り</button>
+            <button type="button" data-panel="export" aria-pressed="false">書き出し</button>
+          </div>
+          <div class="pc-tab-panel" data-panel="size">
+            <div class="adjust">
+              <div class="chips" id="adjust-items" role="group" aria-label="調整する項目"></div>
+              <div class="adjust-head"><label for="adjust-range" id="adjust-label"></label><output id="adjust-value"></output></div>
+              <div class="adjust-row">
+                <button type="button" class="btn" id="adjust-less" aria-label="少し減らす">−</button>
+                <input type="range" id="adjust-range">
+                <button type="button" class="btn" id="adjust-more" aria-label="少し増やす">＋</button>
+              </div>
+              <p class="hint" id="adjust-hint"></p>
+            </div>
+            <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
+            <div class="card">
+              <h3>大きさと向き</h3>
+              <div class="field">
+                <label for="compose-part">写っている範囲</label>
+                <select id="compose-part"><option value="full">全身（足元まで写っている）</option><option value="up">アップ（足元が写っていない）</option></select>
+              </div>
+              <div class="field" id="compose-camera-field">
+                <label for="compose-camera">背景を撮ったカメラの高さ</label>
+                <select id="compose-camera" aria-describedby="compose-camera-hint"></select>
+                <div class="custom" id="compose-camera-custom" hidden>
+                  <label for="compose-camera-cm">高さ（cm）</label>
+                  <input id="compose-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-camera-error">
+                  <p class="error" id="compose-camera-error" hidden>1〜500の数値で入力してください</p>
+                </div>
+                <p class="hint" id="compose-camera-hint">ドールが小さすぎる・大きすぎるときは、まずここを確かめます。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
+              </div>
+              <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
+              <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を元に戻す</button>
+            </div>
+            <details class="card" id="marks-details">
+              <summary>切り抜きの高さ</summary>
+              <p>切り抜きの「上端」から「足元」までを、ドールの高さとして計算します。ずれているときは、線をドラッグして直してください。</p>
+              <canvas id="marks-canvas" class="marks checker" role="img" aria-label="切り抜きの上端と足元の印"></canvas>
+              <button type="button" class="btn btn-small" id="marks-reset">印を自動の位置に戻す</button>
+              <div class="field">
+                <label for="compose-doll">写っているドール</label>
+                <select id="compose-doll"></select>
+              </div>
+              <div class="field">
+                <label for="compose-height">上端から足元までの高さ</label>
+                <select id="compose-height"></select>
+                <div class="custom" id="compose-custom" hidden>
+                  <label for="compose-custom-cm">高さ（cm）</label>
+                  <input id="compose-custom-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-custom-error">
+                  <p class="error" id="compose-custom-error" hidden>1〜300の数値で入力してください</p>
+                </div>
+              </div>
+              <div class="field">
+                <label for="compose-surface">置く面の高さ（cm。ベンチや石の上に置くとき）</label>
+                <input id="compose-surface" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="compose-surface-error">
+                <p class="error" id="compose-surface-error" hidden>0〜300の数値で入力してください</p>
+              </div>
+            </details>
+          </div>
+          <div class="pc-tab-panel" data-panel="finish" hidden>
+            <div class="card" id="finish">
+              <h3>仕上げ</h3>
+              <p id="finish-weather"></p>
+              <canvas id="finish-canvas" role="img" aria-label="仕上げの見本"></canvas>
+              <div class="field" id="finish-source-field">
+                <label for="finish-source">影の作り方</label>
+                <select id="finish-source"><option value="real">実写の影（クリーンプレート）</option><option value="soft">向きのない影（曇り・雨・日陰）</option><option value="pseudo">太陽の向きから作る</option></select>
+              </div>
+              <div id="finish-groups"></div>
+              <div id="depth-box" hidden>
+                <p class="finish-note" id="depth-status" role="status"></p>
+                <progress id="depth-progress" max="1" value="0" hidden></progress>
+                <div class="tools"><button type="button" class="btn btn-small" id="depth-run">奥行きを推定する</button></div>
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="finish-reset">初めの値に戻す</button>
+                <button type="button" class="btn btn-small" id="finish-plain">元の色にする</button>
+              </div>
+            </div>
+          </div>
+          <div class="pc-tab-panel" data-panel="paint" hidden>
+            <div class="card">
+              <h3>切り抜きを消す</h3>
+              <p>ドールスタンドの支柱や、腕と髪の間に残った元の背景など、ドールと一緒に切り抜かれた物を指でなぞって消します。元の切り抜きの画像は変えないので、いつでも戻せます。</p>
+              <div class="field">
+                <label for="erase-mode">塗り方</label>
+                <select id="erase-mode">
+                  <option value="erase">消す</option>
+                  <option value="restore">戻す</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="erase-size">ブラシの太さ</label>
+                <input type="range" id="erase-size" min="1" max="100" value="25">
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="erase-edit" aria-pressed="false">なぞる</button>
+                <button type="button" class="btn btn-small" id="erase-clear">すべて戻す</button>
+              </div>
+              <p class="hint" id="erase-hint" hidden>左の見本のドールをなぞります。消す所は青で示し、指を離すとドールから消えます。細かい所は「拡大して見る」で大きくしてからなぞると楽です。終わったら「なぞり終える」を押します。</p>
+              <p class="error" id="erase-error" role="alert" hidden>消した所を保存できませんでした。端末の空き容量を確かめてください。</p>
+            </div>
+            <div class="card">
+              <h3>くっきり残す</h3>
+              <p>背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろに立つ草や物までぼけてしまうときは、仕上げで背景の奥行きを推定するか、そこを指でなぞると、ぼかさずに残します。</p>
+              <div class="field">
+                <label for="sharp-mode">塗り方</label>
+                <select id="sharp-mode">
+                  <option value="paint">くっきり残す</option>
+                  <option value="restore">戻す</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sharp-size">ブラシの太さ</label>
+                <input type="range" id="sharp-size" min="1" max="100" value="35">
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="sharp-edit" aria-pressed="false">なぞる</button>
+                <button type="button" class="btn btn-small" id="sharp-clear">すべて戻す</button>
+              </div>
+              <p class="hint" id="sharp-hint" hidden>左の見本の、ぼかさずに残したい所をなぞります。くっきり残す所は黄色で示します。終わったら「なぞり終える」を押します。</p>
+              <p class="error" id="sharp-error" role="alert" hidden>くっきり残す所を保存できませんでした。端末の空き容量を確かめてください。</p>
+            </div>
+            <div class="card">
+              <h3>手前に重ねる（草・枝葉）</h3>
+              <p>ドールの手前に来る草や枝を指でなぞると、背景のその部分をドールの上に重ねます。草の中や枝葉の中にいるように見せられます。</p>
+              <div class="field">
+                <label for="fg-mode">塗り方</label>
+                <select id="fg-mode">
+                  <option value="color">緑の所だけ（草・葉）</option>
+                  <option value="whole">なぞった所すべて（枯れ草・枝）</option>
+                  <option value="erase">戻す</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fg-size">ブラシの太さ</label>
+                <input type="range" id="fg-size" min="1" max="100" value="35">
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="fg-edit" aria-pressed="false">なぞる</button>
+                <button type="button" class="btn btn-small" id="fg-clear">すべて消す</button>
+              </div>
+              <p class="hint" id="fg-hint" hidden>左の見本をなぞります。手前に重ねる所は桃色で示します。細い草は「拡大して見る」で大きくしてからなぞると楽です。終わったら「なぞり終える」を押します。</p>
+              <p class="error" id="fg-error" role="alert" hidden>前景を保存できませんでした。端末の空き容量を確かめてください。</p>
+            </div>
+            <div class="card">
+              <h3>手前のぼけ（花・枝）</h3>
+              <p>カメラのすぐ前にある花や枝の、大きなぼけを重ねて奥行きを出します。写真アプリで花や枝を長押しして切り抜き、保存した画像を使います。</p>
+              <label class="btn" id="front-add">
+                <input type="file" id="front-file" accept="image/*" class="visually-hidden">
+                <span>花や枝の画像を加える</span>
+              </label>
+              <p class="error" id="front-error" role="alert" hidden></p>
+              <div id="front-body" hidden>
+                <div class="field">
+                  <label for="front-list">直す前景</label>
+                  <select id="front-list"></select>
+                </div>
+                <div id="front-sliders"></div>
+                <label class="check"><input type="checkbox" id="front-flip"> 左右反転</label>
+                <div class="tools">
+                  <button type="button" class="btn btn-small" id="front-move" aria-pressed="false">動かす</button>
+                  <button type="button" class="btn btn-small" id="front-delete">この前景を消す</button>
+                </div>
+                <p class="hint" id="front-hint" hidden>左の見本をドラッグして前景を動かします。前景を押さえると、その前景を選びます。終わったら「動かし終える」を押します。</p>
+              </div>
+            </div>
+          </div>
+          <div class="pc-tab-panel" data-panel="crop" hidden>
+            <div class="card">
+              <h3>切り取り</h3>
+              <p>背景の端に置いた基準の物などを、書き出す画像から外します。大きさや色の計算は、切り取る前の写真のまま行います。</p>
+              <div class="field">
+                <label for="crop-ratio">縦横比</label>
+                <select id="crop-ratio"></select>
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="crop-edit" aria-pressed="false">範囲を決める</button>
+                <button type="button" class="btn btn-small" id="crop-reset">切り取らない</button>
+              </div>
+              <p class="hint" id="crop-hint" hidden>左の見本で、四隅の印をドラッグして大きさを、内側をドラッグして位置を決めます。終わったら「範囲を決め終える」を押します。</p>
+              <p class="compose-look" id="crop-size"></p>
+              <p class="note" id="crop-warning" hidden></p>
+            </div>
+          </div>
+          <div class="pc-tab-panel" data-panel="export" hidden>
+            <div class="card">
+              <h3>書き出し</h3>
+              <div class="field">
+                <label for="compose-type">形式</label>
+                <select id="compose-type"><option value="image/jpeg">JPEG（写真向き）</option><option value="image/png">PNG（劣化なし・容量大）</option></select>
+              </div>
+              <p>位置情報などの撮影情報は書き込みません。</p>
+              <button type="button" class="btn btn-primary" id="compose-export">書き出す</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="view" data-view="dolls" hidden>
       <div class="view-head">
         <h2>ドール</h2>
@@ -534,6 +759,22 @@
     </div>
   </dialog>
 
+  <dialog id="export-dialog" class="dialog" aria-labelledby="export-title">
+    <h2 id="export-title">書き出しました</h2>
+    <img id="export-image" class="export-image" alt="書き出した画像">
+    <p class="hint" id="export-size"></p>
+    <p class="hint">「iPhone へ送る」で、受け取りサーバーの送り出しに置きます。iPhone の受け取りのページの「完成した画像を見る」で受け取り、写真アプリに保存できます。</p>
+    <p class="hint" id="export-send-state" role="status"></p>
+    <p class="error" id="export-error" role="alert" hidden>共有できませんでした。「ファイルに保存」を使うか、上の画像を長押しして保存してください。</p>
+    <div class="dialog-foot export-foot">
+      <button type="button" class="btn" id="export-close">閉じる</button>
+      <a class="btn" id="export-download">ファイルに保存</a>
+      <!-- 共有の画面は iPhone で使う。画面のファイル（js/compose-view.js）が触るので、部品だけ置いて出さない -->
+      <button type="button" class="btn btn-primary" id="export-share" hidden>共有・保存</button>
+      <button type="button" class="btn btn-primary" id="export-send">iPhone へ送る</button>
+    </div>
+  </dialog>
+
   <dialog id="confirm" class="dialog">
     <form method="dialog">
       <p id="confirm-text"></p>
@@ -566,6 +807,8 @@
   <script src="js/plate.js"></script>
   <script src="js/tint.js"></script>
   <script src="js/finish.js"></script>
+  <script src="js/depth.js"></script>
+  <script src="js/depth-model.js"></script>
   <script src="js/key.js"></script>
   <script src="js/photo.js"></script>
   <script src="js/imports.js"></script>
@@ -578,8 +821,10 @@
   <script src="js/ref-view.js"></script>
   <script src="js/doll-view.js"></script>
   <script src="js/settings-view.js"></script>
+  <script src="js/compose-view.js"></script>
   <script src="pc/receive.js"></script>
   <script src="pc/receive-view.js"></script>
+  <script src="pc/compose-pc.js"></script>
   <script src="pc/app.js"></script>
 </body>
 </html>
