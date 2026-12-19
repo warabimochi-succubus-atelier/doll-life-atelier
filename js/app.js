@@ -1,4 +1,4 @@
-// 画面の動き
+// iPhone のアプリ（撮影ガイド）の画面の動き。編集・仕上げの画面は PC のアプリ（pc.html・pc/app.js）
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
@@ -9,9 +9,10 @@
   // ---- 画面の切り替え（URL の # で決める） ----
   const VIEWS = $$('.view').map((v) => v.dataset.view);
   function showView() {
-    const [hash, id, option, from] = location.hash.slice(1).split('/'); // 例：#sets、#set/撮影セットの id、#line/撮影セットの id/tilt（合成の画面から開いたときは、その後に /ドール写真の id）
+    const [hash, id] = location.hash.slice(1).split('/'); // 例：#sets、#set/背景の id、#guide/背景の id
+    // 前の版の画面（線を引く・ドール写真・合成）の場所は、背景の一覧にする
     const name = VIEWS.includes(hash) ? hash : VIEWS[0];
-    const tab = ['set', 'line', 'guide', 'take', 'compose'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・撮影ガイド・ドール写真・合成も、撮影セットのタブの中
+    const tab = ['set', 'guide'].includes(name) ? 'sets' : name; // 背景の詳細と撮影ガイドも、背景のタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {
@@ -19,17 +20,11 @@
       else a.removeAttribute('aria-current');
     }
     scrollTo(0, 0);
-    if (name !== 'compose') ComposeView.leave(); // 待っている保存を始めてから、次の画面で読む
     if (name === 'settings') SettingsView.render();
     if (name === 'set') SetView.showDetail(id);
     else SetView.leave();
-    if (name === 'line') LineView.show(id, option, from);
-    else LineView.leave();
     if (name === 'guide') GuideView.show(id);
     else GuideView.leave();
-    if (name === 'take') TakeView.show(id);
-    else TakeView.leave();
-    if (name === 'compose') ComposeView.show(id);
     if (name === 'sets') SetView.showList();
   }
   addEventListener('hashchange', showView);
@@ -68,5 +63,24 @@
     }).catch((e) => console.error(e));
   }
 
+  // ---- 撮影ガイドだけにした版で、初めて開いたときの片付け ----
+  // iPhone に残っていた編集のデータ（ドール写真・切り抜き・合成の設定・推定した奥行き・基準にする物・機械学習のファイル）を消す。
+  // 背景とドールは残す。PC のブラウザでは index.html と pc.html が同じ保存場所を使うので、iPhone・iPad で開いたときだけ消す
+  const CLEARED_KEY = 'doa.atelier.guideOnly';
+  const ML_CACHE = 'doa.ml-'; // js/depth-model.js の CACHE（PC のアプリが使う機械学習のファイル）
+  const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  async function clearEditing() {
+    if (!onPhone) { $('#phone-on-pc').hidden = false; return; }
+    try { if (localStorage.getItem(CLEARED_KEY)) return; } catch { return; } // 覚えておけないときは、毎回消さないように何もしない
+    try {
+      const n = await Store.clearEditing();
+      let ml = 0;
+      if (self.caches) for (const k of await caches.keys()) if (k.startsWith(ML_CACHE) && await caches.delete(k)) ml++;
+      localStorage.setItem(CLEARED_KEY, String(Date.now()));
+      if (n.takes || n.refs || ml) $('#phone-cleared').hidden = false;
+    } catch (e) { console.error(e); }
+  }
+
+  clearEditing();
   showView();
 })();

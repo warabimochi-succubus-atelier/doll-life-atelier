@@ -1,6 +1,8 @@
-// 撮影セットの画面：背景写真の読み込み、一覧、詳細（撮影情報の表示と、手で補う入力）
+// 撮影セットの画面：背景写真の読み込み、一覧、詳細（撮影情報の表示と、手で補う入力）。
+// PC（pc.html）と iPhone（index.html。「背景」と呼ぶ）で使う。iPhone の画面には、ドール写真の一覧と線を引く画面への入口がない
 const SetView = (() => {
   const $ = (s) => document.querySelector(s);
+  const withTakes = Boolean($('#take-list')); // ドール写真を扱う画面（PC）か
 
   const el = (tag, props = {}, ...children) => {
     const e = Object.assign(document.createElement(tag), props);
@@ -26,10 +28,12 @@ const SetView = (() => {
   });
 
   // 撮影セットに、元のドール写真を加える（切り抜きは、次の画面で読み込む）
-  Photo.bindPicker($('#take-file'), $('#take-import-error'), async (file) => {
-    const item = await Imports.take(current.id, file);
-    location.hash = `take/${item.id}`;
-  });
+  if (withTakes) {
+    Photo.bindPicker($('#take-file'), $('#take-import-error'), async (file) => {
+      const item = await Imports.take(current.id, file);
+      location.hash = `take/${item.id}`;
+    });
+  }
 
   // ---- 一覧 ----
 
@@ -63,13 +67,13 @@ const SetView = (() => {
     $('#set-photo').removeAttribute('src');
     $('#set-missing').hidden = true;
     let item, blob, takes;
-    try { [item, blob, takes] = await Promise.all([Store.set(id), Store.photo(id), Store.takes(id)]); } catch (e) { console.error(e); }
+    try { [item, blob, takes] = await Promise.all([Store.set(id), Store.photo(id), withTakes ? Store.takes(id) : []]); } catch (e) { console.error(e); }
     if (ticket !== opening) return;
     if (!item || !blob) { $('#set-missing').hidden = false; return; }
     current = item;
     $('#set-photo').src = imageUrl('detail', blob);
     $('#set-guide').href = `#guide/${id}`;
-    for (const mode of ['tilt', 'sun', 'height', 'slope', 'marker']) $(`#line-${mode}`).href = `#line/${id}/${mode}`;
+    for (const mode of ['tilt', 'sun', 'height', 'slope', 'marker']) { const a = $(`#line-${mode}`); if (a) a.href = `#line/${id}/${mode}`; }
     $('#set-name').value = item.name;
     showStatus('');
     $('#set-cropped').hidden = !Shot.maybeCropped(item.width, item.height);
@@ -82,8 +86,8 @@ const SetView = (() => {
     if (!item.weatherGuess) guessWeather(item, blob);
     $('#set-template').value = item.template ?? '';
     fillManual();
-    $('#take-import-error').hidden = true;
-    $('#take-list').replaceChildren(...takes.map((t) => el('li', {},
+    if (withTakes) $('#take-import-error').hidden = true;
+    if (withTakes) $('#take-list').replaceChildren(...takes.map((t) => el('li', {},
       el('a', { className: 'set', href: `#take/${t.id}` },
         el('img', { src: imageUrl('detail', t.cutout ? t.cutout.thumb : t.thumb), alt: 'ドール写真', className: t.cutout ? 'checker' : '' }),
         el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })))));
@@ -245,7 +249,7 @@ const SetView = (() => {
 
   // 削除
   $('#set-delete').addEventListener('click', () => {
-    $('#set-delete-text').textContent = `「${current.name}」と、読み込んだ背景写真・ドール写真を消します。元に戻せません（写真アプリの写真は消えません）。`;
+    $('#set-delete-text').textContent = `「${current.name}」と、読み込んだ背景写真${withTakes ? '・ドール写真' : ''}を消します。元に戻せません（写真アプリの写真は消えません）。`;
     $('#set-delete-dialog').showModal();
   });
   $('#set-delete-cancel').addEventListener('click', () => $('#set-delete-dialog').close());

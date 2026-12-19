@@ -10,11 +10,14 @@ importScripts('js/version.js');
 // キャッシュはドメイン（github.io）単位で、同じアカウントの他のアプリと共有する。名前に doa- を付け、消すのも自分の分だけにする
 const CACHE_PREFIX = 'doa-';
 const CACHE = `${CACHE_PREFIX}${APP_VERSION}`;
+// iPhone のアプリ（撮影ガイド）が使うファイルだけ。js/ にある PC のアプリだけが使う計算のファイルは入れない（index.html が読むファイルと同じ）
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './icons/apple-touch-icon.png',
   './js/app-info.js', './js/version.js', './js/exif.js', './js/sun.js', './js/camera.js', './js/scale.js', './js/match.js',
-  './js/doll.js', './js/lines.js', './js/shot.js', './js/weather.js', './js/store.js', './js/guide.js', './js/marker.js', './js/take.js', './js/compose.js', './js/crop.js', './js/mask.js', './js/front.js', './js/plate.js', './js/tint.js', './js/finish.js', './js/depth.js', './js/depth-model.js', './js/key.js', './js/layers.js', './js/photo.js', './js/imports.js', './js/pairing.js', './js/pad.js', './js/set-view.js', './js/line-view.js', './js/guide-view.js', './js/take-view.js', './js/compose-view.js', './js/ref-view.js', './js/doll-view.js', './js/settings-view.js', './js/app.js',
+  './js/doll.js', './js/lines.js', './js/shot.js', './js/weather.js', './js/store.js', './js/guide.js', './js/take.js',
+  './js/compose.js', './js/photo.js', './js/imports.js', './js/set-view.js', './js/guide-view.js', './js/doll-view.js',
+  './js/settings-view.js', './js/app.js',
 ];
 const DEV = self.location.hostname === 'localhost';
 const assetUrls = new Set(ASSETS.map((a) => new URL(a, self.location.href).href));
@@ -69,6 +72,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   // 同じサイトのファイルだけを扱う（外部へのリンクなどはブラウザに任せる）
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin || req.url.startsWith(PROTOTYPES) || PC.some((u) => req.url.startsWith(u))) return;
+  // 画面とアプリのファイルだけを扱う。PC のアプリが読む js/ のファイル（ASSETS にないもの）は、キャッシュに入れずブラウザに任せる
+  if (req.mode !== 'navigate' && !assetUrls.has(req.url.split(/[?#]/)[0])) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     // 画面（index.html）は、URL に ?… が付いていても同じものを返す

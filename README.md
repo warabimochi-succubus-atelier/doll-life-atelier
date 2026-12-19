@@ -12,9 +12,9 @@ MVP の機能がそろい、iPhone の実機で動作を確認しました。実
 
 | | 動作環境 | 今 |
 |---|---|---|
-| iPhone | Safari（ホーム画面に追加した PWA）。撮影ガイド | 撮影セットから書き出しまで、今のアプリ1つでできる（PC 版ができるまで残す） |
-| PC | Windows の Chrome・Edge（将来は Electron のアプリ）。編集・仕上げ | これから作る |
-| 写真の行き来 | PC の受け取りサーバー（同じ Wi-Fi の中だけ） | 試作（[prototypes/receive-check/](prototypes/receive-check/)） |
+| iPhone | Safari（ホーム画面に追加した PWA）。撮影ガイド | 背景の読み込みと撮影ガイド、ドール、設定だけ（ドール写真・合成・書き出しは PC） |
+| PC | Windows の Chrome・Edge（将来は Electron のアプリ）。編集・仕上げ | `pc.html`：受け取りから撮影セット・ドール写真・合成・書き出し・iPhone へ送るまで |
+| 写真の行き来 | PC の受け取りサーバー（同じ Wi-Fi の中だけ） | [tools/receive/](tools/receive/) |
 
 - アプリ：https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/
 - 使い方：[USER_MANUAL.md](USER_MANUAL.md)
@@ -81,9 +81,9 @@ Node.js だけで動きます（追加のパッケージは不要）。写真の
 SPECIFICATION.md            仕様書（正本）
 USER_MANUAL.md              使い方
 CLAUDE.md                   Claude Code 向けの作業ルール
-index.html                  画面（iPhone のアプリ。PC でも、移行が終わるまでは編集に使う）
+index.html                  画面（iPhone のアプリ：背景・撮影ガイド・ドール・設定。PC で開くと pc.html を案内する）
 pc.html                     PC のアプリの入口（受け取った写真の取り込み、組み合わせの候補、送り出し）
-pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、合成の画面の PC だけの部分（compose-pc.js。タブと iPhone へ送る）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）。sw.js のキャッシュに入れない
+pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、写真に線を引く画面（line-view.js）、ドール写真の画面（take-view.js）、基準にする物の一覧と登録の画面（ref-view.js）、合成の画面（compose-view.js。配置、仕上げ、書き出し）とその PC だけの部分（compose-pc.js。タブと iPhone へ送る）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）。sw.js のキャッシュに入れない
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
 js/app-info.js              アプリの名前（仮称。変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）
@@ -98,8 +98,7 @@ js/lines.js                 写真に引いた線からの計算（傾き、太�
 js/shot.js                  撮影セットの値のまとめ（撮影情報と手で補った値）と選択肢
 js/weather.js               背景写真から天候を推し量る計算（露出・太陽の高さ・空の色）
 js/pad.js                   指で操作する Canvas の共通部分
-js/set-view.js              撮影セットの画面
-js/line-view.js             写真に線を引く画面
+js/set-view.js              撮影セットの画面（iPhone では「背景」。ドール写真の一覧と線を引く画面への入口は PC だけ）
 js/guide.js                 撮影ガイドの計算と文（傾きの差、光、布の色）
 js/guide-view.js            撮影ガイドの画面（カメラ映像、背景の重ね表示）
 js/marker.js                基準にする物の角から、カメラの高さと坂を求める計算と、物の登録内容の確認
@@ -108,7 +107,6 @@ js/mask.js                  前景マスク（草や枝葉をドールの手前�
 js/front.js                 前景レイヤー（手前の花や枝のぼけ）の置き方とぼかし方の計算
 js/plate.js                 実写の影（クリーンプレート）の取り出しと、切り抜きの位置合わせの計算
 js/tint.js                  色の基準の色を測り、合成の明るさと色温度の初めの値を決める計算
-js/ref-view.js              基準にする物の一覧と登録の画面
 js/doll-view.js             ドールの一覧と登録の画面
 js/settings-view.js         設定の画面
 js/take.js                  ドール写真と切り抜きのペアの確認、背景との照合
@@ -120,10 +118,8 @@ js/key.js                   アプリ内での切り抜き（グリーンバッ�
 js/photo.js                 写真のファイルの読み込みと縮小画像
 js/imports.js               写真の取り込み（背景から撮影セットを作る、ドール写真と切り抜きを加える。iPhone と PC で共通）
 js/pairing.js               背景とドール写真の組み合わせの候補（傾き・倍率が合う順、続けて撮ったまとまり）
-js/take-view.js             ドール写真の画面
 js/layers.js                合成の描画（背景・影・ドールを重ねる）
-js/compose-view.js          合成の画面（配置、仕上げ、書き出し）
-js/app.js                   画面の切り替え、更新の案内（iPhone のアプリ）
+js/app.js                   画面の切り替え、更新の案内、撮影ガイドだけにした版での編集のデータの片付け（iPhone のアプリ）
 sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト
 icons/                      アイコン（icons/source/icon.png から作る。favicon は顔に寄せて切り出す）

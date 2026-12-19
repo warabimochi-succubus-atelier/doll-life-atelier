@@ -143,6 +143,21 @@ const Store = (() => {
   const updateTake = (id, changes, blob) => update('takes', id, changes, blob);
   const deleteTake = (id) => run(['takes', 'photos'], 'readwrite', (s, p) => { p.delete(id); return s.delete(id); });
 
+  // ---- iPhone のアプリを撮影ガイドだけにしたときの片付け ----
+  // ドール写真（切り抜きも）・推定した奥行き・基準にする物を消す。背景（撮影セットと背景写真）とドールは残す。
+  // 戻り値：消したドール写真と基準にする物の数
+  const clearEditing = () => run(['sets', 'takes', 'photos', 'refs'], 'readwrite', (s, t, p, r) => {
+    const counts = { takes: 0, refs: 0 };
+    t.count().onsuccess = (e) => { counts.takes = e.target.result; t.clear(); };
+    r.count().onsuccess = (e) => { counts.refs = e.target.result; r.clear(); };
+    // photos は背景写真（撮影セットと同じ id）だけを残す
+    s.getAllKeys().onsuccess = (e) => {
+      const keep = new Set(e.target.result);
+      p.getAllKeys().onsuccess = (e2) => { for (const k of e2.target.result) if (!keep.has(k)) p.delete(k); };
+    };
+    return { get result() { return counts; } };
+  });
+
   // ---- 設定：家で取れる距離（cm。決めていなければ null）。1つの数値だけなので localStorage に置く ----
 
   const HOME_KEY = 'doa.atelier.homeDistance';
@@ -153,5 +168,5 @@ const Store = (() => {
     try { if (v) localStorage.setItem(HOME_KEY, String(v)); else localStorage.removeItem(HOME_KEY); } catch (e) { console.error(e); }
   }
 
-  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, homeDistance, setHomeDistance, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
+  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, homeDistance, setHomeDistance, clearEditing, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
 })();
