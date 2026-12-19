@@ -59,3 +59,20 @@
 .pc-file { margin-top: 12px; }
 .pc-outbox { display: grid; gap: 8px; max-width: 720px; margin-top: 12px; padding: 0; list-style: none; }
 .pc-outbox li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 14px; }
+
+/* 撮影セット・線を引く・ドール写真の画面：左に画像（スクロールしても残す）、右に操作。狭い窓では縦に並べる */
+.pc-split:not([hidden]) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: 24px; align-items: start; margin-top: 8px; }
+.pc-left { position: sticky; top: 72px; }
+.pc-left .set-photo { max-height: calc(100vh - 120px); margin-top: 0; }
+.pc-left .stage { width: min(100%, calc((100vh - 110px) * var(--ratio))); margin-top: 0; }
+.pc-left .compare { grid-template-columns: 1fr; margin-top: 0; }
+.pc-left .compare img { height: calc((100vh - 170px) / 2); }
+.pc-right > :first-child { margin-top: 0; }
+@media (max-width: 1000px) {
+  .pc-split:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .pc-left { position: static; }
+}
+/* 撮影セット・ドール・設定の一覧は、読みやすい幅に収める */
+.pc [data-view="dolls"], .pc [data-view="settings"] { max-width: 760px; }
+.pc .sets { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.pc-right .sets { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
