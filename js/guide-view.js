@@ -1,5 +1,5 @@
 // 撮影ガイドの画面：カメラ映像に背景写真を重ね、傾き・光の向き・焦点距離を案内する。
-// 重ね方（輪郭の線・半透明・左右に分ける・交互に切り替え）は WebGL で描き、水平線とドールを置く円柱は SVG で重ねる（計算は js/overlay.js）。
+// 重ね方（輪郭の線・半透明・左右に分ける）は WebGL で描き、水平線とドールを置く円柱は SVG で重ねる（計算は js/overlay.js）。
 // 映像は構図合わせの表示だけに使い、保存も送信もしない（ドールの写真は標準カメラで撮る）
 const GuideView = (() => {
   const $ = (s) => document.querySelector(s);
@@ -22,7 +22,7 @@ const GuideView = (() => {
 
   // ---- 重ね方の選び方 ----
 
-  const DEFAULTS = { mode: 'edge', edge: 45, color: 'pink', opacity: 50, flip: 600, horizon: true, cylinder: true };
+  const DEFAULTS = { mode: 'edge', edge: 45, color: 'pink', opacity: 50, horizon: true, cylinder: true };
   let prefs = { ...DEFAULTS };
   try { prefs = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch (e) { console.error(e); }
   if (!Overlay.MODES.some((m) => m.id === prefs.mode)) prefs.mode = DEFAULTS.mode;
@@ -57,7 +57,7 @@ void main() {
   else if (uMode < 0.5) { // 輪郭の線
     float e = texture2D(uEdge, vUv).r;
     c = mix(v, uEdgeColor, smoothstep(uEdgeTh, uEdgeTh + 0.12, e));
-  } else if (uMode < 1.5) { // 半透明・交互に切り替え
+  } else if (uMode < 1.5) { // 半透明
     c = mix(v, b, uOpacity);
   } else { // 左右に分ける（左が背景）
     c = vUv.x < uSplit ? b : v;
@@ -152,8 +152,8 @@ void main() {
     const video = $('#guide-video');
     const live = Boolean(stream && video.readyState >= 2);
     if (live) upload('video', video);
-    const m = { edge: 0, blend: 1, flip: 1, split: 2 }[prefs.mode];
-    const opacity = prefs.mode === 'flip' ? (Math.floor(now / prefs.flip) % 2 ? 1 : 0) : prefs.opacity / 100;
+    const m = { edge: 0, blend: 1, split: 2 }[prefs.mode];
+    const opacity = prefs.opacity / 100;
     gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
     gl.uniform1f(uni.uHasVideo, live ? 1 : 0);
     gl.uniform1f(uni.uMode, m);
@@ -235,7 +235,6 @@ void main() {
     $('#guide-edge').value = prefs.edge;
     $('#guide-edge-color').value = prefs.color;
     $('#guide-opacity').value = prefs.opacity;
-    $('#guide-flip').value = prefs.flip;
     $('#guide-show-horizon').checked = prefs.horizon;
     $('#guide-show-cylinder').checked = prefs.cylinder;
     $('#guide-photo').style.opacity = prefs.opacity / 100; // WebGL が使えないときの表示
@@ -251,7 +250,6 @@ void main() {
   $('#guide-edge').addEventListener('input', (e) => savePrefs({ edge: +e.target.value }));
   $('#guide-edge-color').addEventListener('change', (e) => savePrefs({ color: e.target.value }));
   $('#guide-opacity').addEventListener('input', (e) => savePrefs({ opacity: +e.target.value }));
-  $('#guide-flip').addEventListener('input', (e) => savePrefs({ flip: +e.target.value }));
   $('#guide-show-horizon').addEventListener('change', (e) => savePrefs({ horizon: e.target.checked }));
   $('#guide-show-cylinder').addEventListener('change', (e) => savePrefs({ cylinder: e.target.checked }));
 
