@@ -73,9 +73,16 @@ test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れ�
   assert.doesNotMatch(pc, /manifest|serviceWorker/);
   const used = [...pc.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]).filter((f) => !f.startsWith('index.html'));
   for (const f of used) assert.ok(fs.existsSync(path.join(ROOT, f)), `${f} がない`);
-  // 外とは通信しない。受け取りサーバー（この PC の中）だけ
+  // 外とは通信しない。受け取りサーバー（この PC の中）と、機械学習のファイルを取る先（index.html と同じ。CSP の中だけ）
+  const ML = ['https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co'];
+  const csp = (text) => text.match(/Content-Security-Policy" content="([^"]*)"/)[1];
+  const connect = (text) => csp(text).match(/connect-src ([^;]*)/)[1].split(' ');
+  assert.deepEqual(connect(pc).filter((s) => s.startsWith('https:')), ML);
+  assert.deepEqual(connect(html).filter((s) => s.startsWith('https:')), ML);
   for (const f of ['pc.html', ...fs.readdirSync(path.join(ROOT, 'pc')).map((x) => `pc/${x}`)]) {
-    assert.doesNotMatch(read(f).replaceAll('http://127.0.0.1:8771', ''), /https?:\/\/[a-z0-9]/, f);
+    let text = read(f).replaceAll('http://127.0.0.1:8771', '');
+    if (f === 'pc.html') text = text.replace(csp(text), '');
+    assert.doesNotMatch(text, /https?:\/\/[a-z0-9]/, f);
   }
 });
 
@@ -86,18 +93,18 @@ test('PC のアプリの画面は、iPhone のアプリと同じ部品を持つ'
   const ids = (text) => [...text.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   const view = (text, name) => text.match(new RegExp(`<section class="view" data-view="${name}"[\\s\\S]*?\\n    </section>`))[0];
   const dialog = (text, id) => text.match(new RegExp(`<dialog id="${id}"[\\s\\S]*?</dialog>`))[0];
-  const ONLY_PHONE = ['offline-state'];
-  for (const name of ['sets', 'set', 'line', 'take', 'dolls', 'settings']) {
+  const ONLY_PHONE = ['offline-state'], ONLY_PC = ['export-send', 'export-send-state'];
+  for (const name of ['sets', 'set', 'line', 'take', 'compose', 'dolls', 'settings']) {
     assert.deepEqual(ids(view(pc, name)).sort(), ids(view(html, name)).filter((i) => !ONLY_PHONE.includes(i)).sort(), name);
   }
-  for (const id of ['doll-dialog', 'ref-dialog', 'ref-delete-dialog', 'delete-dialog', 'set-delete-dialog', 'take-delete-dialog']) {
-    assert.deepEqual(ids(dialog(pc, id)).sort(), ids(dialog(html, id)).sort(), id);
+  for (const id of ['doll-dialog', 'ref-dialog', 'ref-delete-dialog', 'delete-dialog', 'set-delete-dialog', 'take-delete-dialog', 'export-dialog']) {
+    assert.deepEqual(ids(dialog(pc, id)).filter((i) => !ONLY_PC.includes(i)).sort(), ids(dialog(html, id)).sort(), id);
   }
   // 1つのページの中で、同じ id を2回使わない
   const all = ids(pc);
   assert.deepEqual(all.filter((i, n) => all.indexOf(i) !== n), []);
   // 画面のファイルは両方の入口で読み込む
-  for (const f of ['set-view', 'line-view', 'take-view', 'ref-view', 'doll-view', 'settings-view']) {
+  for (const f of ['set-view', 'line-view', 'take-view', 'compose-view', 'ref-view', 'doll-view', 'settings-view']) {
     assert.ok(pc.includes(`src="js/${f}.js"`) && html.includes(`src="js/${f}.js"`), f);
   }
 });

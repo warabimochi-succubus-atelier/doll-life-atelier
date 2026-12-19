@@ -59,7 +59,7 @@ python tools/receive/receive.py
 
 ## PC のアプリ
 
-PC の Chrome・Edge で `pc.html` を開きます（公開しているアプリの `pc.html`、開発中は http://localhost:8766/pc.html）。受け取りサーバーが受け取った写真を一覧にし、背景とドール写真を傾きと倍率が合う順に並べて、撮影セットに取り込みます。書き出した完成画像を、受け取りサーバーから iPhone へ送り出せます。撮影セット・線を引く・ドール写真・ドール・設定も、PC の画面（左に画像、右に操作）で使えます。合成と書き出しは、今は `index.html` の合成の画面で行います（「PC への移行」の 6-2 で PC の画面にします）。
+PC の Chrome・Edge で `pc.html` を開きます（公開しているアプリの `pc.html`、開発中は http://localhost:8766/pc.html）。受け取りサーバーが受け取った写真を一覧にし、背景とドール写真を傾きと倍率が合う順に並べて、撮影セットに取り込みます。書き出した完成画像を、受け取りサーバーから iPhone へ送り出せます。撮影セット・線を引く・ドール写真・合成・ドール・設定も、PC の画面（左に画像、右に操作）で使えます。合成の画面で書き出した画像は、「iPhone へ送る」で受け取りサーバーの送り出しに直接置けます。
 
 `pc.html` と `pc/` は iPhone の PWA のキャッシュに入れません（`sw.js` が扱わない）。保存場所（IndexedDB）は同じサイトの `index.html` と共通です。
 
@@ -83,7 +83,7 @@ USER_MANUAL.md              使い方
 CLAUDE.md                   Claude Code 向けの作業ルール
 index.html                  画面（iPhone のアプリ。PC でも、移行が終わるまでは編集に使う）
 pc.html                     PC のアプリの入口（受け取った写真の取り込み、組み合わせの候補、送り出し）
-pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）。sw.js のキャッシュに入れない
+pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、合成の画面の PC だけの部分（compose-pc.js。タブと iPhone へ送る）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）。sw.js のキャッシュに入れない
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
 js/app-info.js              アプリの名前（仮称。変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）

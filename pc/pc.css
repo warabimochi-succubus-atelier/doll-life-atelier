@@ -76,3 +76,13 @@
 .pc [data-view="dolls"], .pc [data-view="settings"] { max-width: 760px; }
 .pc .sets { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .pc-right .sets { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
+/* 合成：見本を左に固定し、右の操作はまとまりのタブで切り替える */
+.pc-left .compose-info { margin-top: 8px; }
+.pc-left .tools { margin-top: 8px; }
+.pc-tabs { flex-wrap: wrap; overflow: visible; margin-bottom: 8px; }
+.pc-tab-panel > .card:first-child, .pc-tab-panel > .adjust:first-child { margin-top: 0; }
+/* 共有の画面は iPhone で使う */
+.pc #export-share { display: none; }
+.pc-left #compose-stage { width: min(100%, calc((100vh - 230px) * var(--ratio))); }
+.pc-tab-panel .chips { flex-wrap: wrap; overflow: visible; }
