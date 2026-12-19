@@ -29,7 +29,7 @@ const Guide = (() => {
     const { sunDirection: d, sunElevation: e } = resolved;
     const quality = LIGHTS[weather] ?? null;
     if (weather === '夜' || (e !== null && e < 0)) return { direction: null, text: '太陽の光がない時間の背景です', quality };
-    if (d === null) return { direction: null, text: '太陽の向きが分かりません。撮影セットで足りない情報を補ってください', quality };
+    if (d === null) return { direction: null, text: '太陽の向きが分かりません。背景の画面で足りない情報を補ってください', quality };
     const side = Math.abs(d) < 75 ? 'ドールの後ろ側から当たる光' : Math.abs(d) <= 105 ? 'ドールの真横から当たる光' : 'ドールの手前側から当たる光';
     return { direction: d, text: `カメラから見て${Sun.describe(d).replace(/（.*）/, '')}${e === null ? '' : `、高さ ${Math.round(e)}°`}（${side}）`, quality };
   }
@@ -51,18 +51,23 @@ const Guide = (() => {
     return v < 85 ? { label: '暗めのグレー', color: '#4a4a4a' } : v < 170 ? { label: '中間のグレー', color: '#808080' } : { label: '明るめのグレー', color: '#c4c4c4' };
   }
 
+  // 背景（撮影セット）から、写真の上の点と地面の上の点を行き来する Camera の view を作る。倍率か上下の傾きが分からなければ null
+  function viewOf(set) {
+    const r = Shot.resolve(set);
+    return r.f && r.pitch !== null ? { width: set.width, height: set.height, f: r.f, pitch: r.pitch, roll: r.roll, slope: r.slope } : null;
+  }
+
   // 背景の上でドールを置く位置 point から、家で撮るときのカメラからドールまでの水平の距離と、カメラの高さ（cm）を求める。
   // limit：家で取れる距離（cm。決めていなければ null）。far：それより遠い
   // 求められないときは { ok: false, reason }（missing 背景の倍率か傾きが不明 / horizon 地面でない位置）
   function spot(set, point, limit = null) {
-    const r = Shot.resolve(set);
-    if (!r.f || r.pitch === null) return { ok: false, reason: 'missing' };
-    const view = { width: set.width, height: set.height, f: r.f, pitch: r.pitch, roll: r.roll, slope: r.slope };
+    const view = viewOf(set);
+    if (!view) return { ok: false, reason: 'missing' };
     const g = Camera.groundAngle(point, view) >= 1 ? Camera.groundPoint(point, view, set.cameraHeight) : null; // 地平線のすぐ下は地面とみなさない（合成と同じ）
     if (!g) return { ok: false, reason: 'horizon' };
     const distance = Math.hypot(g.right, g.forward);
     return { ok: true, distance, height: set.cameraHeight, far: limit > 0 && distance > limit };
   }
 
-  return { aim, light, tips, cloth, spot, AIM };
+  return { aim, light, tips, cloth, spot, view: viewOf, AIM };
 })();
