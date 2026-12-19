@@ -10,7 +10,6 @@ const Overlay = (() => {
     { id: 'edge', label: '輪郭の線' },
     { id: 'blend', label: '半透明' },
     { id: 'split', label: '左右に分ける' },
-    { id: 'flip', label: '交互に切り替え' },
   ];
   // 輪郭の線の色（RGB 0〜1）
   const EDGE_COLORS = [
