@@ -108,7 +108,7 @@
           <span id="set-add-text">背景写真を読み込む</span>
         </label>
       </div>
-      <p class="hint">iPhone 標準のカメラで撮った写真を、フォトライブラリから選んでください。「写真を撮る」でその場で撮ると、撮影情報が残りません。</p>
+      <p class="hint">iPhone 標準のカメラで撮り、受け取りサーバーで送った写真を選んでください（送った写真は「受け取った写真」の画面から撮影セットにできます）。撮影情報の消えた写真では、画角や傾きを計算できません。</p>
       <p class="error" id="set-import-error" role="alert" hidden></p>
       <ul class="sets" id="set-list"></ul>
       <p class="empty" id="set-empty" hidden>まだ撮影セットがありません。<br>背景写真を読み込むと、画角・傾き・太陽の向きを計算します。</p>
@@ -284,14 +284,14 @@
         <div class="card">
           <h3>背景との照合</h3>
           <p class="overall" id="take-overall" role="status"></p>
-          <p class="note" id="take-no-info" hidden>この写真には撮影情報が残っていません。標準カメラで撮った元の写真を、フォトライブラリから選んでください。切り抜いた画像には撮影情報が残りません。</p>
+          <p class="note" id="take-no-info" hidden>この写真には撮影情報が残っていません。標準カメラで撮った元の写真を、受け取りサーバーで送って選んでください。切り抜いた画像には撮影情報が残りません。</p>
           <ul class="matches" id="take-items"></ul>
           <label class="check"><input type="checkbox" id="take-window"> 窓からの日差しで撮った（光の向きも比べる）</label>
         </div>
 
         <div class="card">
           <h3>切り抜き</h3>
-          <p>写真アプリで同じ写真を開き、ドールを長押しして「共有」→「画像を保存」で切り抜きを保存してから、ここで選びます。緑か青の布の前で撮った写真なら、「グリーンバックで切り抜く」でこのアプリの中で切り抜けます。</p>
+          <p>iPhone の写真アプリで同じ写真を開き、ドールを長押しして「共有」→「画像を保存」で切り抜きを保存し、受け取りサーバーで送ってから、ここで選びます。緑か青の布の前で撮った写真なら、「グリーンバックで切り抜く」でこのアプリの中で切り抜けます。</p>
           <div class="pick-wrap" id="cutout-wrap">
             <img id="cutout-photo" class="cutout checker" alt="切り抜いたドール" hidden>
             <span class="pick-mark" id="white-mark" hidden></span>
@@ -301,7 +301,7 @@
             <p class="hint" id="white-text"></p>
             <p class="error" id="white-error" role="alert" hidden></p>
             <div class="tools">
-              <button type="button" class="btn btn-small" id="white-pick">白い服をタップして色の基準にする</button>
+              <button type="button" class="btn btn-small" id="white-pick">白い服を選んで色の基準にする</button>
               <button type="button" class="btn btn-small" id="white-delete" hidden>白い服の基準を消す</button>
             </div>
           </div>
@@ -484,7 +484,7 @@
           <div class="pc-tab-panel" data-panel="paint" hidden>
             <div class="card">
               <h3>切り抜きを消す</h3>
-              <p>ドールスタンドの支柱や、腕と髪の間に残った元の背景など、ドールと一緒に切り抜かれた物を指でなぞって消します。元の切り抜きの画像は変えないので、いつでも戻せます。</p>
+              <p>ドールスタンドの支柱や、腕と髪の間に残った元の背景など、ドールと一緒に切り抜かれた物をなぞって消します。元の切り抜きの画像は変えないので、いつでも戻せます。</p>
               <div class="field">
                 <label for="erase-mode">塗り方</label>
                 <select id="erase-mode">
@@ -500,12 +500,12 @@
                 <button type="button" class="btn btn-small" id="erase-edit" aria-pressed="false">なぞる</button>
                 <button type="button" class="btn btn-small" id="erase-clear">すべて戻す</button>
               </div>
-              <p class="hint" id="erase-hint" hidden>左の見本のドールをなぞります。消す所は青で示し、指を離すとドールから消えます。細かい所は「拡大して見る」で大きくしてからなぞると楽です。終わったら「なぞり終える」を押します。</p>
+              <p class="hint" id="erase-hint" hidden>左の見本のドールをなぞります。消す所は青で示し、マウスのボタンを離すとドールから消えます。細かい所は「拡大して見る」で大きくしてからなぞると楽です。終わったら「なぞり終える」を押します。</p>
               <p class="error" id="erase-error" role="alert" hidden>消した所を保存できませんでした。端末の空き容量を確かめてください。</p>
             </div>
             <div class="card">
               <h3>くっきり残す</h3>
-              <p>背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろに立つ草や物までぼけてしまうときは、仕上げで背景の奥行きを推定するか、そこを指でなぞると、ぼかさずに残します。</p>
+              <p>背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろに立つ草や物までぼけてしまうときは、仕上げで背景の奥行きを推定するか、そこをなぞると、ぼかさずに残します。</p>
               <div class="field">
                 <label for="sharp-mode">塗り方</label>
                 <select id="sharp-mode">
@@ -526,7 +526,7 @@
             </div>
             <div class="card">
               <h3>手前に重ねる（草・枝葉）</h3>
-              <p>ドールの手前に来る草や枝を指でなぞると、背景のその部分をドールの上に重ねます。草の中や枝葉の中にいるように見せられます。</p>
+              <p>ドールの手前に来る草や枝をなぞると、背景のその部分をドールの上に重ねます。草の中や枝葉の中にいるように見せられます。</p>
               <div class="field">
                 <label for="fg-mode">塗り方</label>
                 <select id="fg-mode">
@@ -548,7 +548,7 @@
             </div>
             <div class="card">
               <h3>手前のぼけ（花・枝）</h3>
-              <p>カメラのすぐ前にある花や枝の、大きなぼけを重ねて奥行きを出します。写真アプリで花や枝を長押しして切り抜き、保存した画像を使います。</p>
+              <p>カメラのすぐ前にある花や枝の、大きなぼけを重ねて奥行きを出します。iPhone の写真アプリで花や枝を長押しして切り抜き、受け取りサーバーで送った画像を使います。</p>
               <label class="btn" id="front-add">
                 <input type="file" id="front-file" accept="image/*" class="visually-hidden">
                 <span>花や枝の画像を加える</span>
@@ -565,7 +565,7 @@
                   <button type="button" class="btn btn-small" id="front-move" aria-pressed="false">動かす</button>
                   <button type="button" class="btn btn-small" id="front-delete">この前景を消す</button>
                 </div>
-                <p class="hint" id="front-hint" hidden>左の見本をドラッグして前景を動かします。前景を押さえると、その前景を選びます。終わったら「動かし終える」を押します。</p>
+                <p class="hint" id="front-hint" hidden>左の見本をドラッグして前景を動かします。前景をクリックすると、その前景を選びます。終わったら「動かし終える」を押します。</p>
               </div>
             </div>
           </div>
@@ -765,7 +765,7 @@
     <p class="hint" id="export-size"></p>
     <p class="hint">「iPhone へ送る」で、受け取りサーバーの送り出しに置きます。iPhone の受け取りのページの「完成した画像を見る」で受け取り、写真アプリに保存できます。</p>
     <p class="hint" id="export-send-state" role="status"></p>
-    <p class="error" id="export-error" role="alert" hidden>共有できませんでした。「ファイルに保存」を使うか、上の画像を長押しして保存してください。</p>
+    <p class="error" id="export-error" role="alert" hidden>書き出した画像を渡せませんでした。「ファイルに保存」を使ってください。</p>
     <div class="dialog-foot export-foot">
       <button type="button" class="btn" id="export-close">閉じる</button>
       <a class="btn" id="export-download">ファイルに保存</a>

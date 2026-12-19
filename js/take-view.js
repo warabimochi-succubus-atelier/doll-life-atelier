@@ -125,11 +125,11 @@ const TakeView = (() => {
   // 合成で、色温度の初めの値に使う。服が白いかはアプリでは決められないので、利用者が選ぶ
 
   const WHITE_REASONS = {
-    small: 'ドールの外か、縁に近すぎます。白い服の真ん中あたりをタップしてください。',
-    blown: '白く飛んでいて、色を測れません。影になっていない、少し暗めの所をタップしてください。',
-    dark: '暗すぎて、色を測れません。影になっていない所をタップしてください。',
-    uneven: '明るさのむらが大きすぎます（しわや影にかかっています）。平らな所をタップしてください。',
-    color: '白や灰色ではないようです。白い服の所をタップしてください。',
+    small: 'ドールの外か、縁に近すぎます。白い服の真ん中あたりを選んでください。',
+    blown: '白く飛んでいて、色を測れません。影になっていない、少し暗めの所を選んでください。',
+    dark: '暗すぎて、色を測れません。影になっていない所を選んでください。',
+    uneven: '明るさのむらが大きすぎます（しわや影にかかっています）。平らな所を選んでください。',
+    color: '白や灰色ではないようです。白い服の所を選んでください。',
   };
   let picking = false;
 
@@ -139,10 +139,10 @@ const TakeView = (() => {
     $('#cutout-wrap').classList.toggle('picking', picking);
     $('#white-mark').hidden = !c || !w || picking;
     if (w) Object.assign($('#white-mark').style, { left: `${w.x * 100}%`, top: `${w.y * 100}%` });
-    $('#white-text').textContent = picking ? '切り抜きの白い服（影やしわのない平らな所）をタップしてください。'
+    $('#white-text').textContent = picking ? '切り抜きの白い服（影やしわのない平らな所）を選んでください。'
       : w ? '白い服を色の基準にしています（白い丸の所）。合成で、白い服が背景の光と同じ色味になるように、色温度の初めの値を決めます。'
         : 'ドールが白い服を着ていれば、その色を色の基準にできます。色温度の初めの値が、より確かになります。';
-    $('#white-pick').textContent = picking ? 'やめる' : w ? '白い服をタップし直す' : '白い服をタップして色の基準にする';
+    $('#white-pick').textContent = picking ? 'やめる' : w ? '白い服を選び直す' : '白い服を選んで色の基準にする';
     $('#white-delete').hidden = !w || picking;
     $('#white-error').textContent = error;
     $('#white-error').hidden = !error;

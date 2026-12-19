@@ -12,7 +12,7 @@ const ComposeView = (() => {
   const REASONS = {
     missing: '背景の倍率か上下の傾きが分からないため、大きさを計算できません。撮影セットで補うか、手で合わせてください。',
     focal: '背景かドール写真の倍率が分からないため、大きさを計算できません。手で合わせてください。',
-    doll: '高さが決まっていないため、大きさを計算できません。下の「切り抜きの高さ」で決めるか、手で合わせてください。',
+    doll: '高さが決まっていないため、大きさを計算できません。「切り抜きの高さ」で決めるか、手で合わせてください。',
     camera: '置く面がカメラより高いため、大きさを計算できません。',
     horizon: '足元が地平線より上にあります。地面の上に置くと、大きさを計算します。',
     head: 'この位置では、ドールの頭がカメラの後ろに来ます。足元をもっと上に置いてください。',
@@ -161,7 +161,7 @@ const ComposeView = (() => {
   function fillPart() {
     const up = now.layout.part === 'up';
     $('#compose-part').value = now.layout.part;
-    $('#compose-hint').textContent = up ? 'ドラッグでドールを動かします。切り抜きの切れ目は、写真の端の外に出します。' : 'ドールの足元を置きたい場所をタップします。ドラッグで少しずつ動かせます。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
+    $('#compose-hint').textContent = up ? 'ドラッグでドールを動かします。切り抜きの切れ目は、写真の端の外に出します。' : 'ドールの足元を置きたい場所を選びます。ドラッグで少しずつ動かせます。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
     for (const b of $('#adjust-items').children) b.hidden = up && ITEMS.find((i) => i.key === b.dataset.key).full;
     $('#compose-fixed-field').hidden = $('#compose-grid-field').hidden = $('#compose-camera-field').hidden = $('#marks-details').hidden = up;
   }
@@ -215,7 +215,7 @@ const ComposeView = (() => {
     // 大きさを変えずに動かしたとき、その場所の大きさと大きく違えば、浮いて見えやすいことを知らせる
     const floating = !up && !layout.auto && (p.reason === 'horizon' || (ratio !== null && (ratio < 80 || ratio > 125)));
     const unset = !up && Shot.cameraUnset(now.set);
-    $('#compose-info').textContent = (unset ? '背景を撮ったカメラの高さを、下で選んでください。立って撮った高さで仮に計算しています。' : '') + (p.reason ? REASONS[p.reason] : `${where}。${ratio === 100 ? '計算どおりの大きさです。' : `計算した大きさの ${ratio}% です。`}`)
+    $('#compose-info').textContent = (unset ? '「背景を撮ったカメラの高さ」を選んでください。立って撮った高さで仮に計算しています。' : '') + (p.reason ? REASONS[p.reason] : `${where}。${ratio === 100 ? '計算どおりの大きさです。' : `計算した大きさの ${ratio}% です。`}`)
       + (floating ? 'この場所に立つ大きさと違うため、浮いて見えることがあります。' : '')
       + (open ? '切り抜きの切れ目が写真の中に見えています。写真の端の外まで動かしてください。' : '');
     $('#compose-info').classList.toggle('warn', Boolean(p.reason) || open || unset || floating);
