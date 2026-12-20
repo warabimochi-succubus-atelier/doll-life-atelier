@@ -1,0 +1,40 @@
+{
+  "name": "doll-outing-atelier-pc",
+  "productName": "Doll Outing Atelier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PC のアプリの外側（画面と計算は GitHub Pages から読む）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win zip --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.warabimochi-succubus-atelier.doll-outing-atelier",
+    "files": [
+      "main.js",
+      "preload.js",
+      "shell.js",
+      "offline.html"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "../icons/icon-512.png"
+    },
+    "artifactName": "${productName}-${version}-win-x64.${ext}"
+  }
+}

@@ -32,6 +32,11 @@
     <span id="notice-text"></span>
     <button type="button" class="btn btn-small" id="notice-reload">再読み込み</button>
   </div>
+  <!-- PC のアプリ（Electron）の外側が古いときの案内（electron/。Web のブラウザでは出さない） -->
+  <div id="shell-notice" class="notice" role="status" hidden>
+    <span>PC のアプリの新しい版があります。新しい zip を入れ直してください。</span>
+    <button type="button" class="btn btn-small" id="shell-releases">入手する</button>
+  </div>
 
   <main class="pc-main">
     <section class="view" data-view="receive" hidden>
