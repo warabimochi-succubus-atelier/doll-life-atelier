@@ -67,7 +67,7 @@
   // iPhone に残っていた編集のデータ（ドール写真・切り抜き・合成の設定・推定した奥行き・基準にする物・機械学習のファイル）を消す。
   // 背景とドールは残す。PC のブラウザでは index.html と pc.html が同じ保存場所を使うので、iPhone・iPad で開いたときだけ消す
   const CLEARED_KEY = 'doa.atelier.guideOnly';
-  const ML_CACHE = 'doa.ml-'; // js/depth-model.js の CACHE（PC のアプリが使う機械学習のファイル）
+  const ML_CACHE = 'doa.ml-'; // js/ml-files.js の CACHE（PC のアプリが使う機械学習のファイル）
   const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   async function clearEditing() {
     if (!onPhone) { $('#phone-on-pc').hidden = false; return; }

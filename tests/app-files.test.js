@@ -32,19 +32,25 @@ test('オフライン用の一覧に、画面が使うファイルがすべて�
   for (const f of fs.readdirSync(path.join(ROOT, 'js'))) assert.ok(scripts(html).includes(`js/${f}`) || pcScripts.includes(`js/${f}`), `js/${f} をどの入口も読まない`);
 });
 
-// 例外：機械学習のファイル（js/depth-model.js）だけは、版を固定した外のアドレスから取る（CLAUDE.md・SPECIFICATION.md）
+// 例外：機械学習のファイル（js/ml-files.js・js/depth-model.js・js/cutout.js）だけは、版を固定した外のアドレスから取る（CLAUDE.md・SPECIFICATION.md）
 const ML_HOSTS = ['https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co'];
+const ML_FILES = ['js/ml-files.js', 'js/depth-model.js', 'js/cutout.js'];
 test('外部のファイルを読み込まない（機械学習のファイルだけは例外。iPhone のアプリは取らない）', () => {
   for (const f of ['index.html', 'css/style.css', 'sw.js', ...fs.readdirSync(path.join(ROOT, 'js')).map((x) => `js/${x}`)]) {
-    if (f === 'js/depth-model.js') continue;
+    if (ML_FILES.includes(f)) continue;
     const text = read(f).replaceAll('http://www.w3.org/2000/svg', '');
     assert.doesNotMatch(text, /https?:\/\/[a-z]/, f);
   }
   // 取るアドレスは版を固定し、ハッシュを持つ
-  const model = read('js/depth-model.js'), urls = [...model.matchAll(/https:\/\/[^'`\s]+/g)].map((m) => m[0]);
-  assert.ok(urls.length >= 2);
-  for (const u of urls) assert.match(u, /^https:\/\/(cdn\.jsdelivr\.net\/npm\/onnxruntime-web@\d+\.\d+\.\d+\/|huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/)/, u);
-  assert.equal([...model.matchAll(/sha256: '[0-9a-f]{64}'/g)].length, 4);
+  for (const f of ML_FILES) {
+    const text = read(f), urls = [...text.matchAll(/https:\/\/[^'`\s]+/g)].map((m) => m[0]);
+    assert.ok(urls.length >= 1, f);
+    for (const u of urls) assert.match(u, /^https:\/\/(cdn\.jsdelivr\.net\/npm\/onnxruntime-web@\d+\.\d+\.\d+\/|huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/)/, u);
+    const hashes = [...text.matchAll(/sha256: '[0-9a-f]{64}'/g)].length;
+    assert.ok(hashes >= 1 && hashes >= urls.filter((u) => !u.endsWith('/')).length, f);
+  }
+  // 機械学習のファイルは iPhone のアプリで読まない
+  for (const f of ML_FILES) assert.ok(!scripts(html).includes(f), f);
 });
 
 test('Service Worker は検証用のページ（prototypes/）と PC のアプリを扱わず、アプリのページは扱う', () => {
