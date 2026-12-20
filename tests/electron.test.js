@@ -47,6 +47,10 @@ test('版の比べ方と、つながらないことによる失敗の見分け�
 test('外側の名前・版・道具の版：名前は js/app-info.js と同じ。道具は版を固定する。画面が求める版は外側の版以下', () => {
   assert.equal(pkg.productName, APP_INFO.name);
   assert.ok(!pkg.description.includes(APP_INFO.name));
+  // exe と zip の名前は、アプリ名から空白を抜いたもの（姉妹アプリに合わせる。例：DollOutingAtelier.exe、DollOutingAtelier-1.4.1-win-x64.zip）
+  const bare = APP_INFO.name.replace(/\s+/g, '');
+  assert.equal(pkg.build.executableName, bare);
+  assert.equal(pkg.build.artifactName, `${bare}-\${version}-win-x64.\${ext}`);
   for (const [name, v] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) assert.match(v, /^\d+\.\d+\.\d+$/, name);
   const min = read('pc/app.js').match(/const SHELL_MIN = '([\d.]+)'/)[1];
   assert.ok(shell.compare(min, pkg.version) <= 0, `SHELL_MIN ${min} が外側の版 ${pkg.version} より新しい`);
