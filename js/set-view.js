@@ -30,7 +30,7 @@ const SetView = (() => {
   // 撮影セットに、元のドール写真を加える（切り抜きは、次の画面で読み込む）
   if (withTakes) {
     Photo.bindPicker($('#take-file'), $('#take-import-error'), async (file) => {
-      const item = await Imports.take(current.id, file);
+      const item = await Imports.take(current.id, file, true); // 元の写真も保存する（アプリの中で切り抜くのに使う）
       location.hash = `take/${item.id}`;
     });
   }

@@ -7,10 +7,12 @@
 //       spot（撮影ガイドでドールを置く位置）, guideDollId（撮影ガイドの円柱に使うドール）, guideWidth（円柱の直径 cm）, createdAt, updatedAt }
 //   takes … ドール写真（keyPath: id、索引: setId）。撮影セットに属し、撮影セットを消すと一緒に消える。
 //     { id, setId, info, width, height, thumb, windowLight, dollId, cutout, layout（置き方。js/compose.js）, finish（仕上げ。js/finish.js。変えるまでは null）, createdAt, updatedAt }
-//     cutout は切り抜き PNG。まだなければ null、あれば { width, height, thumb }。元のドール写真は撮影情報と縮小画像だけを残す
+//     cutout は切り抜き PNG。まだなければ null、あれば { width, height, thumb, key（グリーンバックの設定）, model（機械学習のモデル id。js/cutout.js） }
 //   photos … 大きい画像（keyPath: id）。{ id, blob }。一覧を軽くするため分けて保存する。
 //     撮影セットと同じ id なら背景写真、ドール写真と同じ id なら切り抜き PNG
 //   photos には背景の奥行きも入れる。{ id（撮影セットの id + '.depth'）, depth（js/depth.js の pack の形と backend） }
+//   photos には元のドール写真も入れる。{ id（ドール写真の id + '.original'）, blob }。PC のアプリで取り込むときに保存し、アプリの中で切り抜くのに使う
+//   （0.39.0 から。前の版で取り込んだドール写真にはない）
 //
 // github.io のドメインは同じアカウントのほかのアプリと共有するため、名前に doa. を付ける。
 // アプリ名（仮称）を変えても、この名前は変えない（変えると、保存したデータが見えなくなる）
@@ -125,7 +127,7 @@ const Store = (() => {
 
   // 撮影セットに属するドール写真も一緒に消す
   const deleteSet = (id) => run(['sets', 'takes', 'photos'], 'readwrite', (s, t, p) => {
-    t.index('setId').getAllKeys(id).onsuccess = (e) => { for (const k of e.target.result) { t.delete(k); p.delete(k); } };
+    t.index('setId').getAllKeys(id).onsuccess = (e) => { for (const k of e.target.result) { t.delete(k); p.delete(k); p.delete(`${k}.original`); } };
     p.delete(id);
     p.delete(`${id}.depth`);
     return s.delete(id);
@@ -135,14 +137,18 @@ const Store = (() => {
 
   const takes = async (setId) => (await run('takes', 'readonly', (s) => s.index('setId').getAll(setId))).sort((a, b) => b.createdAt - a.createdAt);
   const take = (id) => run('takes', 'readonly', (s) => s.get(id));
-  async function addTake(value) {
+  // original：元のドール写真（Blob）。渡すと一緒に保存する
+  async function addTake(value, original = null) {
     const now = Date.now();
     const item = { ...value, id: newId(), createdAt: now, updatedAt: now };
-    await run('takes', 'readwrite', (s) => s.put(item));
+    await run(['takes', 'photos'], 'readwrite', (s, p) => { if (original) p.put({ id: `${item.id}.original`, blob: original }); return s.put(item); });
     return item;
   }
   const updateTake = (id, changes, blob) => update('takes', id, changes, blob);
-  const deleteTake = (id) => run(['takes', 'photos'], 'readwrite', (s, p) => { p.delete(id); return s.delete(id); });
+  const deleteTake = (id) => run(['takes', 'photos'], 'readwrite', (s, p) => { p.delete(id); p.delete(`${id}.original`); return s.delete(id); });
+  // 元のドール写真（なければ null）
+  const original = async (takeId) => (await run('photos', 'readonly', (s) => s.get(`${takeId}.original`)))?.blob ?? null;
+  const saveOriginal = (takeId, blob) => run('photos', 'readwrite', (p) => p.put({ id: `${takeId}.original`, blob }));
 
   // ---- iPhone のアプリを撮影ガイドだけにしたときの片付け ----
   // ドール写真（切り抜きも）・推定した奥行き・基準にする物を消す。背景（撮影セットと背景写真）とドールは残す。
@@ -169,5 +175,5 @@ const Store = (() => {
     try { if (v) localStorage.setItem(HOME_KEY, String(v)); else localStorage.removeItem(HOME_KEY); } catch (e) { console.error(e); }
   }
 
-  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, homeDistance, setHomeDistance, clearEditing, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
+  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, original, saveOriginal, homeDistance, setHomeDistance, clearEditing, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
 })();

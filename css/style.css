@@ -236,4 +236,4 @@ a.btn-primary { color: var(--on-primary); }
 }
 
 /* 背景の奥行きの推定（ファイルのダウンロードの進み具合） */
-#depth-progress { width: 100%; }
+#depth-progress, #ml-progress { width: 100%; }

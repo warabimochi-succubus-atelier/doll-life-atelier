@@ -19,7 +19,7 @@ const CutoutModel = (() => {
     if (held?.id === model.id && held.backend === backend) return held.session;
     await release();
     // 既定の割り当て（まとめて確保して使い回す）では、1024×1024 の推論の途中でメモリが足りなくなることがある（prototypes/ml-cutout）
-    const s = await ort.InferenceSession.create(await MlFiles.bytes(model.file), { executionProviders: [backend], enableCpuMemArena: false, enableMemPattern: false });
+    const s = await ort.InferenceSession.create(await MlFiles.bytes(model.file), { executionProviders: [backend], enableCpuMemArena: false, enableMemPattern: false, logSeverityLevel: 3 });
     held = { id: model.id, backend, session: s };
     return s;
   }

@@ -1,4 +1,4 @@
-// ドール写真の画面：背景との照合の結果、切り抜き PNG の読み込み、グリーンバックでの切り抜き、ドールの選択
+// ドール写真の画面：背景との照合の結果、機械学習での切り抜き、切り抜き PNG の読み込み、グリーンバックでの切り抜き、ドールの選択
 const TakeView = (() => {
   const $ = (s) => document.querySelector(s);
   const LABELS = { ok: 'このままでよい', fix: '合成で補正できる', retake: '撮り直し推奨', unknown: '比べられない' };
@@ -12,6 +12,7 @@ const TakeView = (() => {
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
   let set = null, take = null, urls = [];
+  let original = null; // 元のドール写真（Blob。取り込むときに保存したもの。前の版で取り込んだドール写真にはない）
 
   const el = (tag, props = {}, ...children) => {
     const e = Object.assign(document.createElement(tag), props);
@@ -34,7 +35,7 @@ const TakeView = (() => {
     let t, s, dolls = [];
     try {
       t = await Store.take(id);
-      if (t) [s, dolls] = await Promise.all([Store.set(t.setId), Store.dolls()]);
+      if (t) [s, dolls, original] = await Promise.all([Store.set(t.setId), Store.dolls(), Store.original(id)]);
     } catch (e) { console.error(e); }
     if (ticket !== opening) return;
     if (!t || !s) { $('#take-missing').hidden = false; return; }
@@ -44,6 +45,7 @@ const TakeView = (() => {
     showError('');
     $('#cutout-error').hidden = true;
     $('#key-error').hidden = true;
+    $('#ml-error').hidden = true;
     $('#take-window').checked = take.windowLight;
     $('#take-doll').replaceChildren(el('option', { value: '', textContent: '選んでください' }), ...dolls.map((d) => el('option', { value: d.id, textContent: `${d.name}（${d.height} cm）` })));
     $('#take-doll').value = dolls.some((d) => d.id === take.dollId) ? take.dollId : '';
@@ -56,7 +58,8 @@ const TakeView = (() => {
     opening++;
     picking = false;
     closeKey();
-    set = take = null;
+    closeMl();
+    set = take = original = null;
     release();
     for (const i of ['#take-bg', '#take-original', '#cutout-photo']) $(i).removeAttribute('src');
   }
@@ -91,6 +94,13 @@ const TakeView = (() => {
     $('#take-compose').hidden = !c;
     $('#take-compose').href = `#compose/${take.id}`;
     $('#cutout-text').textContent = c ? '切り抜きを選び直す' : '切り抜きを読み込む';
+    const model = c?.model && (Cutout.MODELS.find((m) => m.id === c.model)?.label ?? c.model);
+    $('#cutout-source').textContent = model ? `機械学習（${model}）で切り抜きました。` : c?.key ? 'グリーンバックで切り抜きました。' : '';
+    $('#cutout-source').hidden = !model && !c?.key;
+    // 元の写真を保存してあれば、選び直さずに切り抜ける
+    $('#key-pick').hidden = Boolean(original);
+    $('#key-run').hidden = !original;
+    showMl();
   }
 
   // 基準にする物での比較。物の角を合わせるには、元の写真の縮小版が要る（前の版で読み込んだドール写真にはないので、選び直してもらう）
@@ -262,6 +272,173 @@ const TakeView = (() => {
   const sameOriginal = (t, { info, width, height }) => width === t.width && height === t.height && !(info.time && t.info.time && info.time !== t.info.time);
   const OTHER_PHOTO = '読み込んだドール写真とは別の写真です。同じ写真を選んでください。';
 
+  // 選んでもらった元の写真を、次から選ばずに済むよう保存する（前の版で取り込んだドール写真）。縮小版もなければ残す
+  async function keepOriginal(id, { blob, img }) {
+    const preview = take.preview ? null : await Photo.preview(img);
+    await Store.saveOriginal(id, blob);
+    if (take?.id !== id) return;
+    original = blob;
+    if (preview) await save({ preview });
+    else render();
+  }
+
+  // ---- 機械学習で切り抜く（モデルの一覧は js/cutout.js、推論は js/cutout-model.js） ----
+  // 元の写真の画素数のまま切り抜き、縮小版で見せる。「この切り抜きを使う」で保存する
+
+  const MODEL_KEY = 'doa.atelier.cutoutModel'; // 選んだモデル（端末ごと）
+  const MB = (n) => Math.round(n / 1e6);
+  let mlBusy = null; // 切り抜いているドール写真の id
+  let mlResult = null; // { id, canvas（元の画素数）, model }
+  let mlMissing = null; // 選んだモデルで、まだ取っていないファイルの大きさ（バイト。調べ終わるまで null）
+  let mlUnder = null; // 下地にする撮影セットの背景 { setId, img }
+
+  function chosenModel() {
+    let id = null;
+    try { id = localStorage.getItem(MODEL_KEY); } catch { /* 覚えておけないときは初めのモデル */ }
+    return Cutout.pick(id);
+  }
+
+  // モデルが2つ以上あるときだけ、選ぶ欄を出す
+  const models = Cutout.list('browser');
+  $('#ml-model').replaceChildren(...models.map((m) => el('option', { value: m.id, textContent: m.label })));
+  $('#ml-model').value = chosenModel()?.id ?? '';
+  $('#ml-model-field').hidden = models.length < 2;
+  $('#ml-model').addEventListener('change', (e) => {
+    try { localStorage.setItem(MODEL_KEY, e.target.value); } catch (err) { console.error(err); }
+    checkMissing();
+  });
+
+  async function checkMissing() {
+    const m = chosenModel();
+    mlMissing = null;
+    const n = await CutoutModel.missing(m);
+    if (chosenModel() !== m) return;
+    mlMissing = n;
+    showMl();
+  }
+  checkMissing();
+
+  function showMl() {
+    if (!take) return;
+    const busy = mlBusy === take.id, again = take.cutout ? '切り抜き直す' : '切り抜く';
+    $('#ml-run').hidden = !original || busy || Boolean(mlBusy);
+    $('#ml-pick').hidden = Boolean(original) || busy || Boolean(mlBusy);
+    $('#ml-run').textContent = `機械学習で${again}`;
+    $('#ml-pick span').textContent = `元の写真を選んで機械学習で${again}`;
+    $('#ml-model').disabled = Boolean(mlBusy);
+    if (busy) return; // 様子は切り抜きの中で書く
+    $('#ml-progress').hidden = true;
+    const parts = [];
+    if (!original) parts.push('このドール写真は前の版で取り込んだので、元の写真が保存されていません。元の写真を選ぶと切り抜けます（選んだ写真は、次から選ばずに済むよう保存します）。');
+    if (mlMissing) parts.push(`初めての切り抜きでは、機械学習のファイル（約 ${MB(mlMissing)} MB）をダウンロードします（写真は送りません）。`);
+    parts.push(MlFiles.backends().includes('webgpu') ? '1枚に 10〜30 秒ほどかかります。' : 'このブラウザでは GPU を使えないため、1枚に 1〜2 分かかり、そのあいだ画面が止まります。');
+    $('#ml-status').textContent = parts.join('');
+  }
+
+  function closeMl() {
+    if (mlResult) mlResult.canvas.width = mlResult.canvas.height = 0;
+    mlResult = null;
+    $('#ml-panel').hidden = true;
+  }
+
+  async function runMl(blob) {
+    if (mlBusy || !take) return;
+    const id = take.id, m = chosenModel(), bar = $('#ml-progress');
+    const status = (t) => { if (take?.id === id) $('#ml-status').textContent = t; };
+    let step = 'download';
+    mlBusy = id;
+    closeMl();
+    $('#ml-error').hidden = true;
+    showMl();
+    try {
+      if (!(await CutoutModel.ready(m))) {
+        status('機械学習のファイルをダウンロードしています…');
+        bar.hidden = false;
+        await CutoutModel.download(m, (done, total) => { bar.value = done / total; status(`機械学習のファイルをダウンロードしています… ${MB(done)} / ${MB(total)} MB`); });
+        bar.hidden = true;
+        mlMissing = 0;
+      }
+      step = 'run';
+      status(`${m.label} で切り抜いています…`);
+      await new Promise((resolve) => setTimeout(resolve, 30)); // 様子を先に描く（GPU がないときは、切り抜きのあいだ画面が止まる）
+      const img = await Photo.decode(blob);
+      const { canvas } = await CutoutModel.run(m, img, { width: img.naturalWidth, height: img.naturalHeight });
+      if (take?.id !== id) { canvas.width = canvas.height = 0; return; }
+      mlResult = { id, canvas, model: m };
+      $('#ml-panel-text').textContent = `機械学習（${m.label}）で切り抜きました。よければ「この切り抜きを使う」を押します。ドールスタンドやいらない物が残ったら、使ったあとで合成の画面の「切り抜きを消す」で消せます。`;
+      await drawMl();
+      $('#ml-panel').hidden = false;
+      $('#ml-panel').scrollIntoView({ block: 'nearest' });
+    } catch (e) {
+      console.error(e);
+      if (take?.id === id) {
+        $('#ml-error').textContent = e.message === 'hash' ? 'ダウンロードしたファイルが、決まった中身と違いました。時間をおいて、もう一度試してください。'
+          : step === 'download' ? '機械学習のファイルをダウンロードできませんでした。通信できる所で、もう一度試してください（取り終えた分は残ります）。'
+            : '切り抜けませんでした。もう一度試してください。';
+        $('#ml-error').hidden = false;
+      }
+    } finally {
+      mlBusy = null;
+      bar.hidden = true;
+      showMl();
+    }
+  }
+
+  // 切り抜きを、長辺 PREVIEW の縮小版で見せる
+  async function drawMl() {
+    const r = mlResult;
+    if (!r) return;
+    const k = Math.min(1, PREVIEW / Math.max(r.canvas.width, r.canvas.height)), w = Math.max(1, Math.round(r.canvas.width * k)), h = Math.max(1, Math.round(r.canvas.height * k));
+    let under = null;
+    if ($('#ml-under').value === 'set') {
+      if (mlUnder?.setId !== set.id) mlUnder = { setId: set.id, img: await Photo.decode(set.thumb) };
+      under = mlUnder.img;
+    }
+    if (mlResult !== r) return;
+    const c = $('#ml-canvas'), x = c.getContext('2d');
+    c.width = w; c.height = h;
+    if (under) {
+      const s = Math.max(w / under.naturalWidth, h / under.naturalHeight), bw = under.naturalWidth * s, bh = under.naturalHeight * s;
+      x.drawImage(under, (w - bw) / 2, (h - bh) / 2, bw, bh);
+    }
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(r.canvas, 0, 0, w, h);
+  }
+  $('#ml-under').addEventListener('change', drawMl);
+  $('#ml-cancel').addEventListener('click', closeMl);
+
+  $('#ml-run').addEventListener('click', () => { if (original) runMl(original); });
+  Photo.bindPicker($('#ml-file'), $('#ml-error'), async (file) => {
+    const id = take.id, read = await Photo.read(file);
+    if (!sameOriginal(take, read)) throw Photo.fail(OTHER_PHOTO);
+    await keepOriginal(id, read);
+    if (take?.id === id) runMl(read.blob);
+  });
+
+  $('#ml-use').addEventListener('click', async () => {
+    const r = mlResult, button = $('#ml-use'), text = button.textContent;
+    if (!r || take?.id !== r.id) return;
+    button.disabled = true;
+    button.textContent = '保存中…';
+    $('#ml-error').hidden = true;
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 30)); // 「保存中…」を先に描く
+      const blob = await new Promise((resolve) => r.canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw Photo.fail('切り抜きを保存できませんでした。');
+      const thumb = await Photo.thumbnail(r.canvas, 'image/png');
+      if (mlResult !== r || take?.id !== r.id) return;
+      await useCutout({ width: r.canvas.width, height: r.canvas.height, thumb, model: r.model.id }, blob);
+      closeMl();
+    } catch (e) {
+      console.error(e);
+      $('#ml-error').textContent = e.userMessage || '切り抜きを保存できませんでした。';
+      $('#ml-error').hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = text;
+    }
+  });
+
   // ---- グリーンバックで切り抜く ----
   // 画面では長辺 1024px の縮小版で切り抜いて見せ、「この切り抜きを使う」で元の画素数のまま切り抜く
 
@@ -278,9 +455,30 @@ const TakeView = (() => {
     $('#key-note').hidden = true;
   }
 
+  // 元の写真を選んだとき（前の版で取り込んだドール写真）は、次から選ばずに済むよう保存する
   Photo.bindPicker($('#key-file'), $('#key-error'), async (file) => {
-    const id = take.id, { info, width, height, img } = await Photo.read(file);
-    if (!sameOriginal(take, { info, width, height })) throw Photo.fail(OTHER_PHOTO);
+    const id = take.id, read = await Photo.read(file);
+    if (!sameOriginal(take, read)) throw Photo.fail(OTHER_PHOTO);
+    await keepOriginal(id, read);
+    if (take?.id === id) await openKey(read);
+  });
+  // 保存した元の写真で切り抜く
+  $('#key-run').addEventListener('click', async () => {
+    if (!original) return;
+    const id = take.id;
+    $('#key-error').hidden = true;
+    try {
+      const img = await Photo.decode(original);
+      if (take?.id === id) await openKey({ width: img.naturalWidth, height: img.naturalHeight, img });
+    } catch (e) {
+      console.error(e);
+      $('#key-error').textContent = e.userMessage || '元の写真を読み込めませんでした。';
+      $('#key-error').hidden = false;
+    }
+  });
+
+  async function openKey({ width, height, img }) {
+    const id = take.id;
     if (Key.tooLarge(width, height)) throw Photo.fail('画素数が多すぎて切り抜けません（48MP で撮った写真など）。カメラの設定を 12MP か 24MP にして撮った写真を使ってください。');
     const k = Math.min(1, PREVIEW / Math.max(width, height)), w = Math.max(1, Math.round(width * k)), h = Math.max(1, Math.round(height * k));
     const data = pixelsOf(img, w, h), cloth = Key.screen(data, w, h);
@@ -294,7 +492,7 @@ const TakeView = (() => {
     $('#key-panel').hidden = false;
     drawKey();
     $('#key-panel').scrollIntoView({ block: 'nearest' });
-  });
+  }
 
   function drawKey() {
     if (!keyed) return;
@@ -359,11 +557,9 @@ const TakeView = (() => {
 
   // 元の写真を選び直す：読み込んだときと同じ写真か（画素数と撮った日時）を確かめて、縮小版を残す
   Photo.bindPicker($('#take-preview-file'), $('#take-preview-error'), async (file) => {
-    const id = take.id, { info, width, height, img } = await Photo.read(file);
-    if (!sameOriginal(take, { info, width, height })) throw Photo.fail(OTHER_PHOTO);
-    const preview = await Photo.preview(img);
-    if (take?.id !== id) return;
-    try { await save({ preview }); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    const id = take.id, read = await Photo.read(file);
+    if (!sameOriginal(take, read)) throw Photo.fail(OTHER_PHOTO);
+    try { await keepOriginal(id, read); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
   });
 
   $('#take-window').addEventListener('change', (e) => change({ windowLight: e.target.checked }));
