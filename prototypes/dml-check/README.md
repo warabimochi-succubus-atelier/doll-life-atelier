@@ -38,7 +38,7 @@ PowerShell で（Git Bash から Electron を起動すると、引数によっ�
 
 ## 結果（2026年12月20日）
 
-PC：Intel Core i7-1165G7、メモリ 16GB、GPU は Intel Iris Xe（内蔵。ドライバー 27.20.100.8853）。onnxruntime-node 1.31.1、Electron 45.8.2。写真は 13 枚（2400万画素と1200万画素のドール写真。前に `prototypes/ml-cutout/` で比べたもの）。
+PC：Intel Core i7-1165G7、メモリ 16GB、GPU は Intel Iris Xe（内蔵。ドライバー 27.20.100.8853。あとで 30.0.100.9836 でも試した）。onnxruntime-node 1.31.1、Electron 45.8.2。写真は 13 枚（2400万画素と1200万画素のドール写真。前に `prototypes/ml-cutout/` で比べたもの）。
 
 | モデル | 動かし方 | 推論（1枚） | 結果 | メモリ（Electron 全体） |
 |---|---|---|---|---|
@@ -64,4 +64,5 @@ PC：Intel Core i7-1165G7、メモリ 16GB、GPU は Intel Iris Xe（内蔵。�
 - CPU でもメモリをまとめて確保しない（`enableCpuMemArena: false`）ようにすると、メモリは 2GB 以下に収まる。少し遅くなる（1〜4 秒）
 - DirectML でも GPU は止まりうる（BiRefNet_lite で起きた）。止まったセッションはもう使えないので、外側では、止まったら CPU に切り替えて切り抜き直す
 - 写真の読み込みと縮小・向きの扱いは、今までどおりページ（ブラウザ）で行い、外側には 1024×1024 の画素だけを渡すのがよい（`nativeImage` は写真の向きを反映せず、HEIC も読めない）
-- 新しいドライバーや別の GPU では、BiRefNet_lite も DirectML で動く見込みがある。この PC ではドライバーを更新して試してはいない
+- ドライバーを 30.0.100.9836（2021年）に更新して試し直しても、BiRefNet_lite の DirectML は同じように GPU が止まった（最適化 `all`・`basic`）。BEN2 は既定の最適化では崩れ、`basic` では正しい（13 枚と続けて 10 回）のも同じ。もっと新しいドライバーや別の GPU では動く見込みはある
+- 試し直したときは PC 全体が遅くなっていて（BEN2 の CPU が前の 11.5〜14.7 秒から 22 秒）、DirectML の BEN2 も 10〜14 秒だった。熱や電源の状態による違いとみて、速さは前の値で比べる
