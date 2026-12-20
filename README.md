@@ -63,6 +63,20 @@ PC の Chrome・Edge で `pc.html` を開きます（公開しているアプリ
 
 `pc.html` と `pc/` は iPhone の PWA のキャッシュに入れません（`sw.js` が扱わない）。保存場所（IndexedDB）は同じサイトの `index.html` と共通です。
 
+### PC のアプリ（Electron）
+
+公開している `pc.html` を開くだけの Electron の外側を `electron/` に置いています（「PC への移行」の 10。今は 10-1）。Node.js が要ります。
+
+```
+cd electron
+npm ci                 # electron と electron-builder を入れる（node_modules/ はコミットしない）
+node node_modules/electron/install.js   # npm がインストールのスクリプトを止める設定のときだけ。Electron 本体を取る（ハッシュを確かめる）
+npm start              # 公開しているアプリを開く
+npm run dist           # electron/dist/ に zip（Windows x64）を作る
+```
+
+手元のページで試すときは、`python tools/dev-server.py` を起動してから、環境変数 `DOA_DEV_URL=http://localhost:8766/pc.html` を付けて `npm start` します（zip にしたものでは使えません）。
+
 ## 公開
 
 GitHub Pages で、main ブランチの内容をそのまま配信しています。main に push すると数分で反映されます。アプリのファイルを変えたときは、push の前に `js/version.js` の版を上げます（利用中の端末には「新しい版があります」と表示されます）。
@@ -130,6 +144,7 @@ icons/                      アイコン（icons/source/icon.png から作る。
 tests/                      テスト（fixtures.js が合成データを組み立てる）
 tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う。--cert / --key で mkcert の証明書も使える）
 tools/exif-test/index.html  撮影情報（EXIF）の確認ページ（js/ のモジュールを使う）
+electron/                   PC のアプリの外側（Electron）：窓・守り（main.js）、ページに渡す関数（preload.js）、開ける場所と版の決まり（shell.js）、つながらないときの案内（offline.html）、ビルドの設定（package.json）
 tools/receive/              写真の受け取りサーバー（receive.py）、iPhone の受け取りのページ（page.html）、PC で口を確かめるページ（check.html）、テスト
 prototypes/height-check/    カメラの高さの検証ページ（8th Wall Engine のバイナリ版。本体とは別。node_modules と vendor/ はコミットしない）
 prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その場で合成・輪郭の線・左右に分けるなど。本体とは別）

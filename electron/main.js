@@ -1,0 +1,99 @@
+// PC のアプリの外側（Electron）。画面と計算は GitHub Pages の pc.html を読み、外側には PC でしかできない部分だけを入れる。
+// 10-1：公開しているページを開くだけ。守り（開ける場所・許可・新しい窓）、保存の画面、つながらないときの案内、外側の版をページに渡す。
+// 決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は docs/electron-plan.md
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron');
+const { APP_URL: PUBLISHED, RELEASES_URL, allowed: allowedUrl, devUrl, offline } = require('./shell');
+
+const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
+// 開発中（zip にしていないとき）だけ、環境変数 DOA_DEV_URL で手元のページ（この PC の localhost の pc.html など）を開ける
+const DEV = !app.isPackaged && devUrl(process.env.DOA_DEV_URL || '') ? process.env.DOA_DEV_URL : '';
+const APP_URL = DEV || PUBLISHED;
+const allowed = (url, offlineUrl = '') => allowedUrl(url, offlineUrl, DEV && new URL('./', DEV).href);
+// ページから使える許可。同じ PC の受け取りサーバー（127.0.0.1）を読むのに要る（ブラウザでは「このデバイス上の他のアプリとサービスにアクセスする」）
+const PERMISSIONS = new Set(['local-network-access', 'loopback-network']);
+
+let win = null;
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    backgroundColor: '#eef5fc',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webviewTag: false,
+      spellcheck: false,
+      additionalArguments: [`--doa-shell-version=${app.getVersion()}`],
+    },
+  });
+  const contents = win.webContents;
+
+  // 公開しているアプリの場所と、つながらないときの案内のほかへは移らない。新しい窓は開かない
+  contents.on('will-navigate', (e, url) => { if (!allowed(url, OFFLINE)) e.preventDefault(); });
+  contents.on('will-redirect', (e, url) => { if (!allowed(url, OFFLINE)) e.preventDefault(); });
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+  // 公開しているアプリに届かないときは、案内を出す（「もう一度」で開き直す）
+  contents.on('did-fail-load', (e, code, description, url, isMainFrame) => {
+    if (isMainFrame && url !== OFFLINE && offline(code)) win.loadURL(OFFLINE);
+  });
+
+  win.loadURL(APP_URL);
+}
+
+// 窓の中のページの許可：受け取りサーバーを読む許可だけを、公開しているアプリに与える。カメラ・位置情報・通知などは断る
+function guardSession() {
+  const s = session.defaultSession;
+  s.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const granted = PERMISSIONS.has(permission) && allowed(details.requestingUrl || contents.getURL());
+    if (!app.isPackaged) console.log(`permission ${permission}: ${granted ? 'granted' : 'denied'}`); // 開発中だけ、求められた許可を書き出す
+    callback(granted);
+  });
+  s.setPermissionCheckHandler((contents, permission, origin, details) => PERMISSIONS.has(permission) && allowed(details?.requestingUrl || contents?.getURL() || ''));
+  // 書き出し（ファイルに保存）は、保存の画面を出してから保存する
+  s.on('will-download', (e, item) => { item.setSaveDialogOptions({ title: '画像を保存' }); });
+}
+
+// メニュー：読み込み直す・拡大・開発者ツール（困ったときに、エラーの中身を見るため）
+function setMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: '表示',
+      submenu: [
+        { label: '読み込み直す', accelerator: 'F5', click: () => win?.loadURL(APP_URL) },
+        { type: 'separator' },
+        { label: '拡大', role: 'zoomIn' },
+        { label: '縮小', role: 'zoomOut' },
+        { label: '元の大きさ', role: 'resetZoom' },
+        { type: 'separator' },
+        { label: '開発者ツール', accelerator: 'F12', role: 'toggleDevTools' },
+      ],
+    },
+  ]));
+}
+
+// ページから呼ばれる関数（preload.js で決めたものだけ）
+ipcMain.handle('doa:open-releases', () => shell.openExternal(RELEASES_URL));
+ipcMain.handle('doa:retry', () => win?.loadURL(APP_URL));
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(() => {
+    guardSession();
+    setMenu();
+    createWindow();
+  });
+  app.on('window-all-closed', () => app.quit());
+  // 窓のほかに、新しく何かを作らせない（webview など）
+  app.on('web-contents-created', (e, contents) => {
+    contents.on('will-attach-webview', (ev) => ev.preventDefault());
+  });
+}

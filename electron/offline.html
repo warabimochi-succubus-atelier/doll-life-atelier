@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>開けません</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #eef5fc; color: #24324a; font-family: system-ui, sans-serif; }
+    main { max-width: 32rem; padding: 2rem; text-align: center; }
+    h1 { font-size: 1.3rem; }
+    p { line-height: 1.7; }
+    button { margin-top: 1rem; padding: .7rem 1.6rem; border: 0; border-radius: 999px; background: #8fbcec; color: #12233d; font-size: 1rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>インターネットにつながらないので開けません</h1>
+    <p>このアプリは、画面を GitHub Pages から読み込みます。インターネットにつながってから「もう一度」を押してください。写真や作ったデータは、この PC の中に残っています。</p>
+    <button type="button" id="retry">もう一度</button>
+  </main>
+  <script>document.getElementById('retry').addEventListener('click', () => window.doaNative.retry());</script>
+</body>
+</html>
