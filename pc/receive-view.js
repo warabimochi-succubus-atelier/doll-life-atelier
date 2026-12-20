@@ -278,7 +278,7 @@ const ReceiveView = (() => {
       }
       let take = null, note = '';
       if (doll) {
-        take = await Imports.take(set.id, doll.blob);
+        take = await Imports.take(set.id, doll.blob, true);
         if (doll.cutout) {
           try { await Imports.cutout(take.id, doll.cutout.blob); } catch (e) { console.error(e); note = `切り抜きは取り込めませんでした（${e.userMessage || e.message}）。撮影セットの画面で選び直してください。`; }
         }

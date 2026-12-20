@@ -291,7 +291,7 @@
 
         <div class="card">
           <h3>切り抜き</h3>
-          <p>iPhone の写真アプリで同じ写真を開き、ドールを長押しして「共有」→「画像を保存」で切り抜きを保存し、受け取りサーバーで送ってから、ここで選びます。緑か青の布の前で撮った写真なら、「グリーンバックで切り抜く」でこのアプリの中で切り抜けます。</p>
+          <p>「機械学習で切り抜く」で、このアプリの中でドールを切り抜けます。iPhone の写真アプリで切り抜いた画像（ドールを長押しして「共有」→「画像を保存」）を受け取りサーバーで送って、ここで選ぶこともできます。緑か青の布の前で撮った写真なら、「グリーンバックで切り抜く」も使えます。</p>
           <div class="pick-wrap" id="cutout-wrap">
             <img id="cutout-photo" class="cutout checker" alt="切り抜いたドール" hidden>
             <span class="pick-mark" id="white-mark" hidden></span>
@@ -305,6 +305,38 @@
               <button type="button" class="btn btn-small" id="white-delete" hidden>白い服の基準を消す</button>
             </div>
           </div>
+          <p class="hint" id="cutout-source" hidden></p>
+          <div id="ml-box">
+            <div class="field" id="ml-model-field" hidden>
+              <label for="ml-model">切り抜きのモデル</label>
+              <select id="ml-model"></select>
+            </div>
+            <p class="hint" id="ml-status" role="status"></p>
+            <progress id="ml-progress" max="1" value="0" hidden></progress>
+            <p class="error" id="ml-error" role="alert" hidden></p>
+            <div class="tools">
+              <button type="button" class="btn btn-primary" id="ml-run">機械学習で切り抜く</button>
+              <label class="btn btn-primary" id="ml-pick" hidden>
+                <input type="file" id="ml-file" accept="image/*,.heic,.heif" class="visually-hidden">
+                <span>元の写真を選んで機械学習で切り抜く</span>
+              </label>
+            </div>
+          </div>
+          <div id="ml-panel" hidden>
+            <p class="hint" id="ml-panel-text"></p>
+            <canvas id="ml-canvas" class="cutout checker"></canvas>
+            <div class="field">
+              <label for="ml-under">下地</label>
+              <select id="ml-under">
+                <option value="checker">市松模様</option>
+                <option value="set">撮影セットの背景</option>
+              </select>
+            </div>
+            <div class="tools">
+              <button type="button" class="btn btn-primary btn-small" id="ml-use">この切り抜きを使う</button>
+              <button type="button" class="btn btn-small" id="ml-cancel">やめる</button>
+            </div>
+          </div>
           <p class="error" id="cutout-error" role="alert" hidden></p>
           <label class="btn">
             <input type="file" id="cutout-file" accept="image/*" class="visually-hidden">
@@ -314,6 +346,7 @@
             <input type="file" id="key-file" accept="image/*,.heic,.heif" class="visually-hidden">
             <span>グリーンバックで切り抜く</span>
           </label>
+          <button type="button" class="btn" id="key-run" hidden>グリーンバックで切り抜く</button>
           <p class="error" id="key-error" role="alert" hidden></p>
           <div id="key-panel" hidden>
             <p class="hint">このドール写真の元の写真から切り抜きました。スライダーで直してから「この切り抜きを使う」を押します。</p>
