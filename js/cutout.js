@@ -5,16 +5,24 @@
 // ライセンスは、コードと重みの両方を取り入れる前に配布元で確かめる。試した結果は prototypes/ml-cutout/README.md
 const Cutout = (() => {
   // runs：動く所。'browser' は PC のブラウザ（onnxruntime-web）、'electron' は Electron の外側（onnxruntime-node）だけで動く
-  // input：モデルへ入れる大きさ（縦横比は変えて縮める。モデルの使い方の例と同じ）。norm：正規化。output：出力の扱い
+  // input：モデルへ入れる大きさ（縦横比は変えて縮める。モデルの使い方の例と同じ）。norm：正規化。output：出力の扱い。
+  // gpu：Electron の外側で GPU（DirectML）を使うか（使えないモデルは CPU で動かす。prototypes/dml-check/README.md）
   const MODELS = [
     {
       id: 'ben2', label: 'BEN2', license: 'MIT', runs: 'browser',
       // onnx-community/BEN2-ONNX の 16ビット版（219MB）。GitHub のリリース ml-files-1 に ben2-model_fp16.onnx の名前で保管してある
       file: { url: 'https://huggingface.co/onnx-community/BEN2-ONNX/resolve/c552aa82688edce09f0ac9d2e31ad53d9d629010/onnx/model_fp16.onnx', size: 219121675, sha256: 'dfdc25f421f32a0d1268e0f2ff2153d340e8f1d52d3dd16f5dc33c1ce85cedf1' },
-      input: { width: 1024, height: 1024 }, norm: 'imagenet', output: 'prob',
+      input: { width: 1024, height: 1024 }, norm: 'imagenet', output: 'prob', gpu: true,
+    },
+    {
+      id: 'birefnet-lite', label: 'BiRefNet_lite', license: 'MIT', runs: 'electron',
+      // onnx-community/BiRefNet_lite-ONNX の 16ビット版（115MB）。ブラウザでは WebAssembly の 4GB に入りきらず動かない。
+      // DirectML では GPU が止まる PC があった（Intel Iris Xe）ので、CPU で動かす。GitHub のリリース ml-files-1 に birefnet_lite-model_fp16.onnx の名前で保管してある
+      file: { url: 'https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/de15b22ba131738a16dff04aab8bdf8dc32e3ac1/onnx/model_fp16.onnx', size: 114538221, sha256: 'd39b897ceb16ae654c1731f3dba0cf9b368d9cae74b5a57459b455cc8bfec402' },
+      input: { width: 1024, height: 1024 }, norm: 'imagenet', output: 'sigmoid', gpu: false,
     },
   ];
-  const DEFAULT = 'ben2'; // 初めに選ぶモデル（Web のアプリ）。Electron で BiRefNet を足したら決め直す
+  const DEFAULT = 'ben2'; // 初めに選ぶモデル（Web のアプリと Electron。2026年12月20日に決めた）
   const NORMS = { imagenet: { mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225] }, half: { mean: [0.5, 0.5, 0.5], std: [0.5, 0.5, 0.5] } };
 
   // where（'browser' か 'electron'）で使えるモデル。Electron ではブラウザで動くモデルも使える

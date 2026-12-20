@@ -1,7 +1,11 @@
 // 機械学習での切り抜き：モデルのファイルの取り込みと推論（PC のアプリ）。モデルの一覧と計算は js/cutout.js、
-// ファイルの取り込みと推論の道具は js/ml-files.js。iPhone では使わない（SPECIFICATION.md「機械学習での切り抜き（案）」）
+// ファイルの取り込みと推論の道具は js/ml-files.js。iPhone では使わない（SPECIFICATION.md「機械学習での切り抜き（案）」）。
+// Electron の外側に切り抜き（window.doaNative.cutout。electron/cutout.js）があれば、ファイルの取り込みと推論は外側で行う
+// （onnxruntime-node の DirectML か CPU。ブラウザで動かないモデルも使える。ブラウザの GPU が止まる問題も避けられる）
 const CutoutModel = (() => {
-  MlFiles.register(...Cutout.MODELS.map((m) => m.file));
+  MlFiles.register(...Cutout.MODELS.filter((m) => m.runs === 'browser').map((m) => m.file));
+  const native = (typeof window !== 'undefined' && window.doaNative?.cutout) || null;
+  const where = native ? 'electron' : 'browser'; // モデルの一覧を選ぶ所（Cutout.list）
   let held = null; // { id, backend, session }：続けて切り抜けるよう、最後に使ったモデルを持っておく（PC のメモリは足りる）
   // GPU が止まったら（Windows が応答しない GPU を初期化し直す。DXGI_ERROR_DEVICE_HUNG）、そのページでは切り抜けない。
   // 止まった推論が終わったことにならず、onnxruntime-web が次の推論を受け付けない（WebAssembly でも「Session already started」）。
@@ -14,13 +18,14 @@ const CutoutModel = (() => {
   function setHung(n) {
     try { if (n) localStorage.setItem(HUNG_KEY, String(n)); else localStorage.removeItem(HUNG_KEY); } catch (e) { console.error(e); }
   }
-  // GPU（WebGPU）で切り抜くか。使えないブラウザと、続けて GPU が止まった PC では使わない
+  // ブラウザの GPU（WebGPU）で切り抜くか。使えないブラウザと、続けて GPU が止まった PC では使わない
   const usesGpu = () => MlFiles.backends().includes('webgpu') && hungCount() < HUNG_LIMIT;
   const lostError = (message) => Object.assign(new Error(`gpu lost: ${message}`), { code: 'gpu-lost', again: hungCount() >= HUNG_LIMIT });
 
-  const ready = (model) => MlFiles.ready([model.file]);
-  const missing = (model) => MlFiles.missing([model.file]);
-  const download = (model, onProgress) => MlFiles.download([model.file], onProgress);
+  // ファイルがそろっているか・まだ取っていない大きさ（バイト）・取る。外側があれば外側に取る（推論の道具は外側に入っている）
+  const ready = async (model) => (native ? native.has(model.file) : MlFiles.ready([model.file]));
+  const missing = async (model) => (native ? ((await native.has(model.file)) ? 0 : model.file.size) : MlFiles.missing([model.file]));
+  const download = (model, onProgress) => (native ? native.download(model.file, onProgress) : MlFiles.download([model.file], onProgress));
 
   async function release() {
     const h = held;
@@ -49,34 +54,45 @@ const CutoutModel = (() => {
     })]);
   }
 
+  // 不透明さ（出力の数 values、縦横 dims の最後の2つ）を元の写真の大きさに広げ、写真に重ねる
+  function overlay(values, dims, model, img, size) {
+    const [OH, OW] = dims.slice(-2), a = Cutout.alpha(values, model.output);
+    const mask = Object.assign(document.createElement('canvas'), { width: OW, height: OH }), mx = mask.getContext('2d'), m = mx.createImageData(OW, OH);
+    for (let i = 0; i < a.length; i++) m.data[i * 4 + 3] = a[i];
+    mx.putImageData(m, 0, 0);
+    const canvas = Object.assign(document.createElement('canvas'), { width: size.width, height: size.height }), x = canvas.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(mask, 0, 0, size.width, size.height);
+    x.globalCompositeOperation = 'source-in';
+    x.drawImage(img, 0, 0, size.width, size.height);
+    mask.width = mask.height = 0;
+    return canvas;
+  }
+
   // ドール写真 img（向きを直して描ける画像。幅・高さ size）から、model でドールを切り抜く。
   // 戻り値：{ canvas（元の画素数の切り抜き。背景は透明）, backend（使った動かし方） }。
-  // WebGPU があれば使い、なければ（または GPU が止まる以外の理由で失敗したら）WebAssembly で動かす。
+  // 外側があれば外側で推論する（'dml' か 'cpu'。GPU で失敗したら外側が CPU で切り抜き直す）。
+  // ブラウザでは、WebGPU があれば使い、なければ（または GPU が止まる以外の理由で失敗したら）WebAssembly で動かす。
   // GPU が止まったら、エラー（code: 'gpu-lost'。again：次から GPU を使わない）にする
   async function run(model, img, size) {
-    if (gpuLost) throw lostError('earlier');
-    const ort = await MlFiles.load(), { width: IW, height: IH } = model.input;
+    if (!native && gpuLost) throw lostError('earlier');
+    const { width: IW, height: IH } = model.input;
     const small = Object.assign(document.createElement('canvas'), { width: IW, height: IH }), sx = small.getContext('2d', { willReadFrequently: true });
     sx.imageSmoothingQuality = 'high';
     sx.drawImage(img, 0, 0, IW, IH);
     const data = Cutout.tensor(sx.getImageData(0, 0, IW, IH).data, IW, IH, model.norm);
     small.width = small.height = 0;
+    if (native) {
+      const out = await native.run({ file: model.file, data, width: IW, height: IH, last: model.output === 'sigmoid', gpu: Boolean(model.gpu) });
+      return { canvas: overlay(out.data, out.dims, model, img, size), backend: out.backend };
+    }
+    const ort = await MlFiles.load();
     for (const backend of usesGpu() ? ['webgpu', 'wasm'] : ['wasm']) {
       try {
         const s = await session(ort, model, backend), half = s.inputMetadata?.[0]?.type === 'float16';
         const input = half ? new ort.Tensor('float16', Cutout.toHalf(data), [1, 3, IH, IW]) : new ort.Tensor('float32', data, [1, 3, IH, IW]);
         const out = (await infer(ort, s, { [s.inputNames[0]]: input }, backend))[s.outputNames[model.output === 'sigmoid' ? s.outputNames.length - 1 : 0]];
-        const [OH, OW] = out.dims.slice(-2), a = Cutout.alpha(Cutout.fromHalf(out.data), model.output);
-        // 不透明さを元の写真の大きさに広げ、写真に重ねる
-        const mask = Object.assign(document.createElement('canvas'), { width: OW, height: OH }), mx = mask.getContext('2d'), m = mx.createImageData(OW, OH);
-        for (let i = 0; i < a.length; i++) m.data[i * 4 + 3] = a[i];
-        mx.putImageData(m, 0, 0);
-        const canvas = Object.assign(document.createElement('canvas'), { width: size.width, height: size.height }), x = canvas.getContext('2d');
-        x.imageSmoothingQuality = 'high';
-        x.drawImage(mask, 0, 0, size.width, size.height);
-        x.globalCompositeOperation = 'source-in';
-        x.drawImage(img, 0, 0, size.width, size.height);
-        mask.width = mask.height = 0;
+        const canvas = overlay(Cutout.fromHalf(out.data), out.dims, model, img, size);
         if (backend === 'webgpu') setHung(0);
         return { canvas, backend };
       } catch (e) {
@@ -89,5 +105,5 @@ const CutoutModel = (() => {
     throw new Error('cutout');
   }
 
-  return { ready, missing, download, run, release, usesGpu };
+  return { where, native: Boolean(native), ready, missing, download, run, release, usesGpu };
 })();

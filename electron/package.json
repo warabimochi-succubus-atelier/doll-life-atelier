@@ -1,7 +1,7 @@
 {
   "name": "doll-outing-atelier-pc",
   "productName": "Doll Outing Atelier",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "PC のアプリの外側（画面と計算は GitHub Pages から読む）",
   "main": "main.js",
@@ -24,6 +24,10 @@
       "qr.js",
       "receive.html",
       "receive-preload.js",
+      "cutout.js",
+      "!node_modules/onnxruntime-node/bin/napi-v*/{linux,darwin}/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**",
+      "!node_modules/onnxruntime-node/script/**",
       {
         "from": "../tools/receive",
         "to": ".",
@@ -46,9 +50,13 @@
       ],
       "icon": "../icons/icon-512.png"
     },
-    "artifactName": "${productName}-${version}-win-x64.${ext}"
+    "artifactName": "${productName}-${version}-win-x64.${ext}",
+    "asarUnpack": [
+      "node_modules/onnxruntime-node/bin/**"
+    ]
   },
   "dependencies": {
+    "onnxruntime-node": "1.31.1",
     "selfsigned": "5.5.0"
   }
 }

@@ -140,8 +140,9 @@ Doll Outing Atelier は、本物のドールを外に連れ出さずに「ドー
 - 初めて使うときはボタンで取る（大きさを示し、写真を送らないことを書く）。取ったあとは自動で使う
 - 取れない・ハッシュが合わないときは、機械学習なしの動きに戻す
 - 編集を PC へ移したあとは、機械学習は PC のアプリで使う（背景の奥行き、機械学習の切り抜き。「PC への移行」・「機械学習での切り抜き（案）」）。iPhone の PWA には機械学習のファイルを入れない（撮影ガイドには使わない）。iPhone のアプリの奥行きの推定は 7-1 で外し、iPhone に保存した機械学習のファイルは、撮影ガイドだけにした版を初めて開いたときに消す
-- 配布元から消えたときのために、同じファイルを GitHub のリリース `ml-files-1` に保管する（リリースはアプリから直接読めない。保管用。BEN2 は名前が重なるので `ben2-model_fp16.onnx` にした。ハッシュの一覧は `SHA256SUMS`）
-- 読み込むファイル：jsDelivr の onnxruntime-web 1.31.1（MIT）の `ort.all.min.js`・`ort-wasm-simd-threaded.jsep.mjs`・`ort-wasm-simd-threaded.jsep.wasm`、Hugging Face の `onnx-community/depth-anything-v2-small`（Apache-2.0）の `onnx/model_fp16.onnx`、`onnx-community/BEN2-ONNX`（MIT）の `onnx/model_fp16.onnx`（219MB）
+- 配布元から消えたときのために、同じファイルを GitHub のリリース `ml-files-1` に保管する（リリースはアプリから直接読めない。保管用。BEN2 と BiRefNet_lite は名前が重なるので `ben2-model_fp16.onnx`・`birefnet_lite-model_fp16.onnx` にした。ハッシュの一覧は `SHA256SUMS`）
+- 読み込むファイル：jsDelivr の onnxruntime-web 1.31.1（MIT）の `ort.all.min.js`・`ort-wasm-simd-threaded.jsep.mjs`・`ort-wasm-simd-threaded.jsep.wasm`、Hugging Face の `onnx-community/depth-anything-v2-small`（Apache-2.0）の `onnx/model_fp16.onnx`、`onnx-community/BEN2-ONNX`（MIT）の `onnx/model_fp16.onnx`（219MB）。Electron の外側だけで使うもの：`onnx-community/BiRefNet_lite-ONNX`（MIT）の `onnx/model_fp16.onnx`（115MB）
+- Electron の外側で切り抜くときは、モデルのファイルを外側が取る（ページがアドレス・大きさ・SHA-256 を渡す。外側は Hugging Face の版を固定したアドレスだけを受け付け、SHA-256 を確かめてから `%APPDATA%\Doll Outing Atelier\models` に保存する）。推論の道具（onnxruntime-node）は外側に入っているので取らない
 - pc.html の CSP で、取る先（`cdn.jsdelivr.net`・`huggingface.co`・`*.hf.co`）と、保存したファイルから読み込むスクリプト（`blob:`・`wasm-unsafe-eval`）を許す
 
 ## 著作権ポリシー
@@ -758,7 +759,7 @@ f = (画像の対角の画素数 / 2) / tan(対角画角 / 2)
   - データは引っ越さない。Electron の保存場所（IndexedDB）は Chrome と別になるので、Electron では初めから作る（自分だけが使うため。Chrome のデータは Chrome の Web のアプリでそのまま使える）
   - 受け取りは外側の中で Node.js で書き直し、今と同じ口（iPhone 向けの `https`・8770、PC のアプリ向けの `127.0.0.1:8771`）を開く。PC のアプリが読む口と中身は変えない。iPhone 向けの証明書は `selfsigned`（MIT。使うものも MIT・BSD・Apache・0BSD だけ）で作る。10-2 で作った（`electron/receive.js`。下の「外側の決まり」）
   - ブラウザで動かない機械学習のモデル（BiRefNet の切り抜きなど）は、外側の ONNX Runtime で動かす（「機械学習での切り抜き（案）」）。Electron では BEN2 も外側（onnxruntime-node の DirectML、使えなければ CPU）で動かす（ブラウザの GPU が止まる問題を避けるため）。試作（10-3）の結果は「機械学習での切り抜き（案）」と `prototypes/dml-check/README.md`。背景の奥行きはページのまま
-  - ページに渡す関数は `window.doaNative` に置く（ページは、これがあるかで Electron の中かを知る）。10-1 で作ったのは、外側の版（`version`）、GitHub のリリースのページをいつものブラウザで開く（`openReleases`）、つながらないときの案内から開き直す（`retry`）。10-2 で、受け取りの窓を出す（`showReceive`）を足した。10-4 で、外側で動かせる切り抜きのモデルの一覧、モデルのファイルを取る（決めたアドレスだけ）、切り抜くを足す（名前はそのときに決める）。外側は、公開しているアプリの場所だけを開き、ほかへの移動と新しい窓を止め、カメラ・位置情報などの許可を断り、書き出しは保存の画面を出してから保存する
+  - ページに渡す関数は `window.doaNative` に置く（ページは、これがあるかで Electron の中かを知る）。10-1 で作ったのは、外側の版（`version`）、GitHub のリリースのページをいつものブラウザで開く（`openReleases`）、つながらないときの案内から開き直す（`retry`）。10-2 で、受け取りの窓を出す（`showReceive`）を足した。10-4 で、機械学習での切り抜き（`cutout`：ファイルがあるか `has`、取る `download`（決めたアドレスだけ）、推論する `run`）を足した。どのモデルを外側で動かせるかは、ページの一覧（`js/cutout.js`）に書く。外側は、公開しているアプリの場所だけを開き、ほかへの移動と新しい窓を止め、カメラ・位置情報などの許可を断り、書き出しは保存の画面を出してから保存する
   - ビルドは electron と electron-builder（版を固定する）。外側は `electron/` に置き、zip（Windows x64）を作る。`node_modules/` と作ったファイル（`electron/dist/`）はコミットしない
   - 外側の決まり（10-1）：
     - 開けるのは、公開しているアプリの場所（`https`）と、つながらないときの案内（外側のファイル）だけ。決まりは `electron/shell.js`
@@ -1219,10 +1220,10 @@ MVP を使ってみて、合成で特に気になるのは「ドールの大き�
   - ドール写真の画面で、モデルを選んで切り抜く。選んだモデルは端末ごとに覚える。使える所で動かないモデルは出さない
   - 切り抜いた結果は、今の切り抜きと同じ形（PNG）で保存し、どのモデルで切り抜いたかも残す。合成の画面は今のまま使える
 - Web のアプリ（今）：BEN2（MIT、16ビットで 219MB）だけを出す。PC のブラウザ（WebGPU）で動き、写真アプリの切り抜きと同じくらいの質だった
-- Electron にしたとき：BiRefNet を一覧に足す
+- Electron にしたとき：BiRefNet を一覧に足す（10-4 で BiRefNet_lite を足した）
   - ブラウザでは、変形畳み込みが WebAssembly の 4GB に入りきらず動かない。Electron の外側で、PC 用の ONNX Runtime（onnxruntime-node。DirectML で GPU も使える見込み）で推論すれば、この上限がない（PC の Python では BiRefNet_lite が CPU で約11秒で動いた）。推論は、外側に入れる「GPU」の部分として、決めた関数だけをページに渡す
   - 足す候補：BiRefNet_lite、通常の BiRefNet、高い解像度の版、髪の半透明を残す切り抜き向けの版。ライセンスはコードと重みの両方を、取り入れる前に配布元で確かめる
-- 写真 13 枚で比べた結果（2026年12月19日。`prototypes/ml-cutout/README.md`）：BEN2 と BiRefNet_lite の質は同じくらいで、失敗の出方が違う（BEN2 はドールの近くの敷物やクッションを残し、BiRefNet_lite は毛布の柄や、暗い背景で細い毛の縁に色を残す）。写真によって良いほうが変わるので、切り替えられる作りにする。Web のアプリで初めに選ぶのは BEN2。Electron で BiRefNet を足したら、初めに選ぶモデルを決め直す。屋外の写真では、まだ比べていない
+- 写真 13 枚で比べた結果（2026年12月19日。`prototypes/ml-cutout/README.md`）：BEN2 と BiRefNet_lite の質は同じくらいで、失敗の出方が違う（BEN2 はドールの近くの敷物やクッションを残し、BiRefNet_lite は毛布の柄や、暗い背景で細い毛の縁に色を残す）。写真によって良いほうが変わるので、切り替えられる作りにする。Web のアプリで初めに選ぶのは BEN2。Electron でも初めに選ぶのは BEN2 にした（2026年12月20日。GPU で動くので速い）。屋外の写真では、まだ比べていない
 - iPhone では使わない（BEN2 はメモリが足りず、MODNet は質が足りない）。iPhone は写真アプリの切り抜きのまま
 - 8-1（2026年12月20日）：モデルの一覧と計算は `js/cutout.js`（`Cutout`）、取り込みと推論は `js/cutout-model.js`（`CutoutModel`）。PC のアプリ内のブラウザ（Chromium、Intel の内蔵 GPU）で、2400万画素の写真を BEN2 で切り抜けた
   - WebGPU：1回目 13.3 秒（GPU のプログラムを作る時間を含む）、2回目 7.4 秒。続けて切り抜けるよう、最後に使ったモデルを持っておく
@@ -1235,14 +1236,22 @@ MVP を使ってみて、合成で特に気になるのは「ドールの大き�
 - 8-2（2026年12月20日）：ドール写真の画面の「切り抜き」に「機械学習で切り抜く」を置いた（動きは `pc/take-view.js`）
   - 元の写真：PC のアプリで取り込むとき（受け取った写真から・ファイルから）、元のドール写真もアプリに保存する（`photos` の `<ドール写真の id>.original`。1枚 2〜5MB）。機械学習とグリーンバックの切り抜きは、保存した元の写真を使い、選び直さなくてよい。前の版で取り込んだドール写真では元の写真を選んでもらい（画素数と撮った日時が同じものだけ）、選んだ写真を保存する。ドール写真・撮影セットを消すと、元の写真も消す。元の写真は端末の中だけに置き、書き出す画像には撮影情報を入れない（今までどおり）
   - 切り抜いた結果を縮小版で見せ（下地は市松模様か撮影セットの背景）、「この切り抜きを使う」で元の画素数の PNG として保存する。切り抜きには、使ったモデルの id（`cutout.model`）を残し、画面に「機械学習（BEN2）で切り抜きました」と出す
-  - 選んだモデルは端末ごとに覚える（localStorage の `doa.atelier.cutoutModel`）。選ぶ欄は、使えるモデルが2つ以上のときだけ出す（今は BEN2 だけなので出さない）
+  - 選んだモデルは端末ごとに覚える（localStorage の `doa.atelier.cutoutModel`）。選ぶ欄は、使えるモデルが2つ以上のときだけ出す（ブラウザでは BEN2 だけなので出さない。Electron では BEN2 と BiRefNet_lite を出す）
   - 初めての切り抜きの前に、ダウンロードする大きさと写真を送らないことを示す。ダウンロード中は進み具合を出す。GPU を使えないブラウザでは、時間がかかり画面が止まることを先に示す
 - 10-3（2026年12月20日）：Electron の外側の onnxruntime-node 1.31.1 で、DirectML（GPU）と CPU を比べた（`prototypes/dml-check/README.md`。PC は Intel Iris Xe の内蔵 GPU、メモリ 16GB）
   - BEN2：DirectML で、グラフの最適化を `basic` にすれば正しく切り抜ける（前の切り抜きとほぼ同じ）。13 枚で1枚 8.3 秒、続けて 10 回でも止まらず、ブラウザの WebGPU と同じくらい。既定の最適化（`all`）では結果が崩れる（背景が残り、ドールが欠ける）。CPU では 11.5〜18.8 秒
-  - BiRefNet_lite：この PC の GPU では、DirectML で動かない（GPU が止まる。32ビット版も失敗）。CPU では 10.7〜15.9 秒で正しく切り抜ける（ブラウザの WebAssembly の 81 秒より速い）
+  - BiRefNet_lite：この PC の GPU では、DirectML で動かない（GPU が止まる。32ビット版も失敗）。CPU では 10.7〜15.9 秒で正しく切り抜ける（ブラウザの WebAssembly の 81 秒より速い）。ドライバーを 30.0.100.9836（2021年）に更新しても同じだった（BEN2 の既定の最適化で崩れるのも同じ）
   - メモリ：CPU でまとめて確保しない（`enableCpuMemArena: false`）と 2GB 以下（少し遅くなる）。DirectML は約 5.7GB（内蔵 GPU が使う分を含む）
   - Electron の `nativeImage` は写真の向きを反映せず、HEIC も読めない。写真の読み込み・縮小・向きは、今までどおりページで行う
   - 10-4 の進め方の案：ページが 1024×1024 の画素を外側に渡し、外側が推論して不透明さを返す（広げて重ねるのは今までどおりページ）。BEN2 は DirectML（最適化 `basic`）、失敗したら CPU で切り抜き直し、そのあとは CPU を使う。BiRefNet_lite は CPU で動かす
+- 10-4（2026年12月20日）：Electron では、切り抜きを外側（`electron/cutout.js`。外側の版 1.2.0）で動かす。ページは `window.doaNative.cutout` があれば外側を使い、なければ（ブラウザ・前の版の外側）今までどおりブラウザで動かす
+  - モデルの一覧に BiRefNet_lite（16ビット、115MB。`runs: 'electron'`）を足した。Electron では選ぶ欄に BEN2 と BiRefNet_lite が出る。初めに選ぶのは BEN2
+  - ページは、写真を 1024×1024 に縮めて正規化した入力（Float32Array）を外側に渡す。外側は推論して出力の数（Float32Array）を返し、ページが不透明さにして元の大きさに広げて重ねる（ブラウザのときと同じ計算）
+  - 動かし方：一覧の `gpu` が true のモデル（BEN2）は DirectML（グラフの最適化 `basic`）、失敗したら CPU で切り抜き直し、その起動のあいだは CPU を使う。DirectML で続けて2回失敗した PC では、次から CPU を使う（回数を `models\state.json` に覚え、DirectML で切り抜けたら 0 に戻す）。BiRefNet_lite（`gpu: false`）は CPU。CPU はメモリをまとめて確保しない（2GB 以下）
+  - 外側は推論のあいだもページを止めない。最後に使ったモデルを持っておき、10 分使わなければ手放す。推論は1つずつ順に行う
+  - 外側の切り抜きは、窓の中の公開しているアプリからだけ受け付ける。DirectML で CPU に切り替えたときは、画面に「GPU で切り抜けなかったので、CPU で切り抜きました」と出す
+  - zip には onnxruntime-node の Windows x64 の分だけを入れる（`asarUnpack` で asar の外に出す）
+  - 確かめたこと（Intel Iris Xe の PC）：手元のページを開いた Electron で、2つのモデルのファイルを外側に取り（2つで約 30 秒）、2400万画素と1200万画素の写真を切り抜けた。BEN2 は DirectML で1枚約 8.3 秒（初めは 13 秒）、BiRefNet_lite は CPU で約 14 秒（初めは 24 秒）。どちらも元の写真の向きのまま、10-3 の試作と同じ切り抜きになった。zip（183MB。前の版より 29MB 大きい）にしたものでも、外側で推論できた
 
 ### 端末内の機械学習（検討）
 
@@ -1387,7 +1396,7 @@ MVP を使ってみて、合成で特に気になるのは「ドールの大き�
    - 10-1 ✅：外側の最小。公開しているページを開くだけの Electron。守り、保存の画面、つながらないときの案内、外側の版の知らせ。zip を作って、警告を越えて開けるか確かめる
    - 10-2 ✅：受け取りを外側に入れる（Node.js。今と同じ口）。iPhone から送って、Electron の PC のアプリで取り込めるか確かめる
    - 10-3 ✅：DirectML の試作。BEN2 と BiRefNet_lite が onnxruntime-node の DirectML で動くか、速さと結果を比べる
-   - 10-4：切り抜きを外側で動かす。モデルの一覧に BiRefNet を足し、選ぶ欄を出す。初めに選ぶモデルを決め直す
+   - 10-4 ✅：切り抜きを外側で動かす。モデルの一覧に BiRefNet を足し、選ぶ欄を出す。初めに選ぶモデルを決め直す（BEN2 のまま）
    - 10-5：USER_MANUAL.md に Electron の入れ方を書き、GitHub のリリースに zip を置く
 
 ## Version 3

@@ -296,11 +296,11 @@ const TakeView = (() => {
   function chosenModel() {
     let id = null;
     try { id = localStorage.getItem(MODEL_KEY); } catch { /* 覚えておけないときは初めのモデル */ }
-    return Cutout.pick(id);
+    return Cutout.pick(id, CutoutModel.where);
   }
 
-  // モデルが2つ以上あるときだけ、選ぶ欄を出す
-  const models = Cutout.list('browser');
+  // モデルが2つ以上あるときだけ、選ぶ欄を出す（Electron では、ブラウザで動かない BiRefNet_lite も選べる）
+  const models = Cutout.list(CutoutModel.where);
   $('#ml-model').replaceChildren(...models.map((m) => el('option', { value: m.id, textContent: m.label })));
   $('#ml-model').value = chosenModel()?.id ?? '';
   $('#ml-model-field').hidden = models.length < 2;
@@ -332,7 +332,9 @@ const TakeView = (() => {
     const parts = [];
     if (!original) parts.push('このドール写真は前の版で取り込んだので、元の写真が保存されていません。元の写真を選ぶと切り抜けます（選んだ写真は、次から選ばずに済むよう保存します）。');
     if (mlMissing) parts.push(`初めての切り抜きでは、機械学習のファイル（約 ${MB(mlMissing)} MB）をダウンロードします（写真は送りません）。`);
-    parts.push(CutoutModel.usesGpu() ? '1枚に 10〜30 秒ほどかかります。'
+    const m = chosenModel();
+    parts.push(CutoutModel.native ? `1枚に ${m?.gpu ? '10〜30' : '15〜40'} 秒ほどかかります。`
+      : CutoutModel.usesGpu() ? '1枚に 10〜30 秒ほどかかります。'
       : MlFiles.backends().includes('webgpu') ? 'この PC では前に GPU が続けて止まったので、GPU を使わずに切り抜きます。1枚に 1〜2 分かかり、そのあいだ画面が止まります。'
         : 'このブラウザでは GPU を使えないため、1枚に 1〜2 分かかり、そのあいだ画面が止まります。');
     $('#ml-status').textContent = parts.join('');
@@ -366,10 +368,12 @@ const TakeView = (() => {
       status(`${m.label} で切り抜いています…`);
       await new Promise((resolve) => setTimeout(resolve, 30)); // 様子を先に描く（GPU がないときは、切り抜きのあいだ画面が止まる）
       const img = await Photo.decode(blob);
-      const { canvas } = await CutoutModel.run(m, img, { width: img.naturalWidth, height: img.naturalHeight });
+      const { canvas, backend } = await CutoutModel.run(m, img, { width: img.naturalWidth, height: img.naturalHeight });
       if (take?.id !== id) { canvas.width = canvas.height = 0; return; }
       mlResult = { id, canvas, model: m };
-      $('#ml-panel-text').textContent = `機械学習（${m.label}）で切り抜きました。よければ「この切り抜きを使う」を押します。ドールスタンドやいらない物が残ったら、使ったあとで合成の画面の「切り抜きを消す」で消せます。`;
+      // Electron の外側で GPU が使えず CPU で切り抜いたとき（次からも CPU になることがある）
+      const cpu = CutoutModel.native && m.gpu && backend === 'cpu' ? 'GPU で切り抜けなかったので、CPU で切り抜きました。' : '';
+      $('#ml-panel-text').textContent = `機械学習（${m.label}）で切り抜きました。${cpu}よければ「この切り抜きを使う」を押します。ドールスタンドやいらない物が残ったら、使ったあとで合成の画面の「切り抜きを消す」で消せます。`;
       await drawMl();
       $('#ml-panel').hidden = false;
       $('#ml-panel').scrollIntoView({ block: 'nearest' });

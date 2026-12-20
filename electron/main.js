@@ -1,6 +1,7 @@
 // PC のアプリの外側（Electron）。画面と計算は GitHub Pages の pc.html を読み、外側には PC でしかできない部分だけを入れる。
 // 10-1：公開しているページを開くだけ。守り（開ける場所・許可・新しい窓）、保存の画面、つながらないときの案内、外側の版をページに渡す。
 // 10-2：写真の受け取り（receive.js。tools/receive/receive.py と同じ口）を起動中ずっと動かし、受け取りの窓にアドレス・番号・QR コードを出す。
+// 10-4：機械学習での切り抜きの推論（cutout.js。onnxruntime-node の DirectML か CPU）。
 // 決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は docs/electron-plan.md
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -8,6 +9,7 @@ const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron'
 const { APP_URL: PUBLISHED, RELEASES_URL, allowed: allowedUrl, devUrl, offline } = require('./shell');
 const Receive = require('./receive');
 const Qr = require('./qr');
+const Cutout = require('./cutout');
 
 const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
 // 開発中（zip にしていないとき）だけ、環境変数 DOA_DEV_URL で手元のページ（この PC の localhost の pc.html など）を開ける
@@ -19,6 +21,7 @@ const PERMISSIONS = new Set(['local-network-access', 'loopback-network']);
 
 let win = null;
 let receiveWin = null;
+let cutout = null; // 切り抜きの推論（初めて使うときに作る）
 // 受け取りの様子（受け取りの窓に出す）
 const receiving = { running: false, url: '', code: '', folder: '', qr: '', error: '', log: [], server: null };
 
@@ -145,10 +148,28 @@ function setMenu() {
   ]));
 }
 
+// 切り抜きの推論。モデルは %APPDATA% のアプリのフォルダ（models）に置く
+function cutoutTool() {
+  cutout ??= Cutout.create({ folder: path.join(app.getPath('userData'), 'models'), log });
+  return cutout;
+}
+// 切り抜きは、窓の中の公開しているアプリからだけ受け付ける
+const fromApp = (e) => Boolean(win) && e.sender === win.webContents && allowed(e.senderFrame?.url || '');
+// エラーは { error } で返す（invoke のエラーには、余計な前置きが付くため）
+async function answer(e, fn) {
+  if (!fromApp(e)) return { error: 'denied' };
+  try { return { value: await fn() }; } catch (err) { return { error: String(err.message) }; }
+}
+
 // ページから呼ばれる関数（preload.js で決めたものだけ）
 ipcMain.handle('doa:open-releases', () => shell.openExternal(RELEASES_URL));
 ipcMain.handle('doa:retry', () => win?.loadURL(APP_URL));
 ipcMain.handle('doa:show-receive', () => showReceive());
+ipcMain.handle('doa:cutout-has', (e, file) => answer(e, () => cutoutTool().has(file)));
+ipcMain.handle('doa:cutout-download', (e, file, id) => answer(e, () => cutoutTool().download(file, (done, total) => {
+  if (!e.sender.isDestroyed()) e.sender.send('doa:cutout-progress', id, done, total);
+})));
+ipcMain.handle('doa:cutout-run', (e, req) => answer(e, () => cutoutTool().run(req)));
 // 受け取りの窓だけが読める（番号を、公開しているページには渡さない）
 ipcMain.handle('doa:receive-info', (e) => {
   if (!receiveWin || e.sender !== receiveWin.webContents) return null;
@@ -167,7 +188,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => { receiving.server?.close(); });
+  app.on('will-quit', () => { receiving.server?.close(); cutout?.release(); });
   // 窓のほかに、新しく何かを作らせない（webview など）
   app.on('web-contents-created', (e, contents) => {
     contents.on('will-attach-webview', (ev) => ev.preventDefault());
