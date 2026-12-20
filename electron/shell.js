@@ -40,4 +40,15 @@ function offline(errorCode) {
   return [-2, -7, -21].includes(errorCode) || (errorCode <= -100 && errorCode > -200);
 }
 
-module.exports = { APP_BASE, APP_URL, RELEASES_URL, allowed, devUrl, compare, offline };
+// 覚えておいた窓の位置と大きさ（{ x, y, width, height, maximized }）を、今の画面に合わせて使えるか確かめる。
+// areas：画面ごとの作業領域（{ x, y, width, height }）。どの画面にも 100px 以上重ならなければ（画面を外したときなど）使わない
+const MIN_SIZE = { width: 800, height: 600 };
+function fitBounds(saved, areas) {
+  if (!saved || ![saved.x, saved.y, saved.width, saved.height].every(Number.isFinite)) return null;
+  const width = Math.max(MIN_SIZE.width, Math.round(saved.width)), height = Math.max(MIN_SIZE.height, Math.round(saved.height));
+  const b = { x: Math.round(saved.x), y: Math.round(saved.y), width, height };
+  const seen = areas.some((a) => Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x) >= 100 && Math.min(b.y + b.height, a.y + a.height) - Math.max(b.y, a.y) >= 100);
+  return seen ? { ...b, maximized: Boolean(saved.maximized) } : null;
+}
+
+module.exports = { APP_BASE, APP_URL, RELEASES_URL, allowed, devUrl, compare, offline, fitBounds, MIN_SIZE };

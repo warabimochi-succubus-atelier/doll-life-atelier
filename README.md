@@ -65,14 +65,14 @@ PC の Chrome・Edge で `pc.html` を開きます（公開しているアプリ
 
 ### PC のアプリ（Electron）
 
-公開している `pc.html` を開くだけの Electron の外側を `electron/` に置いています（「PC への移行」の 10。今は 10-4。写真の受け取りと、機械学習での切り抜きの推論も中で動かす）。Node.js が要ります。
+公開している `pc.html` を開くだけの Electron の外側を `electron/` に置いています（「PC への移行」の 10。写真の受け取りと、機械学習での切り抜きの推論も中で動かす）。使う人向けの入れ方は USER_MANUAL.md の「PC の準備」。作るには Node.js が要ります。
 
 ```
 cd electron
 npm ci                 # electron・electron-builder・onnxruntime-node などを入れる（node_modules/ はコミットしない）。onnxruntime-node のインストールのスクリプト（Linux の CUDA 向け）は止まっていてよい
 node node_modules/electron/install.js   # npm がインストールのスクリプトを止める設定のときだけ。Electron 本体を取る（ハッシュを確かめる）
 npm start              # 公開しているアプリを開く
-npm run dist           # electron/dist/ に zip（Windows x64）を作る
+npm run dist           # electron/dist/ に zip（Windows x64）を作る。GitHub のリリース（タグ pc-<版>）に置いて配る（SPECIFICATION.md の「配り方」）
 ```
 
 手元のページで試すときは、`python tools/dev-server.py` を起動してから、環境変数 `DOA_DEV_URL=http://localhost:8766/pc.html` を付けて `npm start` します（zip にしたものでは使えません）。
