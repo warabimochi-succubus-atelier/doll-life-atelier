@@ -2,11 +2,13 @@
 // 10-1：公開しているページを開くだけ。守り（開ける場所・許可・新しい窓）、保存の画面、つながらないときの案内、外側の版をページに渡す。
 // 10-2：写真の受け取り（receive.js。tools/receive/receive.py と同じ口）を起動中ずっと動かし、受け取りの窓にアドレス・番号・QR コードを出す。
 // 10-4：機械学習での切り抜きの推論（cutout.js。onnxruntime-node の DirectML か CPU）。
+// 10-5：データを消えにくくする許可（persistent-storage）と、窓の位置と大きさを覚える。
 // 決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は docs/electron-plan.md
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron');
-const { APP_URL: PUBLISHED, RELEASES_URL, allowed: allowedUrl, devUrl, offline } = require('./shell');
+const { app, BrowserWindow, Menu, ipcMain, screen, session, shell } = require('electron');
+const { APP_URL: PUBLISHED, RELEASES_URL, allowed: allowedUrl, devUrl, offline, fitBounds } = require('./shell');
 const Receive = require('./receive');
 const Qr = require('./qr');
 const Cutout = require('./cutout');
@@ -16,8 +18,9 @@ const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
 const DEV = !app.isPackaged && devUrl(process.env.DOA_DEV_URL || '') ? process.env.DOA_DEV_URL : '';
 const APP_URL = DEV || PUBLISHED;
 const allowed = (url, offlineUrl = '') => allowedUrl(url, offlineUrl, DEV && new URL('./', DEV).href);
-// ページから使える許可。同じ PC の受け取りサーバー（127.0.0.1）を読むのに要る（ブラウザでは「このデバイス上の他のアプリとサービスにアクセスする」）
-const PERMISSIONS = new Set(['local-network-access', 'loopback-network']);
+// ページから使える許可。同じ PC の受け取りサーバー（127.0.0.1）を読むのに要る（ブラウザでは「このデバイス上の他のアプリとサービスにアクセスする」）。
+// persistent-storage：データ（IndexedDB）を、ディスクの空きが少ないときなどにも Chromium が消さないようにする（設定の「データの保護」）
+const PERMISSIONS = new Set(['local-network-access', 'loopback-network', 'persistent-storage']);
 
 let win = null;
 let receiveWin = null;
@@ -81,10 +84,22 @@ function showReceive() {
   receiveWin.loadFile(path.join(__dirname, 'receive.html'));
 }
 
+// 窓の位置と大きさを覚えるファイル（%APPDATA% のアプリのフォルダ）
+const boundsFile = () => path.join(app.getPath('userData'), 'window.json');
+function savedBounds() {
+  try { return fitBounds(JSON.parse(fs.readFileSync(boundsFile(), 'utf8')), screen.getAllDisplays().map((d) => d.workArea)); } catch { return null; }
+}
+function saveBounds() {
+  if (!win || win.isDestroyed() || win.isMinimized()) return;
+  try { fs.writeFileSync(boundsFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch (e) { log(`窓の大きさを覚えられませんでした：${e.message}`); }
+}
+
 function createWindow() {
+  const bounds = savedBounds();
   win = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    width: bounds?.width ?? 1400,
+    height: bounds?.height ?? 900,
+    ...(bounds ? { x: bounds.x, y: bounds.y } : {}),
     backgroundColor: '#eef5fc',
     autoHideMenuBar: true,
     webPreferences: {
@@ -109,6 +124,12 @@ function createWindow() {
     if (isMainFrame && url !== OFFLINE && offline(code)) win.loadURL(OFFLINE);
   });
 
+  if (bounds?.maximized) win.maximize();
+  // 動かしたり大きさを変えたりしたら覚える（ページから窓を閉じたときは close が来ないことがあるため、閉じるときだけに頼らない）
+  let timer = null;
+  const later = () => { clearTimeout(timer); timer = setTimeout(saveBounds, 500); };
+  for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, later);
+  win.on('close', () => { clearTimeout(timer); saveBounds(); });
   win.on('closed', () => { if (receiveWin && !receiveWin.isDestroyed()) receiveWin.close(); win = null; });
   win.loadURL(APP_URL);
 }

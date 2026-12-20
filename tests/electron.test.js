@@ -82,3 +82,19 @@ test('外側の守り：nodeIntegration を使わず、決めた関数だけを�
   // 外のアドレスを書いてよいのは shell.js と、Python 版と同じ許可の一覧を持つ receive.js だけ
   for (const f of ['electron/main.js', 'electron/preload.js', 'electron/offline.html', 'electron/receive.html', 'electron/receive-preload.js', 'electron/cutout.js']) assert.doesNotMatch(read(f), /https?:\/\/[a-z]/, f);
 });
+
+test('窓の位置と大きさ：今の画面に重なるときだけ使い、小さすぎる大きさは広げる', () => {
+  const areas = [{ x: 0, y: 0, width: 1920, height: 1040 }];
+  assert.deepEqual(shell.fitBounds({ x: 100, y: 50, width: 1400, height: 900, maximized: true }, areas), { x: 100, y: 50, width: 1400, height: 900, maximized: true });
+  assert.deepEqual(shell.fitBounds({ x: 10, y: 10, width: 300, height: 200 }, areas), { x: 10, y: 10, width: shell.MIN_SIZE.width, height: shell.MIN_SIZE.height, maximized: false });
+  assert.equal(shell.fitBounds({ x: 3000, y: 0, width: 1400, height: 900 }, areas), null); // 外した画面の位置
+  assert.equal(shell.fitBounds({ x: 1880, y: 0, width: 1400, height: 900 }, areas), null); // 少ししか重ならない
+  // 2つ目の画面の位置は、その画面があれば使う
+  assert.ok(shell.fitBounds({ x: 2000, y: 100, width: 1400, height: 900 }, [...areas, { x: 1920, y: 0, width: 2560, height: 1400 }]));
+  for (const bad of [null, {}, { x: 'a', y: 0, width: 1, height: 1 }, { x: NaN, y: 0, width: 900, height: 700 }]) assert.equal(shell.fitBounds(bad, areas), null);
+});
+
+test('外側の許可：受け取りサーバーを読む許可と、データを消えにくくする許可だけ', () => {
+  const main = read('electron/main.js');
+  assert.match(main, /const PERMISSIONS = new Set\(\['local-network-access', 'loopback-network', 'persistent-storage'\]\);/);
+});
