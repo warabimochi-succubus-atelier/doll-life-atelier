@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+  <title>写真の受け取り</title>
+  <style>
+    body { margin: 0; background: #eef5fc; color: #24324a; font-family: system-ui, sans-serif; }
+    main { padding: 1.4rem 1.6rem; }
+    h1 { font-size: 1.15rem; margin: 0 0 1rem; }
+    .row { display: flex; gap: 1.4rem; align-items: flex-start; }
+    #qr { width: 216px; height: 216px; background: #fff; border-radius: 12px; flex: none; image-rendering: pixelated; }
+    dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .5rem .9rem; align-items: baseline; }
+    dt { color: #5a6b85; font-size: .9rem; }
+    dd { margin: 0; }
+    #url { font-size: 1.05rem; font-weight: 600; word-break: break-all; }
+    #code { font-size: 1.8rem; font-weight: 700; letter-spacing: .2em; }
+    .hint { font-size: .85rem; line-height: 1.7; color: #3d4d66; }
+    .error { background: #fff3f3; color: #8a2430; border-radius: 10px; padding: .8rem 1rem; line-height: 1.7; }
+    h2 { font-size: .95rem; margin: 1.2rem 0 .4rem; }
+    #log { margin: 0; padding: .6rem .8rem; background: #fff; border-radius: 10px; font-size: .8rem; line-height: 1.6; max-height: 9.6rem; overflow: auto; white-space: pre-wrap; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>iPhone から写真を送る</h1>
+    <div id="running" hidden>
+      <div class="row">
+        <img id="qr" alt="iPhone で開くアドレスの QR コード">
+        <dl>
+          <dt>iPhone で開く</dt><dd id="url"></dd>
+          <dt>番号</dt><dd id="code"></dd>
+          <dt>置き場所</dt><dd id="folder" class="hint"></dd>
+        </dl>
+      </div>
+      <p class="hint">
+        iPhone を PC と同じ Wi-Fi につなぎ、カメラで QR コードを読むか、Safari でアドレスを開いて番号を入れます。
+        「接続はプライベートではありません」と出たら、アドレスが上と同じことを確かめ、「詳細を表示」→「このWebサイトを閲覧」で進みます（この PC で作った証明書のため）。
+        開けないときは、Windows のファイアウォールで、このアプリの通信（プライベート ネットワーク）を許可してください。公共の Wi-Fi では使いません。
+      </p>
+    </div>
+    <p id="noip" class="error" hidden>この PC の IP アドレスが分かりません。Wi-Fi につながっているか確かめてください。</p>
+    <p id="failed" class="error" hidden></p>
+    <h2>記録</h2>
+    <pre id="log"></pre>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    async function render() {
+      const info = await window.doaReceive.info();
+      $('#running').hidden = !(info.running && info.url);
+      $('#noip').hidden = !(info.running && !info.url);
+      $('#failed').hidden = !info.error;
+      $('#failed').textContent = info.error || '';
+      if (info.url) {
+        $('#url').textContent = info.url;
+        $('#code').textContent = info.code;
+        $('#folder').textContent = info.folder;
+        if ($('#qr').dataset.url !== info.url) { $('#qr').src = info.qr; $('#qr').dataset.url = info.url; }
+      }
+      const log = $('#log'), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+      log.textContent = info.log.join('\n') || 'まだありません';
+      if (atEnd) log.scrollTop = log.scrollHeight;
+    }
+    render();
+    setInterval(render, 1500);
+  </script>
+</body>
+</html>

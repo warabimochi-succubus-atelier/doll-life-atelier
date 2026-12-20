@@ -57,6 +57,13 @@ const ReceiveView = (() => {
     return out;
   }
 
+  // PC のアプリ（Electron）では、受け取りをアプリが動かす。アドレスと番号は、アプリの受け取りの窓に出す
+  if (window.doaNative?.showReceive) {
+    $('#show-receive').hidden = false;
+    $('#show-receive').addEventListener('click', () => window.doaNative.showReceive());
+    for (const e of document.querySelectorAll('#server-help [data-in]')) e.hidden = e.dataset.in !== 'app';
+  }
+
   async function load() {
     urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
     cards.clear();

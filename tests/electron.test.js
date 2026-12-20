@@ -47,11 +47,17 @@ test('版の比べ方と、つながらないことによる失敗の見分け�
 test('外側の名前・版・道具の版：名前は js/app-info.js と同じ。道具は版を固定する。画面が求める版は外側の版以下', () => {
   assert.equal(pkg.productName, APP_INFO.name);
   assert.ok(!pkg.description.includes(APP_INFO.name));
-  for (const [name, v] of Object.entries(pkg.devDependencies)) assert.match(v, /^\d+\.\d+\.\d+$/, name);
+  for (const [name, v] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) assert.match(v, /^\d+\.\d+\.\d+$/, name);
   const min = read('pc/app.js').match(/const SHELL_MIN = '([\d.]+)'/)[1];
   assert.ok(shell.compare(min, pkg.version) <= 0, `SHELL_MIN ${min} が外側の版 ${pkg.version} より新しい`);
   // zip に入れるのは外側のファイルだけ（node_modules やテストは入れない）
-  for (const f of pkg.build.files) assert.ok(fs.existsSync(path.join(ROOT, 'electron', f)), f);
+  for (const f of pkg.build.files) {
+    if (typeof f === 'string') assert.ok(fs.existsSync(path.join(ROOT, 'electron', f)), f);
+    else for (const name of f.filter) assert.ok(fs.existsSync(path.join(ROOT, 'electron', f.from, name)), name); // 受け取りのページ（tools/receive/page.html）
+  }
+  // 外側の .js と .html は、どれも zip に入れる
+  const listed = pkg.build.files.filter((f) => typeof f === 'string');
+  for (const f of fs.readdirSync(path.join(ROOT, 'electron'))) if (/\.(js|html)$/.test(f)) assert.ok(listed.includes(f), `${f} が build.files にない`);
 });
 
 test('外側の守り：nodeIntegration を使わず、決めた関数だけをページに渡す', () => {
@@ -63,7 +69,10 @@ test('外側の守り：nodeIntegration を使わず、決めた関数だけを�
   assert.match(main, /setPermissionRequestHandler/);
   // ページに渡す関数の名前（増やすときは、仕様書の「ページに渡す関数」とこのテストを直す）
   const names = [...preload.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
-  assert.deepEqual(names, ['version', 'openReleases', 'retry']);
-  // 外のアドレスを書いてよいのは shell.js だけ
-  for (const f of ['electron/main.js', 'electron/preload.js', 'electron/offline.html']) assert.doesNotMatch(read(f), /https?:\/\/[a-z]/, f);
+  assert.deepEqual(names, ['version', 'openReleases', 'retry', 'showReceive']);
+  // 受け取りの番号は、受け取りの窓（外側のファイル）だけが読める
+  assert.match(main, /if \(!receiveWin \|\| e\.sender !== receiveWin\.webContents\) return null;/);
+  assert.doesNotMatch(preload, /receive-info/);
+  // 外のアドレスを書いてよいのは shell.js と、Python 版と同じ許可の一覧を持つ receive.js だけ
+  for (const f of ['electron/main.js', 'electron/preload.js', 'electron/offline.html', 'electron/receive.html', 'electron/receive-preload.js']) assert.doesNotMatch(read(f), /https?:\/\/[a-z]/, f);
 });

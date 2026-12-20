@@ -65,7 +65,7 @@ PC の Chrome・Edge で `pc.html` を開きます（公開しているアプリ
 
 ### PC のアプリ（Electron）
 
-公開している `pc.html` を開くだけの Electron の外側を `electron/` に置いています（「PC への移行」の 10。今は 10-1）。Node.js が要ります。
+公開している `pc.html` を開くだけの Electron の外側を `electron/` に置いています（「PC への移行」の 10。今は 10-2。写真の受け取りも中で動かす）。Node.js が要ります。
 
 ```
 cd electron
@@ -144,7 +144,7 @@ icons/                      アイコン（icons/source/icon.png から作る。
 tests/                      テスト（fixtures.js が合成データを組み立てる）
 tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う。--cert / --key で mkcert の証明書も使える）
 tools/exif-test/index.html  撮影情報（EXIF）の確認ページ（js/ のモジュールを使う）
-electron/                   PC のアプリの外側（Electron）：窓・守り（main.js）、ページに渡す関数（preload.js）、開ける場所と版の決まり（shell.js）、つながらないときの案内（offline.html）、ビルドの設定（package.json）
+electron/                   PC のアプリの外側（Electron）：窓・守り（main.js）、ページに渡す関数（preload.js）、開ける場所と版の決まり（shell.js）、つながらないときの案内（offline.html）、写真の受け取り（receive.js。tools/receive/receive.py と同じ口）とその窓（receive.html・receive-preload.js）、QR コード（qr.js）、ビルドの設定（package.json）
 tools/receive/              写真の受け取りサーバー（receive.py）、iPhone の受け取りのページ（page.html）、PC で口を確かめるページ（check.html）、テスト
 prototypes/height-check/    カメラの高さの検証ページ（8th Wall Engine のバイナリ版。本体とは別。node_modules と vendor/ はコミットしない）
 prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その場で合成・輪郭の線・左右に分けるなど。本体とは別）

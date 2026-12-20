@@ -42,7 +42,7 @@
 
   // PC のアプリの外側（Electron。electron/）の版。この画面が必要とする版より古いときは、入れ直すよう知らせる。
   // 外側を変えて画面がその機能を使うようになったら、ここを上げる（electron/package.json の version 以下にする。テストで確かめる）
-  const SHELL_MIN = '1.0.0';
+  const SHELL_MIN = '1.1.0';
   const older = (a, b) => { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0); return false; };
   if (window.doaNative && older(String(window.doaNative.version), SHELL_MIN)) {
     document.querySelector('#shell-notice').hidden = false;
