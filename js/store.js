@@ -165,6 +165,23 @@ const Store = (() => {
     return { get result() { return counts; } };
   });
 
+  // ---- データの控え（PC のアプリ。js/backup.js・pc/backup-view.js） ----
+  const ALL = ['dolls', 'sets', 'takes', 'refs', 'photos'];
+  // すべての中身（{ dolls: [...], sets: [...], … }）。1つの読み取りでそろえる
+  const dump = () => run(ALL, 'readonly', (...stores) => {
+    const out = {};
+    stores.forEach((st, i) => { st.getAll().onsuccess = (e) => { out[ALL[i]] = e.target.result; }; });
+    return { get result() { return out; } };
+  });
+  // すべてを消して、data（dump と同じ形）に置き換える。全部できるか、何も変えないか
+  const replaceAll = (data) => run(ALL, 'readwrite', (...stores) => {
+    stores.forEach((st, i) => {
+      st.clear();
+      for (const item of data[ALL[i]] ?? []) st.put(item);
+    });
+    return { result: true };
+  });
+
   // ---- 設定：家で取れる距離（cm。決めていなければ null）。1つの数値だけなので localStorage に置く ----
 
   const HOME_KEY = 'doa.atelier.homeDistance';
@@ -175,5 +192,5 @@ const Store = (() => {
     try { if (v) localStorage.setItem(HOME_KEY, String(v)); else localStorage.removeItem(HOME_KEY); } catch (e) { console.error(e); }
   }
 
-  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, original, saveOriginal, homeDistance, setHomeDistance, clearEditing, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
+  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, original, saveOriginal, homeDistance, setHomeDistance, clearEditing, dump, replaceAll, DB_VERSION, HOME_RANGE: [30, 2000], set onLost(f) { onLost = f; } };
 })();
