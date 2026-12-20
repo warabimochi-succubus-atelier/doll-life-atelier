@@ -10,7 +10,7 @@
 
 - 撮影は iPhone、編集・仕上げは PC に分ける（SPECIFICATION.md の「iPhone と PC の役割」。案と経緯は `docs/pc-iphone-plan.md`）。PC 版ができるまでは、今の iPhone のアプリ（撮影セットから書き出しまで）を残す。
   - iPhone：撮影ガイドの PWA。ビルド不要の静的 PWA（HTML / CSS / JavaScript）で、iPhone の Safari で動かす。ガイドはフォトライブラリから写真を直接読んで作り、PC からデータを受け取らない（オフラインで動く）。
-  - PC：編集・仕上げのアプリ。今は Web（GitHub Pages、Windows の Chrome・Edge）。将来 Electron にし、画面と計算は GitHub Pages から読み、外側には受け取り・ファイル・GPU だけを入れる。署名はしない（zip で配る）。「ビルド不要」は iPhone の PWA に向けた決まりで、PC のアプリは Electron にするときに決め直す。
+  - PC：編集・仕上げのアプリ。今は Web（GitHub Pages、Windows の Chrome・Edge）。将来 Electron にし、画面と計算は GitHub Pages から読み、外側には受け取り・ファイル・GPU だけを入れる。署名はしない（zip で配る）。「ビルド不要」は iPhone の PWA に向けた決まり。Electron の外側（`electron/`）は Node.js・npm・electron-builder でビルドしてよい（`node_modules/` と作った zip はコミットしない）。決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は `docs/electron-plan.md`。
   - 入口（ページ）は iPhone 用と PC 用に分け、iPhone の PWA のキャッシュに PC 用のファイルを入れない。計算のファイル（`js/`）は共通にする。
 - 外部サービス・外部 API・CDN を使わない。フォントやライブラリも同梱する。写真・位置情報・撮影記録は自分の端末（iPhone と自分の PC）の中にだけ保存し、インターネットのサーバーへ送らない。
   - 例外：写真は、同じネットワークにある自分の PC（受け取りサーバー）にだけ送れる。起動のたびに作る番号が合う通信だけを受け付け、PC のアプリが写真を読む口は PC の中（`127.0.0.1`）だけで開く。位置情報の入った画像は iPhone へ送り出さない。決まりは SPECIFICATION.md の「自分の PC への写真の送信」、受け取りサーバーは `tools/receive/`（試作は `prototypes/receive-check/`）。受け取りサーバーは別の道具で、「ビルド不要」の決まりの外。
