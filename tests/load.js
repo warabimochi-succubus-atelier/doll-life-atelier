@@ -5,13 +5,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const FILES = ['js/app-info.js', 'js/version.js', 'js/exif.js', 'js/sun.js', 'js/camera.js', 'js/scale.js', 'js/match.js', 'js/doll.js', 'js/lines.js', 'js/shot.js', 'js/weather.js', 'js/guide.js', 'js/overlay.js', 'js/marker.js', 'js/take.js', 'js/compose.js', 'js/crop.js', 'js/mask.js', 'js/front.js', 'js/plate.js', 'js/tint.js', 'js/finish.js', 'js/depth.js', 'js/cutout.js', 'js/key.js', 'js/pairing.js', 'js/backup.js'];
+const FILES = ['js/app-info.js', 'js/version.js', 'js/exif.js', 'js/sun.js', 'js/camera.js', 'js/scale.js', 'js/match.js', 'js/doll.js', 'js/lines.js', 'js/shot.js', 'js/weather.js', 'js/guide.js', 'js/overlay.js', 'js/marker.js', 'js/take.js', 'js/compose.js', 'js/crop.js', 'js/mask.js', 'js/front.js', 'js/plate.js', 'js/tint.js', 'js/finish.js', 'js/depth.js', 'js/cutout.js', 'js/key.js', 'js/pairing.js', 'js/backup.js', 'js/qr.js'];
 
 function load() {
   const ctx = vm.createContext({ console }); // document や window は渡さない（計算が画面に依存していないことも確かめる）
   for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   const get = (name) => vm.runInContext(name, ctx);
-  return { APP_INFO: get('APP_INFO'), APP_VERSION: get('APP_VERSION'), Exif: get('Exif'), Sun: get('Sun'), Camera: get('Camera'), Scale: get('Scale'), Match: get('Match'), Doll: get('Doll'), Lines: get('Lines'), Shot: get('Shot'), Weather: get('Weather'), Guide: get('Guide'), Overlay: get('Overlay'), Marker: get('Marker'), Take: get('Take'), Compose: get('Compose'), Crop: get('Crop'), Mask: get('Mask'), Front: get('Front'), Plate: get('Plate'), Tint: get('Tint'), Finish: get('Finish'), Depth: get('Depth'), Cutout: get('Cutout'), Key: get('Key'), Pairing: get('Pairing'), Backup: get('Backup') };
+  return { APP_INFO: get('APP_INFO'), APP_VERSION: get('APP_VERSION'), Exif: get('Exif'), Sun: get('Sun'), Camera: get('Camera'), Scale: get('Scale'), Match: get('Match'), Doll: get('Doll'), Lines: get('Lines'), Shot: get('Shot'), Weather: get('Weather'), Guide: get('Guide'), Overlay: get('Overlay'), Marker: get('Marker'), Take: get('Take'), Compose: get('Compose'), Crop: get('Crop'), Mask: get('Mask'), Front: get('Front'), Plate: get('Plate'), Tint: get('Tint'), Finish: get('Finish'), Depth: get('Depth'), Cutout: get('Cutout'), Key: get('Key'), Pairing: get('Pairing'), Backup: get('Backup'), Qr: get('Qr') };
 }
 
 // vm の中で作った配列・オブジェクトは別の realm のものなので、比べる前に JSON で通常の値にする

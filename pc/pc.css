@@ -86,3 +86,8 @@
 .pc #export-share { display: none; }
 .pc-left #compose-stage { width: min(100%, calc((100vh - 230px) * var(--ratio))); }
 .pc-tab-panel .chips { flex-wrap: wrap; overflow: visible; }
+
+/* iPhone の撮影ガイドを入れる QR コード */
+.guide-qr { display: block; width: 216px; height: 216px; margin: 14px auto 0; border-radius: 12px; background: #fff; image-rendering: pixelated; }
+.guide-qr-url { text-align: center; font-size: 13px; color: var(--ink-2); }
+.guide-qr-steps { margin: 12px 0 0 1.4em; font-size: 14px; line-height: 1.6; }
