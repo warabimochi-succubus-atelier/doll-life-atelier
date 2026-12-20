@@ -1,7 +1,7 @@
 {
   "name": "doll-outing-atelier-pc",
   "productName": "Doll Outing Atelier",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "PC のアプリの外側（画面と計算は GitHub Pages から読む）",
   "main": "main.js",
@@ -15,6 +15,7 @@
   },
   "build": {
     "appId": "io.github.warabimochi-succubus-atelier.doll-outing-atelier",
+    "executableName": "DollOutingAtelier",
     "files": [
       "main.js",
       "preload.js",
@@ -50,7 +51,7 @@
       ],
       "icon": "../icons/icon-512.png"
     },
-    "artifactName": "${productName}-${version}-win-x64.${ext}",
+    "artifactName": "DollOutingAtelier-${version}-win-x64.${ext}",
     "asarUnpack": [
       "node_modules/onnxruntime-node/bin/**"
     ]
