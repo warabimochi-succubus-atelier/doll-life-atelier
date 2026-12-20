@@ -3,7 +3,20 @@
 const CutoutModel = (() => {
   MlFiles.register(...Cutout.MODELS.map((m) => m.file));
   let held = null; // { id, backend, session }：続けて切り抜けるよう、最後に使ったモデルを持っておく（PC のメモリは足りる）
-  let gpuLost = false; // GPU が止まったら、そのページでは WebGPU を使わない（onnxruntime-web は作り直せない）
+  // GPU が止まったら（Windows が応答しない GPU を初期化し直す。DXGI_ERROR_DEVICE_HUNG）、そのページでは切り抜けない。
+  // 止まった推論が終わったことにならず、onnxruntime-web が次の推論を受け付けない（WebAssembly でも「Session already started」）。
+  // ページを読み込み直してもらう。続けて止まった PC では、次から GPU を使わない（回数を端末に覚える）
+  let gpuLost = false;
+  const HUNG_KEY = 'doa.atelier.gpuHung', HUNG_LIMIT = 2;
+  function hungCount() {
+    try { return Number(localStorage.getItem(HUNG_KEY)) || 0; } catch { return 0; }
+  }
+  function setHung(n) {
+    try { if (n) localStorage.setItem(HUNG_KEY, String(n)); else localStorage.removeItem(HUNG_KEY); } catch (e) { console.error(e); }
+  }
+  // GPU（WebGPU）で切り抜くか。使えないブラウザと、続けて GPU が止まった PC では使わない
+  const usesGpu = () => MlFiles.backends().includes('webgpu') && hungCount() < HUNG_LIMIT;
+  const lostError = (message) => Object.assign(new Error(`gpu lost: ${message}`), { code: 'gpu-lost', again: hungCount() >= HUNG_LIMIT });
 
   const ready = (model) => MlFiles.ready([model.file]);
   const missing = (model) => MlFiles.missing([model.file]);
@@ -29,20 +42,26 @@ const CutoutModel = (() => {
     if (backend !== 'webgpu') return s.run(feeds);
     const device = await ort.env.webgpu?.device;
     if (!device?.lost) return s.run(feeds);
-    return Promise.race([s.run(feeds), device.lost.then((info) => { gpuLost = true; throw new Error(`gpu lost: ${info.message}`); })]);
+    return Promise.race([s.run(feeds), device.lost.then((info) => {
+      gpuLost = true;
+      setHung(hungCount() + 1);
+      throw lostError(info.message);
+    })]);
   }
 
   // ドール写真 img（向きを直して描ける画像。幅・高さ size）から、model でドールを切り抜く。
   // 戻り値：{ canvas（元の画素数の切り抜き。背景は透明）, backend（使った動かし方） }。
-  // WebGPU があれば使い、なければ（または失敗したら）WebAssembly で動かす
+  // WebGPU があれば使い、なければ（または GPU が止まる以外の理由で失敗したら）WebAssembly で動かす。
+  // GPU が止まったら、エラー（code: 'gpu-lost'。again：次から GPU を使わない）にする
   async function run(model, img, size) {
+    if (gpuLost) throw lostError('earlier');
     const ort = await MlFiles.load(), { width: IW, height: IH } = model.input;
     const small = Object.assign(document.createElement('canvas'), { width: IW, height: IH }), sx = small.getContext('2d', { willReadFrequently: true });
     sx.imageSmoothingQuality = 'high';
     sx.drawImage(img, 0, 0, IW, IH);
     const data = Cutout.tensor(sx.getImageData(0, 0, IW, IH).data, IW, IH, model.norm);
     small.width = small.height = 0;
-    for (const backend of MlFiles.backends().filter((b) => !(gpuLost && b === 'webgpu'))) {
+    for (const backend of usesGpu() ? ['webgpu', 'wasm'] : ['wasm']) {
       try {
         const s = await session(ort, model, backend), half = s.inputMetadata?.[0]?.type === 'float16';
         const input = half ? new ort.Tensor('float16', Cutout.toHalf(data), [1, 3, IH, IW]) : new ort.Tensor('float32', data, [1, 3, IH, IW]);
@@ -58,8 +77,10 @@ const CutoutModel = (() => {
         x.globalCompositeOperation = 'source-in';
         x.drawImage(img, 0, 0, size.width, size.height);
         mask.width = mask.height = 0;
+        if (backend === 'webgpu') setHung(0);
         return { canvas, backend };
       } catch (e) {
+        if (e.code === 'gpu-lost') { held = null; throw e; } // 止まった推論のモデルは手放せない（手放す処理も返らない）
         await release();
         if (backend === 'wasm') throw e;
         console.error(e);
@@ -68,5 +89,5 @@ const CutoutModel = (() => {
     throw new Error('cutout');
   }
 
-  return { ready, missing, download, run, release };
+  return { ready, missing, download, run, release, usesGpu };
 })();
