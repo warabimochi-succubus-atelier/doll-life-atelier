@@ -757,7 +757,7 @@ f = (画像の対角の画素数 / 2) / tan(対角画角 / 2)
   - 当面はインターネットにつながる前提にする。つながらないときは、外側が「インターネットにつながらないので開けません」と出す。困ったら、PC のアプリの入口を `pc/` に移し、PC 用の Service Worker でキャッシュする（2026年12月20日に決めた。`docs/electron-plan.md`）
   - データは引っ越さない。Electron の保存場所（IndexedDB）は Chrome と別になるので、Electron では初めから作る（自分だけが使うため。Chrome のデータは Chrome の Web のアプリでそのまま使える）
   - 受け取りは外側の中で Node.js で書き直し、今と同じ口（iPhone 向けの `https`・8770、PC のアプリ向けの `127.0.0.1:8771`）を開く。PC のアプリが読む口と中身は変えない。iPhone 向けの証明書は `selfsigned`（MIT。使うものも MIT・BSD・Apache・0BSD だけ）で作る。10-2 で作った（`electron/receive.js`。下の「外側の決まり」）
-  - ブラウザで動かない機械学習のモデル（BiRefNet の切り抜きなど）は、外側の ONNX Runtime で動かす（「機械学習での切り抜き（案）」）。Electron では BEN2 も外側（onnxruntime-node の DirectML、使えなければ CPU）で動かす（ブラウザの GPU が止まる問題を避けるため。先に試作で確かめる）。背景の奥行きはページのまま
+  - ブラウザで動かない機械学習のモデル（BiRefNet の切り抜きなど）は、外側の ONNX Runtime で動かす（「機械学習での切り抜き（案）」）。Electron では BEN2 も外側（onnxruntime-node の DirectML、使えなければ CPU）で動かす（ブラウザの GPU が止まる問題を避けるため）。試作（10-3）の結果は「機械学習での切り抜き（案）」と `prototypes/dml-check/README.md`。背景の奥行きはページのまま
   - ページに渡す関数は `window.doaNative` に置く（ページは、これがあるかで Electron の中かを知る）。10-1 で作ったのは、外側の版（`version`）、GitHub のリリースのページをいつものブラウザで開く（`openReleases`）、つながらないときの案内から開き直す（`retry`）。10-2 で、受け取りの窓を出す（`showReceive`）を足した。10-4 で、外側で動かせる切り抜きのモデルの一覧、モデルのファイルを取る（決めたアドレスだけ）、切り抜くを足す（名前はそのときに決める）。外側は、公開しているアプリの場所だけを開き、ほかへの移動と新しい窓を止め、カメラ・位置情報などの許可を断り、書き出しは保存の画面を出してから保存する
   - ビルドは electron と electron-builder（版を固定する）。外側は `electron/` に置き、zip（Windows x64）を作る。`node_modules/` と作ったファイル（`electron/dist/`）はコミットしない
   - 外側の決まり（10-1）：
@@ -1237,6 +1237,12 @@ MVP を使ってみて、合成で特に気になるのは「ドールの大き�
   - 切り抜いた結果を縮小版で見せ（下地は市松模様か撮影セットの背景）、「この切り抜きを使う」で元の画素数の PNG として保存する。切り抜きには、使ったモデルの id（`cutout.model`）を残し、画面に「機械学習（BEN2）で切り抜きました」と出す
   - 選んだモデルは端末ごとに覚える（localStorage の `doa.atelier.cutoutModel`）。選ぶ欄は、使えるモデルが2つ以上のときだけ出す（今は BEN2 だけなので出さない）
   - 初めての切り抜きの前に、ダウンロードする大きさと写真を送らないことを示す。ダウンロード中は進み具合を出す。GPU を使えないブラウザでは、時間がかかり画面が止まることを先に示す
+- 10-3（2026年12月20日）：Electron の外側の onnxruntime-node 1.31.1 で、DirectML（GPU）と CPU を比べた（`prototypes/dml-check/README.md`。PC は Intel Iris Xe の内蔵 GPU、メモリ 16GB）
+  - BEN2：DirectML で、グラフの最適化を `basic` にすれば正しく切り抜ける（前の切り抜きとほぼ同じ）。13 枚で1枚 8.3 秒、続けて 10 回でも止まらず、ブラウザの WebGPU と同じくらい。既定の最適化（`all`）では結果が崩れる（背景が残り、ドールが欠ける）。CPU では 11.5〜18.8 秒
+  - BiRefNet_lite：この PC の GPU では、DirectML で動かない（GPU が止まる。32ビット版も失敗）。CPU では 10.7〜15.9 秒で正しく切り抜ける（ブラウザの WebAssembly の 81 秒より速い）
+  - メモリ：CPU でまとめて確保しない（`enableCpuMemArena: false`）と 2GB 以下（少し遅くなる）。DirectML は約 5.7GB（内蔵 GPU が使う分を含む）
+  - Electron の `nativeImage` は写真の向きを反映せず、HEIC も読めない。写真の読み込み・縮小・向きは、今までどおりページで行う
+  - 10-4 の進め方の案：ページが 1024×1024 の画素を外側に渡し、外側が推論して不透明さを返す（広げて重ねるのは今までどおりページ）。BEN2 は DirectML（最適化 `basic`）、失敗したら CPU で切り抜き直し、そのあとは CPU を使う。BiRefNet_lite は CPU で動かす
 
 ### 端末内の機械学習（検討）
 
@@ -1380,7 +1386,7 @@ MVP を使ってみて、合成で特に気になるのは「ドールの大き�
 10. PC のアプリを Electron にする（2026年12月20日に決めた。「PC のアプリ（編集・仕上げ）」、`docs/electron-plan.md`）。5つに分けて進める
    - 10-1 ✅：外側の最小。公開しているページを開くだけの Electron。守り、保存の画面、つながらないときの案内、外側の版の知らせ。zip を作って、警告を越えて開けるか確かめる
    - 10-2 ✅：受け取りを外側に入れる（Node.js。今と同じ口）。iPhone から送って、Electron の PC のアプリで取り込めるか確かめる
-   - 10-3：DirectML の試作。BEN2 と BiRefNet_lite が onnxruntime-node の DirectML で動くか、速さと結果を比べる
+   - 10-3 ✅：DirectML の試作。BEN2 と BiRefNet_lite が onnxruntime-node の DirectML で動くか、速さと結果を比べる
    - 10-4：切り抜きを外側で動かす。モデルの一覧に BiRefNet を足し、選ぶ欄を出す。初めに選ぶモデルを決め直す
    - 10-5：USER_MANUAL.md に Electron の入れ方を書き、GitHub のリリースに zip を置く
 

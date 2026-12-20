@@ -1,0 +1,8 @@
+{
+  "name": "dml-check",
+  "private": true,
+  "description": "onnxruntime-node の DirectML で切り抜きのモデルが動くかを確かめる試作（10-3）",
+  "dependencies": {
+    "onnxruntime-node": "1.31.1"
+  }
+}

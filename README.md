@@ -148,6 +148,7 @@ electron/                   PC のアプリの外側（Electron）：窓・守�
 tools/receive/              写真の受け取りサーバー（receive.py）、iPhone の受け取りのページ（page.html）、PC で口を確かめるページ（check.html）、テスト
 prototypes/height-check/    カメラの高さの検証ページ（8th Wall Engine のバイナリ版。本体とは別。node_modules と vendor/ はコミットしない）
 prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その場で合成・輪郭の線・左右に分けるなど。本体とは別）
+prototypes/dml-check/       切り抜きのモデルを Electron の外側の DirectML と CPU で動かす試作（onnxruntime-node。node_modules はコミットしない）
 docs/history/               旧構想の仕様書（参照用。実装の根拠にはしない）
 ```
 
