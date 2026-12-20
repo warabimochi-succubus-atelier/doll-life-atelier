@@ -1203,7 +1203,7 @@ MVP を使ってみて、合成で特に気になるのは「ドールの大き�
 - Electron にしたとき：BiRefNet を一覧に足す
   - ブラウザでは、変形畳み込みが WebAssembly の 4GB に入りきらず動かない。Electron の外側で、PC 用の ONNX Runtime（onnxruntime-node。DirectML で GPU も使える見込み）で推論すれば、この上限がない（PC の Python では BiRefNet_lite が CPU で約11秒で動いた）。推論は、外側に入れる「GPU」の部分として、決めた関数だけをページに渡す
   - 足す候補：BiRefNet_lite、通常の BiRefNet、高い解像度の版、髪の半透明を残す切り抜き向けの版。ライセンスはコードと重みの両方を、取り入れる前に配布元で確かめる
-- どれを初めに選んでおくかは、写真を増やして比べてから決める（全身・別の服・黒髪・屋外。写真アプリの切り抜きとも並べる）。BiRefNet は、Electron の前でも PC の Python（`prototypes/ml-cutout/compare-models.py`）で並べて比べられる
+- 写真 13 枚で比べた結果（2026年12月19日。`prototypes/ml-cutout/README.md`）：BEN2 と BiRefNet_lite の質は同じくらいで、失敗の出方が違う（BEN2 はドールの近くの敷物やクッションを残し、BiRefNet_lite は毛布の柄や、暗い背景で細い毛の縁に色を残す）。写真によって良いほうが変わるので、切り替えられる作りにする。Web のアプリで初めに選ぶのは BEN2。Electron で BiRefNet を足したら、初めに選ぶモデルを決め直す。屋外の写真では、まだ比べていない
 - iPhone では使わない（BEN2 はメモリが足りず、MODNet は質が足りない）。iPhone は写真アプリの切り抜きのまま
 
 ### 端末内の機械学習（検討）
