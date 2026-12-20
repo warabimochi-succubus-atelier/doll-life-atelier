@@ -45,6 +45,7 @@
         <h2 id="received-title">受け取った写真</h2>
         <div class="pc-actions">
           <button type="button" class="btn btn-small" id="show-receive" hidden>iPhone で開くアドレス</button>
+          <button type="button" class="btn btn-small" data-guide-qr>iPhone の撮影ガイドを入れる</button>
           <button type="button" class="btn btn-small" id="reload">読み直す</button>
           <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>すべて消す</button>
         </div>
@@ -667,6 +668,11 @@
     <section class="view" data-view="settings" hidden>
       <div class="view-head"><h2>設定</h2></div>
       <div class="card">
+        <h3>iPhone の撮影ガイド</h3>
+        <p>撮影ガイドは iPhone の Safari で動くアプリです。QR コードを iPhone のカメラで読んで開き、ホーム画面に追加します。</p>
+        <button type="button" class="btn" data-guide-qr>QR コードを出す</button>
+      </div>
+      <div class="card">
         <h3>この端末での状態</h3>
         <dl class="facts">
           <dt>版</dt><dd data-app-version></dd>
@@ -843,6 +849,22 @@
     </div>
   </dialog>
 
+  <dialog id="guide-qr-dialog" class="dialog" aria-labelledby="guide-qr-title">
+    <h2 id="guide-qr-title">iPhone の撮影ガイドを入れる</h2>
+    <img id="guide-qr" class="guide-qr" alt="iPhone の撮影ガイドのアドレスの QR コード">
+    <p class="guide-qr-url" id="guide-qr-url"></p>
+    <ol class="guide-qr-steps">
+      <li>iPhone のカメラで QR コードを読み、出てきたアドレスを Safari で開きます</li>
+      <li>共有ボタンから「ホーム画面に追加」を選びます</li>
+      <li>次からは、ホーム画面のアイコンで開きます（Safari で開いたときとはデータの保存場所が分かれるので、先にホーム画面に追加してから使います）</li>
+    </ol>
+    <p class="hint" id="guide-qr-local" hidden>このページはこの PC の中のアドレスで開いているので、iPhone からは開けないことがあります。</p>
+    <div class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn" id="guide-qr-close">閉じる</button>
+    </div>
+  </dialog>
+
   <dialog id="restore-dialog" class="dialog" aria-labelledby="restore-title">
     <h2 id="restore-title">控えから戻しますか？</h2>
     <p id="restore-text"></p>
@@ -891,6 +913,7 @@
   <script src="js/cutout.js"></script>
   <script src="js/cutout-model.js"></script>
   <script src="js/backup.js"></script>
+  <script src="js/qr.js"></script>
   <script src="js/key.js"></script>
   <script src="js/photo.js"></script>
   <script src="js/imports.js"></script>
@@ -902,6 +925,7 @@
   <script src="pc/take-view.js"></script>
   <script src="pc/cutout-settings-view.js"></script>
   <script src="pc/backup-view.js"></script>
+  <script src="pc/guide-qr-view.js"></script>
   <script src="pc/ref-view.js"></script>
   <script src="js/doll-view.js"></script>
   <script src="js/settings-view.js"></script>
