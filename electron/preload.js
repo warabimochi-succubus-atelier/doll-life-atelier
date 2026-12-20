@@ -25,7 +25,9 @@ contextBridge.exposeInMainWorld('doaNative', {
       ipcRenderer.on('doa:cutout-progress', listener);
       try { await call('doa:cutout-download', file, id); } finally { ipcRenderer.removeListener('doa:cutout-progress', listener); }
     },
-    // 推論する。{ file, data（Float32Array）, width, height, last, gpu } → { data（Float32Array）, dims, backend }
+    // 推論する。{ file, data（Float32Array）, width, height, last, gpu, mode（'auto'・'gpu'・'cpu'） } → { data（Float32Array）, dims, backend }
     run: (req) => call('doa:cutout-run', req),
+    state: () => call('doa:cutout-state'), // GPU（DirectML）の様子 { dml, failures, limit, off, lastError }
+    reset: () => call('doa:cutout-reset'), // GPU で続けて失敗した記録を消す
   },
 });

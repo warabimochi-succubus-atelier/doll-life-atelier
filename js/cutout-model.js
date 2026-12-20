@@ -6,6 +6,18 @@ const CutoutModel = (() => {
   MlFiles.register(...Cutout.MODELS.filter((m) => m.runs === 'browser').map((m) => m.file));
   const native = (typeof window !== 'undefined' && window.doaNative?.cutout) || null;
   const where = native ? 'electron' : 'browser'; // モデルの一覧を選ぶ所（Cutout.list）
+  // 外側での動かし方（モデルごと。'auto'・'gpu'・'cpu'）。設定の画面で選び、端末ごとに覚える。前の版の外側（state がない）では選べない
+  const MODE_KEY = 'doa.atelier.cutoutMode', MODES = ['auto', 'gpu', 'cpu'];
+  const modes = () => { try { return JSON.parse(localStorage.getItem(MODE_KEY)) || {}; } catch { return {}; } };
+  const mode = (model) => (MODES.includes(modes()[model.id]) ? modes()[model.id] : 'auto');
+  function setMode(model, value) {
+    const m = { ...modes() };
+    if (value === 'auto' || !MODES.includes(value)) delete m[model.id]; else m[model.id] = value;
+    try { if (Object.keys(m).length) localStorage.setItem(MODE_KEY, JSON.stringify(m)); else localStorage.removeItem(MODE_KEY); } catch (e) { console.error(e); }
+  }
+  const choosable = Boolean(native?.state);
+  // 外側で GPU から試すか（時間の目安に使う）
+  const triesGpu = (model) => (choosable ? (mode(model) === 'auto' ? Boolean(model.gpu) : mode(model) === 'gpu') : Boolean(model.gpu));
   let held = null; // { id, backend, session }：続けて切り抜けるよう、最後に使ったモデルを持っておく（PC のメモリは足りる）
   // GPU が止まったら（Windows が応答しない GPU を初期化し直す。DXGI_ERROR_DEVICE_HUNG）、そのページでは切り抜けない。
   // 止まった推論が終わったことにならず、onnxruntime-web が次の推論を受け付けない（WebAssembly でも「Session already started」）。
@@ -83,7 +95,7 @@ const CutoutModel = (() => {
     const data = Cutout.tensor(sx.getImageData(0, 0, IW, IH).data, IW, IH, model.norm);
     small.width = small.height = 0;
     if (native) {
-      const out = await native.run({ file: model.file, data, width: IW, height: IH, last: model.output === 'sigmoid', gpu: Boolean(model.gpu) });
+      const out = await native.run({ file: model.file, data, width: IW, height: IH, last: model.output === 'sigmoid', gpu: Boolean(model.gpu), mode: mode(model) });
       return { canvas: overlay(out.data, out.dims, model, img, size), backend: out.backend };
     }
     const ort = await MlFiles.load();
@@ -105,5 +117,9 @@ const CutoutModel = (() => {
     throw new Error('cutout');
   }
 
-  return { where, native: Boolean(native), ready, missing, download, run, release, usesGpu };
+  // 外側の GPU の様子と、失敗の記録を消す（設定の画面）
+  const state = () => native.state();
+  const reset = () => native.reset();
+
+  return { where, native: Boolean(native), choosable, MODES, mode, setMode, triesGpu, state, reset, ready, missing, download, run, release, usesGpu };
 })();

@@ -170,6 +170,8 @@ ipcMain.handle('doa:cutout-download', (e, file, id) => answer(e, () => cutoutToo
   if (!e.sender.isDestroyed()) e.sender.send('doa:cutout-progress', id, done, total);
 })));
 ipcMain.handle('doa:cutout-run', (e, req) => answer(e, () => cutoutTool().run(req)));
+ipcMain.handle('doa:cutout-state', (e) => answer(e, () => cutoutTool().state()));
+ipcMain.handle('doa:cutout-reset', (e) => answer(e, () => cutoutTool().reset()));
 // 受け取りの窓だけが読める（番号を、公開しているページには渡さない）
 ipcMain.handle('doa:receive-info', (e) => {
   if (!receiveWin || e.sender !== receiveWin.webContents) return null;
