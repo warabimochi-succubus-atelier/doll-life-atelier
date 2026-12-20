@@ -75,7 +75,7 @@ test('外側の守り：nodeIntegration を使わず、決めた関数だけを�
   assert.deepEqual(names, ['version', 'openReleases', 'retry', 'showReceive', 'cutout']);
   // 切り抜きは、窓の中の公開しているアプリからだけ受け付ける
   assert.match(main, /const fromApp = \(e\) => Boolean\(win\) && e\.sender === win\.webContents && allowed\(/);
-  for (const ch of ['doa:cutout-has', 'doa:cutout-download', 'doa:cutout-run']) assert.match(main, new RegExp(`ipcMain\\.handle\\('${ch}', \\(e[^)]*\\) => answer\\(e,`), ch);
+  for (const ch of ['doa:cutout-has', 'doa:cutout-download', 'doa:cutout-run', 'doa:cutout-state', 'doa:cutout-reset']) assert.match(main, new RegExp(`ipcMain\\.handle\\('${ch}', \\(e[^)]*\\) => answer\\(e,`), ch);
   // 受け取りの番号は、受け取りの窓（外側のファイル）だけが読める
   assert.match(main, /if \(!receiveWin \|\| e\.sender !== receiveWin\.webContents\) return null;/);
   assert.doesNotMatch(preload, /receive-info/);

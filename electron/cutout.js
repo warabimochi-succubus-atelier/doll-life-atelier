@@ -3,6 +3,7 @@
 // 外側は、ファイルを決まった所（Hugging Face の版を固定したアドレス）からだけ取って SHA-256 を確かめて保存し、推論して出力の数を返す。
 // 写真の読み込み・縮小と、不透明さを元の大きさに広げて重ねるのは、今までどおりページが行う。
 // GPU（DirectML）は、グラフの最適化を basic にして使う（既定の最適化では結果が崩れる）。失敗したら CPU で切り抜き直し、そのあとは CPU を使う。
+// 動かし方は、ページの設定（モデルごと。自動・GPU・CPU）で変えられる（10-4 のあと。版 1.3.0）。
 // 試作と結果は prototypes/dml-check/README.md、決まりは SPECIFICATION.md の「機械学習での切り抜き（案）」
 const fs = require('node:fs');
 const path = require('node:path');
@@ -50,8 +51,21 @@ function toFloat32(tensor) {
   return Float32Array.from(d, Number);
 }
 
-// 試す動かし方の順。gpu：モデルが GPU で動くか（js/cutout.js）。dml：この PC で DirectML を使ってよいか
-const providers = (gpu, dml) => (gpu && dml ? ['dml', 'cpu'] : ['cpu']);
+// エラーを短くする（DirectML のエラーは、ソースの場所と Windows のエラーの番号が並ぶ。番号があれば番号だけにする）
+function shortError(message) {
+  const m = String(message), code = m.match(/\b(8[0-9A-F]{7})\b/);
+  return code ? `エラー ${code[1]}` : m.split('\n')[0].slice(0, 120);
+}
+
+// 試す動かし方の順。mode：設定（'auto'・'gpu'・'cpu'）。gpu：自動のとき GPU を使うモデルか（js/cutout.js）。
+// dml：この PC で DirectML を使ってよいか（自動のとき。続けて失敗した PC では使わない）。supported：DirectML があるか。
+// 「GPU」を選んだときは、続けて失敗した記録があっても試す（だめなら CPU で切り抜き直す）
+function providers(mode, gpu, dml, supported = true) {
+  if (mode === 'cpu' || !supported) return ['cpu'];
+  if (mode === 'gpu') return ['dml', 'cpu'];
+  return gpu && dml ? ['dml', 'cpu'] : ['cpu'];
+}
+const MODES = ['auto', 'gpu', 'cpu'];
 // セッションの設定。DirectML は最適化を basic に（既定の all では BEN2 の結果が崩れた）。メモリはまとめて確保しない（CPU で 2GB 以下）
 const sessionOptions = (ep) => ({
   executionProviders: [ep],
@@ -79,8 +93,20 @@ function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {} }
   function writeState(s) {
     try { fs.mkdirSync(folder, { recursive: true }); fs.writeFileSync(statePath, JSON.stringify(s)); } catch (e) { log(`記録を書けませんでした：${e.message}`); }
   }
-  const dmlUsable = () => !dmlOff && (readState().dmlFailures ?? 0) < DML_LIMIT
-    && (load().listSupportedBackends?.() ?? []).some((b) => b.name === 'dml');
+  const supported = () => (load().listSupportedBackends?.() ?? []).some((b) => b.name === 'dml');
+  const dmlUsable = () => !dmlOff && (readState().dmlFailures ?? 0) < DML_LIMIT;
+
+  // 設定の画面に出す様子。dml：DirectML があるか。failures：続けて失敗した回数（limit 回で、次の起動からも自動では CPU）。
+  // off：この起動のあいだ、自動では GPU を使わないか（失敗したあと）。lastError：最後のエラー（短くしたもの）
+  function state() {
+    const s = readState();
+    return { dml: supported(), failures: s.dmlFailures ?? 0, limit: DML_LIMIT, off: dmlOff, lastError: s.lastError ? shortError(s.lastError) : '' };
+  }
+  // 失敗の記録を消す（ドライバーを更新したあとなどに、自動でも GPU を試し直す）
+  function reset() {
+    dmlOff = false;
+    writeState({});
+  }
 
   function has(file) {
     if (!allowedFile(file)) return false;
@@ -130,14 +156,15 @@ function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {} }
     return s;
   }
 
-  // 推論する。req：{ file, data（Float32Array。[1, 3, height, width] に並べた入力）, width, height, last（最後の出力を使う）, gpu }
+  // 推論する。req：{ file, data（Float32Array。[1, 3, height, width] に並べた入力）, width, height, last（最後の出力を使う）, gpu, mode（設定。なければ自動） }
   // 戻り値：{ data（Float32Array）, dims, backend（'dml' か 'cpu'） }
   async function runOnce(req) {
     const { file, data, width, height } = req;
     if (!has(file)) throw new Error('missing');
     if (!(data instanceof Float32Array) || data.length !== 3 * width * height) throw new Error('input');
     const ort = load();
-    for (const ep of providers(Boolean(req.gpu), dmlUsable())) {
+    const mode = MODES.includes(req.mode) ? req.mode : 'auto';
+    for (const ep of providers(mode, Boolean(req.gpu), dmlUsable(), supported())) {
       try {
         const s = await session(file, ep), half = s.inputMetadata?.[0]?.type === 'float16';
         const input = half ? new ort.Tensor('float16', toHalf(data), [1, 3, height, width]) : new ort.Tensor('float32', data, [1, 3, height, width]);
@@ -154,7 +181,7 @@ function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {} }
         // DirectML で失敗した（GPU が止まった、など）。この起動では CPU に切り替え、続けて失敗したら次からも CPU にする
         dmlOff = true;
         const n = (readState().dmlFailures ?? 0) + 1;
-        writeState({ ...readState(), dmlFailures: n, lastError: String(e.message).split('\n')[0].slice(0, 200) });
+        writeState({ ...readState(), dmlFailures: n, lastError: shortError(e.message) });
         log(`GPU（DirectML）で切り抜けなかったので、CPU で切り抜き直します（${n} 回目）：${String(e.message).split('\n')[0].slice(0, 200)}`);
       }
     }
@@ -167,7 +194,7 @@ function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {} }
     return p;
   }
 
-  return { has, download, run, release };
+  return { has, download, run, release, state, reset };
 }
 
-module.exports = { create, allowedFile, providers, sessionOptions, toHalf, fromHalf, toFloat32, DML_LIMIT };
+module.exports = { create, allowedFile, shortError, providers, sessionOptions, toHalf, fromHalf, toFloat32, DML_LIMIT, MODES };

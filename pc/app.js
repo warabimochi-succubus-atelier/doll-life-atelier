@@ -20,7 +20,7 @@
     scrollTo(0, 0);
     if (name !== 'compose') ComposeView.leave(); // 待っている保存を始めてから、次の画面で読む
     if (name === 'receive') ReceiveView.show();
-    if (name === 'settings') SettingsView.render();
+    if (name === 'settings') { SettingsView.render(); CutoutSettingsView.render(); }
     if (name === 'dolls') { DollView.render(); RefView.render(); }
     if (name === 'set') SetView.showDetail(id);
     else SetView.leave();

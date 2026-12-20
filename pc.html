@@ -674,6 +674,16 @@
         </dl>
         <button type="button" class="btn" id="persist" hidden>データを消えにくくする</button>
       </div>
+      <div class="card" id="cutout-settings" hidden>
+        <h3>機械学習での切り抜き</h3>
+        <p>切り抜きのモデルごとに、GPU と CPU のどちらで動かすかを選べます。PC によって速いほうが変わります。ふだんは「自動」で使い、ドール写真の画面に出る時間を見て変えてください。</p>
+        <div id="cutout-modes"></div>
+        <dl class="facts">
+          <dt>GPU</dt><dd id="cutout-gpu-state">確認中</dd>
+        </dl>
+        <button type="button" class="btn" id="cutout-reset" hidden>GPU の失敗の記録を消す</button>
+        <p class="error" id="cutout-settings-error" role="alert" hidden></p>
+      </div>
       <div class="card">
         <h3>家での撮影</h3>
         <div class="field">
@@ -865,6 +875,7 @@
   <script src="js/set-view.js"></script>
   <script src="pc/line-view.js"></script>
   <script src="pc/take-view.js"></script>
+  <script src="pc/cutout-settings-view.js"></script>
   <script src="pc/ref-view.js"></script>
   <script src="js/doll-view.js"></script>
   <script src="js/settings-view.js"></script>

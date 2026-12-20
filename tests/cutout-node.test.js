@@ -36,9 +36,16 @@ test('取ってよいファイル：Hugging Face の版を固定したアドレ�
 });
 
 test('動かし方の順とセッションの設定：GPU は DirectML（最適化 basic）、だめなら CPU', () => {
-  assert.deepEqual(C.providers(true, true), ['dml', 'cpu']);
-  assert.deepEqual(C.providers(true, false), ['cpu']);
-  assert.deepEqual(C.providers(false, true), ['cpu']);
+  // 自動：GPU のモデルで、続けて失敗していなければ DirectML から
+  assert.deepEqual(C.providers('auto', true, true), ['dml', 'cpu']);
+  assert.deepEqual(C.providers('auto', true, false), ['cpu']);
+  assert.deepEqual(C.providers('auto', false, true), ['cpu']);
+  // GPU を選んだら、CPU のモデルでも、続けて失敗した記録があっても DirectML から試す
+  assert.deepEqual(C.providers('gpu', false, false), ['dml', 'cpu']);
+  // CPU を選んだら、DirectML のない PC では、いつも CPU
+  assert.deepEqual(C.providers('cpu', true, true), ['cpu']);
+  assert.deepEqual(C.providers('gpu', true, true, false), ['cpu']);
+  assert.deepEqual(C.MODES, ['auto', 'gpu', 'cpu']);
   assert.equal(C.sessionOptions('dml').graphOptimizationLevel, 'basic'); // 既定の all では BEN2 の結果が崩れる
   assert.deepEqual(C.sessionOptions('dml').executionProviders, ['dml']);
   assert.equal(C.sessionOptions('cpu').enableCpuMemArena, false); // メモリを 2GB 以下にする
@@ -168,5 +175,35 @@ test('推論：DirectML で切り抜けたら失敗の回数を 0 に戻す', as
   assert.equal((await tool.run(req())).backend, 'dml');
   assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'state.json'), 'utf8')).dmlFailures, 0);
   await tool.release();
+  fs.rmSync(folder, { recursive: true });
+});
+
+test('設定の動かし方：CPU を選べば CPU、GPU を選べば CPU のモデルも DirectML。様子を返し、失敗の記録を消せる', async () => {
+  const ort = fakeOrt(), { folder, tool, req } = setup(ort);
+  assert.equal((await tool.run(req({ mode: 'cpu' }))).backend, 'cpu');
+  assert.equal((await tool.run(req({ gpu: false, mode: 'gpu' }))).backend, 'dml');
+  assert.equal((await tool.run(req({ mode: 'nonsense' }))).backend, 'dml'); // 知らない値は自動
+  assert.deepEqual(tool.state(), { dml: true, failures: 0, limit: C.DML_LIMIT, off: false, lastError: '' });
+  await tool.release();
+  // 失敗したら様子に出て、自動では CPU。GPU を選べば試し直す。記録を消すと自動でも DirectML に戻る
+  const bad = new Set(['dml']), ort2 = fakeOrt(bad), tool2 = C.create({ folder, ort: ort2 });
+  assert.equal((await tool2.run(req())).backend, 'cpu');
+  const s = tool2.state();
+  assert.equal(s.failures, 1);
+  assert.equal(s.off, true);
+  assert.equal(s.lastError, 'エラー 887A0020'); // 番号だけにする
+  assert.equal(C.shortError('N:\\_work\\x.cpp(371) Exception(3) tid(2004) 887A0005 GPU'), 'エラー 887A0005');
+  assert.equal(C.shortError('bad input\nmore'), 'bad input');
+  bad.clear();
+  assert.equal((await tool2.run(req())).backend, 'cpu');
+  assert.equal((await tool2.run(req({ mode: 'gpu' }))).backend, 'dml');
+  bad.add('dml');
+  await tool2.run(req({ mode: 'gpu' }));
+  bad.clear();
+  tool2.reset();
+  assert.deepEqual(tool2.state(), { dml: true, failures: 0, limit: C.DML_LIMIT, off: false, lastError: '' });
+  assert.equal((await tool2.run(req())).backend, 'dml');
+  assert.equal(C.create({ folder, ort: fakeOrt(new Set(), false) }).state().dml, false);
+  await tool2.release();
   fs.rmSync(folder, { recursive: true });
 });
