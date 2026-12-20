@@ -46,6 +46,7 @@ const TakeView = (() => {
     $('#cutout-error').hidden = true;
     $('#key-error').hidden = true;
     $('#ml-error').hidden = true;
+    $('#ml-reload').hidden = true;
     $('#take-window').checked = take.windowLight;
     $('#take-doll').replaceChildren(el('option', { value: '', textContent: '選んでください' }), ...dolls.map((d) => el('option', { value: d.id, textContent: `${d.name}（${d.height} cm）` })));
     $('#take-doll').value = dolls.some((d) => d.id === take.dollId) ? take.dollId : '';
@@ -331,7 +332,9 @@ const TakeView = (() => {
     const parts = [];
     if (!original) parts.push('このドール写真は前の版で取り込んだので、元の写真が保存されていません。元の写真を選ぶと切り抜けます（選んだ写真は、次から選ばずに済むよう保存します）。');
     if (mlMissing) parts.push(`初めての切り抜きでは、機械学習のファイル（約 ${MB(mlMissing)} MB）をダウンロードします（写真は送りません）。`);
-    parts.push(MlFiles.backends().includes('webgpu') ? '1枚に 10〜30 秒ほどかかります。' : 'このブラウザでは GPU を使えないため、1枚に 1〜2 分かかり、そのあいだ画面が止まります。');
+    parts.push(CutoutModel.usesGpu() ? '1枚に 10〜30 秒ほどかかります。'
+      : MlFiles.backends().includes('webgpu') ? 'この PC では前に GPU が続けて止まったので、GPU を使わずに切り抜きます。1枚に 1〜2 分かかり、そのあいだ画面が止まります。'
+        : 'このブラウザでは GPU を使えないため、1枚に 1〜2 分かかり、そのあいだ画面が止まります。');
     $('#ml-status').textContent = parts.join('');
   }
 
@@ -349,6 +352,7 @@ const TakeView = (() => {
     mlBusy = id;
     closeMl();
     $('#ml-error').hidden = true;
+    $('#ml-reload').hidden = true;
     showMl();
     try {
       if (!(await CutoutModel.ready(m))) {
@@ -372,9 +376,12 @@ const TakeView = (() => {
     } catch (e) {
       console.error(e);
       if (take?.id === id) {
+        // GPU が止まると、ページを読み込み直すまで切り抜けない（js/cutout-model.js）
+        $('#ml-reload').hidden = e.code !== 'gpu-lost';
         $('#ml-error').textContent = e.message === 'hash' ? 'ダウンロードしたファイルが、決まった中身と違いました。時間をおいて、もう一度試してください。'
+          : e.code === 'gpu-lost' ? `GPU の処理が止まり、切り抜けませんでした（初めての切り抜きで起きることがあります）。「ページを読み込み直す」を押してから、もう一度切り抜いてください。${e.again ? '続けて止まったので、次からは GPU を使わずに切り抜きます（1枚に 1〜2 分かかり、そのあいだ画面が止まります）。' : ''}`
           : step === 'download' ? '機械学習のファイルをダウンロードできませんでした。通信できる所で、もう一度試してください（取り終えた分は残ります）。'
-            : '切り抜けませんでした。もう一度試してください。';
+            : `切り抜けませんでした。もう一度試してください。（${String(e.message).split('\n')[0].slice(0, 120)}）`;
         $('#ml-error').hidden = false;
       }
     } finally {
@@ -405,6 +412,7 @@ const TakeView = (() => {
     x.drawImage(r.canvas, 0, 0, w, h);
   }
   $('#ml-under').addEventListener('change', drawMl);
+  $('#ml-reload').addEventListener('click', () => location.reload());
   $('#ml-cancel').addEventListener('click', closeMl);
 
   $('#ml-run').addEventListener('click', () => { if (original) runMl(original); });
