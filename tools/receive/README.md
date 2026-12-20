@@ -71,7 +71,7 @@ python tools/receive/receive.py
 - 使えるのは、公開しているアプリ（`https://warabimochi-succubus-atelier.github.io`）と開発用サーバー（`localhost:8766`・`8767`）のページだけ（CORS）。アドレス欄から直接開く GET は許す
 - ほかの名前（`Host`）で届いた通信は断る（DNS の付け替えでこの口を使われないように）
 - 公開のページから PC の中を読むときの、Chrome の確認（Private Network Access）に許可を返す。ブラウザは初めに1回、「このデバイス上の他のアプリとサービスにアクセスする」をたずねる
-- Electron にするときも、同じ口にする（PC のアプリの画面とコードを変えなくて済むように）
+- PC のアプリ（Electron）は、同じ口・同じ置き場所の受け取りを Node.js で中に持つ（`electron/receive.js`。テストは `tests/receive-node.test.js`）。決まりを変えるときは、両方を直す。両方を同時には動かせない（口が同じため。あとから起動したほうが、口が使われていると知らせる）
 
 ## 確かめるページ（PC）
 

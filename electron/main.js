@@ -1,10 +1,13 @@
 // PC のアプリの外側（Electron）。画面と計算は GitHub Pages の pc.html を読み、外側には PC でしかできない部分だけを入れる。
 // 10-1：公開しているページを開くだけ。守り（開ける場所・許可・新しい窓）、保存の画面、つながらないときの案内、外側の版をページに渡す。
+// 10-2：写真の受け取り（receive.js。tools/receive/receive.py と同じ口）を起動中ずっと動かし、受け取りの窓にアドレス・番号・QR コードを出す。
 // 決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は docs/electron-plan.md
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron');
 const { APP_URL: PUBLISHED, RELEASES_URL, allowed: allowedUrl, devUrl, offline } = require('./shell');
+const Receive = require('./receive');
+const Qr = require('./qr');
 
 const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
 // 開発中（zip にしていないとき）だけ、環境変数 DOA_DEV_URL で手元のページ（この PC の localhost の pc.html など）を開ける
@@ -15,6 +18,65 @@ const allowed = (url, offlineUrl = '') => allowedUrl(url, offlineUrl, DEV && new
 const PERMISSIONS = new Set(['local-network-access', 'loopback-network']);
 
 let win = null;
+let receiveWin = null;
+// 受け取りの様子（受け取りの窓に出す）
+const receiving = { running: false, url: '', code: '', folder: '', qr: '', error: '', log: [], server: null };
+
+function log(line) {
+  const d = new Date(), t = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+  receiving.log.push(`${t} ${line}`);
+  if (receiving.log.length > 200) receiving.log.shift();
+  if (!app.isPackaged) console.log(line);
+}
+
+// 受け取りを始める。口が使われているとき（Python 版の受け取りサーバーが動いているときなど）は、理由を出して始めない
+async function startReceive() {
+  try {
+    const store = new Receive.Store(Receive.defaultBase());
+    const code = new Receive.Code();
+    const ip = await Receive.lanAddress();
+    const tls = await Receive.certificate(path.join(store.base, 'cert'), ip);
+    receiving.server = await Receive.start({ store, code, page: Receive.readPage(), tls, log });
+    receiving.running = true;
+    receiving.code = code.value;
+    receiving.folder = `${store.base}（受け取った写真 received\\、送り出し outbox\\）`;
+    if (ip) {
+      receiving.url = `https://${ip}:${receiving.server.port}/`;
+      receiving.qr = `data:image/svg+xml;base64,${Buffer.from(Qr.toSvg(Qr.encode(receiving.url))).toString('base64')}`;
+    }
+    log(`受け取りを始めました（番号 ${code.value}）`);
+  } catch (e) {
+    receiving.error = e.code === 'EADDRINUSE'
+      ? `ポート ${Receive.PORT} か ${Receive.LOCAL_PORT} が使われているため、受け取りを始められませんでした。別の受け取りサーバー（python tools/receive/receive.py）が動いているときは、そちらの画面のアドレスと番号を使えます。止めてから、このアプリを起動し直すと、ここで受け取れます。`
+      : `受け取りを始められませんでした：${e.message}`;
+    log(receiving.error);
+  }
+}
+
+// 受け取りの窓（アドレス・番号・QR コード・記録）。外側のファイルだけを開き、どこへも移らない
+function showReceive() {
+  if (receiveWin && !receiveWin.isDestroyed()) { receiveWin.show(); receiveWin.focus(); return; }
+  receiveWin = new BrowserWindow({
+    width: 720,
+    height: 560,
+    title: '写真の受け取り',
+    parent: win || undefined,
+    backgroundColor: '#eef5fc',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'receive-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webviewTag: false,
+      spellcheck: false,
+    },
+  });
+  receiveWin.setMenu(null);
+  receiveWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  receiveWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  receiveWin.loadFile(path.join(__dirname, 'receive.html'));
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -44,6 +106,7 @@ function createWindow() {
     if (isMainFrame && url !== OFFLINE && offline(code)) win.loadURL(OFFLINE);
   });
 
+  win.on('closed', () => { if (receiveWin && !receiveWin.isDestroyed()) receiveWin.close(); win = null; });
   win.loadURL(APP_URL);
 }
 
@@ -64,6 +127,10 @@ function guardSession() {
 function setMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {
+      label: '受け取り',
+      submenu: [{ label: 'iPhone で開くアドレスと番号', accelerator: 'F2', click: showReceive }],
+    },
+    {
       label: '表示',
       submenu: [
         { label: '読み込み直す', accelerator: 'F5', click: () => win?.loadURL(APP_URL) },
@@ -81,17 +148,26 @@ function setMenu() {
 // ページから呼ばれる関数（preload.js で決めたものだけ）
 ipcMain.handle('doa:open-releases', () => shell.openExternal(RELEASES_URL));
 ipcMain.handle('doa:retry', () => win?.loadURL(APP_URL));
+ipcMain.handle('doa:show-receive', () => showReceive());
+// 受け取りの窓だけが読める（番号を、公開しているページには渡さない）
+ipcMain.handle('doa:receive-info', (e) => {
+  if (!receiveWin || e.sender !== receiveWin.webContents) return null;
+  const { server, ...info } = receiving;
+  return info;
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     guardSession();
     setMenu();
+    await startReceive();
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => { receiving.server?.close(); });
   // 窓のほかに、新しく何かを作らせない（webview など）
   app.on('web-contents-created', (e, contents) => {
     contents.on('will-attach-webview', (ev) => ev.preventDefault());

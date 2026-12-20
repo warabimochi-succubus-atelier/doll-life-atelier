@@ -44,6 +44,7 @@
       <div class="view-head">
         <h2 id="received-title">受け取った写真</h2>
         <div class="pc-actions">
+          <button type="button" class="btn btn-small" id="show-receive" hidden>iPhone で開くアドレス</button>
           <button type="button" class="btn btn-small" id="reload">読み直す</button>
           <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>すべて消す</button>
         </div>
@@ -51,9 +52,13 @@
       <p class="hint" id="server-state">受け取りサーバーを確かめています…</p>
       <div class="pc-help card" id="server-help" hidden>
         <h3>受け取りサーバーにつながりません</h3>
-        <p>この PC で受け取りサーバーを起動してから、「読み直す」を押してください。</p>
-        <pre class="pc-code">python tools/receive/receive.py</pre>
-        <p>初めてのときは、ブラウザが「このデバイス上の他のアプリとサービスにアクセスする」をたずねるので、許可してください。</p>
+        <div data-in="browser">
+          <p>この PC で受け取りサーバーを起動してから、「読み直す」を押してください。</p>
+          <pre class="pc-code">python tools/receive/receive.py</pre>
+          <p>初めてのときは、ブラウザが「このデバイス上の他のアプリとサービスにアクセスする」をたずねるので、許可してください。</p>
+        </div>
+        <!-- PC のアプリ（Electron）では、受け取りはアプリが動かす -->
+        <p data-in="app" hidden>受け取りを始められませんでした。「iPhone で開くアドレス」で理由を確かめてください。</p>
       </div>
       <p class="error" id="received-error" role="alert" hidden></p>
 
