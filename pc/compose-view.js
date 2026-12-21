@@ -1100,6 +1100,10 @@ const ComposeView = (() => {
     const soft = finish.soften ? 'ドールを輪郭ごと少しぼかしています。背景を等倍で見比べながら決めてください（「拡大して見る」）。' : '';
     notes.texture.textContent = soft;
     notes.texture.hidden = !soft;
+    const rain = !finish.rain ? ''
+      : `遠い雨はドールの後ろに、近い雨は前に降らせ、遠くをかすませています。${layout.part === 'up' || set.template === 'hand' ? '' : '足元にはしぶきを描いています。'}`;
+    notes.rain.textContent = rain;
+    notes.rain.hidden = !rain;
     const look = finish.grain ? '粒子は、縮めて見ている見本では弱く見えます。「拡大して見る」で、書き出す画像と同じ粒を確かめられます。' : '';
     notes.look.textContent = look;
     notes.look.hidden = !look;
@@ -1183,11 +1187,11 @@ const ComposeView = (() => {
   $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; showSoftness(); update(); });
   // 向きのない影では、影のぼかしは使わない
   function showSoftness() { sliders.get('softness').input.closest('.slider').hidden = now.finish.shadowSource === 'soft'; }
-  // 風合いは好みの演出なので、初めの値に戻しても変えない（変えていれば、仕上げを変えたものとして保存する）
+  // 雨と風合いは好みの演出なので、初めの値に戻しても変えない（変えていれば、仕上げを変えたものとして保存する）
   $('#finish-reset').addEventListener('click', () => {
-    const look = Look.pick(now.finish);
-    now.finish = { ...initialFinish(now, now.layout), ...look };
-    now.touched = Look.active(look) || look.look !== 'none';
+    const look = Look.pick(now.finish), rain = Rain.pick(now.finish);
+    now.finish = { ...initialFinish(now, now.layout), ...rain, ...look };
+    now.touched = Rain.active(rain) || Look.active(look) || look.look !== 'none';
     fillFinish();
     update();
   });

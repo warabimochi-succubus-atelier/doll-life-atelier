@@ -1,6 +1,7 @@
-// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
+// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨 → 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
+  const RAIN_EDGE = 4032; // 雨の筋を描く画像の長辺の上限（画素。書き出す画像の長辺と同じ）
   const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
 
   const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) });
@@ -71,6 +72,71 @@ const Layers = (() => {
       release({ canvas: c });
       return m;
     });
+
+    // ---- 雨（js/rain.js） ----
+
+    // 遠くのかすみの色。背景の上のほう（空）の平均を、灰色に寄せた色（夜の背景では暗いまま）
+    const airColor = () => cached('air', 0, () => {
+      const c = canvas(32, 32), a = context(c);
+      a.drawImage(bg, 0, 0, 32, 32);
+      const { data } = a.getImageData(0, 0, 32, 12), sum = [0, 0, 0];
+      release({ canvas: c });
+      for (let i = 0; i < data.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += data[i + k];
+      const rgb = sum.map((v) => v / (data.length / 4)), l = (rgb[0] + rgb[1] + rgb[2]) / 3;
+      return rgb.map((v) => Math.round((v + l) / 2));
+    });
+
+    // 筋の層をまとめて描いた画像。数千本を毎回描くと重いので、雨の値が変わったときだけ描き直す
+    function rainSheet(name, layers, v, seed) {
+      return cached(name, [v, seed], () => {
+        const k = Math.min(1, RAIN_EDGE / Math.max(bgSize.width, bgSize.height), (bg.naturalWidth || bg.width) / bgSize.width), c = canvas(bgSize.width * k, bgSize.height * k), r = c.getContext('2d');
+        r.scale(c.width / bgSize.width, c.height / bgSize.height);
+        r.lineCap = 'round';
+        for (const layer of layers) {
+          // 近い筋はピントが外れているので、太さの違う線を重ねて縁をぼかす（Canvas の filter は使えないことがある）
+          const passes = Rain.LAYERS[layer].soft ? [[2, 0.22], [1.4, 0.3], [0.8, 0.45]] : [[1, 1]];
+          for (const s of Rain.streaks(layer, bgSize, v, seed)) {
+            const g = r.createLinearGradient(s.x, s.y, s.x + s.dx, s.y + s.dy);
+            g.addColorStop(0, 'rgba(232,238,244,0)');
+            g.addColorStop(0.6, 'rgba(232,238,244,1)');
+            g.addColorStop(1, 'rgba(245,248,252,.7)');
+            r.strokeStyle = g;
+            for (const [w, a] of passes) {
+              r.globalAlpha = s.a * a;
+              r.lineWidth = s.w * w;
+              r.beginPath();
+              r.moveTo(s.x, s.y);
+              r.lineTo(s.x + s.dx, s.y + s.dy);
+              r.stroke();
+            }
+          }
+        }
+        return { canvas: c };
+      }).canvas;
+    }
+
+    // ドールの後ろの雨：遠くのかすみ・遠い筋・足元のしぶき（アップと手で持つ構図では、足元が地面の上にないので描かない）
+    function drawRainBack(x, { set, layout, height }, v, seed) {
+      const g = Finish.ground({ set, layout, height }), line = g && Camera.horizon(g.view);
+      const horizon = line ? (line[0].y + line[1].y) / 2 / bgSize.height : 0.4, air = airColor(), fill = x.createLinearGradient(0, 0, 0, bgSize.height);
+      for (const [at, a] of Rain.haze(v, horizon)) fill.addColorStop(at, `rgba(${air},${a})`);
+      x.save();
+      x.fillStyle = fill;
+      x.fillRect(0, 0, bgSize.width, bgSize.height);
+      x.drawImage(rainSheet('rainBack', ['far'], v, seed), 0, 0, bgSize.width, bgSize.height);
+      if (g && set.template !== 'hand') {
+        for (const s of Rain.splashes(bgSize, layout.foot, height, v, seed)) {
+          x.strokeStyle = `rgba(240,244,248,${s.a * 0.35})`;
+          x.lineWidth = s.s * 0.12;
+          x.beginPath();
+          x.ellipse(s.x, s.y, s.s * 1.3, s.s * 0.35, 0, 0, Math.PI * 2);
+          x.stroke();
+          x.fillStyle = `rgba(245,248,252,${s.a})`;
+          for (const d of s.drops) { x.beginPath(); x.arc(d.x, d.y, d.r, 0, Math.PI * 2); x.fill(); }
+        }
+      }
+      x.restore();
+    }
 
     // 縁の色かぶりを取り、色を合わせ、くっきり具合を背景に合わせたドール。
     // scale：背景の1画素に当たる、切り抜きの画素の数の逆数（置き方の倍率。背景の画素 ÷ 切り抜きの画素）。ぼかしは背景の画素で決めるので、ここで処理する画素に直す
@@ -378,7 +444,8 @@ const Layers = (() => {
     // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
     // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う。
     // depthMap：背景の奥行き（js/depth.js の pack の形と version。なければ null）。あれば、距離に応じたぼかしに使う
-    function paint(x, { set, layout, placed, finish, foreground, fronts, plate, erase: e, sharp, depthMap = null }) {
+    // take：雨の種に使う（同じドール写真なら、いつも同じ雨になる）
+    function paint(x, { set, take, layout, placed, finish, foreground, fronts, plate, erase: e, sharp, depthMap = null }) {
       erase = e ?? null;
       const sun = Finish.sun(Shot.resolve(set), set.weather), { height, matrix } = placed;
       x.imageSmoothingQuality = 'high';
@@ -412,6 +479,9 @@ const Layers = (() => {
         if (finish.contact) drawShadow(x, cached('contact', where, () => tinted(Finish.contact(args))), finish.contact);
       }
 
+      const rain = Rain.active(finish) ? Rain.pick(finish) : null, seed = rain && Look.seed(take?.id ?? '');
+      if (rain) drawRainBack(x, { set, layout, height }, rain, seed);
+
       x.save();
       x.transform(...matrix);
       const d = doll(finish, Finish.lightVector(sun, layout.flip), Math.hypot(matrix[0], matrix[1]));
@@ -425,6 +495,7 @@ const Layers = (() => {
         const f = cached('front', foreground.version ?? 0, () => front(foreground));
         if (f) x.drawImage(f.canvas, f.x, f.y, f.width, f.height);
       }
+      if (rain) x.drawImage(rainSheet('rainFront', ['mid', 'near'], rain, seed), 0, 0, bgSize.width, bgSize.height);
       for (const f of fronts ?? []) drawFront(x, f);
     }
 

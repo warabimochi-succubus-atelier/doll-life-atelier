@@ -123,6 +123,7 @@ js/front.js                 前景レイヤー（手前の花や枝のぼけ）�
 js/plate.js                 実写の影（クリーンプレート）の取り出しと、切り抜きの位置合わせの計算
 js/tint.js                  色の基準の色を測り、合成の明るさと色温度の初めの値を決める計算
 js/texture.js               ドールのくっきり具合を背景に合わせる計算（質感のなじませ。輪郭ごとぼかす）
+js/rain.js                  雨の演出の計算（降る雨の筋・しぶき・遠くのかすみ）
 js/look.js                  風合い（フィルム風の仕上げ）の計算（粒子・色あせ・色味・周辺を暗く）
 js/deco.js                  飾り（写真の枠、ドールの縁取り、手書き風のスタンプと文字）の大きさ・形・描き方
 js/doll-view.js             ドールの一覧と登録の画面
@@ -154,6 +155,7 @@ tools/receive/              写真の受け取りサーバー（receive.py）、
 prototypes/height-check/    カメラの高さの検証ページ（8th Wall Engine のバイナリ版。本体とは別。node_modules と vendor/ はコミットしない）
 prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その場で合成・輪郭の線・左右に分けるなど。本体とは別）
 prototypes/dml-check/       切り抜きのモデルを Electron の外側の DirectML と CPU で動かす試作（onnxruntime-node。node_modules はコミットしない）
+prototypes/rain-check/      雨の演出（降る雨・濡れた地面・曇りガラス）を計算だけで描く試作（本体とは別）
 docs/history/               旧構想の仕様書（参照用。実装の根拠にはしない）
 ```
 
