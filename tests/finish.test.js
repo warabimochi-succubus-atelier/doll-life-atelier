@@ -46,8 +46,14 @@ test('初めの値：晴れは暖かくくっきり、曇り・雨は明るく�
   const hand = at('晴れ', 'hand');
   assert.deepEqual([hand.shadow, hand.contact, hand.blur > 0], [0, 0, true]);
   // どの天候でも、すべての項目に値がある
-  const keys = Finish.GROUPS.flatMap((g) => g.items.map((i) => i.key));
-  for (const w of ['晴れ', '曇り', '雨', '日陰', '夕方', '夜', null]) for (const k of keys) assert.equal(typeof at(w)[k], 'number', `${w} ${k}`);
+  // （選ぶ欄の項目は、選べる値のどれか）
+  const items = Finish.GROUPS.flatMap((g) => g.items);
+  for (const w of ['晴れ', '曇り', '雨', '日陰', '夕方', '夜', null]) {
+    for (const { key, options } of items) {
+      if (options) assert.ok(options.some(([v]) => v === at(w)[key]), `${w} ${key}`);
+      else assert.equal(typeof at(w)[key], 'number', `${w} ${key}`);
+    }
+  }
 });
 
 test('ぼかし：合計は変わらず、広がる。端は端の値が続く', () => {

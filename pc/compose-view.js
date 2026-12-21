@@ -26,6 +26,7 @@ const ComposeView = (() => {
   const withVersion = (m) => (m ? Object.assign(m, { version: ++fgVersion }) : null);
   // 描くのに使う、1枚だけのマスクの写し（塗った所がなければ null）。なぞる間は写さず、指を離したときに描き直す（毎回描き直すと重いため）
   const snapshot = (m) => (Mask.painted(m) ? { width: m.width, height: m.height, data: m.data.slice(), version: ++singleVersion } : null);
+  let dragging = false; // 合成の写真をドラッグしている途中か（その間は風合いを省いて軽くする）
   let moving = false, frontFrom = null, frontTimer = 0; // 手前のぼけを動かしている途中か。動かし始めの置き方
   let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
   // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺。box と sides は消したあとの切り抜きで決める）,
@@ -269,6 +270,7 @@ const ComposeView = (() => {
     const canvas = $('#compose-canvas'), { dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = viewport();
     x.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y);
     now.layers.paint(x, now);
+    if (!dragging) drawLook(x, dpr * v.k, dpr * v.x, dpr * v.y); // 風合いは重い（100 万画素で 0.1 秒ほど）ので、ドラッグの間は省く
     const grid = $('#compose-grid').checked || gridTimer ? Compose.grid(now) : null;
     if (grid) {
       for (const [style, w] of [['rgba(0,0,0,.45)', 2.4], ['rgba(255,255,255,.85)', 1]]) {
@@ -541,8 +543,26 @@ const ComposeView = (() => {
     const canvas = $('#finish-canvas'), { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), { set, layout, placed } = now;
     const k = Math.max(width / set.width, height / set.height, (height * 0.7) / placed.height);
     const offset = (size, full, at) => Math.min(0, Math.max(size - full * k, size / 2 - at * k));
-    x.setTransform(dpr * k, 0, 0, dpr * k, dpr * offset(width, set.width, layout.foot.x), dpr * offset(height, set.height, layout.foot.y - placed.height * 0.4));
+    const ox = dpr * offset(width, set.width, layout.foot.x), oy = dpr * offset(height, set.height, layout.foot.y - placed.height * 0.4);
+    x.setTransform(dpr * k, 0, 0, dpr * k, ox, oy);
     now.layers.paint(x, now);
+    drawLook(x, dpr * k, ox, oy);
+  }
+
+  // 風合いを、描いた見本の切り取る範囲の中にかける（js/look.js）。Canvas の画素 = 背景の画素 × k + (ox, oy)
+  function drawLook(x, k, ox, oy) {
+    const { finish, set, layout, take } = now;
+    if (!Look.active(finish)) return;
+    const r = Crop.fit(layout.crop, set), size = Compose.outputSize(r), c = x.canvas;
+    const frame = { x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k };
+    const left = Math.max(0, Math.floor(frame.x)), top = Math.max(0, Math.floor(frame.y)), w = Math.min(c.width, Math.ceil(frame.x + frame.width)) - left, h = Math.min(c.height, Math.ceil(frame.y + frame.height)) - top;
+    if (w <= 0 || h <= 0) return;
+    const image = x.getImageData(left, top, w, h);
+    Look.apply(image.data, w, h, finish, {
+      seed: Look.seed(take.id), scale: size.width / r.width / k, x: frame.x - left, y: frame.y - top, long: Math.max(size.width, size.height),
+      frame: { x: frame.x - left, y: frame.y - top, width: frame.width, height: frame.height },
+    });
+    x.putImageData(image, left, top);
   }
 
   // 画面の点（PointerEvent）を背景の画素にする
@@ -565,6 +585,7 @@ const ComposeView = (() => {
   // 範囲を決めている間は、四隅の印の近く（画面で 32px 以内）なら角を、内側なら範囲を動かす
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: (e) => {
+      dragging = true;
       if (moving) { pickFront(toPhoto(e)); frontFrom = now.fronts[now.front] ?? null; return; }
       if (painting) { stroke = toPhoto(e); brushes[painting](stroke, stroke); return; }
       if (!cropping) { origin = now.layout.foot; return; }
@@ -586,6 +607,8 @@ const ComposeView = (() => {
       update();
     },
     end: (e, moved, cancelled) => {
+      dragging = false;
+      draw(); // ドラッグの間は省いていた風合いをかけ直す
       if (moving) { frontFrom = null; changedFronts(); return; }
       if (painting === 'fg') { stroke = null; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
       if (painting) { stroke = null; (painting === 'erase' ? finishErase : finishSharp)(); return; }
@@ -857,10 +880,23 @@ const ComposeView = (() => {
   // ---- 仕上げ ----
 
   const sliders = new Map(); // 項目の名前 → { input, output, signed }
+  const choices = new Map(); // 選ぶ欄の項目の名前 → select
   const notes = {}; // グループの名前 → 説明の文の要素
   $('#finish-groups').append(...Finish.GROUPS.flatMap(({ id, title, items }) => [
     el('h4', { textContent: title }),
-    ...items.map(({ key, label, signed }) => {
+    ...items.map(({ key, label, signed, options }) => {
+      if (options) {
+        const select = el('select', { id: `finish-${key}` }, ...options.map(([value, text]) => el('option', { value, textContent: text })));
+        select.addEventListener('change', () => {
+          if (!now) return;
+          now.finish[key] = select.value;
+          if (key === 'look') { Object.assign(now.finish, Look.preset(select.value)); fillFinish(); } // 風合いを選ぶと、値の組が入る
+          now.touched = true;
+          update();
+        });
+        choices.set(key, select);
+        return el('div', { className: 'field' }, el('label', { htmlFor: select.id, textContent: label }), select);
+      }
       const input = el('input', { type: 'range', id: `finish-${key}`, min: signed ? -100 : 0, max: 100, step: 1 }), output = el('output', {});
       input.addEventListener('input', () => {
         if (!now) return;
@@ -921,6 +957,7 @@ const ComposeView = (() => {
   function fillFinish() {
     const { set, take } = now, { weather } = set, tint = tintOf(now, now.layout);
     for (const [key, { input }] of sliders) { input.value = now.finish[key]; showValue(key); }
+    for (const [key, select] of choices) select.value = now.finish[key];
     $('#finish-source').querySelector('[value="real"]').hidden = !now.plate;
     $('#finish-source').value = now.finish.shadowSource === 'real' && !now.plate ? 'pseudo' : now.finish.shadowSource;
     showSoftness();
@@ -961,6 +998,9 @@ const ComposeView = (() => {
     const soft = finish.soften ? 'ドールを輪郭ごと少しぼかしています。背景を等倍で見比べながら決めてください（「拡大して見る」）。' : '';
     notes.texture.textContent = soft;
     notes.texture.hidden = !soft;
+    const look = finish.grain ? '粒子は、縮めて見ている見本では弱く見えます。「拡大して見る」で、書き出す画像と同じ粒を確かめられます。' : '';
+    notes.look.textContent = look;
+    notes.look.hidden = !look;
     showDepth();
   }
 
@@ -1025,7 +1065,14 @@ const ComposeView = (() => {
   $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; showSoftness(); update(); });
   // 向きのない影では、影のぼかしは使わない
   function showSoftness() { sliders.get('softness').input.closest('.slider').hidden = now.finish.shadowSource === 'soft'; }
-  $('#finish-reset').addEventListener('click', () => { now.finish = initialFinish(now, now.layout); now.touched = false; fillFinish(); update(); });
+  // 風合いは好みの演出なので、初めの値に戻しても変えない（変えていれば、仕上げを変えたものとして保存する）
+  $('#finish-reset').addEventListener('click', () => {
+    const look = Look.pick(now.finish);
+    now.finish = { ...initialFinish(now, now.layout), ...look };
+    now.touched = Look.active(look) || look.look !== 'none';
+    fillFinish();
+    update();
+  });
   $('#finish-plain').addEventListener('click', () => { Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
 
   // ---- 切り抜きの印 ----
@@ -1104,6 +1151,12 @@ const ComposeView = (() => {
       const { fullBox: box } = s, [a, b] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, b) * (size.width / crop.width));
       layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box, cutScale, shadowEdge: SHADOW_EXPORT });
       layers.paint(x, s);
+      // 風合いは、書き出す画像の画素に、いちばん最後にかける
+      if (Look.active(s.finish)) {
+        const image = x.getImageData(0, 0, size.width, size.height);
+        Look.apply(image.data, size.width, size.height, s.finish, { seed: Look.seed(s.take.id), long: Math.max(size.width, size.height) });
+        x.putImageData(image, 0, 0);
+      }
       // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない
       const blob = await new Promise((resolve) => c.toBlob(resolve, type, 0.92));
       if (!blob || blob.type !== type) throw new Error('toBlob');
