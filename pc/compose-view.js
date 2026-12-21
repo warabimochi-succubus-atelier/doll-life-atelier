@@ -131,6 +131,8 @@ const ComposeView = (() => {
     now?.layers.dispose();
     if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas, now.sharpShown]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     now = center = null;
+    dropBase();
+    grabbed = null;
     cancelAnimationFrame(frame);
     frame = 0;
     closeResult();
@@ -576,7 +578,7 @@ const ComposeView = (() => {
   // 書き出す画像の大きさと、その中の写真の位置（飾りの枠を含める）
   const outputBox = (s) => Deco.box(Compose.outputSize(Crop.fit(s.layout.crop, s.set)), Deco.of(s.layout), Compose.MAX_EDGE);
 
-  // 書き出す画像全体（写真・風合い・飾り）を描く。x は、書き出す画像の画素で描けるように変換したコンテキスト。
+  // 書き出す画像のうち、スタンプと文字の下（紙・写真・風合い）を描く。このあと Deco.items を重ねる（風合いをかけず、くっきり残す）。x は、書き出す画像の画素で描けるように変換したコンテキスト。
   // device：Canvas の1画素に当たる書き出す画像の画素と、その変換（風合いを Canvas の画素でかけるため）
   function compose(x, s, layers, b, device) {
     const crop = Crop.fit(s.layout.crop, s.set), deco = Deco.of(s.layout), p = b.photo;
@@ -595,8 +597,6 @@ const ComposeView = (() => {
     const { k, ox, oy } = device, at = (r) => ({ x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k });
     const photo = at(p), area = Deco.hasMargin(deco) ? at({ x: 0, y: 0, width: b.width, height: b.height }) : photo;
     lookOn(x, area, photo, 1 / k, Math.max(p.width, p.height));
-    // スタンプと文字は、風合いのあとにいちばん上へ（くっきり残す）
-    Deco.items(x, b, deco);
   }
 
   // 飾りの欄の見本：書き出す画像全体を、枠ごと縮めて出す
@@ -607,8 +607,19 @@ const ComposeView = (() => {
     const k = Math.min(width / b.width, height / b.height) * dpr, ox = (width * dpr - b.width * k) / 2, oy = (height * dpr - b.height * k) / 2;
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.clearRect(0, 0, canvas.width, canvas.height);
+    // 置いた物を動かしている間は、その下が変わらないので、一度描いたものを使い回す（写真と風合いを描き直すと重い）
+    if (grabbed?.base && (grabbed.base.width !== canvas.width || grabbed.base.height !== canvas.height)) grabbed.base = null; // 途中で窓の大きさが変わった
+    const base = grabbed?.base;
+    if (base) x.drawImage(base, 0, 0);
     x.setTransform(k, 0, 0, k, ox, oy);
-    compose(x, now, now.layers, b, { k, ox, oy });
+    if (!base) {
+      compose(x, now, now.layers, b, { k, ox, oy });
+      if (grabbed) {
+        grabbed.base = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+        grabbed.base.getContext('2d').drawImage(canvas, 0, 0);
+      }
+    }
+    Deco.items(x, b, Deco.of(now.layout));
     decoView = { k: k / dpr, ox: ox / dpr, oy: oy / dpr, box: b };
     // 選んでいる物を点線で囲む（書き出しには描かない）
     const item = Deco.of(now.layout).items?.[picked];
@@ -1290,7 +1301,8 @@ const ComposeView = (() => {
 
   // 見本の上で、置いた物を選んで動かす
   const toBox = (e) => { const r = $('#deco-canvas').getBoundingClientRect(), v = decoView; return { x: (e.clientX - r.left - v.ox) / v.k, y: (e.clientY - r.top - v.oy) / v.k }; };
-  let grabbed = null;
+  let grabbed = null, decoFrame = 0; // grabbed：動かしている物（{ from：動かし始めの位置, base：その下の絵 }）
+  function dropBase() { if (grabbed?.base) grabbed.base.width = grabbed.base.height = 0; }
   Pad.drag($('#deco-canvas'), () => Boolean(now && decoView), {
     start: (e) => {
       const p = toBox(e), deco = Deco.of(now.layout);
@@ -1305,9 +1317,9 @@ const ComposeView = (() => {
       const item = now.layout.deco.items[picked];
       item.x = clamp01(grabbed.from.x + dx / k / b.width);
       item.y = clamp01(grabbed.from.y + dy / k / b.height);
-      draw();
+      decoFrame ||= requestAnimationFrame(() => { decoFrame = 0; if (now) drawDeco(); }); // 左の見本には出ないので、飾りの見本だけを描き直す
     },
-    end: () => { if (grabbed) { grabbed = null; update(); } },
+    end: () => { if (grabbed) { dropBase(); grabbed = null; update(); } },
   });
 
   // ---- 書き出し ----
@@ -1325,6 +1337,7 @@ const ComposeView = (() => {
       const { fullBox: box } = s, [a, bb] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, bb) * (b.photo.width / crop.width));
       layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box, cutScale, shadowEdge: SHADOW_EXPORT });
       compose(x, s, layers, b, { k: 1, ox: 0, oy: 0 });
+      Deco.items(x, b, Deco.of(s.layout));
       // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない
       const blob = await new Promise((resolve) => c.toBlob(resolve, type, 0.92));
       if (!blob || blob.type !== type) throw new Error('toBlob');
