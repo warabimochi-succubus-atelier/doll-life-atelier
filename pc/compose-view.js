@@ -155,6 +155,7 @@ const ComposeView = (() => {
     $('#compose-surface').value = layout.surfaceHeight || '';
     for (const e of ['#compose-custom-error', '#compose-surface-error']) $(e).hidden = true;
     fillFinish();
+    fillDeco();
     setZoom(false);
   }
 
@@ -264,7 +265,7 @@ const ComposeView = (() => {
     return center ? { k, x: offset(c.clientWidth, set.width, center.x), y: offset(c.clientHeight, set.height, center.y) } : { k, x: 0, y: 0 };
   }
 
-  function draw() { frame ||= requestAnimationFrame(() => { frame = 0; if (now) { drawStage(); drawFinish(); drawMarks(); } }); }
+  function draw() { frame ||= requestAnimationFrame(() => { frame = 0; if (now) { drawStage(); drawFinish(); drawDeco(); drawMarks(); } }); }
 
   function drawStage() {
     const canvas = $('#compose-canvas'), { dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = viewport();
@@ -514,7 +515,7 @@ const ComposeView = (() => {
 
   // 書き出す大きさと、基準の物が残っていないか・ドールが切れていないかを知らせる
   function showCrop() {
-    const { set, layout, placed } = now, r = Crop.fit(layout.crop, set), size = Compose.outputSize(r), full = Crop.isFull(layout.crop, set);
+    const { set, layout, placed } = now, r = Crop.fit(layout.crop, set), size = outputBox(now), full = Crop.isFull(layout.crop, set);
     $('#crop-size').textContent = `${full ? '切り取っていません。' : ''}書き出す大きさ：${size.width}×${size.height}`;
     const marker = (set.marker?.points ?? set.tint?.points) ?? null;
     const left = marker && !full ? Crop.countInside(r, marker) : 0;
@@ -551,18 +552,60 @@ const ComposeView = (() => {
 
   // 風合いを、描いた見本の切り取る範囲の中にかける（js/look.js）。Canvas の画素 = 背景の画素 × k + (ox, oy)
   function drawLook(x, k, ox, oy) {
-    const { finish, set, layout, take } = now;
+    const r = Crop.fit(now.layout.crop, now.set), size = Compose.outputSize(r);
+    const photo = { x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k };
+    lookOn(x, photo, photo, size.width / photo.width, Math.max(size.width, size.height));
+  }
+
+  // Canvas の area（画素）に風合いをかける。photo は写真の位置（粒の位置の基準）、scale は Canvas の1画素に当たる書き出す画像の画素、
+  // long は書き出す写真の長辺。周辺の暗さは area の中心と隅で決める
+  function lookOn(x, area, photo, scale, long) {
+    const { finish, take } = now, c = x.canvas;
     if (!Look.active(finish)) return;
-    const r = Crop.fit(layout.crop, set), size = Compose.outputSize(r), c = x.canvas;
-    const frame = { x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k };
-    const left = Math.max(0, Math.floor(frame.x)), top = Math.max(0, Math.floor(frame.y)), w = Math.min(c.width, Math.ceil(frame.x + frame.width)) - left, h = Math.min(c.height, Math.ceil(frame.y + frame.height)) - top;
+    const left = Math.max(0, Math.floor(area.x)), top = Math.max(0, Math.floor(area.y)), w = Math.min(c.width, Math.ceil(area.x + area.width)) - left, h = Math.min(c.height, Math.ceil(area.y + area.height)) - top;
     if (w <= 0 || h <= 0) return;
     const image = x.getImageData(left, top, w, h);
     Look.apply(image.data, w, h, finish, {
-      seed: Look.seed(take.id), scale: size.width / r.width / k, x: frame.x - left, y: frame.y - top, long: Math.max(size.width, size.height),
-      frame: { x: frame.x - left, y: frame.y - top, width: frame.width, height: frame.height },
+      seed: Look.seed(take.id), scale, x: photo.x - left, y: photo.y - top, long,
+      frame: { x: area.x - left, y: area.y - top, width: area.width, height: area.height },
     });
     x.putImageData(image, left, top);
+  }
+
+  // 書き出す画像の大きさと、その中の写真の位置（飾りの枠を含める）
+  const outputBox = (s) => Deco.box(Compose.outputSize(Crop.fit(s.layout.crop, s.set)), Deco.of(s.layout), Compose.MAX_EDGE);
+
+  // 書き出す画像全体（写真・風合い・飾り）を描く。x は、書き出す画像の画素で描けるように変換したコンテキスト。
+  // device：Canvas の1画素に当たる書き出す画像の画素と、その変換（風合いを Canvas の画素でかけるため）
+  function compose(x, s, layers, b, device) {
+    const crop = Crop.fit(s.layout.crop, s.set), deco = Deco.of(s.layout), p = b.photo;
+    Deco.paper(x, b, deco);
+    x.save();
+    x.beginPath();
+    x.rect(p.x, p.y, p.width, p.height);
+    x.clip();
+    // 切り取る範囲だけを描く（計算は切り取る前の写真の画素のまま）
+    x.translate(p.x, p.y);
+    x.scale(p.width / crop.width, p.height / crop.height);
+    x.translate(-crop.x, -crop.y);
+    layers.paint(x, s);
+    x.restore();
+    // 風合い：紙を足す枠では紙にもかける（紙ごと古びる）
+    const { k, ox, oy } = device, at = (r) => ({ x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k });
+    const photo = at(p), area = Deco.hasMargin(deco) ? at({ x: 0, y: 0, width: b.width, height: b.height }) : photo;
+    lookOn(x, area, photo, 1 / k, Math.max(p.width, p.height));
+  }
+
+  // 飾りの欄の見本：書き出す画像全体を、枠ごと縮めて出す
+  function drawDeco() {
+    const canvas = $('#deco-canvas');
+    if (!canvas.clientWidth) return; // 欄が隠れている
+    const { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), b = outputBox(now);
+    const k = Math.min(width / b.width, height / b.height) * dpr, ox = (width * dpr - b.width * k) / 2, oy = (height * dpr - b.height * k) / 2;
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, canvas.width, canvas.height);
+    x.setTransform(k, 0, 0, k, ox, oy);
+    compose(x, now, now.layers, b, { k, ox, oy });
   }
 
   // 画面の点（PointerEvent）を背景の画素にする
@@ -1134,29 +1177,49 @@ const ComposeView = (() => {
   $('#marks-details').addEventListener('toggle', draw);
   addEventListener('resize', draw);
 
+  // ---- 飾り ----
+
+  const options = (id, table) => $(id).append(...Object.entries(table).map(([value, t]) => el('option', { value, textContent: t.label })));
+  options('#deco-frame', Deco.FRAMES);
+  options('#deco-color', Deco.COLORS);
+  options('#deco-outline', Deco.OUTLINES);
+  options('#deco-outline-color', Deco.COLORS);
+  options('#deco-outline-width', Deco.WIDTHS);
+  const DECO = { frame: '#deco-frame', color: '#deco-color', outline: '#deco-outline', outlineColor: '#deco-outline-color', outlineWidth: '#deco-outline-width' };
+  function fillDeco() {
+    const deco = Deco.of(now.layout);
+    for (const [key, id] of Object.entries(DECO)) $(id).value = deco[key];
+    $('#deco-color').disabled = deco.frame === 'none';
+    $('#deco-outline-color').disabled = $('#deco-outline-width').disabled = deco.outline === 'none';
+    $('#deco-hint').textContent = Deco.hasMargin(deco)
+      ? '紙を足した分だけ、書き出す画像が大きくなります（長辺の上限を超えるときは、全体を縮めます）。風合いをかけているときは、紙にもかかります。' : '';
+  }
+  for (const id of Object.values(DECO)) {
+    $(id).addEventListener('change', () => {
+      if (!now) return;
+      const deco = Object.fromEntries(Object.entries(DECO).map(([key, i]) => [key, $(i).value]));
+      // 枠も縁取りもなしなら持たない
+      if (deco.frame === 'none' && deco.outline === 'none') delete now.layout.deco;
+      else now.layout.deco = deco;
+      fillDeco();
+      update();
+    });
+  }
+
   // ---- 書き出し ----
 
   async function render(type) {
-    const s = now, crop = Crop.fit(s.layout.crop, s.set), size = Compose.outputSize(crop);
+    const s = now, crop = Crop.fit(s.layout.crop, s.set), b = outputBox(s), size = { width: b.width, height: b.height };
     const c = Object.assign(document.createElement('canvas'), size);
     let layers = null;
     try {
       const x = c.getContext('2d');
       if (!x) throw new Error('context');
       const [bg, cut] = [await Photo.decode(await Store.photo(s.set.id)), await Photo.decode(await Store.photo(s.take.id))];
-      // 切り取る範囲だけを描く（計算は切り取る前の写真の画素のまま）
-      x.scale(size.width / crop.width, size.height / crop.height);
-      x.translate(-crop.x, -crop.y);
       // 切り抜きは、書き出す画像の中での大きさまで縮めてから処理する
-      const { fullBox: box } = s, [a, b] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, b) * (size.width / crop.width));
+      const { fullBox: box } = s, [a, bb] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, bb) * (b.photo.width / crop.width));
       layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box, cutScale, shadowEdge: SHADOW_EXPORT });
-      layers.paint(x, s);
-      // 風合いは、書き出す画像の画素に、いちばん最後にかける
-      if (Look.active(s.finish)) {
-        const image = x.getImageData(0, 0, size.width, size.height);
-        Look.apply(image.data, size.width, size.height, s.finish, { seed: Look.seed(s.take.id), long: Math.max(size.width, size.height) });
-        x.putImageData(image, 0, 0);
-      }
+      compose(x, s, layers, b, { k: 1, ox: 0, oy: 0 });
       // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない
       const blob = await new Promise((resolve) => c.toBlob(resolve, type, 0.92));
       if (!blob || blob.type !== type) throw new Error('toBlob');

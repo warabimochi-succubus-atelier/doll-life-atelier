@@ -101,6 +101,31 @@ const Layers = (() => {
       });
     }
 
+    // ドールの縁取り（飾り。js/deco.js）。ドールの下に描く。切り抜きの形（消した所を含む）から作る
+    function outlineOf(layout) {
+      const deco = Deco.of(layout), base = cache.base?.value;
+      if (!Deco.hasOutline(deco) || !base) return null;
+      return cached('outline', [cache.base.key, deco.outline, deco.outlineColor, deco.outlineWidth], () => {
+        const o = Deco.outline(alphaOf(base), base.width, base.height, deco, base.height), image = new ImageData(o.width, o.height), d = image.data;
+        // 下の層から順に重ねる
+        for (const { alpha, color } of o.layers) {
+          const r = parseInt(color.slice(1, 3), 16), g = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
+          for (let i = 0; i < alpha.length; i++) {
+            const a = alpha[i] / 255;
+            if (!a) continue;
+            const j = i * 4, under = d[j + 3] / 255, out = a + under * (1 - a);
+            d[j] = (r * a + d[j] * under * (1 - a)) / out;
+            d[j + 1] = (g * a + d[j + 1] * under * (1 - a)) / out;
+            d[j + 2] = (b * a + d[j + 2] * under * (1 - a)) / out;
+            d[j + 3] = out * 255;
+          }
+        }
+        const c = canvas(o.width, o.height);
+        context(c).putImageData(image, 0, 0);
+        return { canvas: c, pad: o.pad / cutScale }; // 余白は切り抜きの画素で返す
+      });
+    }
+
     const alphaOf = (image) => { const a = new Uint8ClampedArray(image.width * image.height); for (let i = 0; i < a.length; i++) a[i] = image.data[i * 4 + 3]; return a; };
 
     // 縁に背景の光を回り込ませる（ライトラップ）。ぼかした背景を、ドールの縁のすぐ内側にだけ重ねる。
@@ -377,6 +402,8 @@ const Layers = (() => {
       x.save();
       x.transform(...matrix);
       const d = doll(finish, Finish.lightVector(sun, layout.flip), Math.hypot(matrix[0], matrix[1]));
+      const o = outlineOf(layout);
+      if (o) x.drawImage(o.canvas, rect.x - o.pad, rect.y - o.pad, rect.width + o.pad * 2, rect.height + o.pad * 2);
       x.drawImage(d.canvas, rect.x - d.pad, rect.y - d.pad, rect.width + d.pad * 2, rect.height + d.pad * 2);
       x.restore();
       if (finish.wrap) drawWrap(x, finish, matrix);
