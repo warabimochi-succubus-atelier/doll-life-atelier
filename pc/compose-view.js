@@ -273,7 +273,8 @@ const ComposeView = (() => {
   function drawStage() {
     const canvas = $('#compose-canvas'), { dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = viewport();
     x.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y);
-    now.layers.paint(x, now);
+    // 前景のブラシでなぞっている間は、なぞる前の前景のまま描き（桃色の印だけを足す）、離したときに作り直す（毎回作り直すと重い）
+    now.layers.paint(x, now.fgHeld === undefined ? now : { ...now, foreground: now.fgHeld === null ? null : { ...now.foreground, version: now.fgHeld } });
     if (!dragging) drawLook(x, dpr * v.k, dpr * v.x, dpr * v.y); // 風合いは重い（100 万画素で 0.1 秒ほど）ので、ドラッグの間は省く
     const grid = $('#compose-grid').checked || gridTimer ? Compose.grid(now) : null;
     if (grid) {
@@ -289,10 +290,23 @@ const ComposeView = (() => {
     if ($('#compose-frame').checked && now.placed.frame) {
       Pad.stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
     }
+    if (moving) drawFrontFrame(x, 1.5 / v.k);
     if (painting === 'fg') drawSelection(x);
     if (painting === 'erase') drawErased(x);
     if (painting === 'sharp') drawSharp(x);
     drawCrop(x, v);
+  }
+
+  // 動かしている間は、選んでいる手前のぼけを点線で囲む（ぼけていて、どれを動かすのか分かりにくいため）
+  function drawFrontFrame(x, width) {
+    const f = now.fronts[now.front];
+    if (!f) return;
+    const b = Front.box(f, f, now.set);
+    x.save();
+    x.translate(b.cx, b.cy);
+    x.rotate(b.angle);
+    Pad.stroke(x, width, () => x.rect(-b.width / 2, -b.height / 2, b.width, b.height));
+    x.restore();
   }
 
   // なぞっている間は、手前に重ねる所を桃色で示す（マスクの大きさで作る）
@@ -544,7 +558,9 @@ const ComposeView = (() => {
 
   // 仕上げの欄の見本：スライダーを動かす間も見えるように、ドールの周りだけを出す
   function drawFinish() {
-    const canvas = $('#finish-canvas'), { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), { set, layout, placed } = now;
+    const canvas = $('#finish-canvas');
+    if (!canvas.clientWidth) return; // 欄が隠れている
+    const { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), { set, layout, placed } = now;
     const k = Math.max(width / set.width, height / set.height, (height * 0.7) / placed.height);
     const offset = (size, full, at) => Math.min(0, Math.max(size - full * k, size / 2 - at * k));
     const ox = dpr * offset(width, set.width, layout.foot.x), oy = dpr * offset(height, set.height, layout.foot.y - placed.height * 0.4);
@@ -658,7 +674,8 @@ const ComposeView = (() => {
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: (e) => {
       dragging = true;
-      if (moving) { pickFront(toPhoto(e)); frontFrom = now.fronts[now.front] ?? null; return; }
+      if (moving) { pickFront(toPhoto(e)); const f = now.fronts[now.front]; frontFrom = f ? { ...f } : null; draw(); return; } // 動かすたびに f を書き換えるので、動かし始めの値を写しておく
+      if (painting === 'fg') now.fgHeld = now.foreground?.version ?? null;
       if (painting) { stroke = toPhoto(e); brushes[painting](stroke, stroke); return; }
       if (!cropping) { origin = now.layout.foot; return; }
       const r = Crop.fit(now.layout.crop, now.set), p = toPhoto(e), { k } = viewport();
@@ -680,9 +697,9 @@ const ComposeView = (() => {
     },
     end: (e, moved, cancelled) => {
       dragging = false;
-      draw(); // ドラッグの間は省いていた風合いをかけ直す
+      draw(); // ドラッグの間は省いていた風合いをかけ直す（前景のブラシでは、手前に重ねる草も作り直す）
       if (moving) { frontFrom = null; changedFronts(); return; }
-      if (painting === 'fg') { stroke = null; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
+      if (painting === 'fg') { stroke = null; delete now.fgHeld; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
       if (painting) { stroke = null; (painting === 'erase' ? finishErase : finishSharp)(); return; }
       if (cropping) { grab = null; return; }
       if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e));
@@ -784,6 +801,7 @@ const ComposeView = (() => {
     $('#front-move').setAttribute('aria-pressed', String(on));
     $('#front-move').textContent = on ? '動かし終える' : '動かす';
     $('#front-hint').hidden = !on;
+    draw(); // 選んでいる前景の囲みを出す・消す
     if (on) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
@@ -800,7 +818,7 @@ const ComposeView = (() => {
     try { saveFronts(); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
     draw();
   });
-  $('#front-list').addEventListener('change', (e) => { if (now) { now.front = Number(e.target.value); fillFronts(); } });
+  $('#front-list').addEventListener('change', (e) => { if (now) { now.front = Number(e.target.value); fillFronts(); draw(); } });
   $('#front-flip').addEventListener('change', (e) => { const f = now?.fronts[now.front]; if (f) { f.flip = e.target.checked; changedFronts(); } });
   $('#front-move').addEventListener('click', () => { if (now) setMoving(!moving); });
   $('#front-delete').addEventListener('click', () => {
