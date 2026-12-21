@@ -323,7 +323,7 @@ const ComposeView = (() => {
       const c = now.selection?.canvas ?? Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), cx = c.getContext('2d');
       const image = cx.createImageData(m.width, m.height), d = image.data, b = now.maskBg;
       for (let i = 0, o = 0; i < m.color.length; i++, o += 4) {
-        const a = Math.max(m.color[i] ? (m.color[i] / 255) * Mask.key(b[o], b[o + 1], b[o + 2]) : 0, m.whole[i] / 255);
+        const a = Mask.strength(b[o], b[o + 1], b[o + 2], m.color[i], m.dry[i], m.whole[i]);
         if (!a) continue;
         d[o] = 255; d[o + 1] = 40; d[o + 2] = 140; d[o + 3] = Math.round(a * 150);
       }
@@ -499,7 +499,7 @@ const ComposeView = (() => {
     fgTimer = 0;
     const { take, foreground: m } = now ?? {};
     if (!take) return;
-    const value = m && Mask.bounds(m) ? { width: m.width, height: m.height, color: m.color.slice(), whole: m.whole.slice() } : null;
+    const value = m && Mask.bounds(m) ? { width: m.width, height: m.height, color: m.color.slice(), dry: m.dry.slice(), whole: m.whole.slice() } : null;
     take.foreground = value;
     Store.updateTake(take.id, { foreground: value }).then(() => { $('#fg-error').hidden = true; }).catch((e) => {
       console.error(e);

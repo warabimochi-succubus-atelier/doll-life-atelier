@@ -324,12 +324,12 @@ const Layers = (() => {
       const area = { x: mx * s, y: my * s, width: mw * s, height: mh * s };
       const c = canvas(area.width * k, area.height * k), x = context(c);
       x.drawImage(bg, area.x * k, area.y * k, area.width * k, area.height * k, 0, 0, c.width, c.height);
-      // マスクを、背景の画像の画素まで広げる（R に color、G に whole）
+      // マスクを、背景の画像の画素まで広げる（R に color、G に whole、B に dry）
       const small = canvas(mw, mh), sx = context(small), cover = sx.createImageData(mw, mh);
       for (let y = 0; y < mh; y++) {
         for (let xx = 0; xx < mw; xx++) {
           const i = (my + y) * m.width + mx + xx, o = (y * mw + xx) * 4;
-          cover.data[o] = m.color[i]; cover.data[o + 1] = m.whole[i]; cover.data[o + 3] = 255;
+          cover.data[o] = m.color[i]; cover.data[o + 1] = m.whole[i]; cover.data[o + 2] = m.dry[i]; cover.data[o + 3] = 255;
         }
       }
       sx.putImageData(cover, 0, 0);
