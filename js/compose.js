@@ -234,5 +234,5 @@ const Compose = (() => {
     return { width: Math.round(width * k), height: Math.round(height * k) };
   }
 
-  return { findMarks, findCut, initial, place, onGround, grid, upFoot, cutVisible, lookDown, homeDistance, distanceGap, outputSize, apply, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
+  return { findMarks, findCut, initial, place, onGround, grid, upFoot, cutVisible, lookDown, homeDistance, distanceGap, outputSize, apply, MAX_EDGE, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
 })();

@@ -447,6 +447,7 @@
             <button type="button" data-panel="finish" aria-pressed="false">仕上げ</button>
             <button type="button" data-panel="paint" aria-pressed="false">消す・重ねる</button>
             <button type="button" data-panel="crop" aria-pressed="false">切り取り</button>
+            <button type="button" data-panel="deco" aria-pressed="false">飾り</button>
             <button type="button" data-panel="export" aria-pressed="false">書き出し</button>
           </div>
           <div class="pc-tab-panel" data-panel="size">
@@ -629,6 +630,35 @@
               <p class="hint" id="crop-hint" hidden>左の見本で、四隅の印をドラッグして大きさを、内側をドラッグして位置を決めます。終わったら「範囲を決め終える」を押します。</p>
               <p class="compose-look" id="crop-size"></p>
               <p class="note" id="crop-warning" hidden></p>
+            </div>
+          </div>
+          <div class="pc-tab-panel" data-panel="deco" hidden>
+            <div class="card">
+              <h3>飾り</h3>
+              <p>書き出す画像に枠を付け、ドールの輪郭を縁取ります。</p>
+              <canvas id="deco-canvas" role="img" aria-label="飾りの見本"></canvas>
+              <div class="field">
+                <label for="deco-frame">枠</label>
+                <select id="deco-frame"></select>
+              </div>
+              <div class="field">
+                <label for="deco-color">枠の色</label>
+                <select id="deco-color"></select>
+              </div>
+              <p class="hint" id="deco-hint"></p>
+              <h4>ドールの縁取り</h4>
+              <div class="field">
+                <label for="deco-outline">縁取り</label>
+                <select id="deco-outline"></select>
+              </div>
+              <div class="field">
+                <label for="deco-outline-color">縁取りの色</label>
+                <select id="deco-outline-color"></select>
+              </div>
+              <div class="field">
+                <label for="deco-outline-width">縁取りの太さ</label>
+                <select id="deco-outline-width"></select>
+              </div>
             </div>
           </div>
           <div class="pc-tab-panel" data-panel="export" hidden>
@@ -908,6 +938,7 @@
   <script src="js/tint.js"></script>
   <script src="js/texture.js"></script>
   <script src="js/look.js"></script>
+  <script src="js/deco.js"></script>
   <script src="js/finish.js"></script>
   <script src="js/depth.js"></script>
   <script src="js/ml-files.js"></script>
