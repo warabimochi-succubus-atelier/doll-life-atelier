@@ -659,6 +659,34 @@
                 <label for="deco-outline-width">縁取りの太さ</label>
                 <select id="deco-outline-width"></select>
               </div>
+              <h4>スタンプと文字</h4>
+              <p class="hint">ボタンを押すと見本の真ん中あたりに置きます。見本の上でドラッグして動かし、押して選ぶと、色・大きさ・向きを変えられます。</p>
+              <div class="deco-stamps" id="deco-stamps"></div>
+              <div class="field">
+                <label for="deco-text">文字</label>
+                <textarea id="deco-text" rows="2" maxlength="80">おでかけ</textarea>
+              </div>
+              <div class="field">
+                <label for="deco-font">書体</label>
+                <select id="deco-font"></select>
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="deco-add-text">文字を置く</button>
+              </div>
+              <div id="deco-item" hidden>
+                <p class="compose-look" id="deco-item-name"></p>
+                <div class="field">
+                  <label for="deco-item-color">色</label>
+                  <select id="deco-item-color"></select>
+                </div>
+                <div class="slider"><label for="deco-item-size">大きさ</label><output id="deco-item-size-value"></output><input type="range" id="deco-item-size" min="2" max="60" step="1"></div>
+                <div class="slider"><label for="deco-item-angle">向き</label><output id="deco-item-angle-value"></output><input type="range" id="deco-item-angle" min="-180" max="180" step="1"></div>
+                <div class="tools">
+                  <button type="button" class="btn btn-small" id="deco-item-front">いちばん上へ</button>
+                  <button type="button" class="btn btn-small" id="deco-item-copy">複製する</button>
+                  <button type="button" class="btn btn-small" id="deco-item-delete">消す</button>
+                </div>
+              </div>
             </div>
           </div>
           <div class="pc-tab-panel" data-panel="export" hidden>
