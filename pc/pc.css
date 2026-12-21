@@ -98,3 +98,5 @@
 .deco-stamps { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
 .deco-stamps .btn { margin-top: 0; }
 #deco-canvas { touch-action: none; cursor: grab; }
+/* 上のバーは iPhone 用より高いので、見本を留める位置を下げる */
+#finish-canvas, #deco-canvas { top: 68px; }
