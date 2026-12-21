@@ -81,5 +81,5 @@ const Fall = (() => {
     return [[0, a * 0.7], [h, a], [Math.min(1, h + 0.35), 0]];
   }
 
-  return { LAYERS, FLAKES, START, NONE, pick, active, streaks, flakes, splashes, haze };
+  return { random, LAYERS, FLAKES, START, NONE, pick, active, streaks, flakes, splashes, haze };
 })();
