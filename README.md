@@ -160,6 +160,7 @@ prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その�
 prototypes/dml-check/       切り抜きのモデルを Electron の外側の DirectML と CPU で動かす試作（onnxruntime-node。node_modules はコミットしない）
 prototypes/rain-check/      雨の演出（降る雨・濡れた地面・曇りガラス）を計算だけで描く試作（本体とは別）
 prototypes/snow-cover/      地面や木に積もった雪を計算だけで描く試作（本体とは別）
+prototypes/video-check/     雨や雪が降り続ける動画と、ゆっくり寄る・流す動画（MP4）を、ブラウザの中だけで作る試作（本体とは別）
 docs/history/               旧構想の仕様書（参照用。実装の根拠にはしない）
 ```
 
