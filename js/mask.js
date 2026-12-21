@@ -5,7 +5,7 @@
 //   whole：塗った範囲をそのまま手前にする（枝など、色で選べない物）
 // 手前にする強さは、描くときに背景の画素ごとに max(color × 緑らしさ, dry × 枯れ草らしさ, whole) で決める。
 // 1枚だけのマスク（{ width, height, data }。0〜255）もここで扱う。切り抜きの消しブラシ（erase。切り抜きに重なる）と、
-// 背景をくっきり残す所（sharp。背景に重なる）に使う
+// 背景をくっきり残す所（sharp。背景に重なる）、濡らす所（wet。背景に重なる。js/wet.js）に使う
 const Mask = (() => {
   const EDGE = 1024;
   const SOFT = 0.35; // ブラシの縁をぼかす幅（半径に対する割合）
@@ -79,16 +79,16 @@ const Mask = (() => {
     return { width: s.width, height: s.height, color: new Uint8Array(saved.color), dry: saved.dry?.length === s.width * s.height ? new Uint8Array(saved.dry) : new Uint8Array(s.width * s.height), whole: new Uint8Array(saved.whole) };
   }
 
-  // ---- 1枚だけのマスク（切り抜きの消しブラシ・くっきり残す所） ----
+  // ---- 1枚だけのマスク（切り抜きの消しブラシ・くっきり残す所・濡らす所） ----
 
   // 画像の大きさ（切り抜きか背景）に重なる、空のマスク
   function createSingle(imageSize) {
     const { width, height } = size(imageSize);
     return { width, height, data: new Uint8Array(width * height) };
   }
-  // 塗る（remove が false）か、塗った所を戻す（true）
-  function strokeSingle(m, a, b, radius, remove) {
-    brush(m.width, m.height, a, b, radius, (i, v) => { m.data[i] = remove ? Math.round(m.data[i] * (1 - v)) : Math.max(m.data[i], Math.round(v * 255)); });
+  // 塗る（remove が false）か、塗った所を戻す（true）。level は塗る強さ（0〜1）
+  function strokeSingle(m, a, b, radius, remove, level = 1) {
+    brush(m.width, m.height, a, b, radius, (i, v) => { m.data[i] = remove ? Math.round(m.data[i] * (1 - v)) : Math.max(m.data[i], Math.round(v * level * 255)); });
   }
   // 塗った所があるか
   const painted = (m) => Boolean(m?.data.some((v) => v));

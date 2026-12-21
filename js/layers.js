@@ -2,6 +2,7 @@
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
   const GLASS_EDGE = 1200, GLASS_QUICK = 900; // ガラスの曇りをぼかすときの画像の長辺の上限と、ドラッグの間に描くガラスの長辺（画素）
+  const WET_EDGE = 1400, WET_QUICK = 700; // 濡れた地面を作る画像の長辺と、ドラッグの間の長辺（画素）
   const FALL_EDGE = 4032; // 雨と雪を描く画像の長辺の上限（画素。書き出す画像の長辺と同じ）
   const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
 
@@ -135,6 +136,68 @@ const Layers = (() => {
         r.restore();
       }
       release({ canvas: dot });
+    }
+
+    // ---- 濡れた地面（js/wet.js） ----
+
+    // 塗った所の濡れ方と、ドールの入った映り込み。塗った所がないか、濡れ具合が 0 なら null。mirrored：ドールを映すか
+    function wetLayer(s, sun, mirrored) {
+      const { set, layout, finish, wet: m, placed: { matrix } } = s, v = Wet.pick(finish), quick = Boolean(s.quick), tag = quick ? ':quick' : '';
+      if (!m || !v.wet) return null;
+      const long = Math.max(bgSize.width, bgSize.height), k = Math.min(1, (quick ? WET_QUICK : WET_EDGE) / long), width = Math.round(bgSize.width * k), height = Math.round(bgSize.height * k);
+      const area = Wet.area(m, width, height), view = Finish.viewOf({ set, layout });
+      if (!area) return null;
+      const key = [m.version, v, view, finish.blur];
+      const base = cached(`wetBase${tag}`, key, () => {
+        const read = (img) => { const c = canvas(width, height), y = context(c); y.imageSmoothingQuality = 'high'; y.drawImage(img, 0, 0, width, height); const d = y.getImageData(0, 0, width, height).data; release({ canvas: c }); return d; };
+        const own = read(bg), r = Wet.surface({ bg: own, src: finish.blur ? read(blurred(finish.blur)) : own, mask: m, view, width, height, area }, v);
+        const c = canvas(area.width, area.height), seen = canvas(area.width, area.height);
+        context(c).putImageData(new ImageData(r.tone, area.width, area.height), 0, 0);
+        context(seen).putImageData(new ImageData(r.mirror, area.width, area.height), 0, 0);
+        return { canvas: c, seen, ...r };
+      });
+      const looks = [...Object.keys(Look.NONE), ...Object.keys(Fall.NONE), ...Object.keys(Glass.NONE)], rest = Object.fromEntries(Object.entries(finish).filter(([n]) => !looks.includes(n)));
+      const image = cached(`wet${mirrored ? '' : 'Plain'}${tag}`, [key, mirrored && [matrix, rest, layout.foot, sun, ev()]], () => {
+        const c = canvas(area.width, area.height), y = context(c);
+        y.drawImage(base.seen, 0, 0);
+        if (mirrored) {
+          y.save();
+          y.imageSmoothingQuality = 'high';
+          y.setTransform(width / bgSize.width, 0, 0, height / bgSize.height, -area.x, -area.y);
+          y.transform(...Wet.flip(layout.foot, view.roll));
+          y.transform(...matrix);
+          const d = doll(finish, Finish.lightVector(sun, layout.flip), Math.hypot(matrix[0], matrix[1]));
+          y.drawImage(d.canvas, rect.x - d.pad, rect.y - d.pad, rect.width + d.pad * 2, rect.height + d.pad * 2);
+          y.restore();
+        }
+        // 濡れただけの所：縦に流れてぼけた映り込み。小さくした画像をぼかして拡大する
+        const unit = width / 1000, small = canvas(area.width / (6 * unit), area.height / (18 * unit)), z = context(small), wide = canvas(area.width, area.height), w = context(wide);
+        z.imageSmoothingQuality = w.imageSmoothingQuality = 'high';
+        z.drawImage(c, 0, 0, small.width, small.height);
+        const soft = z.getImageData(0, 0, small.width, small.height);
+        soft.data.set(Finish.blur(soft.data, small.width, small.height, 4, 2));
+        z.putImageData(soft, 0, 0);
+        w.drawImage(small, 0, 0, wide.width, wide.height);
+        const out = y.createImageData(area.width, area.height);
+        Wet.reflect(out.data, y.getImageData(0, 0, area.width, area.height).data, w.getImageData(0, 0, area.width, area.height).data, base, area.width, area.height);
+        y.putImageData(out, 0, 0);
+        release({ canvas: small });
+        release({ canvas: wide });
+        return { canvas: c };
+      });
+      const kx = bgSize.width / width, ky = bgSize.height / height;
+      return { tone: base.canvas, image: image.canvas, x: area.x * kx, y: area.y * ky, width: area.width * kx, height: area.height * ky };
+    }
+    // 地面を暗く、色を濃くしてから、映り込みを重ねる。影は先に描いてあるので、水面では映り込みに隠れて薄くなる
+    function drawWet(x, r) {
+      if (!r) return;
+      x.save();
+      x.imageSmoothingQuality = 'high';
+      x.globalCompositeOperation = 'multiply';
+      x.drawImage(r.tone, r.x, r.y, r.width, r.height);
+      x.globalCompositeOperation = 'source-over';
+      x.drawImage(r.image, r.x, r.y, r.width, r.height);
+      x.restore();
     }
 
     // ---- 窓ガラス（js/glass.js） ----
@@ -494,6 +557,7 @@ const Layers = (() => {
     // plate：実写の影（{ img, x, y, width, height, scale, offset }。take.plate に画像を足したもの）。
     // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
     // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う。
+    // wet：濡らす所（同じ形。js/wet.js）。
     // depthMap：背景の奥行き（js/depth.js の pack の形と version。なければ null）。あれば、距離に応じたぼかしに使う
     // quick：ドラッグの間か（ドールも窓の外のとき、ガラスを粗く描いて速くする）
     // take：雨・雪・水滴の種に使う（同じドール写真なら、いつも同じに降る）
@@ -510,16 +574,17 @@ const Layers = (() => {
         x.save();
         if (pane.glass === 'in') {
           // ドールは窓の内側：外の景色と雨・雪だけをガラス越しにする。背景のぼかしはガラスの曇りに任せ、外の地面に付く影・しぶきと、前景（外の草や枝）は描かない
-          const sheet = cached('glass', [pane, seed, fall, w.seed, w.horizon], () => glassSheet((y) => {
+          const sheet = cached('glass', [pane, seed, fall, w.seed, w.horizon, s.wet?.version, Wet.pick(finish)], () => glassSheet((y) => {
             y.imageSmoothingQuality = 'high';
             y.drawImage(bg, 0, 0, bgSize.width, bgSize.height);
+            drawWet(y, wetLayer({ ...s, quick: false, finish: { ...finish, blur: 0 } }, w.sun, false));
             if (fall) { drawFallBack(y, { layout, height }, fall, w.seed, w.horizon, false); drawFallFront(y, fall, w.seed); }
           }, pane, seed));
           x.drawImage(sheet.canvas, 0, 0, bgSize.width, bgSize.height);
           drawDoll(x, s, w);
         } else {
           const look = Object.keys(Look.NONE), rest = Object.fromEntries(Object.entries(finish).filter(([k]) => !look.includes(k))); // 風合いはガラスの後に掛けるので、変えても描き直さない
-          const key = [pane, seed, rest, layout, height, matrix, resolved, set.weather, set.template, set.cameraHeight, w.seed, ev(), s.foreground?.version, s.sharp?.version, s.depthMap?.version, Boolean(s.plate), Boolean(s.quick)];
+          const key = [pane, seed, rest, layout, height, matrix, resolved, set.weather, set.template, set.cameraHeight, w.seed, ev(), s.foreground?.version, s.sharp?.version, s.wet?.version, s.depthMap?.version, Boolean(s.plate), Boolean(s.quick)];
           x.drawImage(cached('glass', key, () => glassSheet((y) => drawScene(y, s, w), pane, seed, s.quick)).canvas, 0, 0, bgSize.width, bgSize.height);
         }
         x.restore();
@@ -580,6 +645,7 @@ const Layers = (() => {
         if (finish.contact) drawShadow(x, cached('contact', where, () => tinted(Finish.contact(args))), finish.contact);
       }
 
+      drawWet(x, wetLayer(s, sun, layout.part !== 'up' && set.template !== 'hand'));
       if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, ground && set.template !== 'hand');
       drawDoll(x, s, { sun });
 
