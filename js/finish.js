@@ -19,6 +19,8 @@ const Finish = (() => {
       { key: 'rain', label: '強さ' }, { key: 'rainAngle', label: '向き（右で右へ流れる）', signed: true },
       { key: 'flake', label: '粒の大きさ' }, { key: 'fallSeed', label: '降り方（位置を変える）' },
     ] },
+    // 濡れた地面（js/wet.js）。塗った所があるときだけ使う
+    { id: 'wet', title: '濡れた地面', items: [{ key: 'wet', label: '濡れ具合' }, { key: 'ripple', label: '水面の揺れ' }] },
     // 窓ガラス（js/glass.js）
     { id: 'glass', title: '窓ガラス', items: [
       { key: 'glass', label: 'ガラス越しに見せる', options: [['none', 'なし'], ['in', 'ドールは窓の内側（背景だけガラス越し）'], ['out', 'ドールも窓の外（全体がガラス越し）']] },
@@ -50,7 +52,7 @@ const Finish = (() => {
   // depth が true（距離に応じてぼかせる）なら、遠くのぼかしを 50 から始める。新しく作る仕上げは blurDepth を持つ（前の版の仕上げは一様にぼかす）。
   // くっきり具合（soften）は 0 から始め、利用者が決める（前の版の仕上げに soften がなくても 0＝見た目を変えない）
   function initial({ weather, template }, tint = null, depth = false) {
-    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...Fall.NONE, ...Glass.NONE, ...Look.NONE, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
+    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...Wet.NONE, ...Fall.NONE, ...Glass.NONE, ...Look.NONE, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
     return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
   }
 
@@ -134,17 +136,23 @@ const Finish = (() => {
   const MIN_WIDTH = 0.7; // 真横からの光での、影の幅の下限（正面からの光のときに対する割合）
   const MIN_ELEVATION = 8; // 太陽がこれより低いときは、影が伸びすぎないようにこの高さとみなす（度）
 
+  // 背景のカメラ（足りない撮影情報は仮の値）。足元の写っていないアップで傾きが分からないときは、水平とみなす
+  function viewOf({ set, layout }) {
+    const bg = Shot.resolve(set);
+    const view = { width: set.width, height: set.height, f: bg.f ?? Camera.focalPixels(set.width, set.height, ASSUMED.focal35), pitch: bg.pitch, roll: bg.roll, slope: bg.slope };
+    if (view.pitch === null) {
+      view.pitch = 0;
+      if (layout.part !== 'up') view.pitch = Camera.lookDown(layout.foot, view) - ASSUMED.lookDown;
+    }
+    return view;
+  }
+
   // ドールの立っている地面と、カメラの関係。height は画面上のドールの大きさ（背景の画素）。
   // 戻り値：{ view, above（置く面からのカメラの高さ）, right, forward（足元の位置）, tall（ドールの高さ） }（cm）。
   // 足元が地面の上にないときと、足元の写っていないアップでは null
   function ground({ set, layout, height }) {
     if (layout.part === 'up') return null;
-    const bg = Shot.resolve(set);
-    const view = { width: set.width, height: set.height, f: bg.f ?? Camera.focalPixels(set.width, set.height, ASSUMED.focal35), pitch: bg.pitch, roll: bg.roll, slope: bg.slope };
-    if (view.pitch === null) {
-      view.pitch = 0;
-      view.pitch = Camera.lookDown(layout.foot, view) - ASSUMED.lookDown;
-    }
+    const view = viewOf({ set, layout });
     // 仮の高さ 60cm での大きさと比べて、画面上の大きさを cm に直す
     const r = Scale.doll(layout.foot, view, { cameraHeight: set.cameraHeight, dollHeight: 60, surfaceHeight: layout.surfaceHeight });
     if (!r.ok) return null;
@@ -424,5 +432,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, viewOf, ground, sun, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
 })();
