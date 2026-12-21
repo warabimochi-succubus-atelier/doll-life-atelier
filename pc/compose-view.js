@@ -270,7 +270,7 @@ const ComposeView = (() => {
     return center ? { k, x: offset(width, set.width, center.x), y: offset(height, set.height, center.y) } : { k, x: 0, y: 0 };
   }
 
-  function draw() { frame ||= requestAnimationFrame(() => { frame = 0; if (now) { drawStage(); drawFinish(); drawDeco(); drawMarks(); } }); }
+  function draw() { frame ||= requestAnimationFrame(() => { frame = 0; if (now) { now.quick = Boolean(dragging); drawStage(); drawFinish(); drawDeco(); drawMarks(); } }); }
 
   function drawStage() {
     const canvas = $('#compose-canvas'), { dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = viewport();
@@ -983,6 +983,7 @@ const ComposeView = (() => {
           if (!now) return;
           now.finish[key] = select.value;
           if (key === 'fall') { if (select.value !== 'none' && !now.finish.rain) now.finish.rain = Fall.START; fillFinish(); } // 選んだら、すぐ降って見えるように
+          if (key === 'glass') showGlass();
           if (key === 'look') { Object.assign(now.finish, Look.preset(select.value)); fillFinish(); } // 風合いを選ぶと、値の組が入る
           now.touched = true;
           update();
@@ -1055,6 +1056,7 @@ const ComposeView = (() => {
     $('#finish-source').value = now.finish.shadowSource === 'real' && !now.plate ? 'pseudo' : now.finish.shadowSource;
     showSoftness();
     showFall();
+    showGlass();
     const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。手で調整してください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
     const one = (!tint || tint.guessed) && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
     const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
@@ -1106,6 +1108,10 @@ const ComposeView = (() => {
     const fall = !Fall.active(finish) ? '' : `遠い${what}はドールの後ろに、近い${what}は前に降らせ、遠くをかすませています。${splash ? '足元にはしぶきを描いています。' : ''}顔に重なるときは「降り方」を動かします。`;
     notes.fall.textContent = fall;
     notes.fall.hidden = !fall;
+    const glass = finish.glass === 'in' ? `ドールは窓の内側にいるので、影・背景のぼかし・「手前に重ねる」で塗った所は使いません。${layout.part === 'up' ? '' : '全身では足元が浮いて見えることがあります。アップの構図か、切り取りで足元を外すのが向きます。'}`
+      : finish.glass === 'out' ? 'ドールもガラス越しに見えます。顔が見えにくいときは、「曇り」を下げるか、「水滴の位置を変える」を動かします。' : '';
+    notes.glass.textContent = glass;
+    notes.glass.hidden = !glass;
     const look = finish.grain ? '粒子は、縮めて見ている見本では弱く見えます。「拡大して見る」で、書き出す画像と同じ粒を確かめられます。' : '';
     notes.look.textContent = look;
     notes.look.hidden = !look;
@@ -1194,11 +1200,12 @@ const ComposeView = (() => {
     const { fall } = now.finish, uses = { rain: fall !== 'none', rainAngle: fall !== 'none', flake: fall === 'snow', fallSeed: fall !== 'none' };
     for (const [key, on] of Object.entries(uses)) sliders.get(key).input.closest('.slider').hidden = !on;
   }
-  // 天気の演出と風合いは好みの演出なので、初めの値に戻しても変えない（変えていれば、仕上げを変えたものとして保存する）
+  function showGlass() { for (const key of ['fog', 'drops', 'glassSeed']) sliders.get(key).input.closest('.slider').hidden = !Glass.active(now.finish); }
+  // 天気の演出・窓ガラス・風合いは好みの演出なので、初めの値に戻しても変えない（変えていれば、仕上げを変えたものとして保存する）
   $('#finish-reset').addEventListener('click', () => {
-    const look = Look.pick(now.finish), fall = Fall.pick(now.finish);
-    now.finish = { ...initialFinish(now, now.layout), ...fall, ...look };
-    now.touched = fall.fall !== 'none' || Look.active(look) || look.look !== 'none';
+    const look = Look.pick(now.finish), fall = Fall.pick(now.finish), glass = Glass.pick(now.finish);
+    now.finish = { ...initialFinish(now, now.layout), ...fall, ...glass, ...look };
+    now.touched = fall.fall !== 'none' || Glass.active(glass) || Look.active(look) || look.look !== 'none';
     fillFinish();
     update();
   });

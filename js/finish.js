@@ -19,6 +19,11 @@ const Finish = (() => {
       { key: 'rain', label: '強さ' }, { key: 'rainAngle', label: '向き（右で右へ流れる）', signed: true },
       { key: 'flake', label: '粒の大きさ' }, { key: 'fallSeed', label: '降り方（位置を変える）' },
     ] },
+    // 窓ガラス（js/glass.js）
+    { id: 'glass', title: '窓ガラス', items: [
+      { key: 'glass', label: 'ガラス越しに見せる', options: [['none', 'なし'], ['in', 'ドールは窓の内側（背景だけガラス越し）'], ['out', 'ドールも窓の外（全体がガラス越し）']] },
+      { key: 'fog', label: '曇り' }, { key: 'drops', label: '水滴の量' }, { key: 'glassSeed', label: '水滴の位置を変える' },
+    ] },
     // 風合い（js/look.js）。options のある項目は選ぶ欄にする。look を選ぶと、ほかの値に組が入る
     { id: 'look', title: '風合い', items: [
       { key: 'look', label: '風合い', options: [['none', 'なし'], ['film', 'フィルム'], ['old', '古い写真']] },
@@ -45,7 +50,7 @@ const Finish = (() => {
   // depth が true（距離に応じてぼかせる）なら、遠くのぼかしを 50 から始める。新しく作る仕上げは blurDepth を持つ（前の版の仕上げは一様にぼかす）。
   // くっきり具合（soften）は 0 から始め、利用者が決める（前の版の仕上げに soften がなくても 0＝見た目を変えない）
   function initial({ weather, template }, tint = null, depth = false) {
-    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...Fall.NONE, ...Look.NONE, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
+    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...Fall.NONE, ...Glass.NONE, ...Look.NONE, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
     return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
   }
 
