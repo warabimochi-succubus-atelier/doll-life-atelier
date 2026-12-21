@@ -4,9 +4,9 @@
 const DepthModel = (() => {
   const MODEL = { url: 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_fp16.onnx', size: 49642442, sha256: '2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04' };
   MlFiles.register(MODEL);
-  const TOTAL = Object.values(MlFiles.RUNTIME).reduce((a, f) => a + f.size, MODEL.size);
 
   const ready = () => MlFiles.ready([MODEL]);
+  const missing = () => MlFiles.missing([MODEL]); // まだ取っていない大きさ（バイト）
   const download = (onProgress) => MlFiles.download([MODEL], onProgress);
 
   // 背景の画像 img（幅・高さ size）の奥行きを推定する。戻り値は Depth.pack の形と、使った動かし方 backend。
@@ -36,5 +36,5 @@ const DepthModel = (() => {
     throw new Error('estimate');
   }
 
-  return { TOTAL, ready, download, estimate };
+  return { ready, missing, download, estimate };
 })();

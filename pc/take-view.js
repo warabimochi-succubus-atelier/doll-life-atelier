@@ -52,6 +52,7 @@ const TakeView = (() => {
     $('#take-doll').value = dolls.some((d) => d.id === take.dollId) ? take.dollId : '';
     $('#take-no-doll').hidden = dolls.length > 0;
     render();
+    checkMissing(); // 奥行きの推定で、共通の推論の道具を先に取り終えていることがある
     $('#take-body').hidden = false;
   }
 
@@ -288,7 +289,7 @@ const TakeView = (() => {
 
   const MODEL_KEY = 'doa.atelier.cutoutModel'; // 選んだモデル（端末ごと）
   const MB = (n) => Math.round(n / 1e6);
-  let mlBusy = null; // 切り抜いているドール写真の id
+  let mlBusy = null; // 切り抜いている間だけ { id（ドール写真）, text（様子）, part（取ったファイルの割合。取っていなければ null） }
   let mlResult = null; // { id, canvas（元の画素数）, model }
   let mlMissing = null; // 選んだモデルで、まだ取っていないファイルの大きさ（バイト。調べ終わるまで null）
   let mlUnder = null; // 下地にする撮影セットの背景 { setId, img }
@@ -321,14 +322,15 @@ const TakeView = (() => {
 
   function showMl() {
     if (!take) return;
-    const busy = mlBusy === take.id, again = take.cutout ? '切り抜き直す' : '切り抜く';
+    const busy = mlBusy?.id === take.id, bar = $('#ml-progress'), again = take.cutout ? '切り抜き直す' : '切り抜く';
     $('#ml-run').hidden = !original || busy || Boolean(mlBusy);
     $('#ml-pick').hidden = Boolean(original) || busy || Boolean(mlBusy);
     $('#ml-run').textContent = `機械学習で${again}`;
     $('#ml-pick span').textContent = `元の写真を選んで機械学習で${again}`;
     $('#ml-model').disabled = Boolean(mlBusy);
-    if (busy) return; // 様子は切り抜きの中で書く
-    $('#ml-progress').hidden = true;
+    bar.hidden = !busy || mlBusy.part === null;
+    bar.value = (busy && mlBusy.part) || 0;
+    if (mlBusy) { $('#ml-status').textContent = busy ? mlBusy.text : 'ほかのドール写真を切り抜いています。終わると、このドール写真も切り抜けます。'; return; }
     const parts = [];
     if (!original) parts.push('このドール写真は前の版で取り込んだので、元の写真が保存されていません。元の写真を選ぶと切り抜けます（選んだ写真は、次から選ばずに済むよう保存します）。');
     if (mlMissing) parts.push(`初めての切り抜きでは、機械学習のファイル（約 ${MB(mlMissing)} MB）をダウンロードします（写真は送りません）。`);
@@ -348,20 +350,17 @@ const TakeView = (() => {
 
   async function runMl(blob) {
     if (mlBusy || !take) return;
-    const id = take.id, m = chosenModel(), bar = $('#ml-progress');
-    const status = (t) => { if (take?.id === id) $('#ml-status').textContent = t; };
+    const id = take.id, m = chosenModel();
+    const status = (text, part = null) => { mlBusy = { id, text, part }; showMl(); }; // 画面を離れて戻っても、様子を出せるように覚えておく
     let step = 'download';
-    mlBusy = id;
     closeMl();
     $('#ml-error').hidden = true;
     $('#ml-reload').hidden = true;
-    showMl();
+    status(`${m.label} で切り抜いています…`);
     try {
       if (!(await CutoutModel.ready(m))) {
-        status('機械学習のファイルをダウンロードしています…');
-        bar.hidden = false;
-        await CutoutModel.download(m, (done, total) => { bar.value = done / total; status(`機械学習のファイルをダウンロードしています… ${MB(done)} / ${MB(total)} MB`); });
-        bar.hidden = true;
+        status('機械学習のファイルをダウンロードしています…', 0);
+        await CutoutModel.download(m, (done, total) => status(`機械学習のファイルをダウンロードしています… ${MB(done)} / ${MB(total)} MB`, done / total));
         mlMissing = 0;
       }
       step = 'run';
@@ -394,7 +393,6 @@ const TakeView = (() => {
       }
     } finally {
       mlBusy = null;
-      bar.hidden = true;
       showMl();
     }
   }

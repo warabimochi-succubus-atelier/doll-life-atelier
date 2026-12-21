@@ -2,6 +2,12 @@
 const Pad = (() => {
   const TAP = 8; // これより動かさなければタップとみなす（画面の px）
 
+  // Canvas の画素にそろえた、表示の大きさ（CSS の px）。表示の大きさ × dpr が半端なとき、描く範囲がこれより小さいと、端の1列が描かれずに残る
+  function size(canvas) {
+    const dpr = Math.min(3, devicePixelRatio || 1);
+    return { width: Math.round(canvas.clientWidth * dpr) / dpr, height: Math.round(canvas.clientHeight * dpr) / dpr };
+  }
+
   // Canvas の大きさを、表示の大きさに合わせる。戻り値は CSS の px での大きさ
   function fit(canvas) {
     const width = canvas.clientWidth, height = canvas.clientHeight, dpr = Math.min(3, devicePixelRatio || 1);
@@ -53,5 +59,5 @@ const Pad = (() => {
     canvas.addEventListener('pointercancel', finish);
   }
 
-  return { fit, stroke, drag };
+  return { size, fit, stroke, drag };
 })();
