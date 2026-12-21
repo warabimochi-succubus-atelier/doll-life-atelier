@@ -81,14 +81,16 @@ const Layers = (() => {
         release({ canvas: c });
         return image;
       });
-      const { brightness, contrast, warmth, saturation, sunSide } = finish;
+      const { brightness, contrast, warmth, saturation, sunSide } = finish, skyShade = finish.skyShade ?? 0;
+      // 影の側に乗せる空の色（背景を 128×128 に縮めて測る。背景は変わらないので一度だけ）
+      const sky = skyShade && sunSide && light ? skyOf() : null;
       // 処理する画素でのぼかし。置き方を動かすたびに作り直さないよう、0.1 画素に丸める
       const soften = Math.round(Texture.sigmaOf(finish.soften ?? 0) * (cutScale / scale) * 10) / 10;
-      return cached('doll', [finish.defringe, ev(), brightness, contrast, warmth, saturation, sunSide, sunSide && light, soften], () => {
+      return cached('doll', [finish.defringe, ev(), brightness, contrast, warmth, saturation, sunSide, sunSide && light, soften, sky && skyShade], () => {
         const image = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
         // 光の当たる側は、切り抜きの形から推し量ったふくらみの向きで明るくする
         const shape = sunSide && light ? cached('relief', ev(), () => Finish.relief(alphaOf(base), base.width, base.height)) : null;
-        Finish.adjust(image.data, image.width, image.height, finish, light, shape);
+        Finish.adjust(image.data, image.width, image.height, finish, light, shape, sky);
         // ぼかすと輪郭が外へ広がるので、その分（3σ）の余白を足してからぼかす。pad は余白の幅（処理する画素）
         const pad = soften ? Math.ceil(soften * 3) : 0, out = pad ? new ImageData(image.width + pad * 2, image.height + pad * 2) : image;
         if (pad) {
@@ -124,6 +126,17 @@ const Layers = (() => {
         context(c).putImageData(image, 0, 0);
         return { canvas: c, pad: o.pad / cutScale }; // 余白は切り抜きの画素で返す
       });
+    }
+
+    let sky;
+    function skyOf() {
+      if (sky === undefined) {
+        const c = canvas(128, 128), x = context(c);
+        x.drawImage(bg, 0, 0, 128, 128);
+        sky = Finish.skyColor(x.getImageData(0, 0, 128, 128).data, 128, 128);
+        release({ canvas: c });
+      }
+      return sky;
     }
 
     const alphaOf = (image) => { const a = new Uint8ClampedArray(image.width * image.height); for (let i = 0; i < a.length; i++) a[i] = image.data[i * 4 + 3]; return a; };
@@ -417,7 +430,7 @@ const Layers = (() => {
 
     function dispose() { for (const k of Object.keys(cache)) { release(cache[k].value); delete cache[k]; } }
 
-    return { paint, dispose };
+    return { paint, dispose, sky: () => skyOf() };
   }
 
   return { create };
