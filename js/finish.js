@@ -13,6 +13,12 @@ const Finish = (() => {
     ] },
     { id: 'edge', title: '縁と背景', items: [{ key: 'defringe', label: '縁の色かぶりを取る' }, { key: 'blur', label: '背景のぼかし' }] },
     { id: 'texture', title: '質感', items: [{ key: 'soften', label: 'くっきり具合を背景に合わせる' }] },
+    // 風合い（js/look.js）。options のある項目は選ぶ欄にする。look を選ぶと、ほかの値に組が入る
+    { id: 'look', title: '風合い', items: [
+      { key: 'look', label: '風合い', options: [['none', 'なし'], ['film', 'フィルム'], ['old', '古い写真']] },
+      { key: 'grain', label: '粒子' }, { key: 'grainSize', label: '粒の大きさ', options: [['fine', '細かい'], ['normal', 'ふつう'], ['coarse', '粗い']] },
+      { key: 'fade', label: '色あせ' }, { key: 'tone', label: '色味' }, { key: 'vignette', label: '周辺を暗く' },
+    ] },
   ];
 
   // 天候メモごとの初めの値（仮の値。実写で調整する）。夜はまだ決めていないので、色は変えない
@@ -33,7 +39,7 @@ const Finish = (() => {
   // depth が true（距離に応じてぼかせる）なら、遠くのぼかしを 50 から始める。新しく作る仕上げは blurDepth を持つ（前の版の仕上げは一様にぼかす）。
   // くっきり具合（soften）は 0 から始め、利用者が決める（前の版の仕上げに soften がなくても 0＝見た目を変えない）
   function initial({ weather, template }, tint = null, depth = false) {
-    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
+    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...Look.NONE, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
     return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
   }
 
