@@ -158,6 +158,7 @@ const Snow = (() => {
         solid[i] = smooth(0.28, 0.5, solid[i]);
         if (halo[i] > 0.01 && patch[i]) thin[i] = Math.max(thin[i], smooth(0.3, 0.62, patch[i] + (halo[i] - 0.45) * 1.1) * smooth(0.01, 0.2, halo[i]) * 0.85);
       }
+      const seen = new Float32Array(n); // 雪に隠れて地面の見えない割合
       const step = Math.max(1, Math.round(2 * u)), opaque = Math.min(1, 0.82 + pile / 330);
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -165,6 +166,7 @@ const Snow = (() => {
           if (locate(x + a.x, y + a.y, g).near <= 1) continue;
           // 厚さの分だけ、雪の面を上へ持ち上げる
           const e = Math.round(raised(g, pile) * TAPER), here = solid[i], lifted = solid[Math.min(h - 1, y + e) * w + x], top = Math.max(thin[i] * (1 - here), lifted * opaque);
+          seen[i] = Math.max(here, lifted);
           if (e > 0 && here > lifted) paint(i, here - lifted, 0.8 + 0.1 * noise(x / (5 * u), y / (5 * u)), 0.6); // 縁の手前の面
           else if (e > 0 && y >= e) { // 縁の下に落ちる影
             const above = solid[i - Math.ceil(e * 0.6) * w] * (1 - Math.max(here, lifted));
@@ -181,7 +183,7 @@ const Snow = (() => {
           paint(i, top, shade, clamp((1 - shade) * 3));
         }
       }
-      return solid;
+      return seen;
     }
 
     // 物の上：明るい所と、上を向いた縁（葉や穂の上側、塀の上）にだけ乗せる。空のような、明るくて模様のない所には乗せない

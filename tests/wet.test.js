@@ -52,6 +52,19 @@ test('坂：坂の面で折り返す。坂の地平線では動かず、水平�
   assert.equal(Wet.mirror({ x: 1500, y: y(-4) }, { ...flat, slope: null }), null);
 });
 
+test('積もった雪の下は濡れて見えない。雪のない所は変わらない', () => {
+  const mask = painted('damp', { x: 384, y: 900 }, 200), area = Wet.area(mask, W, H), args = { bg, src: bg, mask, view, width: W, height: H, area };
+  const dry = new Uint8Array(area.width * area.height), mid = area.x + (area.width >> 1);
+  for (let y = 0; y < area.height; y++) for (let x = 0; x < area.width; x++) if (x + area.x < mid) dry[y * area.width + x] = 255;
+  const a = Wet.surface(args, Wet.NONE), b = Wet.surface({ ...args, dry }, Wet.NONE), y = 105;
+  const left = at({ area }, mid - 4, y), right = at({ area }, mid + 4, y);
+  assert.ok(a.tone[left * 4] < 250);
+  assert.equal(b.tone[left * 4], 255);
+  assert.equal(b.strength[left], 0);
+  assert.equal(b.tone[right * 4], a.tone[right * 4]);
+  assert.equal(b.strength[right], a.strength[right]);
+});
+
 test('背景のカメラ：傾きの分からない写真でも、ドールの置き方によらず決まる', () => {
   const set = { info: {}, width: 3000, height: 4000 }, v = Finish.backdrop(set), line = Camera.horizon(v);
   near(line[0].y, 1800, 1);
