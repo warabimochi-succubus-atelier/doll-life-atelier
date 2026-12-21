@@ -19,12 +19,15 @@ const ComposeView = (() => {
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
-  // なぞっている道具（'fg'：前景、'erase'：切り抜きの消しブラシ、'sharp'：くっきり残す所、'wet'：濡らす所。なぞっていなければ false）、前回の指の位置（背景の画素）、保存を待つタイマー。
+  // なぞっている道具（'fg'：前景、'erase'：切り抜きの消しブラシ、'sharp'：くっきり残す所、'wet'：濡らす所、'snow'：雪を積もらせる所。なぞっていなければ false）、前回の指の位置（背景の画素）、保存を待つタイマー。
   // fgVersion：前景を描き直すかを決める番号（消して作り直しても重ならない）。singleVersion：消した所・くっきり残す所・濡らす所を描き直すかを決める番号
   let painting = false, stroke = null, fgTimer = 0, fgVersion = 0, eraseTimer = 0, singleVersion = 0;
-  const TOOLS = ['fg', 'erase', 'sharp', 'wet'];
-  const SINGLES = { sharp: [255, 200, 0], wet: [0, 180, 230] }; // 背景に重なる1枚のマスクの道具と、なぞる間に示す色
-  const singleTimers = { sharp: 0, wet: 0 };
+  const TOOLS = ['fg', 'erase', 'sharp', 'wet', 'snow'];
+  // 背景に重なる1枚のマスクの道具と、その道具で塗るマスク（雪は、地面と物の上の2枚）。COLORS：なぞる間に示す、マスクごとの色
+  const SINGLES = { sharp: ['sharp'], wet: ['wet'], snow: ['snow', 'dust'] };
+  const COLORS = { sharp: [255, 200, 0], wet: [0, 180, 230], snow: [255, 80, 150], dust: [150, 80, 255] };
+  const MASKS = Object.values(SINGLES).flat();
+  const singleTimers = { sharp: 0, wet: 0, snow: 0 };
   const withVersion = (m) => (m ? Object.assign(m, { version: ++fgVersion }) : null);
   // 描くのに使う、1枚だけのマスクの写し（塗った所がなければ null）。なぞる間は写さず、指を離したときに描き直す（毎回描き直すと重いため）
   const snapshot = (m) => (Mask.painted(m) ? { width: m.width, height: m.height, data: m.data.slice(), version: ++singleVersion } : null);
@@ -33,7 +36,7 @@ const ComposeView = (() => {
   let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
   // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺。box と sides は消したあとの切り抜きで決める）,
   //   fullBox（消す前の box）, pixels（印を調べる縮小した切り抜きの画素）, eraseMask（なぞっている消しマスク）, erase（描くのに使う写し）,
-  //   sharpMask（なぞっている、くっきり残す所）, sharp（描くのに使う写し）, wetMask・wet（濡らす所。同じ）, bg, cut（画面用の Canvas）, layers, placed }
+  //   sharpMask（なぞっている、くっきり残す所）, sharp（描くのに使う写し）, wetMask・wet（濡らす所。同じ）, snowMask・snow（雪を積もらせる地面。同じ）, dustMask・dust（雪を乗せる物。同じ）, bg, cut（画面用の Canvas）, layers, placed }
   let now = null;
   let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
   let frame = 0, saveTimer = null, result = null;
@@ -69,7 +72,8 @@ const ComposeView = (() => {
     const bg = Photo.reduce(await Photo.decode(bgBlob), PREVIEW);
     const img = await Photo.decode(cutBlob), pixels = scanPixels(img), full = scan(pixels, take.cutout);
     if (!full) return null;
-    const eraseMask = Mask.restoreSingle(take.erase, take.cutout), erase = snapshot(eraseMask), sharpMask = Mask.restoreSingle(take.sharp, set), sharp = snapshot(sharpMask), wetMask = Mask.restoreSingle(take.wet, set), wet = snapshot(wetMask);
+    const eraseMask = Mask.restoreSingle(take.erase, take.cutout), erase = snapshot(eraseMask);
+    const singles = Object.fromEntries(MASKS.flatMap((n) => { const m = Mask.restoreSingle(take[n], set); return [[`${n}Mask`, m], [n, snapshot(m)]]; }));
     const marks = (erase && scan(pixels, take.cutout, erase)) || full;
     const layout = { ...Compose.initial(set), ...take.layout }, colors = await loadColors(set, take);
     const depthMap = await Store.depth(set.id).then((m) => m && { ...m, version: ++depthVersion }).catch((e) => { console.error(e); return null; });
@@ -80,7 +84,7 @@ const ComposeView = (() => {
     const cut = Photo.reduce(img, PREVIEW);
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box: full.box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
     return {
-      set, take, dolls, doll, layout, depthMap, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp, wetMask, wet, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
+      set, take, dolls, doll, layout, depthMap, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, ...singles, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
       fronts: await loadFronts(take), front: 0,
       // 前の版で保存した仕上げは見た目を変えない：blurDepth がなければ背景を一様にぼかし、shadowSource がなければ太陽の向きから作る影（初めの値から引き継がない）
       colors, finish: { ...initialFinish({ set, take, colors, depthMap }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo', ...Fall.pick(take.finish) } : {}) }, touched: Boolean(take.finish), plate: await loadPlate(take),
@@ -133,7 +137,7 @@ const ComposeView = (() => {
     $('#crop-edit').textContent = '範囲を決める';
     $('#crop-hint').hidden = true;
     now?.layers.dispose();
-    if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas, now.sharpShown, now.wetShown]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
+    if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas, ...MASKS.map((n) => now[`${n}Shown`])]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     now = center = null;
     dropBase();
     grabbed = null;
@@ -297,7 +301,7 @@ const ComposeView = (() => {
     if (moving) drawFrontFrame(x, 1.5 / v.k);
     if (painting === 'fg') drawSelection(x);
     if (painting === 'erase') drawErased(x);
-    if (SINGLES[painting]) drawSingle(x, painting);
+    if (SINGLES[painting]) for (const n of SINGLES[painting]) drawSingle(x, n);
     drawCrop(x, v);
   }
 
@@ -422,17 +426,17 @@ const ComposeView = (() => {
     });
   }
 
-  // ---- 背景に重なる1枚のマスクの道具（くっきり残す所・濡らす所） ----
-  // t は道具の名前。now[t] は描くのに使う写し、now[`${t}Mask`] はなぞっているマスク、now[`${t}Shown`] は見本に出す印
+  // ---- 背景に重なる1枚のマスクの道具（くっきり残す所・濡らす所・雪を積もらせる所） ----
+  // t は道具の名前、n はマスクの名前。now[n] は描くのに使う写し、now[`${n}Mask`] はなぞっているマスク、now[`${n}Shown`] は見本に出す印
 
   const forget = (key) => { if (now[key]) now[key].width = now[key].height = 0; now[key] = null; };
 
   // なぞっている間は、塗った所を色で示す（マスクの大きさで作る）
-  function drawSingle(x, t) {
-    const m = now[`${t}Mask`], shown = `${t}Shown`;
+  function drawSingle(x, n) {
+    const m = now[`${n}Mask`], shown = `${n}Shown`;
     if (!m) return;
     if (!now[shown]) {
-      const c = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), cx = c.getContext('2d'), image = cx.createImageData(m.width, m.height), d = image.data, [r, g, b] = SINGLES[t];
+      const c = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), cx = c.getContext('2d'), image = cx.createImageData(m.width, m.height), d = image.data, [r, g, b] = COLORS[n];
       for (let i = 0, o = 0; i < m.data.length; i++, o += 4) {
         if (!m.data[i]) continue;
         d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = Math.round((m.data[i] / 255) * 150);
@@ -445,17 +449,18 @@ const ComposeView = (() => {
 
   // 指の位置 a から b までなぞる（背景の画素）。ブラシの太さは画面の大きさで決める
   function singleTo(t, a, b) {
-    const { set } = now, mode = $(`#${t}-mode`).value;
-    const m = (now[`${t}Mask`] ??= Mask.createSingle(set)), s = m.width / set.width, { k } = viewport();
-    const radius = ((4 + Number($(`#${t}-size`).value) * 0.36) / k) * s;
-    Mask.strokeSingle(m, { x: a.x * s, y: a.y * s }, { x: b.x * s, y: b.y * s }, radius, mode === 'restore', t === 'wet' ? Wet.LEVEL[mode] : 1);
-    forget(`${t}Shown`);
+    const { set } = now, mode = $(`#${t}-mode`).value, back = mode === 'restore', { k } = viewport();
+    for (const n of back ? SINGLES[t].filter((m) => now[`${m}Mask`]) : [mode === 'dust' ? 'dust' : t]) {
+      const m = (now[`${n}Mask`] ??= Mask.createSingle(set)), s = m.width / set.width, radius = ((4 + Number($(`#${t}-size`).value) * 0.36) / k) * s;
+      Mask.strokeSingle(m, { x: a.x * s, y: a.y * s }, { x: b.x * s, y: b.y * s }, radius, back, { wet: Wet, snow: Snow }[t]?.LEVEL[mode] ?? 1);
+      forget(`${n}Shown`);
+    }
     draw();
   }
 
   function finishSingle(t) {
-    now[t] = snapshot(now[`${t}Mask`]);
-    if (t === 'wet') finishNotes();
+    for (const n of SINGLES[t]) now[n] = snapshot(now[`${n}Mask`]);
+    if (t !== 'sharp') finishNotes();
     draw();
     clearTimeout(singleTimers[t]);
     singleTimers[t] = setTimeout(() => saveSingle(t), SAVE_DELAY);
@@ -464,11 +469,11 @@ const ComposeView = (() => {
   function saveSingle(t) {
     clearTimeout(singleTimers[t]);
     singleTimers[t] = 0;
-    const take = now?.take, m = now?.[t];
+    const take = now?.take;
     if (!take) return;
-    const value = m ? { width: m.width, height: m.height, data: m.data.slice() } : null;
-    take[t] = value;
-    Store.updateTake(take.id, { [t]: value }).then(() => { $(`#${t}-error`).hidden = true; }).catch((e) => {
+    const values = Object.fromEntries(SINGLES[t].map((n) => [n, now[n] ? { width: now[n].width, height: now[n].height, data: now[n].data.slice() } : null]));
+    Object.assign(take, values);
+    Store.updateTake(take.id, values).then(() => { $(`#${t}-error`).hidden = true; }).catch((e) => {
       console.error(e);
       $(`#${t}-error`).hidden = false;
     });
@@ -666,7 +671,7 @@ const ComposeView = (() => {
   }
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
-  const brushes = { fg: (a, b) => paintTo(a, b), erase: (a, b) => eraseTo(a, b), sharp: (a, b) => singleTo('sharp', a, b), wet: (a, b) => singleTo('wet', a, b) };
+  const brushes = { fg: (a, b) => paintTo(a, b), erase: (a, b) => eraseTo(a, b), sharp: (a, b) => singleTo('sharp', a, b), wet: (a, b) => singleTo('wet', a, b), snow: (a, b) => singleTo('snow', a, b) };
   let origin = null;
   function moveFoot(p) {
     const { set, layout } = now;
@@ -733,9 +738,8 @@ const ComposeView = (() => {
   });
   for (const t of Object.keys(SINGLES)) {
     $(`#${t}-clear`).addEventListener('click', () => {
-      if (!now?.[`${t}Mask`]) return;
-      now[`${t}Mask`] = null;
-      forget(`${t}Shown`);
+      if (!now || !SINGLES[t].some((n) => now[`${n}Mask`])) return;
+      for (const n of SINGLES[t]) { now[`${n}Mask`] = null; forget(`${n}Shown`); }
       finishSingle(t);
     });
   }
@@ -1116,6 +1120,9 @@ const ComposeView = (() => {
     for (const key of ['wet', 'ripple']) sliders.get(key).input.closest('.slider').hidden = !now.wet;
     notes.wet.textContent = now.wet ? '遠くの景色は正しい位置に映りますが、すぐ近くに立つ物（電柱や壁）の映る位置はずれます。' : '「消す・重ねる」の「地面を濡らす」で地面をなぞると、濡れて景色が映り込みます。';
     notes.wet.hidden = false;
+    sliders.get('pile').input.closest('.slider').hidden = !now.snow && !now.dust;
+    notes.snow.textContent = now.snow || now.dust ? '右ほど厚く、広く積もります。0 で消えます。降る雪は「天気の演出」で足せます。' : '「消す・重ねる」の「雪を積もらせる」で地面や木をなぞると、雪が積もります。';
+    notes.snow.hidden = false;
     const glass = finish.glass === 'in' ? `ドールは窓の内側にいるので、影・背景のぼかし・「手前に重ねる」で塗った所は使いません。${layout.part === 'up' ? '' : '全身では足元が浮いて見えることがあります。アップの構図か、切り取りで足元を外すのが向きます。'}`
       : finish.glass === 'out' ? 'ドールもガラス越しに見えます。顔が見えにくいときは、「曇り」を下げるか、「水滴の位置を変える」を動かします。' : '';
     notes.glass.textContent = glass;
@@ -1209,11 +1216,14 @@ const ComposeView = (() => {
     for (const [key, on] of Object.entries(uses)) sliders.get(key).input.closest('.slider').hidden = !on;
   }
   function showGlass() { for (const key of ['fog', 'drops', 'glassSeed']) sliders.get(key).input.closest('.slider').hidden = !Glass.active(now.finish); }
-  // 天気の演出・濡れた地面・窓ガラス・風合いは好みの演出なので、初めの値に戻しても変えない（変えていれば、仕上げを変えたものとして保存する）
+  // 天気の演出・濡れた地面・積もった雪・窓ガラス・風合いは好みの演出なので、初めの値に戻しても変えない（変えていれば、仕上げを変えたものとして保存する）
+  // 積もった雪は作り直すのに時間がかかるので、スライダーを動かす間は粗く作り、離したら作り直す
+  sliders.get('pile').input.addEventListener('input', () => { if (now) now.snowQuick = true; });
+  sliders.get('pile').input.addEventListener('change', () => { if (now?.snowQuick) { now.snowQuick = false; draw(); } });
   $('#finish-reset').addEventListener('click', () => {
-    const look = Look.pick(now.finish), fall = Fall.pick(now.finish), glass = Glass.pick(now.finish), wet = Wet.pick(now.finish);
-    now.finish = { ...initialFinish(now, now.layout), ...wet, ...fall, ...glass, ...look };
-    now.touched = fall.fall !== 'none' || Glass.active(glass) || wet.wet !== Wet.NONE.wet || wet.ripple !== Wet.NONE.ripple || Look.active(look) || look.look !== 'none';
+    const look = Look.pick(now.finish), fall = Fall.pick(now.finish), glass = Glass.pick(now.finish), wet = Wet.pick(now.finish), snow = Snow.pick(now.finish);
+    now.finish = { ...initialFinish(now, now.layout), ...wet, ...snow, ...fall, ...glass, ...look };
+    now.touched = fall.fall !== 'none' || Glass.active(glass) || wet.wet !== Wet.NONE.wet || wet.ripple !== Wet.NONE.ripple || snow.pile !== Snow.NONE.pile || Look.active(look) || look.look !== 'none';
     fillFinish();
     update();
   });
