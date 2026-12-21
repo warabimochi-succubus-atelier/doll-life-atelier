@@ -100,3 +100,6 @@
 #deco-canvas { touch-action: none; cursor: grab; }
 /* 上のバーは iPhone 用より高いので、見本を留める位置を下げる */
 #finish-canvas, #deco-canvas { top: 68px; }
+/* 仕上げの演出の組は畳んでおき、使っているものだけ開く */
+.finish-fold { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.finish-fold summary { font-size: 14px; }

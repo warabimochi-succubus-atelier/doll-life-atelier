@@ -165,6 +165,7 @@ const ComposeView = (() => {
     $('#compose-surface').value = layout.surfaceHeight || '';
     for (const e of ['#compose-custom-error', '#compose-surface-error']) $(e).hidden = true;
     fillFinish();
+    showFolds(true);
     picked = -1;
     fillDeco();
     setZoom(false);
@@ -460,7 +461,7 @@ const ComposeView = (() => {
 
   function finishSingle(t) {
     for (const n of SINGLES[t]) now[n] = snapshot(now[`${n}Mask`]);
-    if (t !== 'sharp') finishNotes();
+    if (t !== 'sharp') { finishNotes(); if (SINGLES[t].some((n) => now[n])) folds[t].box.open = true; }
     draw();
     clearTimeout(singleTimers[t]);
     singleTimers[t] = setTimeout(() => saveSingle(t), SAVE_DELAY);
@@ -983,9 +984,9 @@ const ComposeView = (() => {
   const sliders = new Map(); // 項目の名前 → { input, output, signed }
   const choices = new Map(); // 選ぶ欄の項目の名前 → select
   const notes = {}; // グループの名前 → 説明の文の要素
-  $('#finish-groups').append(...Finish.GROUPS.flatMap(({ id, title, items }) => [
-    el('h4', { textContent: title }),
-    ...items.map(({ key, label, signed, options }) => {
+  const folds = {}; // 畳める組の名前 → { box（details）, head（summary）, title }
+  $('#finish-groups').append(...Finish.GROUPS.flatMap(({ id, title, fold, items }) => {
+    const body = items.map(({ key, label, signed, options }) => {
       if (options) {
         const select = el('select', { id: `finish-${key}` }, ...options.map(([value, text]) => el('option', { value, textContent: text })));
         select.addEventListener('change', () => {
@@ -1010,9 +1011,28 @@ const ComposeView = (() => {
       });
       sliders.set(key, { input, output, signed });
       return el('div', { className: 'slider' }, el('label', { htmlFor: input.id, textContent: label }), output, input);
-    }),
-    (notes[id] = el('p', { className: 'finish-note', hidden: true })),
-  ]));
+    });
+    body.push(notes[id] = el('p', { className: 'finish-note', hidden: true }));
+    if (!fold) return [el('h4', { textContent: title }), ...body];
+    const head = el('summary', { textContent: title }), box = el('details', { className: 'finish-fold' }, head, ...body);
+    folds[id] = { box, head, title };
+    return [box];
+  }));
+  notes.edge.after($('#depth-box')); // 奥行きの推定は背景のぼかしのためのものなので、そのすぐ下に置く
+
+  // 使っている演出の組
+  function usedFolds() {
+    const { finish, wet, snow, dust } = now;
+    return { fall: Fall.active(finish), wet: Boolean(wet && Wet.pick(finish).wet), snow: Boolean((snow || dust) && Snow.pick(finish).pile), glass: Glass.active(finish), look: Look.active(finish) };
+  }
+  // 見出しに、使っているかどうかを出す。open を渡すと、使っている組だけを開く
+  function showFolds(open = false) {
+    for (const [id, used] of Object.entries(usedFolds())) {
+      const { box, head, title } = folds[id];
+      head.textContent = used ? `${title}（使用中）` : title;
+      if (open) box.open = used;
+    }
+  }
 
   function showValue(key) {
     const { output, signed } = sliders.get(key), v = now.finish[key];
@@ -1102,8 +1122,8 @@ const ComposeView = (() => {
     notes.color.hidden = !color;
     const blur = !finish.blur ? ''
       : !finish.blurDepth ? '前の版で保存した仕上げなので、背景全体を同じ強さでぼかしています。「初めの値に戻す」と、足元はくっきり、遠くほどぼかすようになります。'
-        : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、下の「くっきり残す」でなぞります。'
-        : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます（地面の傾きから決めています）。ドールのすぐ後ろの草や物がぼけるときは、下の「くっきり残す」でなぞるか、奥行きを推定します。'
+        : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、「消す・重ねる」の「くっきり残す」でなぞります。'
+        : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます（地面の傾きから決めています）。ドールのすぐ後ろの草や物がぼけるときは、「消す・重ねる」の「くっきり残す」でなぞるか、奥行きを推定します。'
           : layout.part === 'up' ? 'アップでは、背景全体を同じ強さでぼかします。'
             : set.template === 'hand' ? '手で持つ構図では、背景全体を同じ強さでぼかします。'
               : Finish.depthReady(set, layout.part) ? '足元が地面の上にないため、背景全体を同じ強さでぼかしています。'
@@ -1113,12 +1133,13 @@ const ComposeView = (() => {
     const soft = finish.soften ? 'ドールを輪郭ごと少しぼかしています。背景を等倍で見比べながら決めてください（「拡大して見る」）。' : '';
     notes.texture.textContent = soft;
     notes.texture.hidden = !soft;
-    const what = finish.fall === 'snow' ? '雪' : '雨', splash = finish.fall === 'rain' && layout.part !== 'up' && set.template !== 'hand';
+    const what = finish.fall === 'snow' ? '雪' : '雨', splash = finish.fall === 'rain' && !now.snow && layout.part !== 'up' && set.template !== 'hand';
     const fall = !Fall.active(finish) ? '' : `遠い${what}はドールの後ろに、近い${what}は前に降らせ、遠くをかすませています。${splash ? '足元にはしぶきを描いています。' : ''}顔に重なるときは「降り方」を動かします。`;
     notes.fall.textContent = fall;
     notes.fall.hidden = !fall;
+    showFolds();
     for (const key of ['wet', 'ripple']) sliders.get(key).input.closest('.slider').hidden = !now.wet;
-    notes.wet.textContent = now.wet ? '遠くの景色は正しい位置に映りますが、すぐ近くに立つ物（電柱や壁）の映る位置はずれます。' : '「消す・重ねる」の「地面を濡らす」で地面をなぞると、濡れて景色が映り込みます。';
+    notes.wet.textContent = now.wet ? `遠くの景色は正しい位置に映りますが、すぐ近くに立つ物（電柱や壁）の映る位置はずれます。${now.snow ? '「積もった」雪の下は、濡れて見えません。' : ''}` : '「消す・重ねる」の「地面を濡らす」で地面をなぞると、濡れて景色が映り込みます。';
     notes.wet.hidden = false;
     sliders.get('pile').input.closest('.slider').hidden = !now.snow && !now.dust;
     notes.snow.textContent = now.snow || now.dust ? '右ほど厚く、広く積もります。0 で消えます。降る雪は「天気の演出」で足せます。' : '「消す・重ねる」の「雪を積もらせる」で地面や木をなぞると、雪が積もります。';

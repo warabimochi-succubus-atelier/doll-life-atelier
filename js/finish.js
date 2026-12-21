@@ -3,7 +3,7 @@
 const Finish = (() => {
   const RAD = Math.PI / 180;
 
-  // 調整の項目。値は 0〜100（signed は −100〜100）
+  // 調整の項目。値は 0〜100（signed は −100〜100）。fold の組は好みの演出で、画面では畳んでおく
   const GROUPS = [
     { id: 'shadow', title: '影', items: [{ key: 'shadow', label: '影の濃さ' }, { key: 'softness', label: '影のぼかし' }, { key: 'contact', label: '接地影（足元の濃い影）' }] },
     { id: 'color', title: '色合わせ', items: [
@@ -14,22 +14,22 @@ const Finish = (() => {
     { id: 'edge', title: '縁と背景', items: [{ key: 'defringe', label: '縁の色かぶりを取る' }, { key: 'blur', label: '背景のぼかし' }] },
     { id: 'texture', title: '質感', items: [{ key: 'soften', label: 'くっきり具合を背景に合わせる' }] },
     // 天気の演出（js/fall.js）
-    { id: 'fall', title: '天気の演出', items: [
+    { id: 'fall', fold: true, title: '天気の演出', items: [
       { key: 'fall', label: '降るもの', options: [['none', 'なし'], ['rain', '雨'], ['snow', '雪']] },
       { key: 'rain', label: '強さ' }, { key: 'rainAngle', label: '向き（右で右へ流れる）', signed: true },
       { key: 'flake', label: '粒の大きさ' }, { key: 'fallSeed', label: '降り方（位置を変える）' },
     ] },
     // 濡れた地面（js/wet.js）。塗った所があるときだけ使う
-    { id: 'wet', title: '濡れた地面', items: [{ key: 'wet', label: '濡れ具合' }, { key: 'ripple', label: '水面の揺れ' }] },
+    { id: 'wet', fold: true, title: '濡れた地面', items: [{ key: 'wet', label: '濡れ具合' }, { key: 'ripple', label: '水面の揺れ' }] },
     // 積もった雪（js/snow.js）。塗った所があるときだけ使う
-    { id: 'snow', title: '積もった雪', items: [{ key: 'pile', label: '積もる量' }] },
+    { id: 'snow', fold: true, title: '積もった雪', items: [{ key: 'pile', label: '積もる量' }] },
     // 窓ガラス（js/glass.js）
-    { id: 'glass', title: '窓ガラス', items: [
+    { id: 'glass', fold: true, title: '窓ガラス', items: [
       { key: 'glass', label: 'ガラス越しに見せる', options: [['none', 'なし'], ['in', 'ドールは窓の内側（背景だけガラス越し）'], ['out', 'ドールも窓の外（全体がガラス越し）']] },
       { key: 'fog', label: '曇り' }, { key: 'drops', label: '水滴の量' }, { key: 'glassSeed', label: '水滴の位置を変える' },
     ] },
     // 風合い（js/look.js）。options のある項目は選ぶ欄にする。look を選ぶと、ほかの値に組が入る
-    { id: 'look', title: '風合い', items: [
+    { id: 'look', fold: true, title: '風合い', items: [
       { key: 'look', label: '風合い', options: [['none', 'なし'], ['film', 'フィルム'], ['old', '古い写真']] },
       { key: 'grain', label: '粒子' }, { key: 'grainSize', label: '粒の大きさ', options: [['fine', '細かい'], ['normal', 'ふつう'], ['coarse', '粗い']] },
       { key: 'fade', label: '色あせ' }, { key: 'tone', label: '色味' }, { key: 'vignette', label: '周辺を暗く' },

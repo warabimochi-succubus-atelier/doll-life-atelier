@@ -64,7 +64,7 @@ const Wet = (() => {
 
   // 範囲 a の中の、濡れ方。bg は width × height に縮めた背景（RGBA）、src は映り込ませる背景（同じ大きさ。ぼかしてあることもある）、view は背景のカメラ（背景の画素）。
   // 戻り値：tone（背景に乗算する色。RGBA）、mirror（映り込む景色。RGBA）、strength（映り込みの強さ。0〜255）、puddle（水たまりらしさ。0〜255）、shift（水面の揺れ。画素。x, y の順）
-  function surface({ bg, src, mask, view, width, height, area: a }, v) {
+  function surface({ bg, src, mask, dry = null, view, width, height, area: a }, v) {
     const n = a.width * a.height, k = view.width / width, wet = v.wet / 100;
     const tone = new Uint8ClampedArray(n * 4).fill(255), seen = new Uint8ClampedArray(n * 4), strength = new Uint8ClampedArray(n), puddle = new Uint8ClampedArray(n), shift = new Float32Array(n * 2);
     // いちばん上の色（写真の上端の平均）と、上端で折り返す幅
@@ -107,9 +107,10 @@ const Wet = (() => {
         const s = (py * width + px) * 4, len = Math.sqrt(r.right * r.right + r.forward * r.forward + r.down * r.down), steep = near / len / plane.n;
         // 塗った縁を、地面の上の模様でずらして読む（遠くほど小さくずれる）
         const reach = Math.min((WARP * near) / k, limit), away = (1 - smooth(0.1, 0.35, steep)) * FAR.size * long;
-        const m = at(px + shiftAt(x, y, 0) * reach + (away ? (noise(px / grain, py / grain * 2.5) - 0.5) * away : 0), py + shiftAt(x, y, 1) * reach * steep + (away ? (noise(px / grain + 50, py / grain * 2.5 + 50) - 0.5) * away * 0.4 : 0));
-        if (m < 0.02) continue;
+        let m = at(px + shiftAt(x, y, 0) * reach + (away ? (noise(px / grain, py / grain * 2.5) - 0.5) * away : 0), py + shiftAt(x, y, 1) * reach * steep + (away ? (noise(px / grain + 50, py / grain * 2.5 + 50) - 0.5) * away * 0.4 : 0));
         const i = y * a.width + x, o = i * 4;
+        if (dry) m *= 1 - dry[i] / 255;
+        if (m < 0.02) continue;
         const fade = smooth(0, 0.03, steep), g = smooth(0.05, 0.3, m) * fade;
         const p = smooth(EDGE[0], EDGE[1], m) * fade;
         const fresnel = 0.05 + 0.95 * (1 - steep) ** 3, dark = 1 - (0.42 + 0.3 * p) * wet, lum = bg[s] * 0.3 + bg[s + 1] * 0.59 + bg[s + 2] * 0.11;
