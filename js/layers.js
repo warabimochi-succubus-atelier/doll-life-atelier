@@ -145,7 +145,7 @@ const Layers = (() => {
       const { set, layout, finish, wet: m, placed: { matrix } } = s, v = Wet.pick(finish), quick = Boolean(s.quick), tag = quick ? ':quick' : '';
       if (!m || !v.wet) return null;
       const long = Math.max(bgSize.width, bgSize.height), k = Math.min(1, (quick ? WET_QUICK : WET_EDGE) / long), width = Math.round(bgSize.width * k), height = Math.round(bgSize.height * k);
-      const area = Wet.area(m, width, height), view = Finish.viewOf({ set, layout });
+      const area = Wet.area(m, width, height), view = Finish.backdrop(set);
       if (!area) return null;
       const key = [m.version, v, view, finish.blur];
       const base = cached(`wetBase${tag}`, key, () => {
@@ -594,7 +594,7 @@ const Layers = (() => {
 
     // 地平線の高さ（背景の高さに対する割合）{ at }。足元が地面の上にない構図（アップなど）では null
     function horizonLine(set, layout, height) {
-      const g = Finish.ground({ set, layout, height }), l = g && Camera.horizon(g.view);
+      const g = Finish.ground({ set, layout, height }), l = g && Camera.horizon(Finish.backdrop(set));
       return l && { at: (l[0].y + l[1].y) / 2 / bgSize.height };
     }
     function drawFallFront(x, fall, seed) { x.drawImage(fallSheet('fallFront', ['mid', 'near'], fall, seed), 0, 0, bgSize.width, bgSize.height); }

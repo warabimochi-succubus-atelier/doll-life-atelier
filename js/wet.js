@@ -6,6 +6,7 @@ const Wet = (() => {
   const DIM = 0.86; // 映った景色の明るさ（元の景色に対する割合）
   const EDGE = [0.62, 0.78]; // マスクの値がこの間で、濡れただけの所から水たまりへ変わる
   const WARP = 0.4; // 塗った縁を、自然な形に崩す幅（地面の上の長さ。カメラの高さが1）
+  const FAR = { size: 0.03, cell: 0.018 }; // 遠くの縁を崩す幅と、模様の大きさ（写真の長辺に対する割合）。地面の上の模様は遠くほど細かく、丸い形が残るため
   const MARGIN = 0.06; // 崩した縁がはみ出す分の余白（写真の長辺に対する割合）
   // wet：濡れ具合（地面の暗さと、映り込みの強さ）、ripple：水面の揺れ
   const NONE = { wet: 70, ripple: 30 };
@@ -20,19 +21,25 @@ const Wet = (() => {
   }
   const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 7, y * 2.1 + 3) * 0.3 + noise(x * 4.3 + 1, y * 4.3 + 9) * 0.15;
 
-  // 水平な水面に映る、写真の中の点（遠くの景色とみなし、視線の上下を裏返す）。地平線より上の点と、映る先がカメラの後ろのときは null
-  const mirror = (point, view) => { const r = Camera.ray(point, view), to = { x: 0, y: 0 }; return r.down > 0 && reflector(view)(r.right, r.forward, r.down, to) ? to : null; };
-  // 視線（Camera.ray の向き）を水面で折り返して、写真の中の点を to に入れる関数。Camera.project({ right, forward, down: −down }) と同じ（画素ごとに呼ぶので、三角関数を先に求めておく）
+  // 濡れた面に映る、写真の中の点（遠くの景色とみなし、視線を面で折り返す）。面は背景の地面で、坂なら傾いている（view.slope）。
+  // 地面の地平線より上の点と、映る先がカメラの後ろのときは null
+  const mirror = (point, view) => { const r = Camera.ray(point, view), to = { x: 0, y: 0 }, m = reflector(view); return m.toward(r.right, r.forward, r.down) > 0 && m.project(r.right, r.forward, r.down, to) ? to : null; };
+  // 面での折り返しを、画素ごとに呼べる形にする（三角関数を先に求めておく）。toward：視線が地面に近づく速さ（Camera.toward と同じ）、
+  // project：視線を折り返して、写真の中の点を to に入れる（折り返した向きを Camera.project に渡すのと同じ）
   function reflector(view) {
     const c = Math.cos((view.pitch * Math.PI) / 180), s = -Math.sin((view.pitch * Math.PI) / 180), t = ((view.roll || 0) * Math.PI) / 180, cr = Math.cos(t), sr = Math.sin(t), { f } = view, cx = view.width / 2, cy = view.height / 2;
-    return (right, forward, down, to) => {
-      const depth = forward * c - down * s;
+    const riseR = Camera.riseAt({ right: 1, forward: 0 }, view), riseF = Camera.riseAt({ right: 0, forward: 1 }, view), n = 1 + riseR * riseR + riseF * riseF;
+    const toward = (right, forward, down) => down + riseR * right + riseF * forward;
+    const project = (right, forward, down, to) => {
+      const k = (2 * toward(right, forward, down)) / n, r1 = right - k * riseR, f1 = forward - k * riseF, d1 = down - k; // 面の法線（上向き）は (−riseR, −riseF, −1) の向き
+      const depth = f1 * c + d1 * s;
       if (depth <= 0) return false;
-      const x = (right * f) / depth, y = ((-down * c - forward * s) * f) / depth;
+      const x = (r1 * f) / depth, y = ((d1 * c - f1 * s) * f) / depth;
       to.x = x * cr - y * sr + cx;
       to.y = x * sr + y * cr + cy;
       return true;
     };
+    return { toward, project, n: Math.sqrt(n) };
   }
 
   // 映る先が写真の外のときに読む所。左右は折り返す。上は、空の幅 sky の中で折り返しながら、いちばん上の色へ半分まで近づける（戻り値の far。0〜0.5）。雲の模様が続いて見え、枝などは薄くなる
@@ -69,34 +76,38 @@ const Wet = (() => {
       return ((d[r0 + x0] * (1 - fx) + d[r0 + x1] * fx) * (1 - fy) + (d[r1 + x0] * (1 - fx) + d[r1 + x1] * fx) * fy) / 255;
     };
     // 視線は写真の中の位置の一次式なので、3点の視線から足し算で求める（1画素ずつ Camera.ray を呼ぶと遅い）
-    const ray = (x, y) => { const q = Camera.ray({ x: (x + 0.5) * k, y: (y + 0.5) * k }, view); return [q.right, q.forward, q.down]; };
+    // 4つ目は、視線が地面に近づく速さ（平らな地面では down と同じ）
+    const plane = reflector(view), ray = (x, y) => { const q = Camera.ray({ x: (x + 0.5) * k, y: (y + 0.5) * k }, view); return [q.right, q.forward, q.down, plane.toward(q.right, q.forward, q.down)]; };
     const r0 = ray(0, 0), rx = ray(1, 0).map((n1, c) => n1 - r0[c]), ry = ray(0, 1).map((n1, c) => n1 - r0[c]);
     // 塗った縁のずれ（−0.5〜0.5。x, y の順）は、CELL 画素おきに求めて間を補う
     const cols = Math.ceil(a.width / CELL) + 1, rows = Math.ceil(a.height / CELL) + 1, warp = new Float32Array(cols * rows * 2);
     for (let j = 0, i = 0; j < rows; j++) {
       for (let c = 0; c < cols; c++, i += 2) {
-        const px = a.x + c * CELL, py = a.y + j * CELL, down = r0[2] + rx[2] * px + ry[2] * py;
+        const px = a.x + c * CELL, py = a.y + j * CELL, down = r0[3] + rx[3] * px + ry[3] * py;
         if (down <= 0) continue;
         const gx = (r0[0] + rx[0] * px + ry[0] * py) / down, gy = (r0[1] + rx[1] * px + ry[1] * py) / down;
         warp[i] = fbm(gx * 7 + 11, gy * 7 + 5) - 0.5;
         warp[i + 1] = fbm(gx * 7 + 31, gy * 7 + 47) - 0.5;
       }
     }
+    const long = Math.max(width, height), grain = FAR.cell * long;
     const shiftAt = (x, y, c) => {
       const u = x / CELL, w = y / CELL, x0 = Math.floor(u), y0 = Math.floor(w), fx = u - x0, fy = w - y0, i = (y0 * cols + x0) * 2 + c, j = i + cols * 2;
       return (warp[i] * (1 - fx) + warp[i + 2] * fx) * (1 - fy) + (warp[j] * (1 - fx) + warp[j + 2] * fx) * fy;
     };
-    const reflected = reflector(view), to = { x: 0, y: 0 }, spot = { x: 0, y: 0, far: 0 }, limit = (MARGIN * Math.max(width, height)) / 0.5, r = { right: 0, forward: 0, down: 0 };
+    const to = { x: 0, y: 0 }, spot = { x: 0, y: 0, far: 0 }, limit = (MARGIN * Math.max(width, height)) / 0.5, r = { right: 0, forward: 0, down: 0 };
     for (let y = 0; y < a.height; y++) {
       for (let x = 0; x < a.width; x++) {
         const px = a.x + x, py = a.y + y;
+        const near = r0[3] + rx[3] * px + ry[3] * py;
+        if (near <= 0) continue; // 地面の地平線より上は濡らさない
         r.down = r0[2] + rx[2] * px + ry[2] * py;
-        if (r.down <= 0) continue; // 地平線より上は濡らさない
         r.right = r0[0] + rx[0] * px + ry[0] * py;
         r.forward = r0[1] + rx[1] * px + ry[1] * py;
-        const s = (py * width + px) * 4, len = Math.sqrt(r.right * r.right + r.forward * r.forward + r.down * r.down), steep = r.down / len;
+        const s = (py * width + px) * 4, len = Math.sqrt(r.right * r.right + r.forward * r.forward + r.down * r.down), steep = near / len / plane.n;
         // 塗った縁を、地面の上の模様でずらして読む（遠くほど小さくずれる）
-        const reach = Math.min((WARP * r.down) / k, limit), m = at(px + shiftAt(x, y, 0) * reach, py + shiftAt(x, y, 1) * reach * steep);
+        const reach = Math.min((WARP * near) / k, limit), away = (1 - smooth(0.1, 0.35, steep)) * FAR.size * long;
+        const m = at(px + shiftAt(x, y, 0) * reach + (away ? (noise(px / grain, py / grain * 2.5) - 0.5) * away : 0), py + shiftAt(x, y, 1) * reach * steep + (away ? (noise(px / grain + 50, py / grain * 2.5 + 50) - 0.5) * away * 0.4 : 0));
         if (m < 0.02) continue;
         const i = y * a.width + x, o = i * 4;
         const fade = smooth(0, 0.03, steep), g = smooth(0.05, 0.3, m) * fade;
@@ -109,13 +120,13 @@ const Wet = (() => {
         strength[i] = 255 * g * clamp(fresnel * (0.75 + p) * wet + 0.95 * p * wet, 0, 0.92);
         puddle[i] = 255 * p;
         if (p > 0) {
-          const gx = r.right / r.down, gy = r.forward / r.down; // 地面の上の位置（カメラの高さが1）
+          const gx = r.right / near, gy = r.forward / near; // 地面の上の位置（カメラの高さが1）
           const wave = (v.ripple / 100) * 14 * (width / 1000) * clamp(steep * 3);
           shift[i * 2] = (noise(gx * 24 + 40, gy * 24) - 0.5) * wave * 0.6;
           shift[i * 2 + 1] = (noise(gx * 24, gy * 24 + 80) - 0.5) * wave;
         }
         let f = 0, far = 1;
-        if (reflected(r.right, r.forward, r.down, to)) {
+        if (plane.project(r.right, r.forward, r.down, to)) {
           to.x /= k;
           to.y /= k;
           inside(to, width, height, sky, spot);
