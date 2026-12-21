@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>雨の演出の試作</title>
+<style>body{font-family:sans-serif;margin:12px;background:#ddd}canvas{display:block;max-width:100%;margin-top:8px}label{display:block;margin:4px 0}</style>
+<label>背景 <input type="file" id="bg" accept="image/*"></label>
+<label>切り抜き（透過 PNG） <input type="file" id="cut" accept="image/*"></label>
+<label>奥行き（視差の画像。明るいほど近い。なくてもよい） <input type="file" id="depth" accept="image/*"></label>
+<button id="run">描く</button> <span id="note"></span>
+<div id="out"></div>
+<script src="rain.js"></script>
+<script>
+  const $ = (s) => document.querySelector(s), images = {};
+  for (const k of ['bg', 'cut', 'depth']) $(`#${k}`).addEventListener('change', async (e) => { images[k] = await createImageBitmap(e.target.files[0]); });
+  // 置き方：foot は背景に対する割合、height はドールの高さの割合、horizon は地平線の高さの割合
+  function draw(place, options) {
+    const t = performance.now(), c = Rain.render(images, place, options), ms = Math.round(performance.now() - t);
+    $('#note').textContent = `${ms} ms`;
+    return { canvas: c, ms };
+  }
+  $('#run').addEventListener('click', () => {
+    const place = { x: 0.52, y: 0.86, height: 0.42, horizon: 0.345 };
+    $('#out').replaceChildren(...[{}, { fall: 1 }, { wet: 1, puddle: 0.45 }, { fall: 1, wet: 1, puddle: 0.45 }, { glass: 1 }].map((o) => draw(place, o).canvas));
+  });
+</script>
+</html>
