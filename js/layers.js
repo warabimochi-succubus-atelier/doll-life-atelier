@@ -1,7 +1,7 @@
-// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨 → 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
+// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨・雪 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨・雪 → 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
-  const RAIN_EDGE = 4032; // 雨の筋を描く画像の長辺の上限（画素。書き出す画像の長辺と同じ）
+  const FALL_EDGE = 4032; // 雨と雪を描く画像の長辺の上限（画素。書き出す画像の長辺と同じ）
   const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
 
   const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) });
@@ -73,7 +73,7 @@ const Layers = (() => {
       return m;
     });
 
-    // ---- 雨（js/rain.js） ----
+    // ---- 天気の演出（雨・雪。js/fall.js） ----
 
     // 遠くのかすみの色。背景の上のほう（空）の平均を、灰色に寄せた色（夜の背景では暗いまま）
     const airColor = () => cached('air', 0, () => {
@@ -86,16 +86,17 @@ const Layers = (() => {
       return rgb.map((v) => Math.round((v + l) / 2));
     });
 
-    // 筋の層をまとめて描いた画像。数千本を毎回描くと重いので、雨の値が変わったときだけ描き直す
-    function rainSheet(name, layers, v, seed) {
+    // 雨の筋か雪の粒の層をまとめて描いた画像。数千を毎回描くと重いので、値が変わったときだけ描き直す
+    function fallSheet(name, layers, v, seed) {
       return cached(name, [v, seed], () => {
-        const k = Math.min(1, RAIN_EDGE / Math.max(bgSize.width, bgSize.height), (bg.naturalWidth || bg.width) / bgSize.width), c = canvas(bgSize.width * k, bgSize.height * k), r = c.getContext('2d');
+        const k = Math.min(1, FALL_EDGE / Math.max(bgSize.width, bgSize.height), (bg.naturalWidth || bg.width) / bgSize.width), c = canvas(bgSize.width * k, bgSize.height * k), r = c.getContext('2d');
         r.scale(c.width / bgSize.width, c.height / bgSize.height);
         r.lineCap = 'round';
         for (const layer of layers) {
+          if (v.fall === 'snow') { drawFlakes(r, layer, v, seed); continue; }
           // 近い筋はピントが外れているので、太さの違う線を重ねて縁をぼかす（Canvas の filter は使えないことがある）
-          const passes = Rain.LAYERS[layer].soft ? [[2, 0.22], [1.4, 0.3], [0.8, 0.45]] : [[1, 1]];
-          for (const s of Rain.streaks(layer, bgSize, v, seed)) {
+          const passes = Fall.LAYERS[layer].soft ? [[2, 0.22], [1.4, 0.3], [0.8, 0.45]] : [[1, 1]];
+          for (const s of Fall.streaks(layer, bgSize, v, seed)) {
             const g = r.createLinearGradient(s.x, s.y, s.x + s.dx, s.y + s.dy);
             g.addColorStop(0, 'rgba(232,238,244,0)');
             g.addColorStop(0.6, 'rgba(232,238,244,1)');
@@ -115,17 +116,37 @@ const Layers = (() => {
       }).canvas;
     }
 
-    // ドールの後ろの雨：遠くのかすみ・遠い筋・足元のしぶき（アップと手で持つ構図では、足元が地面の上にないので描かない）
-    function drawRainBack(x, { set, layout, height }, v, seed) {
+    // 雪の粒：ぼかした丸を1つ描いておき、粒ごとに大きさと向きを変えて重ねる。遠い粒は縁が残り、近い粒は大きくぼける
+    function drawFlakes(r, layer, v, seed) {
+      const { soft } = Fall.FLAKES[layer], dot = canvas(64, 64), d = dot.getContext('2d'), g = d.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(252,253,255,1)');
+      g.addColorStop(1 - soft * 0.75, 'rgba(252,253,255,.92)');
+      g.addColorStop(1 - soft * 0.3, 'rgba(250,252,255,.4)');
+      g.addColorStop(1, 'rgba(250,252,255,0)');
+      d.fillStyle = g;
+      d.fillRect(0, 0, 64, 64);
+      for (const f of Fall.flakes(layer, bgSize, v, seed)) {
+        r.save();
+        r.translate(f.x, f.y);
+        r.rotate(-f.angle);
+        r.globalAlpha = f.a;
+        r.drawImage(dot, -f.r, -f.r * f.long, f.r * 2, f.r * 2 * f.long);
+        r.restore();
+      }
+      release({ canvas: dot });
+    }
+
+    // ドールの後ろの雨・雪：遠くのかすみ・遠い筋か粒・雨の足元のしぶき（アップと手で持つ構図では、足元が地面の上にないので描かない）
+    function drawFallBack(x, { set, layout, height }, v, seed) {
       const g = Finish.ground({ set, layout, height }), line = g && Camera.horizon(g.view);
-      const horizon = line ? (line[0].y + line[1].y) / 2 / bgSize.height : 0.4, air = airColor(), fill = x.createLinearGradient(0, 0, 0, bgSize.height);
-      for (const [at, a] of Rain.haze(v, horizon)) fill.addColorStop(at, `rgba(${air},${a})`);
+      const horizon = line ? (line[0].y + line[1].y) / 2 / bgSize.height : 0.4, air = airColor().map((c) => (v.fall === 'snow' ? Math.round(c * 0.92) : c)), fill = x.createLinearGradient(0, 0, 0, bgSize.height);
+      for (const [at, a] of Fall.haze(v, horizon)) fill.addColorStop(at, `rgba(${air},${a})`);
       x.save();
       x.fillStyle = fill;
       x.fillRect(0, 0, bgSize.width, bgSize.height);
-      x.drawImage(rainSheet('rainBack', ['far'], v, seed), 0, 0, bgSize.width, bgSize.height);
-      if (g && set.template !== 'hand') {
-        for (const s of Rain.splashes(bgSize, layout.foot, height, v, seed)) {
+      x.drawImage(fallSheet('fallBack', ['far'], v, seed), 0, 0, bgSize.width, bgSize.height);
+      if (v.fall === 'rain' && g && set.template !== 'hand') {
+        for (const s of Fall.splashes(bgSize, layout.foot, height, v, seed)) {
           x.strokeStyle = `rgba(240,244,248,${s.a * 0.35})`;
           x.lineWidth = s.s * 0.12;
           x.beginPath();
@@ -444,7 +465,7 @@ const Layers = (() => {
     // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
     // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う。
     // depthMap：背景の奥行き（js/depth.js の pack の形と version。なければ null）。あれば、距離に応じたぼかしに使う
-    // take：雨の種に使う（同じドール写真なら、いつも同じ雨になる）
+    // take：雨と雪の種に使う（同じドール写真なら、いつも同じに降る）
     function paint(x, { set, take, layout, placed, finish, foreground, fronts, plate, erase: e, sharp, depthMap = null }) {
       erase = e ?? null;
       const sun = Finish.sun(Shot.resolve(set), set.weather), { height, matrix } = placed;
@@ -479,8 +500,8 @@ const Layers = (() => {
         if (finish.contact) drawShadow(x, cached('contact', where, () => tinted(Finish.contact(args))), finish.contact);
       }
 
-      const rain = Rain.active(finish) ? Rain.pick(finish) : null, seed = rain && Look.seed(take?.id ?? '');
-      if (rain) drawRainBack(x, { set, layout, height }, rain, seed);
+      const fall = Fall.active(finish) ? Fall.pick(finish) : null, seed = fall && Look.seed(take?.id ?? '') + fall.fallSeed * 1013;
+      if (fall) drawFallBack(x, { set, layout, height }, fall, seed);
 
       x.save();
       x.transform(...matrix);
@@ -495,7 +516,7 @@ const Layers = (() => {
         const f = cached('front', foreground.version ?? 0, () => front(foreground));
         if (f) x.drawImage(f.canvas, f.x, f.y, f.width, f.height);
       }
-      if (rain) x.drawImage(rainSheet('rainFront', ['mid', 'near'], rain, seed), 0, 0, bgSize.width, bgSize.height);
+      if (fall) x.drawImage(fallSheet('fallFront', ['mid', 'near'], fall, seed), 0, 0, bgSize.width, bgSize.height);
       for (const f of fronts ?? []) drawFront(x, f);
     }
 
