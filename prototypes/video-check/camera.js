@@ -30,5 +30,14 @@ const CameraMove = (() => {
     };
   }
 
-  return { KINDS, create };
+  // 写す範囲：ドールの頭の上から part（0〜1。1 で足元）までを、上に少し余白を取って、縦いっぱいに写す。絵の外へは出さない。
+  // top・foot：頭の上と足元（動画の画素）。戻り値：{ z, x, y }（create と同じ形）
+  function frame({ size, top, foot, part }) {
+    if (!part) return { z: 1, x: 0, y: 0 };
+    const seen = (foot.y - top.y) * part, tall = Math.min(size.height, seen * 1.18), z = size.height / tall, wide = size.width / z;
+    const cx = top.x + (foot.x - top.x) * part * 0.5, left = clamp(cx - wide / 2, 0, size.width - wide), up = clamp(top.y + seen - tall, 0, size.height - tall);
+    return { z, x: -left * z, y: -up * z };
+  }
+
+  return { KINDS, once, create, frame };
 })();

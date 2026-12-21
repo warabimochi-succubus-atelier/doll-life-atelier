@@ -21,6 +21,10 @@
 <label>寄る倍率 <input type="number" id="zoom" value="1.2" step="0.05" min="1" max="1.5"></label>
 <label>進み方 <select id="turn"><option value="1">行って戻る（くり返しがつながる）</option><option value="">片道</option></select></label>
 <label>秒数 <input type="number" id="seconds" value="6" min="2" max="15"></label>
+<label>写す範囲（ドールの頭の上から何％まで。0 で写真の全体、45 で胸の下、75 で膝の上） <input type="number" id="part" value="0" step="5" min="0" max="100"></label>
+<label>ずらし方 <select id="flat"><option value="">奥行きで（足元が写るとき）</option><option value="1">背景を丸ごと（足元を写さないとき）</option></select></label>
+<label>揺らす量（％。0 で揺らさない） <input type="number" id="sway" value="0" step="0.5" min="0" max="8"></label>
+<label>揺れ方 <select id="way"></select></label>
 <button id="run">動画を作る</button> <span id="note"></span></p>
 <a id="save" hidden>MP4 を保存</a>
 <video id="video" loop muted autoplay playsinline controls></video>
@@ -50,28 +54,40 @@
 <script src="../../js/deco.js"></script>
 <script src="../../js/finish.js"></script>
 <script src="../../js/depth.js"></script>
+<script src="../../js/ml-files.js"></script>
+<script src="../../js/depth-model.js"></script>
 <script src="../../js/photo.js"></script>
 <script src="../../js/layers.js"></script>
 <script src="motion.js"></script>
 <script src="camera.js"></script>
+<script src="parallax.js"></script>
 <script src="mp4.js"></script>
 <script src="video.js"></script>
 <script>
   const $ = (s) => document.querySelector(s), num = (id) => Number($(`#${id}`).value);
   $('#move').append(...Object.entries(CameraMove.KINDS).map(([k, v]) => new Option(v, k)));
+  $('#way').append(...Object.entries(Parallax.WAYS).map(([k, v]) => new Option(v, k)));
   let last = null; // 確かめる用：{ s, scene, result }
   async function run() {
     const file = (id) => $(`#${id}`).files[0];
     if (!file('bg') || !file('cut')) throw new Error('背景と切り抜きを選んでください');
-    const s = await Video.load(file('bg'), file('cut'), file('take'), { x: num('x'), y: num('y'), tall: num('tall'), cm: num('cm'), camera: num('camera'), weather: '曇り' });
-    const scene = Video.scene(s, { ...Fall.NONE, fall: $('#fall').value, rain: num('amount'), rainAngle: num('angle'), flake: num('flake') }, { rate: num('rate'), seconds: num('seconds'), camera: { kind: $('#move').value, zoom: num('zoom'), turn: !!$('#turn').value } });
+    const s = await Video.load(file('bg'), file('cut'), file('take'), { x: num('x'), y: num('y'), tall: num('tall'), cm: num('cm'), camera: num('camera'), weather: '曇り', edge: num('part') ? 4096 : 2048 });
+    const flat = !!$('#flat').value;
+    if (num('sway') > 0 && !flat) {
+      // 機械学習のファイルは、ここでは取りに行かない（本体の PC の画面で「奥行きを推定する」を使うと、同じ端末に保存される）
+      if (!(await DepthModel.ready())) throw new Error('奥行きのファイルがありません。先に PC の画面（pc.html）の「奥行きを推定する」で取り込んでください');
+      $('#note').textContent = '奥行きを推定しています…';
+      s.depth = await DepthModel.estimate(s.bg, s.set);
+    }
+    last?.scene.dispose();
+    const scene = Video.scene(s, { ...Fall.NONE, fall: $('#fall').value, rain: num('amount'), rainAngle: num('angle'), flake: num('flake') }, { rate: num('rate'), seconds: num('seconds'), camera: { kind: $('#move').value, zoom: num('zoom'), turn: !!$('#turn').value }, depth: s.depth, sway: num('sway') / 100, way: $('#way').value, part: num('part') / 100, flat });
     const result = await Video.encode(scene, (p) => { $('#note').textContent = `${Math.round(p * 100)}%`; });
     if (last) URL.revokeObjectURL($('#video').src);
     last = { s, scene, result };
     $('#video').src = $('#save').href = URL.createObjectURL(result.blob);
     $('#save').download = `video-${$('#fall').value}.mp4`;
     $('#save').hidden = false;
-    $('#note').textContent = `${scene.width}×${scene.height}・${result.frames} コマ・${(result.blob.size / 1e6).toFixed(1)} MB・書き出し ${(result.ms / 1000).toFixed(1)} 秒${s.placed.reason ? `・大きさを計算できない（${s.placed.reason}）` : ''}`;
+    $('#note').textContent = `${scene.width}×${scene.height}・${result.frames} コマ・${(result.blob.size / 1e6).toFixed(1)} MB・書き出し ${(result.ms / 1000).toFixed(1)} 秒${s.placed.reason ? `・大きさを計算できない（${s.placed.reason}）` : ''}${flat && num('sway') > 0 && scene.foot.y * scene.view(0).z + scene.view(0).y < scene.height ? '・足元が写っているので、足が地面を滑って見える' : ''}`;
   }
   $('#run').addEventListener('click', () => run().catch((e) => { console.error(e); $('#note').textContent = e.message; }));
 </script>
