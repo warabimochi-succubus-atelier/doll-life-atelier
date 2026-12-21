@@ -40,6 +40,24 @@ test('映る先：カメラの計算（視線の上下を裏返して写す）�
   assert.equal(Wet.mirror({ x: 1500, y: y - 10 }, view), null);
 });
 
+test('坂：坂の面で折り返す。坂の地平線では動かず、水平な地平線より上でも、坂の地面なら濡れる', () => {
+  const up = { ...view, slope: { angle: 8, direction: 0 } }, rad = Math.PI / 180;
+  // カメラの正面（写真の左右の傾きなし）では、角度で確かめられる：見下ろす角度 a の視線は、a + 2 × 8° だけ上を向く
+  const flat = { ...up, roll: 0 }, y = (deg) => 2000 + 2900 * Math.tan((deg - 14) * rad); // 見下ろす角度 → 写真の中の高さ（pitch −14）
+  const p = Wet.mirror({ x: 1500, y: y(20) }, flat);
+  near(p.x, 1500, 1e-6);
+  near(p.y, y(-20 - 16), 1e-6);
+  near(Wet.mirror({ x: 1500, y: y(-7.999) }, flat).y, y(-8.001), 0.01);
+  assert.ok(Wet.mirror({ x: 1500, y: y(-4) }, flat));
+  assert.equal(Wet.mirror({ x: 1500, y: y(-4) }, { ...flat, slope: null }), null);
+});
+
+test('背景のカメラ：傾きの分からない写真でも、ドールの置き方によらず決まる', () => {
+  const set = { info: {}, width: 3000, height: 4000 }, v = Finish.backdrop(set), line = Camera.horizon(v);
+  near(line[0].y, 1800, 1);
+  assert.equal(Finish.backdrop({ ...set, manual: { pitch: -10 } }).pitch, -10);
+});
+
 test('写真の外：左右は折り返し、上は空の幅の中で折り返して、いちばん上の色へ半分まで近づける', () => {
   assert.deepEqual(plain(Wet.inside({ x: 10, y: 20 }, W, H, 30)), { x: 10, y: 20, far: 0 });
   assert.equal(Wet.inside({ x: -10.5, y: 20 }, W, H, 30).x, 10);

@@ -132,19 +132,29 @@ const Finish = (() => {
 
   // ---- 影 ----
 
-  const ASSUMED = { focal35: 26, lookDown: 20, elevation: 45 }; // 撮影情報が足りないときに仮に置く値
+  const ASSUMED = { focal35: 26, lookDown: 20, elevation: 45, horizon: 0.45 }; // 撮影情報が足りないときに仮に置く値
   const MIN_WIDTH = 0.7; // 真横からの光での、影の幅の下限（正面からの光のときに対する割合）
   const MIN_ELEVATION = 8; // 太陽がこれより低いときは、影が伸びすぎないようにこの高さとみなす（度）
 
-  // 背景のカメラ（足りない撮影情報は仮の値）。足元の写っていないアップで傾きが分からないときは、水平とみなす
+  // 背景のカメラ（足りない撮影情報は仮の値）。上下の傾きが分からなければ、足元を見下ろす角度が仮の値になる傾きとみなす
   function viewOf({ set, layout }) {
-    const bg = Shot.resolve(set);
-    const view = { width: set.width, height: set.height, f: bg.f ?? Camera.focalPixels(set.width, set.height, ASSUMED.focal35), pitch: bg.pitch, roll: bg.roll, slope: bg.slope };
+    const view = cameraOf(set);
     if (view.pitch === null) {
       view.pitch = 0;
-      if (layout.part !== 'up') view.pitch = Camera.lookDown(layout.foot, view) - ASSUMED.lookDown;
+      view.pitch = Camera.lookDown(layout.foot, view) - ASSUMED.lookDown;
     }
     return view;
+  }
+  // 背景のカメラ。ドールの置き方によらない（濡れた地面と、雨・雪のかすみに使う。ドールを動かしたときに変わらないように）。
+  // 上下の傾きが分からなければ、地平線が仮の高さにあるとみなす
+  function backdrop(set) {
+    const view = cameraOf(set);
+    if (view.pitch === null) view.pitch = -Math.atan(((0.5 - ASSUMED.horizon) * view.height) / view.f) / RAD;
+    return view;
+  }
+  function cameraOf(set) {
+    const bg = Shot.resolve(set);
+    return { width: set.width, height: set.height, f: bg.f ?? Camera.focalPixels(set.width, set.height, ASSUMED.focal35), pitch: bg.pitch, roll: bg.roll, slope: bg.slope };
   }
 
   // ドールの立っている地面と、カメラの関係。height は画面上のドールの大きさ（背景の画素）。
@@ -432,5 +442,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, viewOf, ground, sun, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, backdrop, ground, sun, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
 })();
