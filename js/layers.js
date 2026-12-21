@@ -72,8 +72,9 @@ const Layers = (() => {
       return m;
     });
 
-    // 縁の色かぶりを取り、色を合わせたドール
-    function doll(finish, light) {
+    // 縁の色かぶりを取り、色を合わせ、くっきり具合を背景に合わせたドール。
+    // scale：背景の1画素に当たる、切り抜きの画素の数の逆数（置き方の倍率。背景の画素 ÷ 切り抜きの画素）。ぼかしは背景の画素で決めるので、ここで処理する画素に直す
+    function doll(finish, light, scale) {
       const base = cached('base', [finish.defringe, ev()], () => {
         const { canvas: c, x } = cropped(cutScale), image = x.getImageData(0, 0, c.width, c.height);
         Finish.defringe(image.data, c.width, c.height, finish.defringe, Math.max(1, c.height * (0.0015 + finish.defringe * 0.00005)));
@@ -81,15 +82,23 @@ const Layers = (() => {
         return image;
       });
       const { brightness, contrast, warmth, saturation, sunSide } = finish;
-      return cached('doll', [finish.defringe, ev(), brightness, contrast, warmth, saturation, sunSide, sunSide && light], () => {
+      // 処理する画素でのぼかし。置き方を動かすたびに作り直さないよう、0.1 画素に丸める
+      const soften = Math.round(Texture.sigmaOf(finish.soften ?? 0) * (cutScale / scale) * 10) / 10;
+      return cached('doll', [finish.defringe, ev(), brightness, contrast, warmth, saturation, sunSide, sunSide && light, soften], () => {
         const image = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
         // 光の当たる側は、切り抜きの形から推し量ったふくらみの向きで明るくする
         const shape = sunSide && light ? cached('relief', ev(), () => Finish.relief(alphaOf(base), base.width, base.height)) : null;
         Finish.adjust(image.data, image.width, image.height, finish, light, shape);
-        const c = canvas(image.width, image.height);
-        context(c).putImageData(image, 0, 0);
-        return { canvas: c };
-      }).canvas;
+        // ぼかすと輪郭が外へ広がるので、その分（3σ）の余白を足してからぼかす。pad は余白の幅（処理する画素）
+        const pad = soften ? Math.ceil(soften * 3) : 0, out = pad ? new ImageData(image.width + pad * 2, image.height + pad * 2) : image;
+        if (pad) {
+          for (let y = 0; y < image.height; y++) out.data.set(image.data.subarray(y * image.width * 4, (y + 1) * image.width * 4), ((y + pad) * out.width + pad) * 4);
+          Texture.soften(out.data, out.width, out.height, soften);
+        }
+        const c = canvas(out.width, out.height);
+        context(c).putImageData(out, 0, 0);
+        return { canvas: c, pad: pad / cutScale }; // 余白は切り抜きの画素で返す
+      });
     }
 
     const alphaOf = (image) => { const a = new Uint8ClampedArray(image.width * image.height); for (let i = 0; i < a.length; i++) a[i] = image.data[i * 4 + 3]; return a; };
@@ -367,7 +376,8 @@ const Layers = (() => {
 
       x.save();
       x.transform(...matrix);
-      x.drawImage(doll(finish, Finish.lightVector(sun, layout.flip)), rect.x, rect.y, rect.width, rect.height);
+      const d = doll(finish, Finish.lightVector(sun, layout.flip), Math.hypot(matrix[0], matrix[1]));
+      x.drawImage(d.canvas, rect.x - d.pad, rect.y - d.pad, rect.width + d.pad * 2, rect.height + d.pad * 2);
       x.restore();
       if (finish.wrap) drawWrap(x, finish, matrix);
 
