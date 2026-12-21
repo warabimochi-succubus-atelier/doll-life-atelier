@@ -155,6 +155,7 @@ const ComposeView = (() => {
     $('#compose-surface').value = layout.surfaceHeight || '';
     for (const e of ['#compose-custom-error', '#compose-surface-error']) $(e).hidden = true;
     fillFinish();
+    picked = -1;
     fillDeco();
     setZoom(false);
   }
@@ -594,6 +595,8 @@ const ComposeView = (() => {
     const { k, ox, oy } = device, at = (r) => ({ x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k });
     const photo = at(p), area = Deco.hasMargin(deco) ? at({ x: 0, y: 0, width: b.width, height: b.height }) : photo;
     lookOn(x, area, photo, 1 / k, Math.max(p.width, p.height));
+    // スタンプと文字は、風合いのあとにいちばん上へ（くっきり残す）
+    Deco.items(x, b, deco);
   }
 
   // 飾りの欄の見本：書き出す画像全体を、枠ごと縮めて出す
@@ -606,6 +609,21 @@ const ComposeView = (() => {
     x.clearRect(0, 0, canvas.width, canvas.height);
     x.setTransform(k, 0, 0, k, ox, oy);
     compose(x, now, now.layers, b, { k, ox, oy });
+    decoView = { k: k / dpr, ox: ox / dpr, oy: oy / dpr, box: b };
+    // 選んでいる物を点線で囲む（書き出しには描かない）
+    const item = Deco.of(now.layout).items?.[picked];
+    if (!item) return;
+    const e = Deco.extent(item, b, measure), w = 1.5 / k;
+    x.save();
+    x.translate(item.x * b.width, item.y * b.height);
+    x.rotate(((item.angle ?? 0) * Math.PI) / 180);
+    for (const [style, dash] of [['rgba(0,0,0,.6)', []], ['#fff', [6 / k, 4 / k]]]) {
+      x.strokeStyle = style;
+      x.lineWidth = dash.length ? w : w * 2.5;
+      x.setLineDash(dash);
+      x.strokeRect(-e.width / 2, -e.height / 2, e.width, e.height);
+    }
+    x.restore();
   }
 
   // 画面の点（PointerEvent）を背景の画素にする
@@ -1185,26 +1203,102 @@ const ComposeView = (() => {
   options('#deco-outline', Deco.OUTLINES);
   options('#deco-outline-color', Deco.COLORS);
   options('#deco-outline-width', Deco.WIDTHS);
+  options('#deco-font', Deco.FONTS);
   const DECO = { frame: '#deco-frame', color: '#deco-color', outline: '#deco-outline', outlineColor: '#deco-outline-color', outlineWidth: '#deco-outline-width' };
+  let picked = -1, decoView = null; // 選んでいる置いた物の番号と、飾りの見本の変換（画面の点 = 書き出す画像の画素 × k + (ox, oy)）
+
+  // 文字の幅を測る（当たり判定と、選んだ物の囲み）
+  const measurer = document.createElement('canvas').getContext('2d');
+  const measure = (text, font) => { measurer.font = font; return measurer.measureText(text).width; };
+  // 同梱の書体を読み込んでから描き直す（読み込む前は、ほかの書体で描かれる）
+  Promise.all(Object.values(Deco.FONTS).map((f) => document.fonts.load(`${f.weight} 32px ${f.family}`))).then(() => { if (now) draw(); }, () => {});
+
+  // 飾りの値を変える。枠も縁取りも置いた物もなければ持たない
+  function changeDeco(change) {
+    const deco = structuredClone(Deco.of(now.layout));
+    deco.items ??= [];
+    change(deco);
+    if (deco.frame === 'none' && deco.outline === 'none' && !deco.items.length) delete now.layout.deco;
+    else now.layout.deco = deco;
+    fillDeco();
+    update();
+  }
+
   function fillDeco() {
-    const deco = Deco.of(now.layout);
+    const deco = Deco.of(now.layout), item = deco.items?.[picked];
+    if (!item) picked = -1;
     for (const [key, id] of Object.entries(DECO)) $(id).value = deco[key];
     $('#deco-color').disabled = deco.frame === 'none';
     $('#deco-outline-color').disabled = $('#deco-outline-width').disabled = deco.outline === 'none';
     $('#deco-hint').textContent = Deco.hasMargin(deco)
       ? '紙を足した分だけ、書き出す画像が大きくなります（長辺の上限を超えるときは、全体を縮めます）。風合いをかけているときは、紙にもかかります。' : '';
+    $('#deco-item').hidden = !item;
+    if (!item) return;
+    const text = item.kind === 'text';
+    $('#deco-item-name').textContent = text ? `選んでいる文字：${item.text.replace(/\n/g, ' ')}（上の「文字」の欄で直せます）` : `選んでいるスタンプ：${Deco.STAMPS[item.shape]?.label ?? ''}`;
+    const colors = text ? Deco.TEXT_COLORS : Deco.STAMP_COLORS, select = $('#deco-item-color');
+    if (select.dataset.kind !== item.kind) { select.replaceChildren(); options('#deco-item-color', colors); select.dataset.kind = item.kind; }
+    select.value = item.color;
+    if (text) { $('#deco-text').value = item.text; $('#deco-font').value = item.font; }
+    $('#deco-item-size').value = Math.round(item.size * 100);
+    $('#deco-item-size-value').textContent = `${Math.round(item.size * 100)}%`;
+    $('#deco-item-angle').value = Math.round(item.angle ?? 0);
+    $('#deco-item-angle-value').textContent = `${Math.round(item.angle ?? 0)}°`;
   }
   for (const id of Object.values(DECO)) {
     $(id).addEventListener('change', () => {
       if (!now) return;
-      const deco = Object.fromEntries(Object.entries(DECO).map(([key, i]) => [key, $(i).value]));
-      // 枠も縁取りもなしなら持たない
-      if (deco.frame === 'none' && deco.outline === 'none') delete now.layout.deco;
-      else now.layout.deco = deco;
-      fillDeco();
-      update();
+      changeDeco((deco) => { for (const [key, i] of Object.entries(DECO)) deco[key] = $(i).value; });
     });
   }
+
+  // スタンプを置く
+  $('#deco-stamps').append(...Object.entries(Deco.STAMPS).map(([shape, s]) => {
+    const button = el('button', { type: 'button', className: 'btn btn-small', textContent: s.label });
+    button.addEventListener('click', () => { if (now) changeDeco((deco) => { deco.items.push(Deco.newItem('stamp', deco, { shape })); picked = deco.items.length - 1; }); });
+    return button;
+  }));
+  // 文字を置く。文字を選んでいるときは、欄を直すとその文字が変わる
+  $('#deco-add-text').addEventListener('click', () => {
+    const text = $('#deco-text').value.trim();
+    if (!now || !text) return;
+    changeDeco((deco) => { deco.items.push(Deco.newItem('text', deco, { text, font: $('#deco-font').value })); picked = deco.items.length - 1; });
+  });
+  const pickedText = () => { const item = now && Deco.of(now.layout).items?.[picked]; return item?.kind === 'text' ? item : null; };
+  $('#deco-text').addEventListener('input', () => { const text = $('#deco-text').value; if (pickedText() && text.trim()) changeDeco((deco) => { deco.items[picked].text = text; }); });
+  $('#deco-font').addEventListener('change', () => { if (pickedText()) changeDeco((deco) => { deco.items[picked].font = $('#deco-font').value; }); });
+  $('#deco-item-color').addEventListener('change', () => changeDeco((deco) => { deco.items[picked].color = $('#deco-item-color').value; }));
+  $('#deco-item-size').addEventListener('input', () => changeDeco((deco) => { deco.items[picked].size = Deco.clampSize(Number($('#deco-item-size').value) / 100); }));
+  $('#deco-item-angle').addEventListener('input', () => changeDeco((deco) => { deco.items[picked].angle = Number($('#deco-item-angle').value); }));
+  $('#deco-item-front').addEventListener('click', () => changeDeco((deco) => { deco.items.push(...deco.items.splice(picked, 1)); picked = deco.items.length - 1; }));
+  $('#deco-item-copy').addEventListener('click', () => changeDeco((deco) => {
+    const item = deco.items[picked];
+    deco.items.push({ ...item, id: Deco.newItem(item.kind, deco).id, x: Math.min(0.95, item.x + 0.04), y: Math.min(0.95, item.y + 0.04) });
+    picked = deco.items.length - 1;
+  }));
+  $('#deco-item-delete').addEventListener('click', () => changeDeco((deco) => { deco.items.splice(picked, 1); picked = -1; }));
+
+  // 見本の上で、置いた物を選んで動かす
+  const toBox = (e) => { const r = $('#deco-canvas').getBoundingClientRect(), v = decoView; return { x: (e.clientX - r.left - v.ox) / v.k, y: (e.clientY - r.top - v.oy) / v.k }; };
+  let grabbed = null;
+  Pad.drag($('#deco-canvas'), () => Boolean(now && decoView), {
+    start: (e) => {
+      const p = toBox(e), deco = Deco.of(now.layout);
+      picked = Deco.hit(deco, decoView.box, p.x, p.y, measure);
+      grabbed = picked >= 0 ? { from: { x: deco.items[picked].x, y: deco.items[picked].y } } : null;
+      fillDeco();
+      draw();
+    },
+    move: (e, dx, dy) => {
+      if (!grabbed) return;
+      const { box: b, k } = decoView, clamp01 = (v) => Math.min(1, Math.max(0, v));
+      const item = now.layout.deco.items[picked];
+      item.x = clamp01(grabbed.from.x + dx / k / b.width);
+      item.y = clamp01(grabbed.from.y + dy / k / b.height);
+      draw();
+    },
+    end: () => { if (grabbed) { grabbed = null; update(); } },
+  });
 
   // ---- 書き出し ----
 
@@ -1216,6 +1310,7 @@ const ComposeView = (() => {
       const x = c.getContext('2d');
       if (!x) throw new Error('context');
       const [bg, cut] = [await Photo.decode(await Store.photo(s.set.id)), await Photo.decode(await Store.photo(s.take.id))];
+      await Promise.all(Object.values(Deco.FONTS).map((f) => document.fonts.load(`${f.weight} 32px ${f.family}`))).catch(() => {});
       // 切り抜きは、書き出す画像の中での大きさまで縮めてから処理する
       const { fullBox: box } = s, [a, bb] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, bb) * (b.photo.width / crop.width));
       layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box, cutScale, shadowEdge: SHADOW_EXPORT });

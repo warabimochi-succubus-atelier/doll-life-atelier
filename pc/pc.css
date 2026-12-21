@@ -91,3 +91,10 @@
 .guide-qr { display: block; width: 216px; height: 216px; margin: 14px auto 0; border-radius: 12px; background: #fff; image-rendering: pixelated; }
 .guide-qr-url { text-align: center; font-size: 13px; color: var(--ink-2); }
 .guide-qr-steps { margin: 12px 0 0 1.4em; font-size: 14px; line-height: 1.6; }
+
+/* 飾りの文字の書体（同梱。ライセンスは pc/fonts/*-OFL.txt） */
+@font-face { font-family: "Zen Maru Gothic"; src: url("fonts/ZenMaruGothic-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Yomogi"; src: url("fonts/Yomogi-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+.deco-stamps { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.deco-stamps .btn { margin-top: 0; }
+#deco-canvas { touch-action: none; cursor: grab; }

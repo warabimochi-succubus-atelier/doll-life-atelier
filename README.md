@@ -97,7 +97,7 @@ USER_MANUAL.md              使い方
 CLAUDE.md                   Claude Code 向けの作業ルール
 index.html                  画面（iPhone のアプリ：背景・撮影ガイド・ドール・設定。PC で開くと pc.html を案内する）
 pc.html                     PC のアプリの入口（受け取った写真の取り込み、組み合わせの候補、送り出し）
-pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、写真に線を引く画面（line-view.js）、ドール写真の画面（take-view.js）、設定の画面の機械学習での切り抜き（cutout-settings-view.js。PC に入れて使うアプリだけ）、設定の画面のデータの控え（backup-view.js）、iPhone の撮影ガイドを入れる QR コード（guide-qr-view.js）、基準にする物の一覧と登録の画面（ref-view.js）、合成の画面（compose-view.js。配置、仕上げ、書き出し）とその PC だけの部分（compose-pc.js。タブと iPhone へ送る）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）。sw.js のキャッシュに入れない
+pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、写真に線を引く画面（line-view.js）、ドール写真の画面（take-view.js）、設定の画面の機械学習での切り抜き（cutout-settings-view.js。PC に入れて使うアプリだけ）、設定の画面のデータの控え（backup-view.js）、iPhone の撮影ガイドを入れる QR コード（guide-qr-view.js）、基準にする物の一覧と登録の画面（ref-view.js）、合成の画面（compose-view.js。配置、仕上げ、書き出し）とその PC だけの部分（compose-pc.js。タブと iPhone へ送る）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）、飾りの文字の書体（fonts/。Zen Maru Gothic と Yomogi、ライセンスは *-OFL.txt）。sw.js のキャッシュに入れない
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
 js/app-info.js              アプリの名前（仮称。変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）
@@ -124,7 +124,7 @@ js/plate.js                 実写の影（クリーンプレート）の取り�
 js/tint.js                  色の基準の色を測り、合成の明るさと色温度の初めの値を決める計算
 js/texture.js               ドールのくっきり具合を背景に合わせる計算（質感のなじませ。輪郭ごとぼかす）
 js/look.js                  風合い（フィルム風の仕上げ）の計算（粒子・色あせ・色味・周辺を暗く）
-js/deco.js                  飾り（写真の枠と、ドールの縁取り）の大きさ・形・描き方
+js/deco.js                  飾り（写真の枠、ドールの縁取り、手書き風のスタンプと文字）の大きさ・形・描き方
 js/doll-view.js             ドールの一覧と登録の画面
 js/settings-view.js         設定の画面
 js/take.js                  ドール写真と切り抜きのペアの確認、背景との照合
