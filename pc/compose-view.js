@@ -958,6 +958,9 @@ const ComposeView = (() => {
                 : '背景の倍率か上下の傾きが分からないため、背景全体を同じ強さでぼかしています。';
     notes.edge.textContent = blur;
     notes.edge.hidden = !blur;
+    const soft = finish.soften ? 'ドールを輪郭ごと少しぼかしています。背景を等倍で見比べながら決めてください（「拡大して見る」）。' : '';
+    notes.texture.textContent = soft;
+    notes.texture.hidden = !soft;
     showDepth();
   }
 
