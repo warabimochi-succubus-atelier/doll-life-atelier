@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>短い動画の試作</title>
+<style>body{font-family:sans-serif;margin:12px;background:#ddd}label{display:inline-block;margin:4px 12px 4px 0}input[type=number]{width:5em}video,canvas{display:block;max-width:100%;max-height:85vh;margin-top:8px}</style>
+<p><label>背景 <input type="file" id="bg" accept="image/*"></label>
+<label>切り抜き（透過 PNG） <input type="file" id="cut" accept="image/*"></label>
+<label>元のドール写真（傾きを直す用。なくてもよい） <input type="file" id="take" accept="image/*"></label></p>
+<p><label>足元 横 <input type="number" id="x" value="0.5" step="0.01"></label>
+<label>足元 縦 <input type="number" id="y" value="0.86" step="0.01"></label>
+<label>ドールの高さ（写真に対する割合。0 で背景の撮影情報から計算） <input type="number" id="tall" value="0.45" step="0.01"></label>
+<label>身長 cm <input type="number" id="cm" value="60"></label>
+<label>カメラの高さ cm <input type="number" id="camera" value="70"></label></p>
+<p><label>降るもの <select id="fall"><option value="rain">雨</option><option value="snow">雪</option><option value="none">なし</option></select></label>
+<label>強さ <input type="number" id="amount" value="50"></label>
+<label>向き <input type="number" id="angle" value="20"></label>
+<label>粒の大きさ <input type="number" id="flake" value="50"></label>
+<label>速さの倍率 <input type="number" id="rate" value="1" step="0.1"></label>
+</p>
+<p><label>カメラの動き <select id="move"></select></label>
+<label>寄る倍率 <input type="number" id="zoom" value="1.2" step="0.05" min="1" max="1.5"></label>
+<label>進み方 <select id="turn"><option value="1">行って戻る（くり返しがつながる）</option><option value="">片道</option></select></label>
+<label>秒数 <input type="number" id="seconds" value="6" min="2" max="15"></label>
+<button id="run">動画を作る</button> <span id="note"></span></p>
+<a id="save" hidden>MP4 を保存</a>
+<video id="video" loop muted autoplay playsinline controls></video>
+<script src="../../js/exif.js"></script>
+<script src="../../js/sun.js"></script>
+<script src="../../js/camera.js"></script>
+<script src="../../js/scale.js"></script>
+<script src="../../js/match.js"></script>
+<script src="../../js/doll.js"></script>
+<script src="../../js/lines.js"></script>
+<script src="../../js/shot.js"></script>
+<script src="../../js/weather.js"></script>
+<script src="../../js/guide.js"></script>
+<script src="../../js/take.js"></script>
+<script src="../../js/compose.js"></script>
+<script src="../../js/crop.js"></script>
+<script src="../../js/mask.js"></script>
+<script src="../../js/front.js"></script>
+<script src="../../js/plate.js"></script>
+<script src="../../js/tint.js"></script>
+<script src="../../js/texture.js"></script>
+<script src="../../js/fall.js"></script>
+<script src="../../js/glass.js"></script>
+<script src="../../js/wet.js"></script>
+<script src="../../js/snow.js"></script>
+<script src="../../js/look.js"></script>
+<script src="../../js/deco.js"></script>
+<script src="../../js/finish.js"></script>
+<script src="../../js/depth.js"></script>
+<script src="../../js/photo.js"></script>
+<script src="../../js/layers.js"></script>
+<script src="motion.js"></script>
+<script src="camera.js"></script>
+<script src="mp4.js"></script>
+<script src="video.js"></script>
+<script>
+  const $ = (s) => document.querySelector(s), num = (id) => Number($(`#${id}`).value);
+  $('#move').append(...Object.entries(CameraMove.KINDS).map(([k, v]) => new Option(v, k)));
+  let last = null; // 確かめる用：{ s, scene, result }
+  async function run() {
+    const file = (id) => $(`#${id}`).files[0];
+    if (!file('bg') || !file('cut')) throw new Error('背景と切り抜きを選んでください');
+    const s = await Video.load(file('bg'), file('cut'), file('take'), { x: num('x'), y: num('y'), tall: num('tall'), cm: num('cm'), camera: num('camera'), weather: '曇り' });
+    const scene = Video.scene(s, { ...Fall.NONE, fall: $('#fall').value, rain: num('amount'), rainAngle: num('angle'), flake: num('flake') }, { rate: num('rate'), seconds: num('seconds'), camera: { kind: $('#move').value, zoom: num('zoom'), turn: !!$('#turn').value } });
+    const result = await Video.encode(scene, (p) => { $('#note').textContent = `${Math.round(p * 100)}%`; });
+    if (last) URL.revokeObjectURL($('#video').src);
+    last = { s, scene, result };
+    $('#video').src = $('#save').href = URL.createObjectURL(result.blob);
+    $('#save').download = `video-${$('#fall').value}.mp4`;
+    $('#save').hidden = false;
+    $('#note').textContent = `${scene.width}×${scene.height}・${result.frames} コマ・${(result.blob.size / 1e6).toFixed(1)} MB・書き出し ${(result.ms / 1000).toFixed(1)} 秒${s.placed.reason ? `・大きさを計算できない（${s.placed.reason}）` : ''}`;
+  }
+  $('#run').addEventListener('click', () => run().catch((e) => { console.error(e); $('#note').textContent = e.message; }));
+</script>
+</html>
