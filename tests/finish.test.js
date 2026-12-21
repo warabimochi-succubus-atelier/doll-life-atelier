@@ -267,3 +267,42 @@ test('向きのない影：前後にずれた両足のそれぞれの下に付�
   assert.ok(lighter.data.every((v, i) => v <= r.data[i]));
   assert.equal(Finish.soft({ layout, height: H, matrix: [1, 0, 0, 1, 0, 0], mask: m, shadow: 0, contact: 0, edge: 384 }), null);
 });
+
+test('空の色：上の青い空と全体を混ぜた色の比。飛んだ所は除き、鮮やかさは 0.25 で止める', () => {
+  const w = 30, h = 30, data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set(y < 10 ? [120, 160, 230, 255] : [130, 130, 130, 255], (y * w + x) * 4);
+  // 白く飛んだ画素（無視される）
+  data.set([255, 255, 255, 255], 0);
+  const s = Finish.skyColor(data, w, h);
+  assert.ok(s.b > 1 && s.r < 1, '青み');
+  assert.ok(Math.max(Math.abs(s.r - 1), Math.abs(s.g - 1), Math.abs(s.b - 1)) <= 0.25 + 1e-9);
+  // 灰色なら 1
+  const gray = new Uint8ClampedArray(w * h * 4).fill(128);
+  const g = Finish.skyColor(gray, w, h);
+  for (const v of [g.r, g.g, g.b]) near(v, 1, 1e-6);
+  // 測れる所がなければ null
+  assert.equal(Finish.skyColor(new Uint8ClampedArray(w * h * 4), w, h), null);
+});
+
+test('影の側に空の色：暗くなる側だけ青みを足し、明るい側とカメラを向いた所は変えない', () => {
+  // 左右に並んだ 3 画素。光は右から。左の画素は暗くなる側
+  const make = () => new Uint8ClampedArray([128, 128, 128, 255, 128, 128, 128, 255, 128, 128, 128, 255]);
+  const v = { ...Finish.NEUTRAL, sunSide: 100, skyShade: 100 }, light = { x: 1, y: 0, z: 0 }, sky = { r: 0.8, g: 1, b: 1.2 };
+  const shape = { nx: [-1, 0, 1], ny: [0, 0, 0], nz: [0, 1, 0] };
+  const a = make();
+  Finish.adjust(a, 3, 1, v, light, shape, sky);
+  const b = make();
+  Finish.adjust(b, 3, 1, { ...v, skyShade: 0 }, light, shape, sky);
+  assert.ok(a[2] > a[0], '暗い側は青が赤より強い');
+  assert.deepEqual([...a.slice(4, 12)], [...b.slice(4, 12)], '真ん中と明るい側は同じ');
+  assert.equal(b[0], b[2], '値が 0 なら色は変えない');
+  // 光の当たる側を明るくが 0 なら、かからない
+  const c = make();
+  Finish.adjust(c, 3, 1, { ...v, sunSide: 0 }, light, shape, sky);
+  assert.equal(c[0], c[2]);
+});
+
+test('空の色の初めの値：晴れ 30、夕方 20、ほかは 0', () => {
+  const at = (weather) => Finish.initial({ weather, template: null }).skyShade;
+  assert.deepEqual(['晴れ', '夕方', '曇り', '雨', '日陰', '夜', null].map(at), [30, 20, 0, 0, 0, 0, 0]);
+});

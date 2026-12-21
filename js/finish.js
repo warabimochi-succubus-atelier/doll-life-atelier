@@ -9,7 +9,7 @@ const Finish = (() => {
     { id: 'color', title: '色合わせ', items: [
       { key: 'brightness', label: '明るさ', signed: true }, { key: 'contrast', label: 'コントラスト', signed: true },
       { key: 'warmth', label: '色温度（右が暖色）', signed: true }, { key: 'saturation', label: '彩度', signed: true },
-      { key: 'sunSide', label: '光の当たる側を明るく（立体的に）' }, { key: 'wrap', label: '縁に背景の光を回り込ませる' },
+      { key: 'sunSide', label: '光の当たる側を明るく（立体的に）' }, { key: 'skyShade', label: '影の側に空の色を乗せる' }, { key: 'wrap', label: '縁に背景の光を回り込ませる' },
     ] },
     { id: 'edge', title: '縁と背景', items: [{ key: 'defringe', label: '縁の色かぶりを取る' }, { key: 'blur', label: '背景のぼかし' }] },
     { id: 'texture', title: '質感', items: [{ key: 'soften', label: 'くっきり具合を背景に合わせる' }] },
@@ -22,14 +22,14 @@ const Finish = (() => {
   ];
 
   // 天候メモごとの初めの値（仮の値。実写で調整する）。夜はまだ決めていないので、色は変えない
-  const NEUTRAL = { brightness: 0, contrast: 0, warmth: 0, saturation: 0, sunSide: 0, wrap: 0 };
+  const NEUTRAL = { brightness: 0, contrast: 0, warmth: 0, saturation: 0, sunSide: 0, skyShade: 0, wrap: 0 };
   // 曇り・雨・日陰は、向きのない影（shadowSource: 'soft'）。影の濃さで広い影、接地影で足の輪郭に沿う影を決める。
   // 影の初めの値 30 は、試作の期待画像の明るさ（背景に対する比）に合わせた。明るさ・コントラスト・色温度・彩度も、
   // 試作（白い服を基準に合わせた色）に、ドールの所の色の分かれ方が一番近くなる値（prototypes/harmonize-check/cloudy.py）
   const CLOUDY = { shadowSource: 'soft', shadow: 30, contact: 30, softness: 70, brightness: 14, contrast: -19, warmth: -25, saturation: 0, sunSide: 0 };
   const WEATHER = {
-    晴れ: { shadow: 55, softness: 15, brightness: 10, contrast: 10, warmth: 10, saturation: 5, sunSide: 30 },
-    夕方: { shadow: 50, softness: 25, brightness: 0, contrast: 5, warmth: 25, saturation: 5, sunSide: 30 },
+    晴れ: { shadow: 55, softness: 15, brightness: 10, contrast: 10, warmth: 10, saturation: 5, sunSide: 30, skyShade: 30 },
+    夕方: { shadow: 50, softness: 25, brightness: 0, contrast: 5, warmth: 25, saturation: 5, sunSide: 30, skyShade: 20 },
     曇り: CLOUDY, 雨: CLOUDY, 日陰: CLOUDY,
     夜: { ...NEUTRAL, shadow: 0, softness: 50 },
   };
@@ -318,10 +318,11 @@ const Finish = (() => {
   // light：光の来る向き { x, y, z }（切り抜きの中の向き。z はカメラの側が正）か null。
   // shape：relief の戻り値。あれば、光の当たる側をふくらみの向きで明るくする（縁が光の側を向く所ほど明るく、逆光では縁が光る）。
   // なければ、切り抜き全体に一方向の明るさの差を付ける
-  function adjust(data, width, height, v, light, shape = null) {
+  // sky（skyColor の戻り値）：影の側（光の当たる側を明るくする式で暗くなる所）に乗せる空の色。v.skyShade の強さで
+  function adjust(data, width, height, v, light, shape = null, sky = null) {
     const gamma = 2 ** (-v.brightness / 100), slope = 1 + (v.contrast / 100) * 0.8, warm = (v.warmth / 100) * 0.15, sat = 1 + v.saturation / 100;
     const table = [1 + warm, 1, 1 - warm].map((gain) => Float32Array.from({ length: 256 }, (_, i) => clamp((((i / 255) ** gamma - 0.5) * slope + 0.5) * gain, 0, 1) * 255));
-    const side = light ? (v.sunSide / 100) * 0.5 : 0;
+    const side = light ? (v.sunSide / 100) * 0.5 : 0, ambient = side && sky ? (v.skyShade ?? 0) / 100 : 0;
     for (let y = 0, i = 0; y < height; y++) {
       for (let x = 0; x < width; x++, i += 4) {
         if (!data[i + 3]) continue;
@@ -331,11 +332,38 @@ const Finish = (() => {
         const j = i / 4;
         const k = !side ? 1 : shape ? Math.max(0.3, 1 + side * 1.2 * (shape.nx[j] * light.x + shape.ny[j] * light.y + (shape.nz[j] - 1) * light.z))
           : 1 + side * (light.x * (x / width - 0.5) + light.y * (y / height - 0.5));
-        data[i] = (l + (r - l) * sat) * k; // Uint8ClampedArray なので 0〜255 に収まる
-        data[i + 1] = (l + (g - l) * sat) * k;
-        data[i + 2] = (l + (b - l) * sat) * k;
+        // 暗くなる所ほど、空の色を強く乗せる（k が下限の 0.3 で、ちょうど値の分）
+        const w = ambient && k < 1 ? (ambient * (1 - k)) / 0.7 : 0;
+        data[i] = (l + (r - l) * sat) * k * (w ? 1 + w * (sky.r - 1) : 1); // Uint8ClampedArray なので 0〜255 に収まる
+        data[i + 1] = (l + (g - l) * sat) * k * (w ? 1 + w * (sky.g - 1) : 1);
+        data[i + 2] = (l + (b - l) * sat) * k * (w ? 1 + w * (sky.b - 1) : 1);
       }
     }
+  }
+
+  // 空の色（環境光の色）を背景から測る。data は背景を縮めた画像（RGBA。128×128 ほど）。
+  // 上 1/3 の平均（空）と全体の平均を半分ずつ混ぜ、明るさで割った色の比 { r, g, b } にする（白っぽければ 1 に近い）。
+  // 白く飛んだ所（どれかが 250 以上）と黒くつぶれた所（明るさ 10 未満）は除く。比の鮮やかさ（1 からの差のいちばん大きいもの）は 0.25 で止める
+  const SKY_LIMIT = 0.25;
+  function skyColor(data, width, height) {
+    const mean = (rows) => {
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4, R = data[i], G = data[i + 1], B = data[i + 2];
+          if (Math.max(R, G, B) >= 250 || 0.2126 * R + 0.7152 * G + 0.0722 * B < 10) continue;
+          r += R; g += G; b += B; n++;
+        }
+      }
+      return n ? [r / n, g / n, b / n] : null;
+    };
+    const top = mean(Math.max(1, Math.round(height / 3))), all = mean(height);
+    if (!top || !all) return null;
+    const c = top.map((v, i) => (v + all[i]) / 2), l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const ratio = c.map((v) => v / l), over = Math.max(...ratio.map((v) => Math.abs(v - 1)));
+    const k = over > SKY_LIMIT ? SKY_LIMIT / over : 1;
+    const [r, g, b] = ratio.map((v) => 1 + (v - 1) * k);
+    return { r, g, b };
   }
 
   // 光の来る向きを、切り抜きの中の向きにする（x は右、y は下、z はカメラの側が正）。
@@ -385,5 +413,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, shadow, contact, soft, adjust, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
 })();

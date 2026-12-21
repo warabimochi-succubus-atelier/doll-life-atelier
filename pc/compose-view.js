@@ -1046,6 +1046,16 @@ const ComposeView = (() => {
             : sun.assumed ? '太陽の高さが分からないため、45° とみなして影を付けています。' : '';
     notes.shadow.textContent = note;
     notes.shadow.hidden = !note;
+    // 影の側に空の色：背景から測った色と、かからないときの理由を出す
+    const sky = finish.skyShade ? now.layers.sky() : null;
+    const tone = sky && (sky.b - sky.r > 0.04 ? '青み' : sky.r - sky.b > 0.04 ? '暖かみ' : 'ほぼ白');
+    const color = !finish.skyShade ? ''
+      : !finish.sunSide ? '影の側に空の色を乗せるには、「光の当たる側を明るく」を 1 以上にしてください（その式で暗くなる所に乗せます）。'
+        : sun.direction === null ? '太陽の向きが分からないため、影の側に空の色は乗りません。'
+          : !sky ? '背景から空の色を測れませんでした。'
+            : `背景の上のほう（空）から測った色（${tone}）を、ドールの影の側に乗せています。`;
+    notes.color.textContent = color;
+    notes.color.hidden = !color;
     const blur = !finish.blur ? ''
       : !finish.blurDepth ? '前の版で保存した仕上げなので、背景全体を同じ強さでぼかしています。「初めの値に戻す」と、足元はくっきり、遠くほどぼかすようになります。'
         : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、下の「くっきり残す」でなぞります。'
