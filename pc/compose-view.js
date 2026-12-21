@@ -50,10 +50,12 @@ const ComposeView = (() => {
     $('#compose-loading').hidden = true;
     if (!s) { $('#compose-missing').hidden = false; return; }
     now = s;
+    depthError = '';
     message('');
     fill();
     $('#compose-body').hidden = false;
     update(false);
+    checkDepthMissing();
     autoDepth(s);
   }
 
@@ -262,10 +264,10 @@ const ComposeView = (() => {
 
   // 画面（CSS の px）と背景の画素の関係：画面 = 背景 × k + (x, y)
   function viewport() {
-    const { set } = now, c = $('#compose-canvas'), zoom = center ? ZOOM : 1;
-    const k = (c.clientWidth / set.width) * zoom;
+    const { set } = now, c = $('#compose-canvas'), { width, height } = Pad.size(c), zoom = center ? ZOOM : 1;
+    const k = Math.max(width / set.width, height / set.height) * zoom; // 端の1列が描かれずに残らないように、大きいほうに合わせる
     const offset = (size, full, at) => Math.min(0, Math.max(size - full * k, size / 2 - at * k));
-    return center ? { k, x: offset(c.clientWidth, set.width, center.x), y: offset(c.clientHeight, set.height, center.y) } : { k, x: 0, y: 0 };
+    return center ? { k, x: offset(width, set.width, center.x), y: offset(height, set.height, center.y) } : { k, x: 0, y: 0 };
   }
 
   function draw() { frame ||= requestAnimationFrame(() => { frame = 0; if (now) { drawStage(); drawFinish(); drawDeco(); drawMarks(); } }); }
@@ -1106,7 +1108,8 @@ const ComposeView = (() => {
 
   // ---- 背景の奥行きの推定（機械学習。js/depth-model.js） ----
 
-  let depthVersion = 0, depthBusy = null, depthError = ''; // depthBusy：推定している撮影セットの id
+  let depthVersion = 0, depthBusy = null, depthError = ''; // depthBusy：推定している間だけ { setId, text（様子）, part（取ったファイルの割合。取っていなければ null） }
+  let depthMissing = 0; // まだ取っていない機械学習のファイルの大きさ（バイト）
   const MB = (n) => Math.round(n / 1e6);
 
   // 推定のボタンと様子。距離に応じてぼかせる構図で出す（背景のぼかしが 0 でも出す：撮影情報がなく、初めの値が 0 の背景でも推定できるように）
@@ -1114,12 +1117,20 @@ const ComposeView = (() => {
     const s = now, box = $('#depth-box');
     if (!s) return;
     box.hidden = !(s.finish.blurDepth && Depth.ready(s.set, s.layout.part));
-    const busy = depthBusy === s.set.id;
-    $('#depth-run').hidden = Boolean(s.depthMap) || busy;
-    if (!busy) $('#depth-progress').hidden = true;
-    $('#depth-status').textContent = busy ? $('#depth-status').textContent
+    const busy = depthBusy?.setId === s.set.id ? depthBusy : null, bar = $('#depth-progress');
+    $('#depth-run').hidden = Boolean(s.depthMap || depthBusy);
+    bar.hidden = !busy || busy.part === null;
+    bar.value = busy?.part ?? 0;
+    $('#depth-status').textContent = busy ? busy.text
       : s.depthMap ? 'この背景の奥行きは推定してあります。'
-        : depthError || `機械学習で背景の奥行きを推定すると、ドールのすぐ後ろの草や物も距離に合わせてぼかせます。初めての推定では、機械学習のファイル（約 ${MB(DepthModel.TOTAL)} MB）をダウンロードします（写真は送りません）。2回目からは、背景を開くと自動で推定します。`;
+        : depthBusy ? 'ほかの背景の奥行きを推定しています。終わると、この背景を推定します。'
+          : depthError || `機械学習で背景の奥行きを推定すると、ドールのすぐ後ろの草や物も距離に合わせてぼかせます。${depthMissing ? `初めての推定では、機械学習のファイル（約 ${MB(depthMissing)} MB）をダウンロードします（写真は送りません）。2回目からは、背景を開くと自動で推定します。` : ''}`;
+  }
+
+  // まだ取っていないファイルの大きさを調べ直す（推論の道具は切り抜きと共通なので、先に取り終えていることがある）
+  async function checkDepthMissing() {
+    depthMissing = await DepthModel.missing();
+    showDepth();
   }
 
   // 機械学習のファイルが端末にあれば、まだ推定していない背景を自動で推定する
@@ -1128,36 +1139,43 @@ const ComposeView = (() => {
     if (now === s) estimateDepth();
   }
 
+  // 推定している間に、画面を離れたり、同じ撮影セットを開き直したりすることがある。そのとき now は別の物になるので、撮影セットの id で確かめる。
+  // 背景の画像（s.bg）は離れると片付けられるため、モデルに入れる大きさの写しを先に作っておく
   async function estimateDepth() {
     const s = now;
     if (!s || depthBusy) return;
-    depthBusy = s.set.id;
+    const setId = s.set.id, here = () => now?.set.id === setId;
+    const status = (text, part = null) => { depthBusy = { setId, text, part }; showDepth(); };
     depthError = '';
-    const status = (t) => { if (now === s) $('#depth-status').textContent = t; };
-    const bar = $('#depth-progress');
-    showDepth();
+    status('背景の奥行きを推定しています…');
     try {
+      const small = Object.assign(document.createElement('canvas'), Depth.inputSize(s.set.width, s.set.height)), x = small.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(s.bg, 0, 0, small.width, small.height);
       if (!(await DepthModel.ready())) {
-        status('機械学習のファイルをダウンロードしています…');
-        bar.hidden = false;
-        await DepthModel.download((done, total) => { bar.value = done / total; status(`機械学習のファイルをダウンロードしています… ${MB(done)} / ${MB(total)} MB`); });
-        bar.hidden = true;
+        status('機械学習のファイルをダウンロードしています…', 0);
+        await DepthModel.download((done, total) => status(`機械学習のファイルをダウンロードしています… ${MB(done)} / ${MB(total)} MB`, done / total));
+        depthMissing = 0;
       }
       status('背景の奥行きを推定しています…');
-      const map = await DepthModel.estimate(s.bg, s.set);
-      await Store.saveDepth(s.set.id, map);
-      if (now === s) {
-        s.depthMap = { ...map, version: ++depthVersion };
-        if (!s.touched) { s.finish = initialFinish(s, s.layout); fillFinish(); }
+      const map = await DepthModel.estimate(small, s.set);
+      small.width = small.height = 0;
+      if (await Store.set(setId)) await Store.saveDepth(setId, map); // 推定の間に消された撮影セットの分は、残さない
+      if (here()) {
+        now.depthMap = { ...map, version: ++depthVersion };
+        if (!now.touched) { now.finish = initialFinish(now, now.layout); fillFinish(); }
         update(false);
       }
     } catch (e) {
       console.error(e);
-      depthError = e.message === 'hash' ? 'ダウンロードしたファイルが、決まった中身と違いました。推定をやめ、今までのぼかし方を使います。'
-        : '奥行きを推定できませんでした。通信できる所で、もう一度試してください。それまでは今までのぼかし方を使います。';
+      if (here()) {
+        depthError = e.message === 'hash' ? 'ダウンロードしたファイルが、決まった中身と違いました。推定をやめ、今までのぼかし方を使います。'
+          : '奥行きを推定できませんでした。通信できる所で、もう一度試してください。それまでは今までのぼかし方を使います。';
+      }
     } finally {
       depthBusy = null;
-      if (now === s) showDepth();
+      showDepth();
+      if (now && !here()) autoDepth(now); // 待っていた、ほかの背景
     }
   }
   $('#depth-run').addEventListener('click', estimateDepth);
