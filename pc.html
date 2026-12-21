@@ -593,6 +593,29 @@
               <p class="error" id="wet-error" role="alert" hidden>濡らす所を保存できませんでした。端末の空き容量を確かめてください。</p>
             </div>
             <div class="card">
+              <h3>雪を積もらせる</h3>
+              <p>なぞった所に雪を積もらせます。地面は「うっすら」か「積もった」で、木・草・屋根は「物の上」でなぞります。草むらを「積もった」でなぞると、草ごと平らに埋まります。</p>
+              <div class="field">
+                <label for="snow-mode">塗り方</label>
+                <select id="snow-mode">
+                  <option value="deep">積もった（地面を隠す）</option>
+                  <option value="thin">うっすら（地面にまだらに）</option>
+                  <option value="dust">物の上（木・草・屋根）</option>
+                  <option value="restore">戻す</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="snow-size">ブラシの太さ</label>
+                <input type="range" id="snow-size" min="1" max="100" value="60">
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="snow-edit" aria-pressed="false">なぞる</button>
+                <button type="button" class="btn btn-small" id="snow-clear">すべて戻す</button>
+              </div>
+              <p class="hint" id="snow-hint" hidden>左の見本の、雪を積もらせたい所をなぞります。地面はピンクで（「積もった」は濃く）、物の上は紫で示します。マウスのボタンを離すと雪になります。空や電線は避けてください。量は「仕上げ」の「積もった雪」で変えます。終わったら「なぞり終える」を押します。</p>
+              <p class="error" id="snow-error" role="alert" hidden>雪を積もらせる所を保存できませんでした。端末の空き容量を確かめてください。</p>
+            </div>
+            <div class="card">
               <h3>手前に重ねる（草・枝葉）</h3>
               <p>ドールの手前に来る草や枝をなぞると、背景のその部分をドールの上に重ねます。草の中や枝葉の中にいるように見せられます。</p>
               <div class="field">
@@ -991,6 +1014,7 @@
   <script src="js/fall.js"></script>
   <script src="js/glass.js"></script>
   <script src="js/wet.js"></script>
+  <script src="js/snow.js"></script>
   <script src="js/look.js"></script>
   <script src="js/deco.js"></script>
   <script src="js/finish.js"></script>
