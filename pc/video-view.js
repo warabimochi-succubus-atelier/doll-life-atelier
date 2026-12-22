@@ -17,16 +17,32 @@
     const s = ComposeView.current();
     if (!s || making) return;
     const feet = Video.feetSeen(s);
-    for (const o of $('#video-kind').options) o.disabled = Boolean(Video.blocked(s, o.value));
-    const now = kind && !Video.blocked(s, kind) ? kind : feet ? 'in' : 'slideRight';
+    const can = (k) => [null, 'depth'].includes(Video.blocked(s, k)); // 奥行きは、選んでから推定できる
+    for (const o of $('#video-kind').options) o.disabled = !can(o.value);
+    const now = kind && can(kind) ? kind : feet ? 'in' : 'slideRight';
     $('#video-kind').value = now;
     $('#video-feet').hidden = !feet;
     $('#video-amount-field').hidden = $('#video-turn-field').hidden = now === 'none';
     const missing = Video.missing(s);
     $('#video-missing').hidden = !missing.length;
     $('#video-missing').textContent = `次の仕上げは、まだ動画には入りません：${missing.join('、')}。`;
-    $('#video-make').disabled = able === false;
+    const need = Video.blocked(s, now) === 'depth';
+    $('#video-deep').hidden = !Video.KINDS[now].deep;
+    $('#video-depth').hidden = !need;
+    if (need) fillDepth();
+    $('#video-make').disabled = able === false || need;
     $('#video-unable').hidden = able !== false;
+  }
+
+  // 背景の奥行きをまだ推定していないときの案内と、推定の様子（推定は pc/compose-view.js）
+  function fillDepth() {
+    const { busy, waiting, failed, missing } = ComposeView.depthState(), bar = $('#video-depth-progress');
+    $('#video-depth-run').hidden = waiting;
+    bar.hidden = !busy || busy.part === null;
+    bar.value = busy?.part ?? 0;
+    $('#video-depth-status').textContent = busy ? busy.text
+      : waiting ? 'ほかの背景の奥行きを推定しています。終わると、この背景を推定できます。'
+        : `${failed ? '奥行きを推定できませんでした。通信できる所で、もう一度試してください。' : 'この動きには、背景の奥行きの推定（機械学習）が要ります。'}${missing ? `初めての推定では、機械学習のファイル（約 ${missing} MB）をダウンロードします。` : ''}背景のぼかしも、推定した奥行きに合わせて変わります。`;
   }
 
   const error = (text) => { $('#video-error').textContent = text; $('#video-error').hidden = !text; };
@@ -81,6 +97,8 @@
   $('#video-make').addEventListener('click', () => { if (making) making.stop = true; else make(); });
   $('#video-close').addEventListener('click', () => $('#video-dialog').close());
   $('#video-dialog').addEventListener('close', () => { if (!$('#video-dialog').open) close(); }); // 知らせが遅れて届き、もう次の動画を開いていれば何もしない
+  $('#video-depth-run').addEventListener('click', () => ComposeView.estimateDepth());
+  addEventListener('depthchange', fill);
   addEventListener('composechange', fill); // pc/compose-view.js が、合成を開いたときと値が変わったときに知らせる
   Video.supported().then((v) => { able = v; fill(); });
 })();

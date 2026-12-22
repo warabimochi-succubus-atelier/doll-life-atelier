@@ -765,7 +765,13 @@
               <div class="field">
                 <label for="video-kind">動き</label>
                 <select id="video-kind"></select>
-                <p class="hint" id="video-feet" hidden>「背景をずらす」は、足元が写っていないときに選べます（足が地面を滑って見えるため）。写っている範囲を「アップ」にするか、「切り取り」で足元を外してください。</p>
+                <p class="hint" id="video-feet" hidden>「背景をずらす」は、足元が写っていないときに選べます（足が地面を滑って見えるため）。足元を写したまま景色を動かすなら「奥行きのある動き」を選びます。写っている範囲を「アップ」にするか、「切り取り」で足元を外してください。</p>
+                <p class="hint" id="video-deep" hidden>足元は止めたまま、遠くの景色ほど大きく動かします。細い草や枝、柵のある背景では、そのまわりがゆがんで見えることがあります。そのときは、動きの大きさを「小さめ」にしてください。</p>
+                <div id="video-depth" hidden>
+                  <p class="finish-note" id="video-depth-status" role="status"></p>
+                  <progress id="video-depth-progress" max="1" value="0" hidden></progress>
+                  <div class="tools"><button type="button" class="btn btn-small" id="video-depth-run">奥行きを推定する</button></div>
+                </div>
               </div>
               <div class="field" id="video-amount-field">
                 <label for="video-amount">動きの大きさ</label>
@@ -1109,6 +1115,7 @@
   <script src="js/motion.js"></script>
   <script src="js/camera-move.js"></script>
   <script src="js/mp4.js"></script>
+  <script src="js/parallax.js"></script>
   <script src="js/video.js"></script>
   <script src="js/set-view.js"></script>
   <script src="pc/line-view.js"></script>

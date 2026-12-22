@@ -10,14 +10,16 @@ const Video = (() => {
   const FACE = 0.2; // 寄る所：ドールの頭の上から足元までの、上から2割（顔と胸の間）
   const SECONDS = [4, 6, 8, 10];
 
-  // 動き。slide：背景だけを丸ごとずらす（足元が写っているときは、足が地面を滑って見えるので使わない）。ほかは、絵全体の写す範囲を動かす
+  // 動き。slide：背景だけを丸ごとずらす（足元が写っているときは、足が地面を滑って見えるので使わない）。
+  // deep：背景を奥行きに応じてずらし、足元と同じ距離は止める（js/parallax.js。奥行きの推定が要る）。ほかは、絵全体の写す範囲を動かす
   const KINDS = {
+    deepRight: { label: '奥行きのある動き（左から右へ）', deep: 'right' }, deepLeft: { label: '奥行きのある動き（右から左へ）', deep: 'left' },
     slideRight: { label: '背景をずらす（左から右へ）', slide: 'right' }, slideLeft: { label: '背景をずらす（右から左へ）', slide: 'left' },
     in: { label: 'ゆっくり寄る' }, out: { label: 'ゆっくり引く' }, right: { label: '右へ流す' }, left: { label: '左へ流す' },
     up: { label: '下から上へ流す' }, down: { label: '上から下へ流す' }, none: { label: '動かさない（雨・雪だけ）' },
   };
-  // 動きの大きさ。slide：背景のずれ（真ん中から片側へ。動画の幅に対する割合）、zoom：いちばん寄ったときの倍率
-  const AMOUNTS = { small: { label: '小さめ', slide: 0.02, zoom: 1.1 }, normal: { label: 'ふつう', slide: 0.04, zoom: 1.2 }, large: { label: '大きめ', slide: 0.06, zoom: 1.35 } };
+  // 動きの大きさ。slide：背景のずれ（真ん中から片側へ。動画の幅に対する割合）、deep：奥行きのある動きでの、いちばん遠い所のずれ（同じ割合）、zoom：いちばん寄ったときの倍率
+  const AMOUNTS = { small: { label: '小さめ', slide: 0.02, deep: 0.015, zoom: 1.1 }, normal: { label: 'ふつう', slide: 0.04, deep: 0.03, zoom: 1.2 }, large: { label: '大きめ', slide: 0.06, deep: 0.05, zoom: 1.35 } };
 
   const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width: Math.round(width), height: Math.round(height) });
 
@@ -42,8 +44,12 @@ const Video = (() => {
     return Math.max(1, need / middle, need / (set.width - middle));
   }
 
-  // この動きで作れるか。作れなければその理由
+  // この動きで作れるか。作れなければその理由。depth は、背景の奥行きを推定すれば作れる
   function blocked(s, kind) {
+    if (KINDS[kind].deep) {
+      if (!Depth.ready(s.set, s.layout.part)) return 'ground'; // 足元が地面にない構図では、止める距離が決まらない
+      return !s.depthMap ? 'depth' : Depth.footValue(s.depthMap, s.layout.foot, s.set) === null ? 'ground' : null;
+    }
     if (KINDS[kind].slide && feetSeen(s)) return 'feet';
     return kind === 'none' && !Fall.active(s.finish) ? 'still' : null;
   }
@@ -112,15 +118,16 @@ const Video = (() => {
     if (blocked(s, kind)) throw new Error(blocked(s, kind));
     // 作っている間に画面の値が変わっても混ざらないように、写しを使う。まだ入れられない仕上げは外す
     const { set } = s, layout = structuredClone(s.layout), finish = { ...s.finish, ...Glass.NONE, ...Look.NONE }, still = { ...s, layout, finish, fronts: [], quick: false };
-    const { slide } = KINDS[kind], { slide: shift, zoom } = AMOUNTS[amount], [ma, mb, mc, md, me, mf] = s.placed.matrix;
+    const { slide, deep } = KINDS[kind], { zoom } = AMOUNTS[amount], shift = slide || deep ? AMOUNTS[amount][slide ? 'slide' : 'deep'] : 0, [ma, mb, mc, md, me, mf] = s.placed.matrix;
     const [bg, cut] = [await Photo.decode(bgBlob), await Photo.decode(cutBlob)];
     const crop = Crop.fit(layout.crop, set), size = sizeOf(crop), { f } = size, to = { x: size.x - crop.x * f, y: size.y - crop.y * f }; // 背景の画素 p は、動画の p * f + to に写る
-    const near = slide || kind === 'none' ? 1 : zoom, fine = Math.min(kind === 'none' ? 1 : near * FINE, LAYER / Math.max(size.width, size.height));
-    const wide = slide ? widen(crop, set, shift) : 1, spare = slide ? Math.ceil(size.width * shift) + 2 : 0; // spare：ずらす分、背景の左右に余分に描く（動画の画素）
+    // wide：ずらしても写真の端の外が写らないように広げる倍率。slide では背景だけ、deep では（足が地面からずれないように）全体を広げる
+    const wide = shift ? widen(crop, set, shift) : 1, spare = shift ? Math.ceil(size.width * shift) + 2 : 0; // spare：ずらす分、背景の左右に余分に描く（動画の画素）
+    const near = deep ? wide : slide || kind === 'none' ? 1 : zoom, fine = Math.min(kind === 'none' ? 1 : near * FINE, LAYER / Math.max(size.width, size.height));
 
     // 止まっている層。side：左右の余分、grow：広げる倍率
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: s.take.cutout, box: s.fullBox, cutScale: Math.min(1, Math.hypot(ma, mb) * f * fine), shadowEdge: Scene.SHADOW_EXPORT }), made = [];
-    let fall = null;
+    let fall = null, warp = null;
     const layer = (part, side = 0, grow = 1) => {
       const c = canvas((size.width + side * 2) * fine, size.height * fine), x = c.getContext('2d', { alpha: part !== 'back' });
       if (!x) throw new Error('context');
@@ -130,27 +137,36 @@ const Video = (() => {
       fall = layers.paint(x, still, part) ?? fall;
       return c;
     };
-    const free = () => { layers.dispose(); for (const c of made) c.width = c.height = 0; };
+    const free = () => { layers.dispose(); warp?.dispose(); for (const c of made) c.width = c.height = 0; };
     try {
-      const back = layer('back', spare, wide), doll = layer('doll'), fore = s.foreground ? layer('fore', spare, wide) : null;
+      const back = layer('back', spare, slide ? wide : 1), doll = layer('doll'), fore = s.foreground ? layer('fore', spare, slide ? wide : 1) : null;
       layers.dispose();
       const { top, foot } = layout.marks, face = { x: top.x + (foot.x - top.x) * FACE, y: top.y + (foot.y - top.y) * FACE };
       const focus = { x: (ma * face.x + mc * face.y + me) * f + to.x, y: (mb * face.x + md * face.y + mf) * f + to.y };
-      const view = CameraMove.create({ kind: slide ? 'none' : kind, zoom, turn, seconds, size, focus });
+      const hold = { z: wide, x: (size.width / 2) * (1 - wide), y: Math.min(size.height, Math.max(0, focus.y)) * (1 - wide) };
+      const view = deep ? () => hold : CameraMove.create({ kind: slide ? 'none' : kind, zoom, turn, seconds, size, focus });
+      if (deep) {
+        const relief = Parallax.relief(s.depthMap, Depth.footValue(s.depthMap, layout.foot, set));
+        warp = Parallax.create({ layers: fore ? [back, fore] : [back], relief, size, spare, origin: to, area: { width: set.width * f, height: set.height * f } });
+      }
       const snow = fall?.v.fall === 'snow', names = fall ? ['far', 'mid', 'near'] : [], area = { width: set.width, height: set.height };
       const move = Object.fromEntries(names.map((n) => [n, Motion[snow ? 'snow' : 'rain'](n, area, fall.v, fall.seed, seconds)]));
       const image = Object.fromEntries(names.map((n) => [n, snow ? flakeImage(Fall.FLAKES[n].soft) : streakImage(Fall.LAYERS[n].soft)]));
       const splash = fall?.splash ? Motion.splashes(area, layout.foot, s.placed.height, fall.v, fall.seed, seconds) : null;
       function draw(x, t) {
-        const c = view(t), off = slide ? size.width * shift * CameraMove.sway(turn ? 'swing' : slide, t / seconds) : 0;
+        const c = view(t), off = shift ? size.width * shift * CameraMove.sway(turn ? 'swing' : slide || deep, t / seconds) : 0;
         const whole = (dx = 0) => x.setTransform(c.z, 0, 0, c.z, c.x + dx * c.z, c.y), photo = () => x.setTransform(c.z * f, 0, 0, c.z * f, c.x + c.z * to.x, c.y + c.z * to.y);
         const grains = (n) => { photo(); (snow ? drawSnow : drawRain)(x, move[n](t), image[n]); };
         x.imageSmoothingQuality = 'high';
-        whole(-off); x.drawImage(back, -spare, 0, size.width + spare * 2, size.height);
+        // 背景と前景。奥行きのある動きでは、同じずらし方をする（前景は背景の写真の一部なので、離れて見えないように）
+        const scenery = (image, i) => {
+          if (warp) { x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(warp.draw(i, off, c), 0, 0); } else { whole(-off); x.drawImage(image, -spare, 0, size.width + spare * 2, size.height); }
+        };
+        scenery(back, 0);
         if (fall) grains('far');
         if (splash) { photo(); drawSplashes(x, splash(t)); }
         whole(); x.drawImage(doll, 0, 0, size.width, size.height);
-        if (fore) { whole(-off); x.drawImage(fore, -spare, 0, size.width + spare * 2, size.height); }
+        if (fore) scenery(fore, 1);
         if (fall) { grains('mid'); grains('near'); }
         x.setTransform(1, 0, 0, 1, 0, 0);
       }
