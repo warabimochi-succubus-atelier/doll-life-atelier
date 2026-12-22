@@ -2,16 +2,18 @@
 // 10-1：公開しているページを開くだけ。守り（開ける場所・許可・新しい窓）、保存の画面、つながらないときの案内、外側の版をページに渡す。
 // 10-2：写真の受け取り（receive.js。tools/receive/receive.py と同じ口）を起動中ずっと動かし、受け取りの窓にアドレス・番号・QR コードを出す。
 // 10-4：機械学習での切り抜きの推論（cutout.js。onnxruntime-node の DirectML か CPU）。
+// まとめて書き出すときの、フォルダへの保存（folder.js）。
 // 10-5：データを消えにくくする許可（persistent-storage）と、窓の位置と大きさを覚える。
 // 決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は docs/electron-plan.md
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, ipcMain, screen, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, screen, session, shell } = require('electron');
 const { APP_URL: PUBLISHED, RELEASES_URL, allowed: allowedUrl, devUrl, offline, fitBounds } = require('./shell');
 const Receive = require('./receive');
 const Qr = require('./qr');
 const Cutout = require('./cutout');
+const Folder = require('./folder');
 
 const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
 // 開発中（zip にしていないとき）だけ、環境変数 DOA_DEV_URL で手元のページ（この PC の localhost の pc.html など）を開ける
@@ -144,7 +146,7 @@ function guardSession() {
   });
   s.setPermissionCheckHandler((contents, permission, origin, details) => PERMISSIONS.has(permission) && allowed(details?.requestingUrl || contents?.getURL() || ''));
   // 書き出し（ファイルに保存）は、保存の画面を出してから保存する
-  s.on('will-download', (e, item) => { item.setSaveDialogOptions({ title: /\.zip$/i.test(item.getFilename()) ? 'データの控えを保存' : /\.mp4$/i.test(item.getFilename()) ? '動画を保存' : '画像を保存' }); });
+  s.on('will-download', (e, item) => { item.setSaveDialogOptions({ title: /-backup-[\d-]+\.zip$/i.test(item.getFilename()) ? 'データの控えを保存' : /\.zip$/i.test(item.getFilename()) ? '書き出したものを保存' : /\.mp4$/i.test(item.getFilename()) ? '動画を保存' : '画像を保存' }); });
 }
 
 // メニュー：読み込み直す・拡大・開発者ツール（困ったときに、エラーの中身を見るため）
@@ -193,6 +195,15 @@ ipcMain.handle('doa:cutout-download', (e, file, id) => answer(e, () => cutoutToo
 ipcMain.handle('doa:cutout-run', (e, req) => answer(e, () => cutoutTool().run(req)));
 ipcMain.handle('doa:cutout-state', (e) => answer(e, () => cutoutTool().state()));
 ipcMain.handle('doa:cutout-reset', (e) => answer(e, () => cutoutTool().reset()));
+// まとめて書き出すときの保存先（folder.js）。フォルダを選ぶ画面は外側が出す
+const folder = Folder.create({
+  pick: async (last) => {
+    const r = await dialog.showOpenDialog(win, { title: '書き出したものを保存するフォルダ', buttonLabel: 'ここに保存', properties: ['openDirectory', 'createDirectory'], ...(last ? { defaultPath: last } : {}) });
+    return r.canceled ? null : r.filePaths[0];
+  },
+});
+ipcMain.handle('doa:folder-pick', (e) => answer(e, () => folder.pick()));
+ipcMain.handle('doa:folder-save', (e, id, name, data) => answer(e, () => folder.save(id, name, data)));
 // 受け取りの窓だけが読める（番号を、公開しているページには渡さない）
 ipcMain.handle('doa:receive-info', (e) => {
   if (!receiveWin || e.sender !== receiveWin.webContents) return null;
