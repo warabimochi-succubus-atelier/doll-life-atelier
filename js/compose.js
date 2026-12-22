@@ -11,6 +11,7 @@
 //   heightMode … 切り抜きの上端から足元までの高さを何とみなすか。height 身長 / full 帽子込み / custom 数値
 //   customHeight … custom のときの高さ（cm）
 //   surfaceHeight … ドールを置く面の、地面からの高さ（cm）
+//   life・lifeAuto … 見立ての身長（js/life.js）
 //   marks … 切り抜きの印 { top, foot }（切り抜きの画素）。まだ決めていなければ null
 const Compose = (() => {
   const RAD = Math.PI / 180;
@@ -69,6 +70,7 @@ const Compose = (() => {
   const initial = (set) => ({
     part: 'full', foot: set.spot ? { ...set.spot } : { x: set.width / 2, y: set.height * 0.85 }, auto: true, base: set.height * 0.3, factor: 1, rotation: 0, flip: false,
     heightMode: 'height', customHeight: null, surfaceHeight: 0, marks: null,
+    life: 0, lifeAuto: false,
   });
 
   // 切り抜きの上端から足元までの、実際の高さ（cm）。決まらないときは null
@@ -88,10 +90,11 @@ const Compose = (() => {
   //   computed … 計算した大きさ（背景の画素）。求められないときは null で、reason に理由
   //     （missing 背景の倍率か傾きが不明 / focal アップで、背景かドール写真の倍率が不明 / doll 高さが決まっていない / camera・horizon・head は js/scale.js）
   //   height … 実際に使う大きさ（背景の画素）、distance … カメラからの距離（cm。アップでは null）
+  //   grow … 実物の何倍の大きさか、life … 何cmの人の大きさに当たるか（どちらも、全身で大きさを計算できるときだけ。ほかは null）
   //   matrix … 切り抜きの画素 → 背景の画素の変換、frame … 計算した大きさの枠の4つの角（背景の画素）
   function place({ set, take, doll, layout, box }) {
     const bg = Shot.resolve(set), view = viewOf(set, bg);
-    const real = realHeight(layout, doll), shot = Shot.resolve(take);
+    const real = realHeight(layout, doll), shot = Shot.resolve(take), person = Life.ratio({ set, layout, doll });
 
     // ドール写真の左右の傾きを戻して立たせ、背景の左右の傾きに合わせて傾ける
     const dollRoll = shot.roll ?? 0, bgRoll = bg.roll ?? 0;
@@ -103,7 +106,7 @@ const Compose = (() => {
     // 同じ距離の物の写る大きさは f に比例する。写真アプリの切り抜きは余白を取るだけで縮めないので、1画素の大きさは元の写真と同じ
     const r = layout.part === 'up' ? (bg.f && shot.f ? { ok: true, height: (upright * bg.f) / shot.f, distance: null } : { ok: false, reason: 'focal' })
       : !view ? { ok: false, reason: 'missing' } : !real ? { ok: false, reason: 'doll' }
-      : Scale.doll(layout.foot, view, { cameraHeight: set.cameraHeight, dollHeight: real, surfaceHeight: layout.surfaceHeight });
+      : Scale.doll(layout.foot, view, { cameraHeight: set.cameraHeight, dollHeight: real * person, surfaceHeight: layout.surfaceHeight });
     const computed = r.ok ? r.height : null;
     const height = (layout.auto && computed ? computed : layout.base) * layout.factor;
     const k = height / upright, flip = layout.flip ? -1 : 1;
@@ -124,7 +127,8 @@ const Compose = (() => {
       const corner = (x, y) => ({ x: layout.foot.x + x * cb - y * sb, y: layout.foot.y + x * sb + y * cb });
       frame = [corner(start, 0), corner(start, -computed), corner(end, -computed), corner(end, 0)];
     }
-    return { computed, reason: r.ok ? null : r.reason, height, distance: r.ok ? r.distance : null, matrix, frame };
+    const grow = computed && layout.part !== 'up' ? (person * height) / computed : null, body = Life.body(layout, doll);
+    return { computed, reason: r.ok ? null : r.reason, height, distance: r.ok ? r.distance : null, grow, life: grow && body ? body * grow : null, matrix, frame };
   }
 
   // 足元を地面の上に収める。地平線（の少し下）より上なら、真下の地面まで下げる。
@@ -225,8 +229,9 @@ const Compose = (() => {
     return upright > 0 ? (shot.f * real) / upright : null;
   }
 
-  // 背景のドールまでの距離 far と、家で撮った距離 home（どちらも cm）を比べる。near：家のほうがかなり近い
-  const distanceGap = (far, home) => (far > 0 && home > 0 ? { far, home, near: home < far * NEAR } : null);
+  // 背景のドールまでの距離 far と、家で撮った距離 home（どちらも cm）を比べる。near：家のほうがかなり近い。
+  // grow：実物の何倍に置くか。大きく置くほど、家では近くから撮ったものが同じ見え方になる（want：家で撮るとよい距離）
+  const distanceGap = (far, home, grow = 1) => (far > 0 && home > 0 ? { far, home, want: far / grow, near: home < (far / grow) * NEAR } : null);
 
   // 書き出す大きさ
   function outputSize({ width, height }) {

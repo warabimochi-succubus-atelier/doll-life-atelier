@@ -27,15 +27,17 @@ const Take = (() => {
   // 基準にする物で測った、家と現地の比較。家で測っていなければ null。
   // home：家のカメラの高さと、物までの距離（ドールの横に置くので、ドールまでの距離とみなす）。
   // field：現地のカメラの高さ（撮影セット）と、ドールを置く位置までの距離（合成の足元か、撮影ガイドで決めた位置。なければ null）
-  function homeCompare(set, take) {
+  // grow … 実物の何倍に置くか（見立ての身長。js/life.js）。field は、その分だけ小さくした、家で合わせるとよい値
+  function homeCompare(set, take, doll = null) {
     const m = take.marker;
     if (!m?.height) return null;
     const foot = take.layout?.foot && take.layout.part !== 'up' ? take.layout.foot : set.spot; // 前の版の置き方には part がない（全身）
     const spot = foot ? Guide.spot(set, foot) : null;
-    const field = { height: set.cameraHeight, distance: spot?.ok ? spot.distance : null };
+    const grow = Life.forTake(set, take, doll);
+    const field = { height: set.cameraHeight / grow, distance: spot?.ok ? spot.distance / grow : null };
     const heightGap = m.height / field.height - 1;
     const gap = field.distance ? Compose.distanceGap(field.distance, m.distance) : null;
-    return { home: { height: m.height, distance: m.distance }, field, heightGap, heightOff: Math.abs(heightGap) > HEIGHT_GAP, near: Boolean(gap?.near) };
+    return { grow, home: { height: m.height, distance: m.distance }, field, heightGap, heightOff: Math.abs(heightGap) > HEIGHT_GAP, near: Boolean(gap?.near) };
   }
 
   return { fits, hasTransparency, match, homeCompare };

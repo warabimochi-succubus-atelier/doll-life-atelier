@@ -60,7 +60,7 @@
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
       <details class="card">
         <summary>背景を撮るときの構図</summary>
-        <p>ドールを置く場所を空けて撮ります。ドールの大きさは、背景を撮った時点で決まります。大きく写したいときは、置きたい場所の近くで、低い位置から撮ってください。</p>
+        <p>ドールを置く場所を空けて撮ります。ふつうに人を撮るつもりで、立って撮れば大丈夫です。合成では、ドールを「身長何cmの人」として立たせるかを選べます。家では、撮影ガイドに出る距離と高さで、ドールに近づいて撮ります。ドールを実物大で大きく写したいときは、置きたい場所の近くで、低い位置から撮ってください。</p>
         <ul class="templates" id="template-list"></ul>
       </details>
     </section>
@@ -182,6 +182,10 @@
           <div class="field">
             <label for="guide-doll">ドール</label>
             <select id="guide-doll"></select>
+          </div>
+          <div class="field">
+            <label for="guide-life">大きさ（何cmの人として立たせるか）</label>
+            <select id="guide-life"></select>
           </div>
           <div class="field">
             <label for="guide-width">円柱の直径（cm。ドールの肩幅や裾の広がりくらい）</label>
@@ -308,6 +312,7 @@
   <script src="js/sun.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/scale.js"></script>
+  <script src="js/life.js"></script>
   <script src="js/match.js"></script>
   <script src="js/doll.js"></script>
   <script src="js/lines.js"></script>

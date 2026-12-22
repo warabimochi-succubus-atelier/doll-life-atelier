@@ -154,19 +154,40 @@ const ComposeView = (() => {
 
   // 背景のドールまでの距離と、家でドールを撮った距離を比べる（遠近感）
   function showDistance(p) {
-    const gap = now.layout.part === 'up' ? null : Compose.distanceGap(p.distance, Compose.homeDistance(now)), el = $('#compose-distance');
+    const gap = now.layout.part === 'up' ? null : Compose.distanceGap(p.distance, Compose.homeDistance(now), p.grow ?? 1), el = $('#compose-distance');
     el.hidden = !gap;
     if (!gap) return;
-    const m = (cm) => `約 ${(cm / 100).toFixed(1)}m`;
+    const m = (cm) => (cm < 100 ? `約 ${Math.round(cm)}cm` : `約 ${(cm / 100).toFixed(1)}m`), big = p.grow > 1.02;
+    const want = big ? `この大きさに合う距離（${m(gap.want)}。背景での${m(gap.far)}を、ドールの大きさに縮めた値）` : `背景のドールまでの距離（${m(gap.far)}）`;
     el.textContent = gap.near
-      ? `家でドールを撮った距離（${m(gap.home)}）が、背景のドールまでの距離（${m(gap.far)}）よりかなり近いため、遠近感が合わないことがあります。撮り直すときは、カメラの高さをドールに対して同じに保ち、できるだけ離れて撮ってください。`
-      : `家でドールを撮った距離は${m(gap.home)}、背景のドールまでは${m(gap.far)}です。`;
+      ? `家でドールを撮った距離（${m(gap.home)}）が、${want}よりかなり近いため、遠近感が合わないことがあります。撮り直すときは、カメラの高さをドールに対して同じに保ち、できるだけ離れて撮ってください。`
+      : big ? `家でドールを撮った距離は${m(gap.home)}、この大きさに合う距離は${m(gap.want)}です。` : `家でドールを撮った距離は${m(gap.home)}、背景のドールまでは${m(gap.far)}です。`;
     el.dataset.level = gap.near ? 'fix' : 'ok';
   }
 
   function message(text) {
     $('#compose-error').textContent = text;
     $('#compose-error').hidden = !text;
+  }
+
+  // 大きさを「何cmの人として立たせるか」で決められるか（全身で、大きさと身長が分かり、位置に連動させているとき）
+  const byLife = () => now.layout.auto && now.placed.life !== null;
+  const isReal = (p) => Math.abs(p.grow - 1) < 0.01;
+  const lifeText = (p) => (isReal(p) ? `実物大（${Math.round(p.life)}cm）です。` : `身長 ${Math.round(p.life)}cm の人の大きさです（実物大の約 ${p.grow.toFixed(1)}倍）。`);
+
+  // ドールごとに、最後に選んだ身長を覚える（undefined は、まだ選んでいない）
+  function keepLife(life) {
+    if (!now.doll || now.doll.life === life) return;
+    now.doll.life = life;
+    dollLife = { doll: now.doll, life };
+  }
+
+  // 見立ての身長を決める（cm。0 か実際の身長なら実物大）。次に加える写真の初めの値にもする
+  function setLife(cm) {
+    const real = Life.body(now.layout, now.doll), life = !cm || Math.abs(cm - real) < 0.5 ? 0 : clamp(cm, ...Life.RANGE);
+    Object.assign(now.layout, { life, lifeAuto: false, factor: 1 });
+    keepLife(life);
+    update();
   }
 
   // 計算し直して描く。save が true なら、少し待ってからまとめて保存する
@@ -180,10 +201,11 @@ const ComposeView = (() => {
     // 大きさを変えずに動かしたとき、その場所の大きさと大きく違えば、浮いて見えやすいことを知らせる
     const floating = !up && !layout.auto && (p.reason === 'horizon' || (ratio !== null && (ratio < 80 || ratio > 125)));
     const unset = !up && Shot.cameraUnset(now.set);
-    $('#compose-info').textContent = (unset ? '「背景を撮ったカメラの高さ」を選んでください。立って撮った高さで仮に計算しています。' : '') + (p.reason ? REASONS[p.reason] : `${where}。${ratio === 100 ? '計算どおりの大きさです。' : `計算した大きさの ${ratio}% です。`}`)
+    $('#compose-info').textContent = (unset ? '「背景を撮ったカメラの高さ」を選んでください。立って撮った高さで仮に計算しています。' : '') + (p.reason ? REASONS[p.reason] : `${where}。${byLife() ? lifeText(p) : ratio === 100 ? '計算どおりの大きさです。' : `計算した大きさの ${ratio}% です。`}`)
       + (floating ? 'この場所に立つ大きさと違うため、浮いて見えることがあります。' : '')
       + (open ? '切り抜きの切れ目が写真の中に見えています。写真の端の外まで動かしてください。' : '');
     $('#compose-info').classList.toggle('warn', Boolean(p.reason) || open || unset || floating);
+    $('#size-real').hidden = !byLife() || isReal(p);
     fillItem();
     const look = Take.match(now.set, { ...now.take, layout }).items[0];
     $('#compose-look').hidden = look.key !== 'lookDown' && !up;
@@ -198,12 +220,17 @@ const ComposeView = (() => {
     saveTimer = setTimeout(flush, SAVE_DELAY);
   }
 
+  let dollLife = null; // まだ保存していない、ドールの見立ての身長 { doll, life }
   let setChanges = null; // まだ保存していない、撮影セットの値（カメラの高さと坂）
   function flush() {
     if (!saveTimer) return;
     clearTimeout(saveTimer);
     saveTimer = null;
     const { take, layout, doll, finish, touched, set } = now;
+    if (dollLife) {
+      Store.saveDoll({ life: dollLife.life }, dollLife.doll).catch((e) => { console.error(e); message('ドールの大きさの好みを保存できませんでした。端末の空き容量を確かめてください。'); });
+      dollLife = null;
+    }
     if (setChanges) {
       Store.updateSet(set.id, setChanges).catch((e) => {
         console.error(e);
@@ -807,23 +834,25 @@ const ComposeView = (() => {
     { key: 'factor', label: '大きさ', range: [-2, 2, 0.01], get: () => Math.log2(now.layout.factor), set: (v) => setFactor(Math.abs(v) < 0.03 ? 1 : 2 ** v), step: (by) => setFactor(Math.round(now.layout.factor * 100 + by) / 100), text: () => `${Math.round(now.layout.factor * 100)}%`, hint: '計算した大きさからの微調整です。大きく違うときは、先にカメラの高さを合わせてください。' }, // 100% の近くでは 100% にそろえる
     { key: 'rotation', label: '回転', range: [-45, 45, 0.5], get: () => now.layout.rotation, set: setRotation, step: (by) => setRotation(now.layout.rotation + by * 0.5), text: () => `${now.layout.rotation > 0 ? '+' : ''}${now.layout.rotation}°`, hint: '傾きは自動で合わせてあります。必要なときだけ動かしてください。' },
   ];
+  // 「大きさ」の中身。身長で決められるときは、倍率の代わりに身長（cm）で動かす
+  const LIFE = { label: '大きさ（何cmの人として立たせるか）', range: [Math.log(Life.RANGE[0]), Math.log(Life.RANGE[1]), 0.005], get: () => Math.log(now.placed.life), set: (v) => setLife(Math.round(Math.exp(v))), step: (by) => setLife(clamp(Math.round(now.placed.life) + by, ...Life.RANGE)), text: () => `${Math.round(now.placed.life)}cm`, hint: '100cm で小さな子ども、160cm で人の等身大くらいです。ドールの実際の身長にすると実物大になります。' };
   let item = ITEMS[0], gridTimer = null;
+  const control = () => (item.key === 'factor' && byLife() ? LIFE : item);
 
   function chooseItem(key) {
     item = ITEMS.find((i) => i.key === key);
     sliding = false;
     for (const b of $('#adjust-items').children) b.setAttribute('aria-pressed', String(b.dataset.key === key));
-    const [min, max, step] = item.range;
-    Object.assign($('#adjust-range'), { min, max, step });
-    $('#adjust-label').textContent = item.label;
-    fillItem();
+    if (now.placed) fillItem(); // 開いた直後は、置いた後の update が書く
   }
   function fillItem() {
-    const input = $('#adjust-range');
-    if (!sliding) input.value = item.get(); // 動かしている間は、つまみを指からずらさない
-    input.setAttribute('aria-valuetext', item.text());
-    $('#adjust-value').textContent = item.text();
-    $('#adjust-hint').textContent = item.full && !now.layout.auto ? '「大きさを変えずに動かす」を選んでいるので、ドールの大きさは変わりません。' : item.hint;
+    const input = $('#adjust-range'), c = control(), [min, max, step] = c.range;
+    if (!sliding) Object.assign(input, { min, max, step });
+    $('#adjust-label').textContent = c.label;
+    if (!sliding) input.value = c.get(); // 動かしている間は、つまみを指からずらさない
+    input.setAttribute('aria-valuetext', c.text());
+    $('#adjust-value').textContent = c.text();
+    $('#adjust-hint').textContent = item.full && !now.layout.auto ? '「大きさを変えずに動かす」を選んでいるので、ドールの大きさは変わりません。' : c.hint;
   }
   // 地面に関わる値を動かしている間と、その少し後まで、ます目を出す
   function showGrid() {
@@ -838,9 +867,9 @@ const ComposeView = (() => {
     b.addEventListener('click', () => { chooseItem(key); showGrid(); draw(); });
     return b;
   }));
-  $('#adjust-range').addEventListener('input', (e) => { if (now) { sliding = true; showGrid(); item.set(Number(e.target.value)); } });
+  $('#adjust-range').addEventListener('input', (e) => { if (now) { sliding = true; showGrid(); control().set(Number(e.target.value)); } });
   $('#adjust-range').addEventListener('change', () => { sliding = false; if (now) { fillItem(); flush(); } });
-  for (const [id, by] of [['#adjust-less', -1], ['#adjust-more', 1]]) $(id).addEventListener('click', () => { if (now) { showGrid(); item.step(by); } });
+  for (const [id, by] of [['#adjust-less', -1], ['#adjust-more', 1]]) $(id).addEventListener('click', () => { if (now) { showGrid(); control().step(by); } });
   for (const type of ['pointerup', 'pointercancel']) $('#adjust-range').addEventListener(type, () => { sliding = false; }); // 元の位置に戻して離すと change が来ない
   $('#compose-grid').addEventListener('change', draw);
   $('#compose-camera').addEventListener('change', (e) => {
@@ -860,9 +889,9 @@ const ComposeView = (() => {
     if (l.auto) l.foot = Compose.onGround(l.foot, now.set);
   });
   bind('#compose-height', 'change', (l, t) => { l.heightMode = t.value; $('#compose-custom').hidden = t.value !== 'custom'; });
-  bind('#compose-doll', 'change', (l, t) => { now.doll = now.dolls.find((d) => d.id === t.value) ?? null; fillHeight(); });
+  bind('#compose-doll', 'change', (l, t) => { now.doll = now.dolls.find((d) => d.id === t.value) ?? null; if (l.lifeAuto) Object.assign(l, Life.start(now.doll)); fillHeight(); });
   $('#compose-reset').addEventListener('click', () => {
-    Object.assign(now.layout, { factor: 1, rotation: 0, auto: true });
+    Object.assign(now.layout, { factor: 1, rotation: 0, auto: true, ...Life.start(now.doll) });
     $('#compose-fixed').checked = false;
     if (now.layout.part !== 'up') now.layout.foot = Compose.onGround(now.layout.foot, now.set);
     update();
@@ -1341,8 +1370,13 @@ const ComposeView = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
   // current：開いている合成の状態（開いていなければ null）。動画のタブ（pc/video-view.js）が使う
-  // setSize：大きさの倍率を決めて、スライダーに出す（見くらべて選ぶ。pc/choice-view.js）
-  const setSize = (factor) => { chooseItem('factor'); setFactor(factor); };
+  $('#size-real').addEventListener('click', () => { if (now) { chooseItem('factor'); setLife(0); } });
+
+  // setSize：大きさを決めて、スライダーに出す（見くらべて選ぶ。pc/choice-view.js）。{ life：見立ての身長 cm } か { factor：倍率 } か、選ぶ前の値 { layout, keep：ドールが覚えていた身長 }
+  const setSize = ({ life, factor, layout, keep }) => {
+    chooseItem('factor');
+    if (layout) { Object.assign(now.layout, layout); keepLife(keep); update(); } else if (life) setLife(life); else setFactor(factor);
+  };
   // setColor：明るさと色温度を決めて、スライダーに出す。touched は、仕上げを手で変えたものとして保存するか。
   // 選ぶ前に戻すときは選ぶ前のまま（false）を渡すが、その間にほかの仕上げを変えていれば、変えたものとして保存する
   function setColor({ brightness, warmth, touched = true }) {
@@ -1353,5 +1387,5 @@ const ComposeView = (() => {
     update();
   }
 
-  return { show, leave, load, fileName, current: () => now, setSize, setColor, depthState, estimateDepth };
+  return { show, leave, load, fileName, current: () => now, byLife, setSize, setColor, depthState, estimateDepth };
 })();
