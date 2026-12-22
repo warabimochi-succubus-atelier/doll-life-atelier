@@ -1,4 +1,4 @@
-// 合成から短い動画（MP4）を作る：止まっている層（背景・ドール・前景）は1回だけ描き、コマごとには、その置き場所と雨・雪だけを変える。
+// 合成から短い動画（MP4）を作る：止まっている層（背景・ドール・前景・手前のぼけ・飾り）は1回だけ描き、コマごとには、その置き場所と雨・雪だけを変える。
 // 画面の部品にも保存場所にも依存しない（Canvas と WebCodecs は使う）。動画には音も撮影情報（日時・位置情報）も入れない。
 //   const v = await Video.open(s, { bg, cut, kind, amount, turn, seconds }); const { blob } = await Video.encode(v); v.dispose();
 const Video = (() => {
@@ -32,6 +32,29 @@ const Video = (() => {
     return { width, height, f, x: (width - crop.width * f) / 2, y: (height - crop.height * f) / 2 };
   }
 
+  // 動画の中の、写真と飾りの置き方。戻り値：{ width, height, photo（写真の位置。動画の画素）, size（写真の中の倍率とずらす量。sizeOf と同じ形）,
+  // box（書き出す画像での大きさ。js/deco.js の box）, k, ox, oy（書き出す画像の画素 p は、動画の p * k + (ox, oy) に写る） }。
+  // 紙を足す枠では、紙ごと 16 の倍数の大きさに収める（枠が切れないように。端数の分は紙が広くなる）
+  function frameOf({ set, layout }) {
+    const deco = Deco.of(layout), crop = Crop.fit(layout.crop, set), box = Deco.box(Compose.outputSize(crop), deco, Compose.MAX_EDGE), u = box.photo.width / crop.width; // u：背景の画素 → 書き出す画像の画素
+    if (!Deco.hasMargin(deco)) {
+      const size = sizeOf(crop);
+      return { width: size.width, height: size.height, photo: { x: 0, y: 0, width: size.width, height: size.height }, size, box, k: size.f / u, ox: size.x, oy: size.y };
+    }
+    const { width, height } = sizeOf({ width: box.width / u, height: box.height / u }), k = Math.min(width / box.width, height / box.height);
+    const ox = (width - box.width * k) / 2, oy = (height - box.height * k) / 2, p = box.photo;
+    const photo = { x: Math.round(p.x * k + ox), y: Math.round(p.y * k + oy), width: Math.round(p.width * k), height: Math.round(p.height * k) };
+    const f = Math.max(photo.width / crop.width, photo.height / crop.height);
+    return { width, height, photo, size: { width: photo.width, height: photo.height, f, x: (photo.width - crop.width * f) / 2, y: (photo.height - crop.height * f) / 2 }, box, k, ox, oy };
+  }
+
+  // 手前のぼけを、遠くの景色と逆へずらす量（片側。動画の画素）。b：前景の置き場所（Front.box を動画の画素にしたもの）、width：写真の幅、shift：景色のずれ。
+  // 写真の端の外にはみ出している前景は、画像の切れ目が写真の中に入らない所までにする
+  function nearShift(b, width, shift) {
+    const half = (Math.abs(Math.cos(b.angle)) * b.width + Math.abs(Math.sin(b.angle)) * b.height) / 2, left = b.cx - half, right = b.cx + half;
+    return Math.min(shift, left < 0 ? -left : Infinity, right > width ? right - width : Infinity);
+  }
+
   // 足元が書き出す範囲に写っているか
   function feetSeen({ set, layout }) {
     const c = Crop.fit(layout.crop, set), { x, y } = layout.foot;
@@ -55,10 +78,7 @@ const Video = (() => {
   }
 
   // まだ動画に入れられない仕上げの名前
-  function missing({ layout, finish, fronts }) {
-    const deco = Deco.of(layout);
-    return [[Glass.active(finish), '窓ガラス'], [Look.active(finish), '風合い'], [deco.frame !== 'none' || deco.items?.length, '飾り（枠・スタンプ・文字）'], [fronts?.length, '手前のぼけ']].filter(([on]) => on).map(([, name]) => name);
-  }
+  const missing = ({ finish }) => [[Glass.active(finish), '窓ガラス'], [Look.active(finish), '風合い']].filter(([on]) => on).map(([, name]) => name);
 
   // ---- 雨・雪を描く ----
 
@@ -117,10 +137,10 @@ const Video = (() => {
   async function open(s, { bg: bgBlob, cut: cutBlob, kind = 'slideRight', amount = 'normal', turn = false, seconds = 6 }) {
     if (blocked(s, kind)) throw new Error(blocked(s, kind));
     // 作っている間に画面の値が変わっても混ざらないように、写しを使う。まだ入れられない仕上げは外す
-    const { set } = s, layout = structuredClone(s.layout), finish = { ...s.finish, ...Glass.NONE, ...Look.NONE }, still = { ...s, layout, finish, fronts: [], quick: false };
+    const { set } = s, layout = structuredClone(s.layout), finish = { ...s.finish, ...Glass.NONE, ...Look.NONE }, still = { ...s, layout, finish, fronts: [], quick: false }, fronts = (s.fronts ?? []).map((v) => ({ ...v }));
     const { slide, deep } = KINDS[kind], { zoom } = AMOUNTS[amount], shift = slide || deep ? AMOUNTS[amount][slide ? 'slide' : 'deep'] : 0, [ma, mb, mc, md, me, mf] = s.placed.matrix;
     const [bg, cut] = [await Photo.decode(bgBlob), await Photo.decode(cutBlob)];
-    const crop = Crop.fit(layout.crop, set), size = sizeOf(crop), { f } = size, to = { x: size.x - crop.x * f, y: size.y - crop.y * f }; // 背景の画素 p は、動画の p * f + to に写る
+    const crop = Crop.fit(layout.crop, set), frame = frameOf({ set, layout }), { size, photo: spot } = frame, deco = Deco.of(layout), { f } = size, to = { x: size.x - crop.x * f, y: size.y - crop.y * f }; // 背景の画素 p は、動画の p * f + to に写る
     // wide：ずらしても写真の端の外が写らないように広げる倍率。slide では背景だけ、deep では（足が地面からずれないように）全体を広げる
     const wide = shift ? widen(crop, set, shift) : 1, spare = shift ? Math.ceil(size.width * shift) + 2 : 0; // spare：ずらす分、背景の左右に余分に描く（動画の画素）
     const near = deep ? wide : slide || kind === 'none' ? 1 : zoom, fine = Math.min(kind === 'none' ? 1 : near * FINE, LAYER / Math.max(size.width, size.height));
@@ -128,19 +148,40 @@ const Video = (() => {
     // 止まっている層。side：左右の余分、grow：広げる倍率
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: s.take.cutout, box: s.fullBox, cutScale: Math.min(1, Math.hypot(ma, mb) * f * fine), shadowEdge: Scene.SHADOW_EXPORT }), made = [];
     let fall = null, warp = null;
-    const layer = (part, side = 0, grow = 1) => {
+    const layer = (part, side = 0, grow = 1, state = still) => {
       const c = canvas((size.width + side * 2) * fine, size.height * fine), x = c.getContext('2d', { alpha: part !== 'back' });
       if (!x) throw new Error('context');
       made.push(c);
       const cx = size.width / 2, cy = size.height / 2;
       x.setTransform(fine * grow * f, 0, 0, fine * grow * f, fine * (side + cx + (to.x - cx) * grow), fine * (cy + (to.y - cy) * grow));
-      fall = layers.paint(x, still, part) ?? fall;
+      fall = layers.paint(x, state, part) ?? fall;
       return c;
     };
     const free = () => { layers.dispose(); warp?.dispose(); for (const c of made) c.width = c.height = 0; };
     try {
       const back = layer('back', spare, slide ? wide : 1), doll = layer('doll'), fore = s.foreground ? layer('fore', spare, slide ? wide : 1) : null;
+      // 手前のぼけ。景色をずらす動きでは、カメラに近い物なので、1つずつ、景色と逆へずらす
+      const nears = (shift ? fronts.map((v) => [v]) : fronts.length ? [fronts] : []).map((list) => {
+        const b = Front.box(list[0], list[0], set);
+        return { image: layer('near', spare, 1, { ...still, fronts: list }), by: shift ? nearShift({ cx: b.cx * f + to.x, width: b.width * f, height: b.height * f, angle: b.angle }, size.width, size.width * shift) / (size.width * shift) : 0 };
+      });
       layers.dispose();
+      // 飾り：枠の紙と、スタンプ・文字。動画の中では動かない
+      const paint = async (on, draw) => {
+        if (!on) return null;
+        const c = canvas(frame.width, frame.height);
+        made.push(c);
+        await draw(c.getContext('2d'));
+        return c;
+      };
+      const paper = await paint(Deco.hasMargin(deco), (x) => { x.scale(frame.width / frame.box.width, frame.height / frame.box.height); Deco.paper(x, frame.box, deco); });
+      const items = await paint(deco.items?.length, async (x) => {
+        await Promise.all(Object.values(Deco.FONTS).map((v) => document.fonts.load(`${v.weight} 32px ${v.family}`))).catch(() => {});
+        x.setTransform(frame.k, 0, 0, frame.k, frame.ox, frame.oy);
+        Deco.items(x, frame.box, deco);
+      });
+      const inner = paper && canvas(size.width, size.height); // 枠の中の写真。描いてから紙の上に置く
+      if (inner) made.push(inner);
       const { top, foot } = layout.marks, face = { x: top.x + (foot.x - top.x) * FACE, y: top.y + (foot.y - top.y) * FACE };
       const focus = { x: (ma * face.x + mc * face.y + me) * f + to.x, y: (mb * face.x + md * face.y + mf) * f + to.y };
       const hold = { z: wide, x: (size.width / 2) * (1 - wide), y: Math.min(size.height, Math.max(0, focus.y)) * (1 - wide) };
@@ -153,7 +194,7 @@ const Video = (() => {
       const move = Object.fromEntries(names.map((n) => [n, Motion[snow ? 'snow' : 'rain'](n, area, fall.v, fall.seed, seconds)]));
       const image = Object.fromEntries(names.map((n) => [n, snow ? flakeImage(Fall.FLAKES[n].soft) : streakImage(Fall.LAYERS[n].soft)]));
       const splash = fall?.splash ? Motion.splashes(area, layout.foot, s.placed.height, fall.v, fall.seed, seconds) : null;
-      function draw(x, t) {
+      function scene(x, t) {
         const c = view(t), off = shift ? size.width * shift * CameraMove.sway(turn ? 'swing' : slide || deep, t / seconds) : 0;
         const whole = (dx = 0) => x.setTransform(c.z, 0, 0, c.z, c.x + dx * c.z, c.y), photo = () => x.setTransform(c.z * f, 0, 0, c.z * f, c.x + c.z * to.x, c.y + c.z * to.y);
         const grains = (n) => { photo(); (snow ? drawSnow : drawRain)(x, move[n](t), image[n]); };
@@ -168,9 +209,15 @@ const Video = (() => {
         whole(); x.drawImage(doll, 0, 0, size.width, size.height);
         if (fore) scenery(fore, 1);
         if (fall) { grains('mid'); grains('near'); }
+        for (const { image: near, by } of nears) { whole(off * by); x.drawImage(near, -spare, 0, size.width + spare * 2, size.height); }
         x.setTransform(1, 0, 0, 1, 0, 0);
       }
-      return { width: size.width, height: size.height, seconds, draw, dispose: free };
+      function draw(x, t) {
+        scene(inner ? inner.getContext('2d') : x, t);
+        if (inner) { x.drawImage(paper, 0, 0); x.drawImage(inner, spot.x, spot.y); }
+        if (items) x.drawImage(items, 0, 0);
+      }
+      return { width: frame.width, height: frame.height, seconds, draw, dispose: free };
     } catch (e) { free(); throw e; }
   }
 
@@ -223,5 +270,5 @@ const Video = (() => {
     return { blob: new Blob([Mp4.mux({ samples, avcC, width: v.width, height: v.height, fps: FPS, color: made.colorSpace })], { type: 'video/mp4' }), frames: n };
   }
 
-  return { FPS, SECONDS, KINDS, AMOUNTS, sizeOf, feetSeen, widen, blocked, missing, supported, open, encode };
+  return { FPS, SECONDS, KINDS, AMOUNTS, sizeOf, frameOf, nearShift, feetSeen, widen, blocked, missing, supported, open, encode };
 })();

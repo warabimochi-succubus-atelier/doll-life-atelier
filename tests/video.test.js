@@ -52,7 +52,29 @@ test('「動かさない」は、雨か雪があるときだけ', () => {
 test('まだ動画に入らない仕上げを知らせる', () => {
   assert.deepEqual(plain(Video.missing(state())), []);
   const s = state({ deco: { frame: 'instant' } }, { ...Glass.NONE, glass: 'out', ...Look.PRESETS.film, look: 'film' });
-  assert.deepEqual(plain(Video.missing({ ...s, fronts: [{}] })), ['窓ガラス', '風合い', '飾り（枠・スタンプ・文字）', '手前のぼけ']);
+  assert.deepEqual(plain(Video.missing({ ...s, fronts: [{}] })), ['窓ガラス', '風合い']);
+});
+
+test('飾りの枠：紙ごと 16 の倍数に収まり、写真の縦横比と余白の割合が静止画と同じ', () => {
+  for (const crop of [null, { x: 0, y: 0, width: 3000, height: 2000 }, { x: 500, y: 500, width: 700, height: 700 }]) {
+    for (const frame of ['none', 'border', 'instant']) {
+      const v = Video.frameOf(state({ crop, deco: { frame } })), { box: b, photo: p, size } = v, c = crop ?? set;
+      assert.equal(v.width % 16, 0); assert.equal(v.height % 16, 0);
+      assert.ok((v.width / 16) * (v.height / 16) <= 8192);
+      near(p.width / p.height, c.width / c.height, frame === 'none' ? 0.02 : 0.003);
+      assert.ok(size.x <= 1e-6 && size.y <= 1e-6 && size.x + c.width * size.f >= p.width - 1e-6 && size.y + c.height * size.f >= p.height - 1e-6);
+      if (frame === 'none') assert.deepEqual([p.x, p.y, p.width, p.height], [0, 0, v.width, v.height]);
+      else for (const [got, want] of [[p.x, b.photo.x], [p.y, b.photo.y], [v.width - p.x - p.width, b.width - b.photo.x - b.photo.width], [v.height - p.y - p.height, b.height - b.photo.y - b.photo.height]]) assert.ok(got >= want * v.k - 1 && got <= want * v.k + 9, `${frame} ${got} ${want * v.k}`);
+      near(b.photo.x * v.k + v.ox, p.x + (frame === 'none' ? size.x : 0), 1); // スタンプの置き場所の基準が、写真と合う
+    }
+  }
+});
+
+test('手前のぼけのずれ：はみ出した前景の切れ目は、写真の中に入らない', () => {
+  assert.equal(Video.nearShift({ cx: 600, width: 200, height: 300, angle: 0 }, 1200, 40), 40);
+  assert.equal(Video.nearShift({ cx: 90, width: 200, height: 300, angle: 0 }, 1200, 40), 10);
+  assert.equal(Video.nearShift({ cx: 1115, width: 200, height: 300, angle: 0 }, 1200, 40), 15);
+  near(Video.nearShift({ cx: 130, width: 200, height: 300, angle: Math.PI / 2 }, 1200, 40), 20, 1e-6);
 });
 
 test('背景を広げる倍率：いちばんずらしても、写真の端の外が写らない', () => {

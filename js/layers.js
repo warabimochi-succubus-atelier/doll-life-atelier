@@ -672,11 +672,12 @@ const Layers = (() => {
     // snowQuick：「積もる量」のスライダーを動かしている間か（雪を粗く作って速くする）
     // quick：ドラッグの間か（ドールも窓の外のとき、ガラスを粗く描いて速くする）
     // take：雨・雪・水滴の種に使う（同じドール写真なら、いつも同じに降る）
-    // part：動画のために層を分けて描くとき、'back'（背景・影・かすみ）・'doll'（ドール）・'fore'（前景）のどれか。雨・雪は描かない（窓ガラスと手前のぼけは使えない）。
+    // part：動画のために層を分けて描くとき、'back'（背景・影・かすみ）・'doll'（ドール）・'fore'（前景）・'near'（手前のぼけ）のどれか。雨・雪は描かない（窓ガラスは使えない）。
     // その戻り値は、降るものの値 { v, seed, splash（しぶきを描くか） }（なければ null）
     function paint(x, s, part = null) {
       erase = s.erase ?? null;
       x.imageSmoothingQuality = 'high';
+      if (part === 'near') { for (const f of s.fronts) drawFront(x, f); return null; }
       const { set, take, layout, placed: { height, matrix }, finish } = s, resolved = Shot.resolve(set), id = Look.seed(take?.id ?? '');
       const fall = Fall.active(finish) ? Fall.pick(finish) : null, pane = Glass.active(finish) ? Glass.pick(finish) : null;
       const line = fall && horizonLine(set, layout, height), cover = snowed(s);
