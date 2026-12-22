@@ -672,7 +672,7 @@ const Layers = (() => {
     // snowQuick：「積もる量」のスライダーを動かしている間か（雪を粗く作って速くする）
     // quick：ドラッグの間か（ドールも窓の外のとき、ガラスを粗く描いて速くする）
     // take：雨・雪・水滴の種に使う（同じドール写真なら、いつも同じに降る）
-    // part：動画のために層を分けて描くとき、'back'（背景・影・かすみ）・'doll'（ドール）・'fore'（前景）・'near'（手前のぼけ）のどれか。雨・雪は描かない（窓ガラスは使えない）。
+    // part：動画のために層を分けて描くとき、'back'（背景・影・かすみ）・'doll'（ドール）・'fore'（前景）・'near'（手前のぼけ）・'outside'（窓の外の景色）のどれか。雨・雪と窓ガラスは描かない。
     // その戻り値は、降るものの値 { v, seed, splash（しぶきを描くか） }（なければ null）
     function paint(x, s, part = null) {
       erase = s.erase ?? null;
@@ -682,6 +682,7 @@ const Layers = (() => {
       const fall = Fall.active(finish) ? Fall.pick(finish) : null, pane = Glass.active(finish) ? Glass.pick(finish) : null;
       const line = fall && horizonLine(set, layout, height), cover = snowed(s);
       const w = { sun: Finish.sun(resolved, set.weather), fall, seed: fall ? id + fall.fallSeed * 1013 : 0, horizon: line ? Math.round(line.at * 1000) / 1000 : 0.4, ground: Boolean(line), sunk: pane?.glass === 'in' ? null : sunk(cover, s) };
+      if (part === 'outside') return drawOutside(x, s, w, false);
       if (part) return drawScene(x, s, w, part);
       if (!pane) drawScene(x, s, w);
       else {
@@ -690,10 +691,8 @@ const Layers = (() => {
         if (pane.glass === 'in') {
           // ドールは窓の内側：外の景色と雨・雪だけをガラス越しにする。背景のぼかしはガラスの曇りに任せ、外の地面に付く影・しぶきと、前景（外の草や枝）は描かない
           const sheet = cached('glass', [pane, seed, fall, w.seed, w.horizon, snowKey, s.wet?.version, Wet.pick(finish)], () => glassSheet((y) => {
-            y.imageSmoothingQuality = 'high';
-            y.drawImage(bg, 0, 0, bgSize.width, bgSize.height);
-            drawWet(y, wetLayer({ ...s, quick: false, finish: { ...finish, blur: 0 } }, w.sun, false));
-            if (fall) { drawFallBack(y, { layout, height }, fall, w.seed, w.horizon, false); drawFallFront(y, fall, w.seed); }
+            drawOutside(y, s, w);
+            if (fall) drawFallFront(y, fall, w.seed);
           }, pane, seed));
           x.drawImage(sheet.canvas, 0, 0, bgSize.width, bgSize.height);
           drawDoll(x, s, w);
@@ -705,6 +704,16 @@ const Layers = (() => {
         x.restore();
       }
       for (const f of s.fronts ?? []) drawFront(x, f);
+    }
+
+    // 窓の外の景色（ドールが窓の内側のとき）。grains：遠い筋・粒も描くか
+    function drawOutside(x, s, { sun, fall, seed, horizon }, grains = true) {
+      const { layout, placed: { height }, finish } = s;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(bg, 0, 0, bgSize.width, bgSize.height);
+      drawWet(x, wetLayer({ ...s, quick: false, finish: { ...finish, blur: 0 } }, sun, false));
+      if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, false, grains);
+      return fall && { v: fall, seed, splash: false };
     }
 
     // 地平線の高さ（背景の高さに対する割合）{ at }。足元が地面の上にない構図（アップなど）では null
@@ -788,7 +797,7 @@ const Layers = (() => {
 
     function dispose() { for (const k of Object.keys(cache)) { release(cache[k].value); delete cache[k]; } }
 
-    return { paint, dispose, sky: () => skyOf() };
+    return { paint, dispose, sky: () => skyOf(), air: () => airColor() };
   }
 
   return { create };

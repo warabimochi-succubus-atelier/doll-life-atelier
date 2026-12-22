@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, plain, near } = require('./load');
 
-const { Video, Parallax, CameraMove, Motion, Mp4, Fall, Finish, Glass, Look } = load();
+const { Video, VideoFx, Parallax, CameraMove, Motion, Mp4, Fall, Finish, Glass } = load();
 const set = { width: 3000, height: 4000 };
 const state = (layout = {}, finish = {}) => ({ set, layout: { part: 'full', foot: { x: 1500, y: 3400 }, ...layout }, finish: { ...Finish.initial({ weather: '曇り' }), ...finish }, fronts: [] });
 
@@ -49,10 +49,19 @@ test('「動かさない」は、雨か雪があるときだけ', () => {
   assert.equal(Video.blocked(state({}, { fall: 'snow', rain: 50 }), 'none'), null);
 });
 
-test('まだ動画に入らない仕上げを知らせる', () => {
-  assert.deepEqual(plain(Video.missing(state())), []);
-  const s = state({ deco: { frame: 'instant' } }, { ...Glass.NONE, glass: 'out', ...Look.PRESETS.film, look: 'film' });
-  assert.deepEqual(plain(Video.missing({ ...s, fronts: [{}] })), ['窓ガラス', '風合い']);
+test('ドールが窓の内側なら、足元が写っていても背景をずらせる', () => {
+  assert.equal(Video.blocked(state({}, { glass: 'in' }), 'slideRight'), null);
+  assert.equal(Video.blocked(state({}, { glass: 'out' }), 'slideRight'), 'feet');
+});
+
+test('窓ガラスの水滴：静止画と同じ順（跡 → 付いた水滴 → 流れた水滴）で、数も同じ', () => {
+  const v = { ...Glass.NONE, glass: 'in' }, list = VideoFx.water(set, v, 5), { runs, drops } = Glass.drops(set, v, 5);
+  assert.equal(list.length / 6, runs.length * 8 + drops.length);
+  assert.ok(list.every(Number.isFinite));
+  const kind = (i) => list[i * 6 + 5];
+  assert.ok(runs.every((_, i) => kind(i) === 1) && kind(runs.length) === 0);
+  near(list[runs.length * 6], drops[0].x, 0.01);
+  near(list[(runs.length + drops.length + 6) * 6 + 1], runs[0].y, 0.01);
 });
 
 test('飾りの枠：紙ごと 16 の倍数に収まり、写真の縦横比と余白の割合が静止画と同じ', () => {

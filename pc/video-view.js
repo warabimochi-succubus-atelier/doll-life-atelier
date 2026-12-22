@@ -23,9 +23,6 @@
     $('#video-kind').value = now;
     $('#video-feet').hidden = !feet;
     $('#video-amount-field').hidden = $('#video-turn-field').hidden = now === 'none';
-    const missing = Video.missing(s);
-    $('#video-missing').hidden = !missing.length;
-    $('#video-missing').textContent = `次の仕上げは、まだ動画には入りません：${missing.join('、')}。`;
     const need = Video.blocked(s, now) === 'depth';
     $('#video-deep').hidden = !Video.KINDS[now].deep;
     $('#video-depth').hidden = !need;

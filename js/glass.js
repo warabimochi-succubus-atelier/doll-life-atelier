@@ -1,4 +1,4 @@
-// 窓ガラス（演出）の計算：ガラスの曇り・水滴・水滴の流れた跡。画面（DOM）に依存しない。描画は js/layers.js。
+// 窓ガラス（演出）の計算：ガラスの曇り・水滴・水滴の流れた跡。画面（DOM）に依存しない。描画は js/layers.js（動画では js/video-fx.js が同じ式を GPU で描く）。
 // 水滴の位置と大きさは背景の画素で決め、乱数の種はドール写真の id から作るので、見本と書き出しで同じ所に同じ水滴が付く（SPECIFICATION.md「曇りガラス」）
 const Glass = (() => {
   const REF = 1200; // 大きさの基準にする、背景の長辺。下の長さは、この長辺での画素
@@ -79,5 +79,5 @@ const Glass = (() => {
     }
   }
 
-  return { REF, NONE, pick, active, blurOf, veilOf, drops, apply };
+  return { REF, REACH, NONE, pick, active, blurOf, veilOf, drops, wander, apply };
 })();

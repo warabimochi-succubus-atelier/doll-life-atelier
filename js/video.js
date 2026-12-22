@@ -7,6 +7,7 @@ const Video = (() => {
   const ENLARGE = 2; // 小さく切り取ったときに、背景の写真を引き伸ばす倍率の上限
   const FINE = 1.5; // 動かすとき、止まっている層を余分に細かく描く倍率。ないと、流すときに細部がコマごとにぼけたり戻ったりする
   const LAYER = 4096; // 止まっている層の長辺の上限
+  const GRAIN = 15; // 風合いの粒を変える回数（1秒あたり）。止めたままだと、画面に汚れが付いたように見える
   const FACE = 0.2; // 寄る所：ドールの頭の上から足元までの、上から2割（顔と胸の間）
   const SECONDS = [4, 6, 8, 10];
 
@@ -55,8 +56,9 @@ const Video = (() => {
     return Math.min(shift, left < 0 ? -left : Infinity, right > width ? right - width : Infinity);
   }
 
-  // 足元が書き出す範囲に写っているか
-  function feetSeen({ set, layout }) {
+  // 足元が書き出す範囲に写っているか。ドールが窓の内側なら、地面に立っていないので、写っていないのと同じに扱う
+  function feetSeen({ set, layout, finish }) {
+    if (finish.glass === 'in') return false;
     const c = Crop.fit(layout.crop, set), { x, y } = layout.foot;
     return layout.part !== 'up' && x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height;
   }
@@ -76,9 +78,6 @@ const Video = (() => {
     if (KINDS[kind].slide && feetSeen(s)) return 'feet';
     return kind === 'none' && !Fall.active(s.finish) ? 'still' : null;
   }
-
-  // まだ動画に入れられない仕上げの名前
-  const missing = ({ finish }) => [[Glass.active(finish), '窓ガラス'], [Look.active(finish), '風合い']].filter(([on]) => on).map(([, name]) => name);
 
   // ---- 雨・雪を描く ----
 
@@ -136,8 +135,8 @@ const Video = (() => {
   // 戻り値：{ width, height, seconds, draw(x, t), dispose }
   async function open(s, { bg: bgBlob, cut: cutBlob, kind = 'slideRight', amount = 'normal', turn = false, seconds = 6 }) {
     if (blocked(s, kind)) throw new Error(blocked(s, kind));
-    // 作っている間に画面の値が変わっても混ざらないように、写しを使う。まだ入れられない仕上げは外す
-    const { set } = s, layout = structuredClone(s.layout), finish = { ...s.finish, ...Glass.NONE, ...Look.NONE }, still = { ...s, layout, finish, fronts: [], quick: false }, fronts = (s.fronts ?? []).map((v) => ({ ...v }));
+    // 作っている間に画面の値が変わっても混ざらないように、写しを使う
+    const { set } = s, layout = structuredClone(s.layout), finish = { ...s.finish }, still = { ...s, layout, finish, fronts: [], quick: false }, fronts = (s.fronts ?? []).map((v) => ({ ...v }));
     const { slide, deep } = KINDS[kind], { zoom } = AMOUNTS[amount], shift = slide || deep ? AMOUNTS[amount][slide ? 'slide' : 'deep'] : 0, [ma, mb, mc, md, me, mf] = s.placed.matrix;
     const [bg, cut] = [await Photo.decode(bgBlob), await Photo.decode(cutBlob)];
     const crop = Crop.fit(layout.crop, set), frame = frameOf({ set, layout }), { size, photo: spot } = frame, deco = Deco.of(layout), { f } = size, to = { x: size.x - crop.x * f, y: size.y - crop.y * f }; // 背景の画素 p は、動画の p * f + to に写る
@@ -147,7 +146,8 @@ const Video = (() => {
 
     // 止まっている層。side：左右の余分、grow：広げる倍率
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: s.take.cutout, box: s.fullBox, cutScale: Math.min(1, Math.hypot(ma, mb) * f * fine), shadowEdge: Scene.SHADOW_EXPORT }), made = [];
-    let fall = null, warp = null;
+    const pane = Glass.active(finish) ? Glass.pick(finish) : null, inside = pane?.glass === 'in', id = Look.seed(s.take.id);
+    let fall = null, warp = null, window_ = null, film = null;
     const layer = (part, side = 0, grow = 1, state = still) => {
       const c = canvas((size.width + side * 2) * fine, size.height * fine), x = c.getContext('2d', { alpha: part !== 'back' });
       if (!x) throw new Error('context');
@@ -157,14 +157,27 @@ const Video = (() => {
       fall = layers.paint(x, state, part) ?? fall;
       return c;
     };
-    const free = () => { layers.dispose(); warp?.dispose(); for (const c of made) c.width = c.height = 0; };
+    const free = () => { layers.dispose(); warp?.dispose(); window_?.dispose(); film?.dispose(); for (const c of made) c.width = c.height = 0; };
     try {
-      const back = layer('back', spare, slide ? wide : 1), doll = layer('doll'), fore = s.foreground ? layer('fore', spare, slide ? wide : 1) : null;
+      const back = layer(inside ? 'outside' : 'back', spare, slide ? wide : 1), doll = layer('doll'), fore = s.foreground && !inside ? layer('fore', spare, slide ? wide : 1) : null;
       // 手前のぼけ。景色をずらす動きでは、カメラに近い物なので、1つずつ、景色と逆へずらす
       const nears = (shift ? fronts.map((v) => [v]) : fronts.length ? [fronts] : []).map((list) => {
         const b = Front.box(list[0], list[0], set);
         return { image: layer('near', spare, 1, { ...still, fronts: list }), by: shift ? nearShift({ cx: b.cx * f + to.x, width: b.width * f, height: b.height * f, angle: b.angle }, size.width, size.width * shift) / (size.width * shift) : 0 };
       });
+      // 窓ガラス：景色（ドールも窓の外なら、ドールも）を描いた canvas を、GPU でガラス越しにする
+      const outdoors = pane && canvas(size.width, size.height);
+      if (pane) {
+        made.push(outdoors);
+        window_ = VideoFx.glass({ width: size.width, height: size.height, bg: set, v: pane, seed: id + pane.glassSeed * 1013, air: layers.air(), zoom: f });
+      }
+      if (Look.active(finish)) {
+        const p = frame.box.photo, k = frame.k, whole = Deco.hasMargin(deco) ? { x: 0, y: 0, width: frame.box.width, height: frame.box.height } : p; // 紙を足す枠では、紙にもかける
+        film = VideoFx.look({
+          width: frame.width, height: frame.height, v: Look.pick(finish), scale: 1 / k, x: p.x * k + frame.ox, y: p.y * k + frame.oy, long: Math.max(p.width, p.height),
+          frame: { x: whole.x * k + frame.ox, y: whole.y * k + frame.oy, width: whole.width * k, height: whole.height * k },
+        });
+      }
       layers.dispose();
       // 飾り：枠の紙と、スタンプ・文字。動画の中では動かない
       const paint = async (on, draw) => {
@@ -194,9 +207,10 @@ const Video = (() => {
       const move = Object.fromEntries(names.map((n) => [n, Motion[snow ? 'snow' : 'rain'](n, area, fall.v, fall.seed, seconds)]));
       const image = Object.fromEntries(names.map((n) => [n, snow ? flakeImage(Fall.FLAKES[n].soft) : streakImage(Fall.LAYERS[n].soft)]));
       const splash = fall?.splash ? Motion.splashes(area, layout.foot, s.placed.height, fall.v, fall.seed, seconds) : null;
-      function scene(x, t) {
+      function scene(screen, t) {
+        const x = pane ? outdoors.getContext('2d', { alpha: false }) : screen;
         const c = view(t), off = shift ? size.width * shift * CameraMove.sway(turn ? 'swing' : slide || deep, t / seconds) : 0;
-        const whole = (dx = 0) => x.setTransform(c.z, 0, 0, c.z, c.x + dx * c.z, c.y), photo = () => x.setTransform(c.z * f, 0, 0, c.z * f, c.x + c.z * to.x, c.y + c.z * to.y);
+        const whole = (dx = 0, y = x) => y.setTransform(c.z, 0, 0, c.z, c.x + dx * c.z, c.y), photo = () => x.setTransform(c.z * f, 0, 0, c.z * f, c.x + c.z * to.x, c.y + c.z * to.y);
         const grains = (n) => { photo(); (snow ? drawSnow : drawRain)(x, move[n](t), image[n]); };
         x.imageSmoothingQuality = 'high';
         // 背景と前景。奥行きのある動きでは、同じずらし方をする（前景は背景の写真の一部なので、離れて見えないように）
@@ -206,15 +220,24 @@ const Video = (() => {
         scenery(back, 0);
         if (fall) grains('far');
         if (splash) { photo(); drawSplashes(x, splash(t)); }
-        whole(); x.drawImage(doll, 0, 0, size.width, size.height);
+        if (!inside) { whole(); x.drawImage(doll, 0, 0, size.width, size.height); }
         if (fore) scenery(fore, 1);
         if (fall) { grains('mid'); grains('near'); }
-        for (const { image: near, by } of nears) { whole(off * by); x.drawImage(near, -spare, 0, size.width + spare * 2, size.height); }
         x.setTransform(1, 0, 0, 1, 0, 0);
+        if (pane) {
+          // 窓の内側にいるドールとは、ガラスも一緒に動く。ドールも窓の外なら、ガラスは画面に止まっていて、その向こうが動く
+          const g = inside ? { z: c.z * f, x: c.x + c.z * to.x, y: c.y + c.z * to.y } : { z: f, x: to.x, y: to.y };
+          screen.imageSmoothingQuality = 'high';
+          screen.drawImage(window_.draw(outdoors, g), 0, 0);
+          if (inside) { whole(0, screen); screen.drawImage(doll, 0, 0, size.width, size.height); }
+        }
+        for (const { image: near, by } of nears) { whole(off * by, screen); screen.drawImage(near, -spare, 0, size.width + spare * 2, size.height); }
+        screen.setTransform(1, 0, 0, 1, 0, 0);
       }
       function draw(x, t) {
         scene(inner ? inner.getContext('2d') : x, t);
         if (inner) { x.drawImage(paper, 0, 0); x.drawImage(inner, spot.x, spot.y); }
+        if (film) x.drawImage(film.draw(x.canvas, id + Math.floor(t * GRAIN + 1e-6) * 7919), 0, 0); // 最初のコマの粒は静止画と同じ
         if (items) x.drawImage(items, 0, 0);
       }
       return { width: frame.width, height: frame.height, seconds, draw, dispose: free };
@@ -270,5 +293,5 @@ const Video = (() => {
     return { blob: new Blob([Mp4.mux({ samples, avcC, width: v.width, height: v.height, fps: FPS, color: made.colorSpace })], { type: 'video/mp4' }), frames: n };
   }
 
-  return { FPS, SECONDS, KINDS, AMOUNTS, sizeOf, frameOf, nearShift, feetSeen, widen, blocked, missing, supported, open, encode };
+  return { FPS, SECONDS, KINDS, AMOUNTS, sizeOf, frameOf, nearShift, feetSeen, widen, blocked, supported, open, encode };
 })();
