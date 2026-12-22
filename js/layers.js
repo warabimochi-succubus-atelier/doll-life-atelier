@@ -332,15 +332,15 @@ const Layers = (() => {
     }
 
     // ドールの後ろの雨・雪：遠くのかすみ・遠い筋か粒・雨の足元のしぶき（アップと手で持つ構図では、足元が地面の上にないので描かない）
-    // horizon は地平線の高さ（0〜1）、splash：しぶきを描くか
-    function drawFallBack(x, { layout, height }, v, seed, horizon, splash) {
+    // horizon は地平線の高さ（0〜1）、splash：しぶきを描くか、grains：筋・粒・しぶきを描くか（描かなければ、かすみだけ）
+    function drawFallBack(x, { layout, height }, v, seed, horizon, splash, grains = true) {
       const air = airColor().map((c) => (v.fall === 'snow' ? Math.round(c * 0.92) : c)), fill = x.createLinearGradient(0, 0, 0, bgSize.height);
       for (const [at, a] of Fall.haze(v, horizon)) fill.addColorStop(at, `rgba(${air},${a})`);
       x.save();
       x.fillStyle = fill;
       x.fillRect(0, 0, bgSize.width, bgSize.height);
-      x.drawImage(fallSheet('fallBack', ['far'], v, seed), 0, 0, bgSize.width, bgSize.height);
-      if (v.fall === 'rain' && splash) {
+      if (grains) x.drawImage(fallSheet('fallBack', ['far'], v, seed), 0, 0, bgSize.width, bgSize.height);
+      if (grains && v.fall === 'rain' && splash) {
         for (const s of Fall.splashes(bgSize, layout.foot, height, v, seed)) {
           x.strokeStyle = `rgba(240,244,248,${s.a * 0.35})`;
           x.lineWidth = s.s * 0.12;
@@ -672,13 +672,16 @@ const Layers = (() => {
     // snowQuick：「積もる量」のスライダーを動かしている間か（雪を粗く作って速くする）
     // quick：ドラッグの間か（ドールも窓の外のとき、ガラスを粗く描いて速くする）
     // take：雨・雪・水滴の種に使う（同じドール写真なら、いつも同じに降る）
-    function paint(x, s) {
+    // part：動画のために層を分けて描くとき、'back'（背景・影・かすみ）・'doll'（ドール）・'fore'（前景）のどれか。雨・雪は描かない（窓ガラスと手前のぼけは使えない）。
+    // その戻り値は、降るものの値 { v, seed, splash（しぶきを描くか） }（なければ null）
+    function paint(x, s, part = null) {
       erase = s.erase ?? null;
       x.imageSmoothingQuality = 'high';
       const { set, take, layout, placed: { height, matrix }, finish } = s, resolved = Shot.resolve(set), id = Look.seed(take?.id ?? '');
       const fall = Fall.active(finish) ? Fall.pick(finish) : null, pane = Glass.active(finish) ? Glass.pick(finish) : null;
       const line = fall && horizonLine(set, layout, height), cover = snowed(s);
       const w = { sun: Finish.sun(resolved, set.weather), fall, seed: fall ? id + fall.fallSeed * 1013 : 0, horizon: line ? Math.round(line.at * 1000) / 1000 : 0.4, ground: Boolean(line), sunk: pane?.glass === 'in' ? null : sunk(cover, s) };
+      if (part) return drawScene(x, s, w, part);
       if (!pane) drawScene(x, s, w);
       else {
         const seed = id + pane.glassSeed * 1013;
@@ -726,9 +729,23 @@ const Layers = (() => {
     }
 
     // 背景から、ドールの前の雨・雪まで（窓ガラスと手前のぼけより下）
-    function drawScene(x, s, { sun, fall, seed, horizon, ground, sunk: feet }) {
-      const { set, layout, placed: { height, matrix }, finish, foreground, plate, sharp, depthMap = null } = s;
+    function drawScene(x, s, w, part = null) {
+      const { fall, seed, ground, sunk: feet } = w, { set, foreground } = s;
+      const splash = ground && set.template !== 'hand' && !feet; // 雪の上では、しぶきは上がらない
       x.imageSmoothingQuality = 'high';
+      if (!part || part === 'back') drawBack(x, s, w, splash, !part);
+      if (!part || part === 'doll') drawDoll(x, s, w);
+      if (foreground && (!part || part === 'fore')) {
+        const f = cached('front', foreground.version ?? 0, () => front(foreground));
+        if (f) x.drawImage(f.canvas, f.x, f.y, f.width, f.height);
+      }
+      if (fall && !part) drawFallFront(x, fall, seed);
+      return fall && { v: fall, seed, splash: fall.fall === 'rain' && splash };
+    }
+
+    // ドールの後ろ：背景・影・濡れた地面・後ろの雨や雪
+    function drawBack(x, s, { sun, fall, seed, horizon, sunk: feet }, splash, grains) {
+      const { set, layout, placed: { height, matrix }, finish, plate, sharp, depthMap = null } = s;
       // 背景：奥行きの推定があればそれで、なければ地面の式でぼかす。
       // 前の版で保存した仕上げ（blurDepth がない）と、どちらも決められないときは、全体を同じ強さでぼかす
       const byDepth = finish.blur && finish.blurDepth;
@@ -765,14 +782,7 @@ const Layers = (() => {
       if (feet && !real && finish.contact) drawFeet(x, feet, Math.min(1, finish.contact / (soft ? 40 : 70)));
 
       drawWet(x, wetLayer(s, sun, layout.part !== 'up' && set.template !== 'hand'));
-      if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, ground && set.template !== 'hand' && !feet); // 雪の上では、しぶきは上がらない
-      drawDoll(x, s, { sun, sunk: feet });
-
-      if (foreground) {
-        const f = cached('front', foreground.version ?? 0, () => front(foreground));
-        if (f) x.drawImage(f.canvas, f.x, f.y, f.width, f.height);
-      }
-      if (fall) drawFallFront(x, fall, seed);
+      if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, splash, grains);
     }
 
     function dispose() { for (const k of Object.keys(cache)) { release(cache[k].value); delete cache[k]; } }

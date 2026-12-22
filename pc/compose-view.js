@@ -172,6 +172,7 @@ const ComposeView = (() => {
   function update(save = true) {
     const { layout } = now;
     const p = Scene.place(now);
+    dispatchEvent(new Event('composechange')); // 動画のタブに知らせる
     const ratio = p.computed ? Math.round((p.height / p.computed) * 100) : null;
     const up = layout.part === 'up', open = up && Compose.cutVisible({ ...now, cut: now.sides }, p.matrix);
     const where = up ? 'ドールを撮ったときと同じ距離に置いています' : `カメラの高さ ${now.set.cameraHeight}cm、${Shot.resolve(now.set).slope ? `${Shot.slopeText(now.set.slope.angle)}、` : ''}ドールまで約 ${(p.distance / 100).toFixed(1)}m`;
@@ -1281,6 +1282,12 @@ const ComposeView = (() => {
 
   // ---- 書き出し ----
 
+  // 書き出すファイルの名前。ext は拡張子
+  function fileName(ext) {
+    const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+    return `${APP_INFO.shortName.toLowerCase()}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
+  }
+
   function closeResult() {
     if (result) URL.revokeObjectURL(result.url);
     result = null;
@@ -1296,8 +1303,7 @@ const ComposeView = (() => {
     try {
       const r = await Scene.render(s, { bg: await Store.photo(s.set.id), cut: await Store.photo(s.take.id), type });
       if (ticket !== opening) return;
-      const d = new Date(), pad = (n) => String(n).padStart(2, '0');
-      const name = `${APP_INFO.shortName.toLowerCase()}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${type === 'image/png' ? 'png' : 'jpg'}`;
+      const name = fileName(type === 'image/png' ? 'png' : 'jpg');
       closeResult();
       result = { file: new File([r.blob], name, { type }), url: URL.createObjectURL(r.blob) };
       $('#export-image').src = result.url;
@@ -1328,5 +1334,6 @@ const ComposeView = (() => {
   // アプリを切り替えたときに、待っている保存を済ませる
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
-  return { show, leave };
+  // current：開いている合成の状態（開いていなければ null）。動画のタブ（pc/video-view.js）が使う
+  return { show, leave, fileName, current: () => now };
 })();
