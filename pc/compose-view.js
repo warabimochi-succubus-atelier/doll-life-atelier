@@ -1030,6 +1030,7 @@ const ComposeView = (() => {
   function showDepth() {
     const s = now, box = $('#depth-box');
     if (!s) return;
+    dispatchEvent(new Event('depthchange')); // 動画のタブに知らせる
     box.hidden = !(s.finish.blurDepth && Depth.ready(s.set, s.layout.part));
     const busy = depthBusy?.setId === s.set.id ? depthBusy : null, bar = $('#depth-progress');
     $('#depth-run').hidden = Boolean(s.depthMap || depthBusy);
@@ -1040,6 +1041,9 @@ const ComposeView = (() => {
         : depthBusy ? 'ほかの背景の奥行きを推定しています。終わると、この背景を推定します。'
           : depthError || `機械学習で背景の奥行きを推定すると、ドールのすぐ後ろの草や物も距離に合わせてぼかせます。${depthMissing ? `初めての推定では、機械学習のファイル（約 ${MB(depthMissing)} MB）をダウンロードします（写真は送りません）。2回目からは、背景を開くと自動で推定します。` : ''}`;
   }
+
+  // 奥行きの様子（動画のタブに出す）。busy：この背景を推定している間の { text, part }、waiting：ほかの背景を推定しているか、failed：失敗したか、missing：まだ取っていないファイルの大きさ（MB）
+  const depthState = () => ({ busy: depthBusy && depthBusy.setId === now?.set.id ? depthBusy : null, waiting: Boolean(depthBusy), failed: Boolean(depthError), missing: MB(depthMissing) });
 
   // まだ取っていないファイルの大きさを調べ直す（推論の道具は切り抜きと共通なので、先に取り終えていることがある）
   async function checkDepthMissing() {
@@ -1348,5 +1352,5 @@ const ComposeView = (() => {
     update();
   }
 
-  return { show, leave, fileName, current: () => now, setSize, setColor };
+  return { show, leave, fileName, current: () => now, setSize, setColor, depthState, estimateDepth };
 })();

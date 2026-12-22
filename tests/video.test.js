@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, plain, near } = require('./load');
 
-const { Video, CameraMove, Motion, Mp4, Fall, Finish, Glass, Look } = load();
+const { Video, Parallax, CameraMove, Motion, Mp4, Fall, Finish, Glass, Look } = load();
 const set = { width: 3000, height: 4000 };
 const state = (layout = {}, finish = {}) => ({ set, layout: { part: 'full', foot: { x: 1500, y: 3400 }, ...layout }, finish: { ...Finish.initial({ weather: '曇り' }), ...finish }, fronts: [] });
 
@@ -24,6 +24,24 @@ test('背景をずらせるのは、足元が書き出す範囲に写ってい�
   assert.equal(Video.blocked(state({ part: 'up' }), 'slideRight'), null);
   assert.equal(Video.blocked(state({ crop: { x: 900, y: 1500, width: 1200, height: 1600 } }), 'slideLeft'), null);
   assert.equal(Video.blocked(state({ crop: { x: 900, y: 2000, width: 1200, height: 1600 } }), 'slideLeft'), 'feet');
+});
+
+test('奥行きのある動きは、足元が地面にある構図で、奥行きを推定してあるときだけ', () => {
+  const depthMap = { width: 30, height: 40, data: new Uint16Array(1200).fill(30000) };
+  assert.equal(Video.blocked(state(), 'deepRight'), 'depth');
+  assert.equal(Video.blocked({ ...state(), depthMap }, 'deepRight'), null);
+  assert.equal(Video.blocked({ ...state({ part: 'up' }), depthMap }, 'deepLeft'), 'ground');
+  assert.equal(Video.blocked({ ...state(), set: { ...set, template: 'hand' }, depthMap }, 'deepLeft'), 'ground');
+  assert.equal(Video.blocked({ ...state(), depthMap: { ...depthMap, data: new Uint16Array(1200) } }, 'deepRight'), 'ground');
+});
+
+test('奥行きのずれの割合：足元と同じ距離は 0、無限遠は -1、近い所は +1 で止め、近い物の範囲を少し広げる', () => {
+  const width = 21, height = 5, data = new Uint16Array(width * height);
+  for (let i = 0; i < data.length; i++) data[i] = i % width === 10 ? 60000 : 0;
+  const flat = Parallax.relief({ width, height, data: new Uint16Array(width * height).fill(20000) }, 20000);
+  assert.ok(flat.data.every((v) => Math.abs(v) < 1e-6));
+  const r = Parallax.relief({ width, height, data }, 20000).data;
+  near(r[10], 1, 1e-6); near(r[9], 1, 1e-6); near(r[11], 1, 1e-6); near(r[0], -1, 1e-6); near(r[20], -1, 1e-6);
 });
 
 test('「動かさない」は、雨か雪があるときだけ', () => {
