@@ -462,6 +462,12 @@
               </div>
               <p class="hint" id="adjust-hint"></p>
             </div>
+            <div class="size-choice">
+              <button type="button" class="btn" id="size-choose">見くらべて選ぶ</button>
+              <button type="button" class="btn btn-small" id="size-undo" hidden>選ぶ前の大きさに戻す</button>
+              <p class="hint">大きさを変えた見本を並べて、いちばん自然に見えるものを選びます。</p>
+              <p class="hint" id="size-guess" hidden>この写真では大きさを計算できないので、今は仮の大きさです。ここで合わせてください。</p>
+            </div>
             <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
             <div class="card">
               <h3>大きさと向き</h3>
@@ -983,6 +989,17 @@
     </div>
   </dialog>
 
+  <dialog id="size-dialog" class="dialog size-dialog" aria-labelledby="size-title">
+    <h2 id="size-title">いちばん自然に見えるのは？</h2>
+    <p class="hint">見本を選ぶと、その近くの大きさがまた並びます。枠の色が濃いものが、選んでいる大きさです。ちょうどよくなったら「この大きさにする」を押してください。まわりの物や道の幅と見くらべると、選びやすくなります。</p>
+    <div class="size-options" id="size-options"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="size-cancel">やめる</button>
+      <button type="button" class="btn" id="size-back" hidden>1つ前に戻る</button>
+      <button type="button" class="btn btn-primary" id="size-done">この大きさにする</button>
+    </div>
+  </dialog>
+
   <dialog id="video-dialog" class="dialog" aria-labelledby="video-title">
     <h2 id="video-title">動画ができました</h2>
     <video id="video-result" class="export-image" loop muted autoplay playsinline controls></video>
@@ -1072,6 +1089,7 @@
   <script src="js/pad.js"></script>
   <script src="js/layers.js"></script>
   <script src="js/scene.js"></script>
+  <script src="js/choose.js"></script>
   <script src="js/motion.js"></script>
   <script src="js/camera-move.js"></script>
   <script src="js/mp4.js"></script>
@@ -1090,6 +1108,7 @@
   <script src="pc/receive-view.js"></script>
   <script src="pc/compose-pc.js"></script>
   <script src="pc/video-view.js"></script>
+  <script src="pc/size-choice-view.js"></script>
   <script src="pc/app.js"></script>
 </body>
 </html>

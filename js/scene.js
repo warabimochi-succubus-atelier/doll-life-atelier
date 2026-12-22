@@ -162,6 +162,14 @@ const Scene = (() => {
     lookOn(x, s, area, photo, 1 / k, Math.max(p.width, p.height));
   }
 
+  // 見本：背景の area（背景の画素）の範囲を、canvas いっぱいに描く。s は状態の写し（置き方を変えたもの）でよい。飾りの枠・風合いは付けない
+  function sample(s, canvas, area) {
+    place(s);
+    const x = canvas.getContext('2d');
+    x.setTransform(canvas.width / area.width, 0, 0, canvas.height / area.height, (-area.x * canvas.width) / area.width, (-area.y * canvas.height) / area.height);
+    s.layers.paint(x, s);
+  }
+
   // 1枚の画像にする。bg・cut：背景と切り抜きの元の写真（Blob。見本用に縮めたものは使わない）。
   // long：画像の長辺（画素）。書き出す大きさより小さくしたいときだけ指定する。戻り値：{ blob, width, height }
   async function render(s, { bg: bgBlob, cut: cutBlob, type = 'image/jpeg', quality = 0.92, long = Infinity }) {
@@ -189,5 +197,5 @@ const Scene = (() => {
     }
   }
 
-  return { SHADOW_EXPORT, stamp, withVersion, snapshot, open, startPart, scan, initialFinish, tintOf, place, box, lookOn, compose, render };
+  return { SHADOW_EXPORT, stamp, withVersion, snapshot, open, startPart, scan, initialFinish, tintOf, place, box, lookOn, compose, sample, render };
 })();
