@@ -6,9 +6,10 @@
 
   // 1つの画面を組み立てる。部品の id は `${name}-choose` などにそろえる
   //   start(s) … 初めの状態、options(state) … 並べる候補 { value, label, name, now }（null は空き）、pick(state, value) … 選んだ後の状態
-  //   area(s, options) … 見本に写す範囲（背景の画素）、change(s, value) … 値を変えた合成の状態の写し
-  //   apply(value) … 選んだ値を合成に入れる、read(s) … 今の値（選ぶ前に戻すため）、same(a, b) … 同じ値か
-  function setup({ name, start, options, pick, area, change, apply, read, same }) {
+  //   area(s, options, state) … 見本に写す範囲（背景の画素）、change(s, value, state) … 値を変えた合成の状態の写し
+  //   apply(value, state) … 選んだ値を合成に入れる、read(s) … 今の値（選ぶ前に戻すため）、restore(read の値) … 選ぶ前に戻す（なければ apply）
+  //   same(read の値, value, state) … 変わっていないか。state.first は、開いたときの value
+  function setup({ name, start, options, pick, area, change, apply, read, restore = apply, same }) {
     const at = (part) => $(`#${name}-${part}`), dialog = at('dialog'), list = at('options');
     let s = null, state = null, past = []; // s：開いたときの合成の状態、past：前の回の候補（1つ前に戻るため）
     let undo = null; // 選ぶ前の値 { id, value }
@@ -18,7 +19,7 @@
     const forget = () => { undo = null; at('undo').hidden = true; };
 
     async function show() {
-      const ticket = ++drawing, cells = options(state), a = area(s, cells), k = THUMB / Math.max(a.width, a.height);
+      const ticket = ++drawing, cells = options(state), a = area(s, cells, state), k = THUMB / Math.max(a.width, a.height);
       const items = cells.map((o) => {
         if (!o) return { box: document.createElement('span') };
         const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(a.width * k), height: Math.round(a.height * k) });
@@ -35,7 +36,7 @@
         if (!o) continue;
         await new Promise((r) => setTimeout(r)); // 1枚ずつ画面に出す
         if (ticket !== drawing || !open()) return;
-        Scene.sample(change({ ...s, layout: structuredClone(s.layout) }, o.value), canvas, a);
+        Scene.sample(change({ ...s, layout: structuredClone(s.layout) }, o.value, state), canvas, a);
       }
     }
 
@@ -43,6 +44,7 @@
       s = ComposeView.current();
       if (!s) return;
       state = start(s);
+      state.first = state.value;
       past = [];
       dialog.showModal();
       show();
@@ -51,9 +53,9 @@
     at('cancel').addEventListener('click', () => dialog.close());
     at('done').addEventListener('click', () => {
       const before = open() && read(s);
-      if (before && !same(before, state.value)) {
+      if (before && !same(before, state.value, state)) {
         undo = { id: s.take.id, value: before };
-        apply(state.value);
+        apply(state.value, state);
         at('undo').hidden = false;
       }
       dialog.close();
@@ -61,7 +63,7 @@
     dialog.addEventListener('close', () => { if (dialog.open) return; drawing++; list.replaceChildren(); s = null; }); // 知らせは遅れて届くことがある。もう開き直していれば何もしない
     addEventListener('hashchange', () => { if (dialog.open) dialog.close(); });
     at('undo').addEventListener('click', () => {
-      if (undo && ComposeView.current()?.take.id === undo.id) apply(undo.value);
+      if (undo && ComposeView.current()?.take.id === undo.id) restore(undo.value);
       forget();
     });
     addEventListener('composechange', () => { if (undo && ComposeView.current().take.id !== undo.id) forget(); }); // 別の写真を開いた
@@ -69,25 +71,39 @@
 
   // ---- 大きさ ----
 
+  // 「何cmの人として立たせるか」で選べるときは身長（cm）で、選べないとき（アップ・大きさを計算できないなど）は倍率で並べる。
+  // 身長の1回目は、背景によって合う大きさが大きく違うので、書き出す範囲の全体を写す
   const AROUND = 2.6; // 見本に写す範囲の高さ。いちばん大きい候補のドールの高さの何倍か
+  const whole = (state) => state.real && state.round === 0;
+  const near = (a, b) => Math.abs(a - b) < 0.5;
+  const setTo = (s, state, value) => Object.assign(s.layout, state.real ? { life: near(value, state.real) ? 0 : value, lifeAuto: false, factor: 1 } : { factor: value });
   setup({
     name: 'size',
-    start: (s) => Choose.start(s.layout.factor, s.placed.computed === null),
-    options: (state) => Choose.options(state, Compose.FACTOR).map((value) => {
-      const now = value === state.value, percent = Math.round((value / state.value) * 100);
+    start: (s) => (ComposeView.byLife() ? Choose.startLife(s.placed.life, Life.body(s.layout, s.doll)) : Choose.start(s.layout.factor, s.placed.computed === null)),
+    options: (state) => Choose.options(state, state.real ? Life.RANGE : Compose.FACTOR).map((value) => {
+      const now = state.real ? near(value, state.value) : value === state.value;
+      if (state.real) {
+        const real = near(value, state.real), text = real ? '実物大' : Life.label(Math.round(value)), label = `${Math.round(value)}cm${text ? `：${text}` : ''}`;
+        return { value, now, label, name: `身長 ${label}${now ? '（選んでいる大きさ）' : ''}` };
+      }
+      const percent = Math.round((value / state.value) * 100);
       return { value, now, label: now ? '選んでいる大きさ' : `${percent}%`, name: now ? '選んでいる大きさ' : `選んでいる大きさの ${percent}%` };
     }),
     pick: Choose.pick,
-    // 書き出す範囲の中で、ドールのまわりだけにする。ドールが小さくても、まわりの物と比べられるように
-    area(s, cells) {
-      const tall = s.placed.height * (cells[cells.length - 1].value / s.layout.factor);
-      const c = Crop.fit(s.layout.crop, s.set), k = Math.min(1, (tall * AROUND) / c.height), width = c.width * k, height = c.height * k, { foot } = s.layout;
+    // 2回目からは、書き出す範囲の中で、ドールのまわりだけにする。ドールが小さくても、まわりの物と比べられるように
+    area(s, cells, state) {
+      const c = Crop.fit(s.layout.crop, s.set);
+      if (whole(state)) return c;
+      const tall = s.placed.height * (cells[cells.length - 1].value / (state.real ? s.placed.life : s.layout.factor));
+      const k = Math.min(1, (tall * AROUND) / c.height), width = c.width * k, height = c.height * k, { foot } = s.layout;
       return { x: keep(foot.x - width / 2, c.x, c.x + c.width - width), y: keep(foot.y - height * 0.82, c.y, c.y + c.height - height), width, height };
     },
-    change(s, factor) { s.layout.factor = factor; return s; },
-    apply: (factor) => ComposeView.setSize(factor),
-    read: (s) => s.layout.factor,
-    same: (a, b) => a === b,
+    change(s, value, state) { setTo(s, state, value); return s; },
+    apply: (value, state) => ComposeView.setSize(state.real ? { life: value } : { factor: value }),
+    read: ({ doll, layout: { life, lifeAuto, factor } }) => ({ layout: { life, lifeAuto, factor }, keep: doll?.life }),
+    restore: (before) => ComposeView.setSize(before),
+    // まだ選んでいないときは、同じ大きさでも「選んだ」ことを残す
+    same: ({ layout }, value, state) => !(state.real && layout.lifeAuto) && near(value * 1000, state.first * 1000),
   });
   // 大きさを計算できないときは案内を出す
   addEventListener('composechange', () => { $('#size-guess').hidden = ComposeView.current().placed.computed !== null; });

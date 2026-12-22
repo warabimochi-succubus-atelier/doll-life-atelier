@@ -1,10 +1,10 @@
 // 端末内の保存（IndexedDB）。どこにも送信しない
 //
 // データベース doa.atelier
-//   dolls … ドール（keyPath: id）。{ id, name, height, fullHeight, createdAt, updatedAt }
+//   dolls … ドール（keyPath: id）。{ id, name, height, fullHeight, life（最後に選んだ見立ての身長。js/life.js。なければ選んでいない）, createdAt, updatedAt }
 //   sets … 撮影セット（keyPath: id）。
 //     { id, name, info（Exif.shooting の戻り値）, width, height, thumb（Blob）, cameraHeight, cameraChosen（高さを選んだか。前の版で作ったものにはない）, slope（地面の坂 { angle, direction }。なければ平ら）, weather, template, manual,
-//       spot（撮影ガイドでドールを置く位置）, guideDollId（撮影ガイドの円柱に使うドール）, guideWidth（円柱の直径 cm）, createdAt, updatedAt }
+//       spot（撮影ガイドでドールを置く位置）, guideDollId（撮影ガイドの円柱に使うドール）, guideWidth（円柱の直径 cm）, guideLife（撮影ガイドの見立ての身長 cm。0 は実物大。なければ選んでいない）, createdAt, updatedAt }
 //   takes … ドール写真（keyPath: id、索引: setId）。撮影セットに属し、撮影セットを消すと一緒に消える。
 //     { id, setId, info, width, height, thumb, windowLight, dollId, cutout, layout（置き方。js/compose.js）, finish（仕上げ。js/finish.js。変えるまでは null）, createdAt, updatedAt }
 //     cutout は切り抜き PNG。まだなければ null、あれば { width, height, thumb, key（グリーンバックの設定）, model（機械学習のモデル id。js/cutout.js） }

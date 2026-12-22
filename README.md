@@ -105,6 +105,7 @@ js/exif.js                  撮影情報の読み取り（JPEG / HEIC / PNG、Ap
 js/sun.js                   太陽の位置（NOAA）と、カメラから見た向き
 js/camera.js                画角、画素単位の焦点距離 f、傾き、見下ろす角度
 js/scale.js                 大きさガイド
+js/life.js                  見立ての身長（何cmの人として立たせるか）
 js/match.js                 背景写真とドール写真の撮影情報の照合
 js/doll.js                  ドールの登録内容の確認
 js/store.js                 端末内の保存（IndexedDB）

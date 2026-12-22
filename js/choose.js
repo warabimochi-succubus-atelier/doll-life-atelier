@@ -6,15 +6,26 @@ const Choose = (() => {
   const ROUNDS = { normal: [1.2, 1.05], wide: [1.4, 1.1, 1.05] };
   const SIDE = 2; // 真ん中の左右に並べる数
 
+  // 見立ての身長（cm）。1回目は、実物大と決まった身長（Life.choices）を並べ、選んだ後は倍率で細かくする
+  const LIFE_STEPS = [null, 1.2, 1.05];
+  const startLife = (value, real) => ({ value, real, steps: LIFE_STEPS, round: 0 });
+
   const start = (value, wide = false) => ({ value, steps: ROUNDS[wide ? 'wide' : 'normal'], round: 0 });
 
   // 並べる候補（小さい順）。range の外に出るものは除く
-  function options({ value, steps, round }, [min, max]) {
+  function options({ value, steps, round, real }, [min, max]) {
+    if (steps[round] === null) { // 今の値が候補になければ、いちばん近いものと入れ替える（実物大は残す）
+      const list = Life.choices(real), far = (v) => Math.abs(Math.log(v / value));
+      if (list.some((v) => far(v) < 0.005)) return list;
+      const near = list.length > 1 ? list.slice(1).reduce((a, b) => (far(b) < far(a) ? b : a)) : null;
+      return [...list.filter((v) => v !== near), value].sort((a, b) => a - b);
+    }
     return Array.from({ length: SIDE * 2 + 1 }, (_, i) => value * steps[round] ** (i - SIDE)).filter((v, i) => i === SIDE || (v >= min && v <= max));
   }
 
   // 候補を選んだ後の状態。端を選んだら、もっと先が合うかもしれないので、細かくせずにそこを真ん中にする
   function pick(state, value) {
+    if (state.steps[state.round] === null) return { ...state, value, round: state.round + 1 };
     const far = Math.abs(Math.log(value / state.value)) > Math.log(state.steps[state.round]) * (SIDE - 0.5);
     return { ...state, value, round: far ? state.round : Math.min(state.round + 1, state.steps.length - 1) };
   }
@@ -42,5 +53,5 @@ const Choose = (() => {
 
   const pickColor = (state, value) => ({ ...state, value, round: Math.min(state.round + 1, state.steps.length - 1) });
 
-  return { ROUNDS, start, options, pick, COLOR_ROUNDS, sameColor, startColor, colors, pickColor };
+  return { ROUNDS, start, startLife, options, pick, COLOR_ROUNDS, sameColor, startColor, colors, pickColor };
 })();

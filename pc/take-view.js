@@ -11,7 +11,7 @@ const TakeView = (() => {
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
-  let set = null, take = null, urls = [];
+  let set = null, take = null, dolls = [], urls = [];
   let original = null; // 元のドール写真（Blob。取り込むときに保存したもの。前の版で取り込んだドール写真にはない）
 
   const el = (tag, props = {}, ...children) => {
@@ -32,15 +32,16 @@ const TakeView = (() => {
     $('#take-body').hidden = true;
     $('#take-missing').hidden = true;
     $('#take-back').href = '#sets';
-    let t, s, dolls = [];
+    let t, s, list = [];
     try {
       t = await Store.take(id);
-      if (t) [s, dolls, original] = await Promise.all([Store.set(t.setId), Store.dolls(), Store.original(id)]);
+      if (t) [s, list, original] = await Promise.all([Store.set(t.setId), Store.dolls(), Store.original(id)]);
     } catch (e) { console.error(e); }
     if (ticket !== opening) return;
     if (!t || !s) { $('#take-missing').hidden = false; return; }
     take = t;
     set = s;
+    dolls = list;
     $('#take-back').href = `#set/${s.id}`;
     showError('');
     $('#cutout-error').hidden = true;
@@ -107,7 +108,7 @@ const TakeView = (() => {
 
   // 基準にする物での比較。物の角を合わせるには、元の写真の縮小版が要る（前の版で読み込んだドール写真にはないので、選び直してもらう）
   function showRef() {
-    const r = Take.homeCompare(set, take), el = $('#take-ref-result'), m = (cm) => `${(cm / 100).toFixed(1)}m`;
+    const r = Take.homeCompare(set, take, dolls.find((d) => d.id === take.dollId) ?? null), el = $('#take-ref-result'), m = (cm) => (cm < 100 ? `${Math.round(cm)}cm` : `${(cm / 100).toFixed(1)}m`);
     $('#take-ref-measure').hidden = !take.preview;
     $('#take-ref-measure').href = `#line/${take.id}/home`;
     $('#take-ref-measure').textContent = take.marker || take.tint ? '物の角を合わせ直す' : '元の写真で物の角を合わせる';
@@ -124,11 +125,12 @@ const TakeView = (() => {
       return;
     }
     el.hidden = false;
-    const height = `カメラの高さ：家 ${Math.round(r.home.height)}cm、現地 ${Math.round(r.field.height)}cm`
-      + (r.heightOff ? `（家のほうが${r.heightGap > 0 ? '高い' : '低い'}ため、見下ろす角度が変わります。撮り直すときは、現地の高さに合わせてください）` : '（ほぼ同じです）');
+    const there = r.grow > 1.02 ? '合わせる目安' : '現地';
+    const height = `カメラの高さ：家 ${Math.round(r.home.height)}cm、${there} ${Math.round(r.field.height)}cm`
+      + (r.heightOff ? `（家のほうが${r.heightGap > 0 ? '高い' : '低い'}ため、見下ろす角度が変わります。撮り直すときは、${there}の高さに合わせてください）` : '（ほぼ同じです）');
     const distance = r.field.distance === null ? `ドールまでの距離：家 ${m(r.home.distance)}（現地は、撮影ガイドか合成でドールを置く位置を決めると比べられます）`
-      : `ドールまでの距離：家 ${m(r.home.distance)}、現地 ${m(r.field.distance)}` + (r.near ? '（家のほうがかなり近いため、遠近感が合わないことがあります）' : '');
-    el.textContent = `${height}。${distance}。`;
+      : `ドールまでの距離：家 ${m(r.home.distance)}、${there} ${m(r.field.distance)}` + (r.near ? '（家のほうがかなり近いため、遠近感が合わないことがあります）' : '');
+    el.textContent = `${height}。${distance}。${r.grow > 1.02 ? `目安は、現地のカメラの高さと距離を、ドールの大きさに縮めた値です（実物の約 ${r.grow.toFixed(1)}倍に置くため）。` : ''}`;
     el.dataset.level = r.heightOff || r.near ? 'fix' : 'ok';
   }
 

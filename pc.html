@@ -127,7 +127,7 @@
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
       <details class="card">
         <summary>背景を撮るときの構図</summary>
-        <p>ドールを置く場所を空けて撮ります。ドールの大きさは、背景を撮った時点で決まります。大きく写したいときは、置きたい場所の近くで、低い位置から撮ってください。</p>
+        <p>ドールを置く場所を空けて撮ります。人を撮るつもりで立って撮れば、合成で「何cmの人として立たせるか」を選べます。ドールを実物大で大きく写したいときは、置きたい場所の近くで、低い位置から撮ってください。</p>
         <ul class="templates" id="template-list"></ul>
       </details>
     </section>
@@ -465,8 +465,9 @@
             </div>
             <div class="choice">
               <button type="button" class="btn" id="size-choose">見くらべて選ぶ</button>
+              <button type="button" class="btn btn-small" id="size-real" hidden>実物大にする</button>
               <button type="button" class="btn btn-small" id="size-undo" hidden>選ぶ前の大きさに戻す</button>
-              <p class="hint">大きさを変えた見本を並べて、いちばん自然に見えるものを選びます。</p>
+              <p class="hint">ドールを何cmの人として立たせるか、見本を並べて選びます。選んだ身長は、次に加える写真の初めの大きさにもなります。</p>
               <p class="hint" id="size-guess" hidden>この写真では大きさを計算できないので、今は仮の大きさです。ここで合わせてください。</p>
             </div>
             <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
@@ -484,7 +485,7 @@
                   <input id="compose-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-camera-error">
                   <p class="error" id="compose-camera-error" hidden>1〜500の数値で入力してください</p>
                 </div>
-                <p class="hint" id="compose-camera-hint">ドールが小さすぎる・大きすぎるときは、まずここを確かめます。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
+                <p class="hint" id="compose-camera-hint">大きさは、この高さをもとに計算します。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
               </div>
               <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
               <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を元に戻す</button>
@@ -1051,8 +1052,8 @@
   </dialog>
 
   <dialog id="size-dialog" class="dialog choice-dialog" aria-labelledby="size-title">
-    <h2 id="size-title">いちばん自然に見えるのは？</h2>
-    <p class="hint">見本を選ぶと、その近くの大きさがまた並びます。枠の色が濃いものが、選んでいる大きさです。ちょうどよくなったら「この大きさにする」を押してください。まわりの物や道の幅と見くらべると、選びやすくなります。</p>
+    <h2 id="size-title">どの大きさが好きですか？</h2>
+    <p class="hint">見本を選ぶと、その近くの大きさがまた並びます。枠の色が濃いものが、選んでいる大きさです。ちょうどよくなったら「この大きさにする」を押してください。背景に見せたいものがあれば小さめ、道などドールを主役にしたい背景なら大きめが合いやすくなります。</p>
     <div class="choice-options" id="size-options"></div>
     <div class="dialog-foot">
       <button type="button" class="btn" id="size-cancel">やめる</button>
@@ -1124,6 +1125,7 @@
   <script src="js/sun.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/scale.js"></script>
+  <script src="js/life.js"></script>
   <script src="js/match.js"></script>
   <script src="js/doll.js"></script>
   <script src="js/lines.js"></script>

@@ -58,15 +58,18 @@ const Guide = (() => {
   }
 
   // 背景の上でドールを置く位置 point から、家で撮るときのカメラからドールまでの水平の距離と、カメラの高さ（cm）を求める。
+  // grow：ドールを実物の何倍に置くか（見立ての身長。js/life.js）。距離も高さもこの倍率で割ると、同じ見え方になる
   // limit：家で取れる距離（cm。決めていなければ null）。far：それより遠い
+  // close：ピントが合いにくいほど近い
   // 求められないときは { ok: false, reason }（missing 背景の倍率か傾きが不明 / horizon 地面でない位置）
-  function spot(set, point, limit = null) {
+  const CLOSE = 35; // cm
+  function spot(set, point, limit = null, grow = 1) {
     const view = viewOf(set);
     if (!view) return { ok: false, reason: 'missing' };
     const g = Camera.groundAngle(point, view) >= 1 ? Camera.groundPoint(point, view, set.cameraHeight) : null; // 地平線のすぐ下は地面とみなさない（合成と同じ）
     if (!g) return { ok: false, reason: 'horizon' };
-    const distance = Math.hypot(g.right, g.forward);
-    return { ok: true, distance, height: set.cameraHeight, far: limit > 0 && distance > limit };
+    const distance = Math.hypot(g.right, g.forward) / grow;
+    return { ok: true, distance, height: set.cameraHeight / grow, close: distance < CLOSE, far: limit > 0 && distance > limit };
   }
 
   return { aim, light, tips, cloth, spot, view: viewOf, AIM };

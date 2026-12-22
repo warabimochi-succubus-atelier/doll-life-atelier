@@ -263,6 +263,15 @@ void main() {
     select.replaceChildren(...(dolls.length ? [option('', '選んでください'), ...dolls.map((d) => option(d.id, `${d.name}（${d.height}cm）`))] : [option('', '登録したドールがありません')]));
     select.disabled = !dolls.length;
     select.value = doll?.id ?? '';
+    fillLife();
+  }
+
+  // 何cmの人として立たせるか（js/life.js）。合成では、PC で選び直せる
+  function fillLife() {
+    const select = $('#guide-life'), doll = chosenDoll(), cm = Life.guide(current, doll);
+    const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
+    select.replaceChildren(option(0, doll ? `実物大（${doll.height}cm）` : '実物大'), ...Life.OPTIONS.map((o) => option(o.cm, `${o.cm}cm（${o.label}）`)));
+    select.value = String(cm);
   }
 
   // 背景ごとに覚える（背景によって置くドールが違うため）
@@ -271,7 +280,8 @@ void main() {
     drawLines();
     Store.updateSet(current.id, changes).catch((err) => { console.error(err); message(`${what}を保存できませんでした。`); });
   }
-  $('#guide-doll').addEventListener('change', (e) => saveSet({ guideDollId: e.target.value || null }, 'ドール'));
+  $('#guide-doll').addEventListener('change', (e) => { saveSet({ guideDollId: e.target.value || null }, 'ドール'); fillLife(); });
+  $('#guide-life').addEventListener('change', (e) => saveSet({ guideLife: Number(e.target.value) }, '大きさ'));
   $('#guide-width').addEventListener('change', (e) => {
     const v = Shot.parseNumber(e.target.value, WIDTH_RANGE);
     $('#guide-width-error').hidden = v !== null;
@@ -313,14 +323,16 @@ void main() {
       el.dataset.level = 'unknown';
       return;
     }
-    const limit = Store.homeDistance(), r = Guide.spot(current, spot, limit);
+    const limit = Store.homeDistance(), doll = chosenDoll(), grow = Life.guideRatio(current, doll), r = Guide.spot(current, spot, limit, grow);
     if (!r.ok) {
       el.textContent = SPOT_REASONS[r.reason];
       el.dataset.level = 'unknown';
     } else {
-      el.textContent = `ドールの足元から約 ${(r.distance / 100).toFixed(1)}m 離れ、高さ約 ${Math.round(r.height)}cm で撮ります。`
+      el.textContent = `ドールの足元から約 ${r.distance < 100 ? `${Math.round(r.distance)}cm` : `${(r.distance / 100).toFixed(1)}m`} 離れ、高さ約 ${Math.round(r.height)}cm で撮ります。`
+        + (grow > 1 ? `身長 ${Life.guide(current, doll)}cm の人として立たせる大きさに合わせた、ドールとの距離です。` : '')
+        + (r.close ? 'ピントが合わないほど近いときは、合う所まで離れて撮ってください（離れても、不自然にはなりにくいです）。' : '')
         + (Shot.cameraUnset(current) ? 'カメラの高さを選んでいないため、立って撮った高さで仮に計算しています。' : '')
-        + (r.far ? `家で取れる距離（${limit}cm）より遠い位置です。近くから撮ると、遠近感が合わないことがあります。次に背景を撮るときは、低い位置から、ドールを置く場所の近くで撮ると合わせやすくなります。` : '');
+        + (r.far ? `家で取れる距離（${limit}cm）より遠い位置です。近くから撮ると、遠近感が合わないことがあります。${grow > 1 ? '' : '次に背景を撮るときは、低い位置から、ドールを置く場所の近くで撮るか、「大きさ」で人の身長を選ぶと合わせやすくなります。'}` : '');
       el.dataset.level = r.far ? 'fix' : 'ok';
       drawCylinder(spot, text);
     }
@@ -331,10 +343,10 @@ void main() {
   function drawCylinder(spot, text) {
     const doll = chosenDoll();
     if (!doll) { text.textContent = dolls.length ? 'ドールを選ぶと、その身長で円柱を立てます。' : '「ドール」でドールを登録すると、その身長で円柱を立てます。'; return; }
-    const c = Overlay.cylinder(spot, view, current.cameraHeight, doll.height, current.guideWidth ?? Overlay.CYLINDER_WIDTH);
+    const grow = Life.guideRatio(current, doll), c = Overlay.cylinder(spot, view, current.cameraHeight, doll.height * grow, (current.guideWidth ?? Overlay.CYLINDER_WIDTH) * grow);
     if (!c) { text.textContent = 'この位置には円柱を立てられません。'; return; }
     const head = c.top.front[Math.floor(c.top.front.length / 2)].y;
-    text.textContent = `${doll.name}（${doll.height}cm）は、写真の高さの約 ${Math.round(((spot.y - head) / current.height) * 100)}% に写ります。`;
+    text.textContent = `${doll.name}（${doll.height}cm）${grow > 1 ? `を身長 ${Life.guide(current, doll)}cm の人として立たせると` : 'は'}、写真の高さの約 ${Math.round(((spot.y - head) / current.height) * 100)}% に写ります。`;
     if (!prefs.cylinder) return;
     add('path', { d: `${path([...c.bottom.front, ...c.top.front.slice().reverse()])} Z` }, 'cylinder-side');
     add('path', { d: path(c.bottom.back) }, 'cylinder-back');

@@ -26,7 +26,7 @@ const Scene = (() => {
     const eraseMask = Mask.restoreSingle(take.erase, take.cutout), erase = snapshot(eraseMask);
     const singles = Object.fromEntries(MASKS.flatMap((n) => { const m = Mask.restoreSingle(take[n], set); return [[`${n}Mask`, m], [n, snapshot(m)]]; }));
     const marks = (erase && scan(pixels, take.cutout, erase)) || full;
-    const layout = { ...Compose.initial(set), ...take.layout }, colors = await loadColors(set, take), depthMap = withVersion(depth);
+    const layout = { ...Compose.initial(set), ...(take.layout ? {} : Life.start(doll)), ...take.layout }, colors = await loadColors(set, take), depthMap = withVersion(depth);
     layout.marks ??= { top: marks.top, foot: marks.foot };
     const { box: cutBox, sides } = marks;
     // まだ決めていなければ（前の版で保存した置き方も）、切り抜きの下端が切れているかどうかで決める
