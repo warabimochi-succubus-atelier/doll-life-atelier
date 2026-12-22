@@ -56,6 +56,7 @@ const ComposeView = (() => {
     autoDepth(s);
   }
 
+  // 保存してある合成を読む（まとめて書き出す画面も使う。pc/batch-view.js）
   async function load(id) {
     const take = await Store.take(id);
     if (!take?.cutout) return null;
@@ -1352,5 +1353,5 @@ const ComposeView = (() => {
     update();
   }
 
-  return { show, leave, fileName, current: () => now, setSize, setColor, depthState, estimateDepth };
+  return { show, leave, load, fileName, current: () => now, setSize, setColor, depthState, estimateDepth };
 })();

@@ -10,7 +10,7 @@
     // 撮影ガイドは iPhone で使う。PC では撮影セットの詳細を出す
     if (hash === 'guide') { location.replace(`#set/${id}`); return; }
     const name = VIEWS.includes(hash) ? hash : VIEWS[0];
-    const tab = ['set', 'line', 'take', 'compose'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・ドール写真・合成も、撮影セットのタブの中
+    const tab = ['set', 'line', 'take', 'compose', 'batch'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・ドール写真・合成・まとめて書き出す画面も、撮影セットのタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {
@@ -29,6 +29,8 @@
     if (name === 'take') TakeView.show(id);
     else TakeView.leave();
     if (name === 'compose') ComposeView.show(id);
+    if (name === 'batch') BatchView.show();
+    else BatchView.leave();
     if (name === 'sets') SetView.showList();
   }
   addEventListener('hashchange', showView);
