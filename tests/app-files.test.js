@@ -99,6 +99,12 @@ test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れ�
   }
 });
 
+// 合成の1枚を描く部分（js/scene.js）は、画面の部品にも保存場所にも依存しない（動画やコマンドからも同じ描き方で使うため）
+test('js/scene.js は、画面の部品と保存場所を使わない', () => {
+  const code = read('js/scene.js').split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+  assert.doesNotMatch(code, /querySelector|getElementById|\bStore\b|localStorage|\bPad\b|location\b/);
+});
+
 // 背景（撮影セット）・ドール・設定の画面は、PC と iPhone で同じ画面のファイル（js/*-view.js）を使う。HTML は2か所にあるので、
 // iPhone の部品（id）が PC にもあることを確かめる。iPhone にだけある部品（オフライン動作の行と、iPhone の案内）は除く。
 // PC だけの画面（線を引く・ドール写真・合成）のファイルは pc/ にあり、iPhone のアプリは読まない
