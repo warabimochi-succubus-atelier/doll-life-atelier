@@ -146,6 +146,7 @@ js/pairing.js               背景とドール写真の組み合わせの候補�
 js/backup.js                データの控えの形（圧縮しない zip の書き出しと読み込み、目録。PC のアプリ）
 js/qr.js                    QR コードを作る（PC のアプリで、iPhone の撮影ガイドのアドレスを出す。electron/qr.js と同じ作り）
 js/layers.js                合成の描画（背景・影・ドールを重ねる）
+js/scene.js                 合成の1枚：保存してある値と写真から、置いて、描いて、画像にする（画面にも保存場所にも依存しない）
 js/app.js                   画面の切り替え、更新の案内、撮影ガイドだけにした版での編集のデータの片付け（iPhone のアプリ）
 sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト

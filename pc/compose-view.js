@@ -2,10 +2,6 @@
 const ComposeView = (() => {
   const $ = (s) => document.querySelector(s);
   const el = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
-  const PREVIEW = 2048; // 画面に描くための画像の長辺（画素）。書き出しには元の画像を使う
-  const CUT = 1280; // 見本でドールの仕上げを処理するときの、切り抜きの長辺の上限（画素）
-  const SHADOW = 384, SHADOW_EXPORT = 1280; // 影を計算する大きさ（見本と書き出し）
-  const SCAN = 1024; // 切り抜きの印を決めるときに調べる画像の長辺（画素）
   const ZOOM = 3; // 「拡大して見る」の倍率
   const SAVE_DELAY = 400;
 
@@ -19,18 +15,14 @@ const ComposeView = (() => {
   };
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
-  // なぞっている道具（'fg'：前景、'erase'：切り抜きの消しブラシ、'sharp'：くっきり残す所、'wet'：濡らす所、'snow'：雪を積もらせる所。なぞっていなければ false）、前回の指の位置（背景の画素）、保存を待つタイマー。
-  // fgVersion：前景を描き直すかを決める番号（消して作り直しても重ならない）。singleVersion：消した所・くっきり残す所・濡らす所を描き直すかを決める番号
-  let painting = false, stroke = null, fgTimer = 0, fgVersion = 0, eraseTimer = 0, singleVersion = 0;
+  // なぞっている道具（'fg'：前景、'erase'：切り抜きの消しブラシ、'sharp'：くっきり残す所、'wet'：濡らす所、'snow'：雪を積もらせる所。なぞっていなければ false）、前回の指の位置（背景の画素）、保存を待つタイマー
+  let painting = false, stroke = null, fgTimer = 0, eraseTimer = 0;
   const TOOLS = ['fg', 'erase', 'sharp', 'wet', 'snow'];
   // 背景に重なる1枚のマスクの道具と、その道具で塗るマスク（雪は、地面と物の上の2枚）。COLORS：なぞる間に示す、マスクごとの色
   const SINGLES = { sharp: ['sharp'], wet: ['wet'], snow: ['snow', 'dust'] };
   const COLORS = { sharp: [255, 200, 0], wet: [0, 180, 230], snow: [255, 80, 150], dust: [150, 80, 255] };
   const MASKS = Object.values(SINGLES).flat();
   const singleTimers = { sharp: 0, wet: 0, snow: 0 };
-  const withVersion = (m) => (m ? Object.assign(m, { version: ++fgVersion }) : null);
-  // 描くのに使う、1枚だけのマスクの写し（塗った所がなければ null）。なぞる間は写さず、指を離したときに描き直す（毎回描き直すと重いため）
-  const snapshot = (m) => (Mask.painted(m) ? { width: m.width, height: m.height, data: m.data.slice(), version: ++singleVersion } : null);
   let dragging = false; // 合成の写真をドラッグしている途中か（その間は風合いを省いて軽くする）
   let moving = false, frontFrom = null, frontTimer = 0; // 手前のぼけを動かしている途中か。動かし始めの置き方
   let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
@@ -67,52 +59,11 @@ const ComposeView = (() => {
   async function load(id) {
     const take = await Store.take(id);
     if (!take?.cutout) return null;
-    const [set, dolls, bgBlob, cutBlob] = await Promise.all([Store.set(take.setId), Store.dolls(), Store.photo(take.setId), Store.photo(id)]);
-    if (!set || !bgBlob || !cutBlob) return null;
-    const bg = Photo.reduce(await Photo.decode(bgBlob), PREVIEW);
-    const img = await Photo.decode(cutBlob), pixels = scanPixels(img), full = scan(pixels, take.cutout);
-    if (!full) return null;
-    const eraseMask = Mask.restoreSingle(take.erase, take.cutout), erase = snapshot(eraseMask);
-    const singles = Object.fromEntries(MASKS.flatMap((n) => { const m = Mask.restoreSingle(take[n], set); return [[`${n}Mask`, m], [n, snapshot(m)]]; }));
-    const marks = (erase && scan(pixels, take.cutout, erase)) || full;
-    const layout = { ...Compose.initial(set), ...take.layout }, colors = await loadColors(set, take);
-    const depthMap = await Store.depth(set.id).then((m) => m && { ...m, version: ++depthVersion }).catch((e) => { console.error(e); return null; });
-    layout.marks ??= { top: marks.top, foot: marks.foot };
-    const doll = dolls.find((d) => d.id === take.dollId) ?? null, { box, sides } = marks;
-    // まだ決めていなければ（前の版で保存した置き方も）、切り抜きの下端が切れているかどうかで決める
-    if (!take.layout?.part && sides.bottom) startPart({ set, take, doll, layout, box, sides }, 'up');
-    const cut = Photo.reduce(img, PREVIEW);
-    const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box: full.box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
-    return {
-      set, take, dolls, doll, layout, depthMap, auto: marks, box, sides, fullBox: full.box, pixels, eraseMask, erase, ...singles, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
-      fronts: await loadFronts(take), front: 0,
-      // 前の版で保存した仕上げは見た目を変えない：blurDepth がなければ背景を一様にぼかし、shadowSource がなければ太陽の向きから作る影（初めの値から引き継がない）
-      colors, finish: { ...initialFinish({ set, take, colors, depthMap }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo', ...Fall.pick(take.finish) } : {}) }, touched: Boolean(take.finish), plate: await loadPlate(take),
-    };
-  }
-
-  // 写っている範囲を決める。全身とアップでは置く場所が違うので、位置・大きさ・向きを初めに戻す
-  function startPart(s, part) {
-    Object.assign(s.layout, { part, factor: 1, rotation: 0, auto: true, flip: false });
-    s.layout.foot = part === 'up' ? Compose.upFoot({ ...s, cut: s.sides }) : Compose.initial(s.set).foot;
-  }
-
-  // 切り抜きの印を調べるための、縮小した切り抜きの画素
-  function scanPixels(img) {
-    const c = Photo.reduce(img, SCAN), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height), r = { data, width: c.width, height: c.height };
-    c.width = c.height = 0;
-    return r;
-  }
-
-  // 切り抜きの印・枠と、切れている辺を、切り抜きの画素で返す。erase（消しマスク）があれば、消したあとの切り抜きで決める
-  function scan(px, { width, height }, erase = null) {
-    let { data } = px;
-    if (erase) { data = data.slice(); Mask.applyErase(data, px.width, px.height, erase); }
-    const m = Compose.findMarks(data, px.width, px.height), sides = m && Compose.findCut(data, px.width, px.height, m.box);
-    const kx = width / px.width, ky = height / px.height;
-    if (!m) return null;
-    const point = (p) => ({ x: p.x * kx, y: p.y * ky });
-    return { sides, top: point(m.top), foot: point(m.foot), box: { left: m.box.left * kx, right: m.box.right * kx, top: m.box.top * ky, bottom: m.box.bottom * ky } };
+    const [set, dolls, bg, cut] = await Promise.all([Store.set(take.setId), Store.dolls(), Store.photo(take.setId), Store.photo(id)]);
+    if (!set || !bg || !cut) return null;
+    const depth = await Store.depth(set.id).catch((e) => { console.error(e); return null; });
+    const s = await Scene.open({ set, take, doll: dolls.find((d) => d.id === take.dollId) ?? null, bg, cut, depth });
+    return s && { ...s, dolls, front: 0, touched: Boolean(take.finish) };
   }
 
   function leave() {
@@ -220,9 +171,7 @@ const ComposeView = (() => {
   // 計算し直して描く。save が true なら、少し待ってからまとめて保存する
   function update(save = true) {
     const { layout } = now;
-    const p = Compose.place(now);
-    now.placed = p;
-    if (layout.auto && p.computed) layout.base = p.computed; // 連動を外したときや計算できない位置に動かしたときに、大きさが急に変わらないように
+    const p = Scene.place(now);
     const ratio = p.computed ? Math.round((p.height / p.computed) * 100) : null;
     const up = layout.part === 'up', open = up && Compose.cutVisible({ ...now, cut: now.sides }, p.matrix);
     const where = up ? 'ドールを撮ったときと同じ距離に置いています' : `カメラの高さ ${now.set.cameraHeight}cm、${Shot.resolve(now.set).slope ? `${Shot.slopeText(now.set.slope.angle)}、` : ''}ドールまで約 ${(p.distance / 100).toFixed(1)}m`;
@@ -402,8 +351,8 @@ const ComposeView = (() => {
 
   // 指を離したとき：ドールから消し、消したあとの切り抜きで枠と印を決め直す（印を手で動かしていれば、印はそのまま）
   function finishErase() {
-    now.erase = snapshot(now.eraseMask);
-    const next = scan(now.pixels, now.take.cutout, now.erase);
+    now.erase = Scene.snapshot(now.eraseMask);
+    const next = Scene.scan(now.pixels, now.take.cutout, now.erase);
     if (next) { // すべて消したときは、前の枠と印のまま
       const same = (p, q) => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01, { marks } = now.layout;
       if (same(marks.top, now.auto.top) && same(marks.foot, now.auto.foot)) now.layout.marks = { top: next.top, foot: next.foot };
@@ -460,7 +409,7 @@ const ComposeView = (() => {
   }
 
   function finishSingle(t) {
-    for (const n of SINGLES[t]) now[n] = snapshot(now[`${n}Mask`]);
+    for (const n of SINGLES[t]) now[n] = Scene.snapshot(now[`${n}Mask`]);
     if (t !== 'sharp') { finishNotes(); if (SINGLES[t].some((n) => now[n])) folds[t].box.open = true; }
     draw();
     clearTimeout(singleTimers[t]);
@@ -502,7 +451,7 @@ const ComposeView = (() => {
     const m = now.foreground, s = m.width / set.width, { k } = viewport();
     const radius = ((4 + Number($('#fg-size').value) * 0.36) / k) * s;
     Mask.stroke(m, { x: a.x * s, y: a.y * s }, { x: b.x * s, y: b.y * s }, radius, $('#fg-mode').value);
-    withVersion(m);
+    Scene.stamp(m);
     draw();
   }
 
@@ -544,7 +493,7 @@ const ComposeView = (() => {
 
   // 書き出す大きさと、基準の物が残っていないか・ドールが切れていないかを知らせる
   function showCrop() {
-    const { set, layout, placed } = now, r = Crop.fit(layout.crop, set), size = outputBox(now), full = Crop.isFull(layout.crop, set);
+    const { set, layout, placed } = now, r = Crop.fit(layout.crop, set), size = Scene.box(now), full = Crop.isFull(layout.crop, set);
     $('#crop-size').textContent = `${full ? '切り取っていません。' : ''}書き出す大きさ：${size.width}×${size.height}`;
     const marker = (set.marker?.points ?? set.tint?.points) ?? null;
     const left = marker && !full ? Crop.countInside(r, marker) : 0;
@@ -585,53 +534,14 @@ const ComposeView = (() => {
   function drawLook(x, k, ox, oy) {
     const r = Crop.fit(now.layout.crop, now.set), size = Compose.outputSize(r);
     const photo = { x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k };
-    lookOn(x, photo, photo, size.width / photo.width, Math.max(size.width, size.height));
-  }
-
-  // Canvas の area（画素）に風合いをかける。photo は写真の位置（粒の位置の基準）、scale は Canvas の1画素に当たる書き出す画像の画素、
-  // long は書き出す写真の長辺。周辺の暗さは area の中心と隅で決める
-  function lookOn(x, area, photo, scale, long) {
-    const { finish, take } = now, c = x.canvas;
-    if (!Look.active(finish)) return;
-    const left = Math.max(0, Math.floor(area.x)), top = Math.max(0, Math.floor(area.y)), w = Math.min(c.width, Math.ceil(area.x + area.width)) - left, h = Math.min(c.height, Math.ceil(area.y + area.height)) - top;
-    if (w <= 0 || h <= 0) return;
-    const image = x.getImageData(left, top, w, h);
-    Look.apply(image.data, w, h, finish, {
-      seed: Look.seed(take.id), scale, x: photo.x - left, y: photo.y - top, long,
-      frame: { x: area.x - left, y: area.y - top, width: area.width, height: area.height },
-    });
-    x.putImageData(image, left, top);
-  }
-
-  // 書き出す画像の大きさと、その中の写真の位置（飾りの枠を含める）
-  const outputBox = (s) => Deco.box(Compose.outputSize(Crop.fit(s.layout.crop, s.set)), Deco.of(s.layout), Compose.MAX_EDGE);
-
-  // 書き出す画像のうち、スタンプと文字の下（紙・写真・風合い）を描く。このあと Deco.items を重ねる（風合いをかけず、くっきり残す）。x は、書き出す画像の画素で描けるように変換したコンテキスト。
-  // device：Canvas の1画素に当たる書き出す画像の画素と、その変換（風合いを Canvas の画素でかけるため）
-  function compose(x, s, layers, b, device) {
-    const crop = Crop.fit(s.layout.crop, s.set), deco = Deco.of(s.layout), p = b.photo;
-    Deco.paper(x, b, deco);
-    x.save();
-    x.beginPath();
-    x.rect(p.x, p.y, p.width, p.height);
-    x.clip();
-    // 切り取る範囲だけを描く（計算は切り取る前の写真の画素のまま）
-    x.translate(p.x, p.y);
-    x.scale(p.width / crop.width, p.height / crop.height);
-    x.translate(-crop.x, -crop.y);
-    layers.paint(x, s);
-    x.restore();
-    // 風合い：紙を足す枠では紙にもかける（紙ごと古びる）
-    const { k, ox, oy } = device, at = (r) => ({ x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k });
-    const photo = at(p), area = Deco.hasMargin(deco) ? at({ x: 0, y: 0, width: b.width, height: b.height }) : photo;
-    lookOn(x, area, photo, 1 / k, Math.max(p.width, p.height));
+    Scene.lookOn(x, now, photo, photo, size.width / photo.width, Math.max(size.width, size.height));
   }
 
   // 飾りの欄の見本：書き出す画像全体を、枠ごと縮めて出す
   function drawDeco() {
     const canvas = $('#deco-canvas');
     if (!canvas.clientWidth) return; // 欄が隠れている
-    const { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), b = outputBox(now);
+    const { width, height, dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), b = Scene.box(now);
     const k = Math.min(width / b.width, height / b.height) * dpr, ox = (width * dpr - b.width * k) / 2, oy = (height * dpr - b.height * k) / 2;
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.clearRect(0, 0, canvas.width, canvas.height);
@@ -641,7 +551,7 @@ const ComposeView = (() => {
     if (base) x.drawImage(base, 0, 0);
     x.setTransform(k, 0, 0, k, ox, oy);
     if (!base) {
-      compose(x, now, now.layers, b, { k, ox, oy });
+      Scene.compose(x, now, now.layers, b, { k, ox, oy });
       if (grabbed) {
         grabbed.base = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
         grabbed.base.getContext('2d').drawImage(canvas, 0, 0);
@@ -746,14 +656,6 @@ const ComposeView = (() => {
   }
 
   // ---- 手前のぼけ（前景レイヤー） ----
-
-  // 保存してある前景の画像を読む。読めない画像は飛ばす
-  async function loadFronts(take) {
-    const list = await Promise.all((take.fronts ?? []).map(async (f) => {
-      try { return { ...f, img: await Photo.decode(f.image) }; } catch (e) { console.error(e); return null; }
-    }));
-    return list.filter(Boolean);
-  }
 
   const frontSliders = new Map();
   $('#front-sliders').append(...Front.SLIDERS.map(({ key, label, min, max }) => {
@@ -871,8 +773,8 @@ const ComposeView = (() => {
     if (l.part === 'up') l.foot = { ...l.foot, x: now.set.width - l.foot.x }; // 背景の端に合わせた切れ目が、反対側の端に来るように
   });
   bind('#compose-part', 'change', (l, t) => {
-    startPart(now, t.value);
-    if (!now.touched) now.finish = initialFinish(now, l); // 全身とアップでは、背景のぼかし方が違う
+    Scene.startPart(now, t.value);
+    if (!now.touched) now.finish = Scene.initialFinish(now, l); // 全身とアップでは、背景のぼかし方が違う
     fill();
   });
 
@@ -1039,46 +941,8 @@ const ComposeView = (() => {
     output.textContent = signed && v > 0 ? `+${v}` : String(v);
   }
 
-  // 仕上げの初めの値。実写の影があれば、それを撮ったときの濃さで使う。距離に応じてぼかせるなら、背景のぼかしを 50 から始める
-  // s は { set, take, colors, depthMap }。奥行きの推定があれば、背景の倍率や傾きが分からなくても距離に応じてぼかせる
-  const initialFinish = (s, layout) => ({ ...Finish.initial(s.set, tintOf(s, layout), Finish.depthReady(s.set, layout.part) || Boolean(s.depthMap && Depth.ready(s.set, layout.part))), ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
-  async function loadPlate(take) {
-    if (!take.plate) return null;
-    try { return { ...take.plate, img: await Photo.decode(take.plate.image) }; } catch (e) { console.error(e); return null; }
-  }
-
-  // 明るさと色温度の初めの値。背景とドール写真の両方で測った色の基準があればそれから、なければ背景の光とドール写真の布の色から推し量る。
-  // どちらもできなければ null（天候メモの値を使う）。夜の背景は人工の光で推し量れないので、推し量らない。
-  // ドール写真で白い服を測ってあれば、色温度はそれで決める（両方の色の基準があるときは、そちらを優先する）。明るさはそのまま
-  function tintOf({ set, take, colors }, layout) {
-    const base = Tint.suggest(set.tint?.color, take.tint?.color) ?? (set.weather === '夜' ? null : guessOf(colors, layout));
-    if (!take.white || set.weather === '夜' || (base && !base.guessed)) return base;
-    const light = set.tint?.color ?? sceneOf(colors, layout);
-    const brightness = base ? base.brightness : Finish.initial(set).brightness;
-    const warmth = Tint.white(take.white.color, light, brightness, Boolean(set.tint));
-    return warmth === null ? base : { brightness, warmth, limited: false, guessed: Boolean(base), white: true };
-  }
-  const COLOR_SIZE = 128; // 推し量るのに使う縮小画像の大きさ（縦横。平均を取るだけなので小さくてよい）
-
-  // 背景の画素と、ドール写真の布の色（グリーンバックの布や、色の強い布なら null）。縮小画像から測る
-  async function loadColors(set, take) {
-    try {
-      const [bg, doll] = await Promise.all([Photo.decode(set.thumb), Photo.decode(take.thumb)]);
-      const home = take.cutout?.key ? null : Tint.cloth(await Photo.pixels(doll, COLOR_SIZE), COLOR_SIZE, COLOR_SIZE);
-      return { bg: await Photo.pixels(bg, COLOR_SIZE), home, sx: COLOR_SIZE / set.width, sy: COLOR_SIZE / set.height };
-    } catch (e) { console.error(e); return null; }
-  }
-
-  // 全身では足元の辺りの光を使う。アップでは背景全体
-  function sceneOf(colors, layout) {
-    if (!colors) return null;
-    const foot = layout.part === 'up' ? null : { x: layout.foot.x * colors.sx, y: layout.foot.y * colors.sy };
-    return Tint.scene(colors.bg, COLOR_SIZE, COLOR_SIZE, foot);
-  }
-  const guessOf = (colors, layout) => (colors?.home ? Tint.guess(sceneOf(colors, layout), colors.home) : null);
-
   function fillFinish() {
-    const { set, take } = now, { weather } = set, tint = tintOf(now, now.layout);
+    const { set, take } = now, { weather } = set, tint = Scene.tintOf(now, now.layout);
     for (const [key, { input }] of sliders) { input.value = now.finish[key]; showValue(key); }
     for (const [key, select] of choices) select.value = now.finish[key];
     $('#finish-source').querySelector('[value="real"]').hidden = !now.plate;
@@ -1156,7 +1020,7 @@ const ComposeView = (() => {
 
   // ---- 背景の奥行きの推定（機械学習。js/depth-model.js） ----
 
-  let depthVersion = 0, depthBusy = null, depthError = ''; // depthBusy：推定している間だけ { setId, text（様子）, part（取ったファイルの割合。取っていなければ null） }
+  let depthBusy = null, depthError = ''; // depthBusy：推定している間だけ { setId, text（様子）, part（取ったファイルの割合。取っていなければ null） }
   let depthMissing = 0; // まだ取っていない機械学習のファイルの大きさ（バイト）
   const MB = (n) => Math.round(n / 1e6);
 
@@ -1210,8 +1074,8 @@ const ComposeView = (() => {
       small.width = small.height = 0;
       if (await Store.set(setId)) await Store.saveDepth(setId, map); // 推定の間に消された撮影セットの分は、残さない
       if (here()) {
-        now.depthMap = { ...map, version: ++depthVersion };
-        if (!now.touched) { now.finish = initialFinish(now, now.layout); fillFinish(); }
+        now.depthMap = Scene.withVersion(map);
+        if (!now.touched) { now.finish = Scene.initialFinish(now, now.layout); fillFinish(); }
         update(false);
       }
     } catch (e) {
@@ -1243,7 +1107,7 @@ const ComposeView = (() => {
   sliders.get('pile').input.addEventListener('change', () => { if (now?.snowQuick) { now.snowQuick = false; draw(); } });
   $('#finish-reset').addEventListener('click', () => {
     const look = Look.pick(now.finish), fall = Fall.pick(now.finish), glass = Glass.pick(now.finish), wet = Wet.pick(now.finish), snow = Snow.pick(now.finish);
-    now.finish = { ...initialFinish(now, now.layout), ...wet, ...snow, ...fall, ...glass, ...look };
+    now.finish = { ...Scene.initialFinish(now, now.layout), ...wet, ...snow, ...fall, ...glass, ...look };
     now.touched = fall.fall !== 'none' || Glass.active(glass) || wet.wet !== Wet.NONE.wet || wet.ripple !== Wet.NONE.ripple || snow.pile !== Snow.NONE.pile || Look.active(look) || look.look !== 'none';
     fillFinish();
     update();
@@ -1417,30 +1281,6 @@ const ComposeView = (() => {
 
   // ---- 書き出し ----
 
-  async function render(type) {
-    const s = now, crop = Crop.fit(s.layout.crop, s.set), b = outputBox(s), size = { width: b.width, height: b.height };
-    const c = Object.assign(document.createElement('canvas'), size);
-    let layers = null;
-    try {
-      const x = c.getContext('2d');
-      if (!x) throw new Error('context');
-      const [bg, cut] = [await Photo.decode(await Store.photo(s.set.id)), await Photo.decode(await Store.photo(s.take.id))];
-      await Promise.all(Object.values(Deco.FONTS).map((f) => document.fonts.load(`${f.weight} 32px ${f.family}`))).catch(() => {});
-      // 切り抜きは、書き出す画像の中での大きさまで縮めてから処理する
-      const { fullBox: box } = s, [a, bb] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(a, bb) * (b.photo.width / crop.width));
-      layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box, cutScale, shadowEdge: SHADOW_EXPORT });
-      compose(x, s, layers, b, { k: 1, ox: 0, oy: 0 });
-      Deco.items(x, b, Deco.of(s.layout));
-      // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない
-      const blob = await new Promise((resolve) => c.toBlob(resolve, type, 0.92));
-      if (!blob || blob.type !== type) throw new Error('toBlob');
-      return { blob, ...size };
-    } finally {
-      layers?.dispose();
-      c.width = c.height = 0;
-    }
-  }
-
   function closeResult() {
     if (result) URL.revokeObjectURL(result.url);
     result = null;
@@ -1449,12 +1289,12 @@ const ComposeView = (() => {
   }
 
   $('#compose-export').addEventListener('click', async (e) => {
-    const button = e.currentTarget, ticket = opening, type = $('#compose-type').value;
+    const button = e.currentTarget, s = now, ticket = opening, type = $('#compose-type').value;
     button.disabled = true;
     button.textContent = '書き出し中…';
     message('');
     try {
-      const r = await render(type);
+      const r = await Scene.render(s, { bg: await Store.photo(s.set.id), cut: await Store.photo(s.take.id), type });
       if (ticket !== opening) return;
       const d = new Date(), pad = (n) => String(n).padStart(2, '0');
       const name = `${APP_INFO.shortName.toLowerCase()}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${type === 'image/png' ? 'png' : 'jpg'}`;
