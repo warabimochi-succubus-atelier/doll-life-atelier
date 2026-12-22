@@ -1,5 +1,6 @@
 // 風合い（フィルム風の仕上げ）の計算：重ねたあとの画面全体に、色味・色あせ・周辺の暗さ・粒子をかける。画面（DOM）に依存しない。
 // 画素の位置は動かさない（ドールの形は変わらない）。粒子は、書き出す画像の画素の位置から乱数を決めるので、
+// 動画では js/video-fx.js が同じ式を GPU で描く。
 // 見本と書き出し、どこを拡大して見ても、同じ場所に同じ粒が出る（SPECIFICATION.md「風合い（フィルム風の仕上げ）」）
 const Look = (() => {
   const REF = 4032; // 粒の大きさの基準にする、書き出す画像の長辺（画素）
@@ -56,6 +57,17 @@ const Look = (() => {
     return sum / Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2] + w[3] * w[3]);
   }
 
+  // 式に使う値。long は書き出す画像の長辺、scale は1画素に当たる書き出す画像の画素。
+  // tone・sat：色味の強さと彩度、shadow・light：影と明るい所の色、lo・hi：黒と白の行き先、vig：隅を暗くする割合、cell：粒の目の大きさ、amp：粒の強さ（0〜1 の明るさ）
+  function constants(v, long, scale) {
+    const { shadow, light, saturation } = TONES[v.look] ?? TONES.film, tone = v.tone / 100, cell = (SIZES[v.grainSize] ?? SIZES.normal) * (long / REF);
+    return {
+      tone, sat: 1 + (saturation / 100) * tone, shadow, light, lo: FADE_LOW * (v.fade / 100), hi: 1 - FADE_HIGH * (v.fade / 100), vig: VIGNETTE * (v.vignette / 100), cell,
+      // 縮めて見ている見本では、粒が平均されて弱く見えるのが本当なので、そのぶん弱める
+      amp: (GRAIN * (v.grain / 100) * Math.min(1, cell / scale)) / 255,
+    };
+  }
+
   // data（RGBA の並び。width × height）に風合いをかける（書き換える）。v は仕上げの値（pick の形）。
   // 画素 (px, py) は、書き出す画像の画素 ((px − x) × scale, (py − y) × scale) に当たる。long は書き出す画像の長辺。
   // frame：かける範囲（切り取る範囲。data の画素）。周辺の暗さは、この範囲の中心と隅で決める。なければ全体
@@ -63,12 +75,8 @@ const Look = (() => {
     if (!active(v)) return;
     const f = frame ?? { x: 0, y: 0, width, height };
     const x0 = Math.max(0, Math.floor(f.x)), y0 = Math.max(0, Math.floor(f.y)), x1 = Math.min(width, Math.ceil(f.x + f.width)), y1 = Math.min(height, Math.ceil(f.y + f.height));
-    const tone = TONES[v.look] ?? TONES.film, t = v.tone / 100, sat = 1 + (tone.saturation / 100) * t;
-    const lo = FADE_LOW * (v.fade / 100), hi = 1 - FADE_HIGH * (v.fade / 100);
-    const vig = VIGNETTE * (v.vignette / 100), cx = f.x + f.width / 2, cy = f.y + f.height / 2, hw = f.width / 2, hh = f.height / 2;
-    const cell = (SIZES[v.grainSize] ?? SIZES.normal) * (long / REF);
-    // 縮めて見ている見本では、粒が平均されて弱く見えるのが本当なので、そのぶん弱める
-    const amp = (GRAIN * (v.grain / 100) * Math.min(1, cell / scale)) / 255;
+    const tone = constants(v, long, scale), { tone: t, sat, lo, hi, vig, cell, amp } = tone;
+    const cx = f.x + f.width / 2, cy = f.y + f.height / 2, hw = f.width / 2, hh = f.height / 2;
     // 画面の1画素が粒の目より大きい（縮めて見ている）ときは、目をつながず目ごとの乱数で足りる（なめらかさは見えないので、軽くする）
     const grainOf = scale >= cell ? (gx, gy) => normal(s, Math.floor(gx / cell), Math.floor(gy / cell)) : (gx, gy) => grainAt(s, gx, gy, cell);
     for (let py = y0; py < y1; py++) {
@@ -100,5 +108,5 @@ const Look = (() => {
     }
   }
 
-  return { REF, SIZES, PRESETS, NONE, preset, pick, active, seed, grainAt, apply };
+  return { REF, SIZES, PRESETS, NONE, preset, pick, active, seed, grainAt, constants, apply };
 })();
