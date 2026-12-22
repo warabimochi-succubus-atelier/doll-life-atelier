@@ -38,3 +38,29 @@ test('いつも合う大きさにいちばん近いものを選べば、数回�
     }
   }
 });
+
+test('色の候補は縦横3つずつで、上ほど明るく、右ほど暖かい。真ん中が今の値', () => {
+  const c = Choose.colors(Choose.startColor({ brightness: 14, warmth: -25, contrast: 5 }));
+  assert.equal(c.length, 9);
+  assert.deepEqual({ ...c[4] }, { brightness: 14, warmth: -25 });
+  assert.ok(c[1].brightness > c[4].brightness && c[7].brightness < c[4].brightness);
+  assert.ok(c[3].warmth < c[4].warmth && c[5].warmth > c[4].warmth);
+});
+
+test('色の候補はスライダーの端で止め、もう端にいる側は空ける', () => {
+  const near = Choose.colors(Choose.startColor({ brightness: 90, warmth: 0 }));
+  assert.equal(near[1].brightness, 100);
+  const edge = Choose.colors(Choose.startColor({ brightness: 100, warmth: -100 }));
+  assert.deepEqual([...edge.map(Boolean)], [false, false, false, false, true, true, false, true, true]);
+});
+
+test('いちばん近い色を選び続ければ、細かい差の半分までに収まる', () => {
+  for (const wide of [false, true]) {
+    for (const goal of [{ brightness: 60, warmth: -80 }, { brightness: -33, warmth: 41 }, { brightness: 3, warmth: 7 }, { brightness: -100, warmth: 100 }]) {
+      let s = Choose.startColor({ brightness: 0, warmth: 0 }, wide);
+      const last = s.steps[s.steps.length - 1], far = (v) => Math.hypot((v.brightness - goal.brightness) / last.brightness, (v.warmth - goal.warmth) / last.warmth);
+      for (let i = 0; i < 12; i++) s = Choose.pickColor(s, Choose.colors(s).filter(Boolean).reduce((a, b) => (far(b) < far(a) ? b : a)));
+      assert.ok(Math.abs(s.value.brightness - goal.brightness) <= last.brightness / 2 && Math.abs(s.value.warmth - goal.warmth) <= last.warmth / 2, JSON.stringify([goal, s.value]));
+    }
+  }
+});

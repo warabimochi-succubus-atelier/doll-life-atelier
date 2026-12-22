@@ -462,7 +462,7 @@
               </div>
               <p class="hint" id="adjust-hint"></p>
             </div>
-            <div class="size-choice">
+            <div class="choice">
               <button type="button" class="btn" id="size-choose">見くらべて選ぶ</button>
               <button type="button" class="btn btn-small" id="size-undo" hidden>選ぶ前の大きさに戻す</button>
               <p class="hint">大きさを変えた見本を並べて、いちばん自然に見えるものを選びます。</p>
@@ -523,6 +523,11 @@
                 <select id="finish-source"><option value="real">実写の影（クリーンプレート）</option><option value="soft">向きのない影（曇り・雨・日陰）</option><option value="pseudo">太陽の向きから作る</option></select>
               </div>
               <div id="finish-groups"></div>
+              <div class="choice" id="color-choice">
+                <button type="button" class="btn" id="color-choose">見くらべて選ぶ</button>
+                <button type="button" class="btn btn-small" id="color-undo" hidden>選ぶ前の色に戻す</button>
+                <p class="hint">明るさと色温度を変えた見本を並べて、いちばん背景になじんで見えるものを選びます。</p>
+              </div>
               <div id="depth-box" hidden>
                 <p class="finish-note" id="depth-status" role="status"></p>
                 <progress id="depth-progress" max="1" value="0" hidden></progress>
@@ -989,14 +994,25 @@
     </div>
   </dialog>
 
-  <dialog id="size-dialog" class="dialog size-dialog" aria-labelledby="size-title">
+  <dialog id="size-dialog" class="dialog choice-dialog" aria-labelledby="size-title">
     <h2 id="size-title">いちばん自然に見えるのは？</h2>
     <p class="hint">見本を選ぶと、その近くの大きさがまた並びます。枠の色が濃いものが、選んでいる大きさです。ちょうどよくなったら「この大きさにする」を押してください。まわりの物や道の幅と見くらべると、選びやすくなります。</p>
-    <div class="size-options" id="size-options"></div>
+    <div class="choice-options" id="size-options"></div>
     <div class="dialog-foot">
       <button type="button" class="btn" id="size-cancel">やめる</button>
       <button type="button" class="btn" id="size-back" hidden>1つ前に戻る</button>
       <button type="button" class="btn btn-primary" id="size-done">この大きさにする</button>
+    </div>
+  </dialog>
+
+  <dialog id="color-dialog" class="dialog choice-dialog" aria-labelledby="color-title">
+    <h2 id="color-title">いちばん背景になじんで見えるのは？</h2>
+    <p class="hint">上ほど明るく、下ほど暗く、左ほど青く、右ほど暖かい色です。見本を選ぶと、その近くの色がまた並びます。ちょうどよくなったら「この色にする」を押してください。</p>
+    <div class="choice-options grid" id="color-options"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="color-cancel">やめる</button>
+      <button type="button" class="btn" id="color-back" hidden>1つ前に戻る</button>
+      <button type="button" class="btn btn-primary" id="color-done">この色にする</button>
     </div>
   </dialog>
 
@@ -1108,7 +1124,7 @@
   <script src="pc/receive-view.js"></script>
   <script src="pc/compose-pc.js"></script>
   <script src="pc/video-view.js"></script>
-  <script src="pc/size-choice-view.js"></script>
+  <script src="pc/choice-view.js"></script>
   <script src="pc/app.js"></script>
 </body>
 </html>

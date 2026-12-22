@@ -921,6 +921,7 @@ const ComposeView = (() => {
     folds[id] = { box, head, title };
     return [box];
   }));
+  sliders.get('brightness').input.closest('.slider').before($('#color-choice'));
   notes.edge.after($('#depth-box')); // 奥行きの推定は背景のぼかしのためのものなので、そのすぐ下に置く
 
   // 使っている演出の組
@@ -951,7 +952,7 @@ const ComposeView = (() => {
     showSoftness();
     showFall();
     showGlass();
-    const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。手で調整してください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
+    const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。明るさと色温度は、色合わせの「見くらべて選ぶ」で合わせられます。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
     const one = (!tint || tint.guessed) && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
     const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
     const near = now.layout.part === 'up' ? '' : 'のドールを置く辺り';
@@ -1335,8 +1336,17 @@ const ComposeView = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
   // current：開いている合成の状態（開いていなければ null）。動画のタブ（pc/video-view.js）が使う
-  // setSize：大きさの倍率を決めて、スライダーに出す（見くらべて選ぶ。pc/size-choice-view.js）
+  // setSize：大きさの倍率を決めて、スライダーに出す（見くらべて選ぶ。pc/choice-view.js）
   const setSize = (factor) => { chooseItem('factor'); setFactor(factor); };
+  // setColor：明るさと色温度を決めて、スライダーに出す。touched は、仕上げを手で変えたものとして保存するか。
+  // 選ぶ前に戻すときは選ぶ前のまま（false）を渡すが、その間にほかの仕上げを変えていれば、変えたものとして保存する
+  function setColor({ brightness, warmth, touched = true }) {
+    Object.assign(now.finish, { brightness, warmth });
+    const first = Scene.initialFinish(now, now.layout);
+    now.touched = touched || Object.keys(first).some((k) => now.finish[k] !== first[k]);
+    fillFinish();
+    update();
+  }
 
-  return { show, leave, fileName, current: () => now, setSize };
+  return { show, leave, fileName, current: () => now, setSize, setColor };
 })();
