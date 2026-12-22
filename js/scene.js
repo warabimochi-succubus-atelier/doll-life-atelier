@@ -88,11 +88,12 @@ const Scene = (() => {
   // s は { set, take, colors, depthMap }。奥行きの推定があれば、背景の倍率や傾きが分からなくても距離に応じてぼかせる
   const initialFinish = (s, layout) => ({ ...Finish.initial(s.set, tintOf(s, layout), Finish.depthReady(s.set, layout.part) || Boolean(s.depthMap && Depth.ready(s.set, layout.part))), ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
 
-  // 明るさと色温度の初めの値。背景とドール写真の両方で測った色の基準があればそれから、なければ背景の光とドール写真の布の色から推し量る。
+  // 明るさと色温度の初めの値。背景とドール写真の両方で測った色の基準があればそれから、なければ明るさは天候メモの値にし、
+  // 色温度を背景の光とドール写真の布の色から推し量る。
   // どちらもできなければ null（天候メモの値を使う）。夜の背景は人工の光で推し量れないので、推し量らない。
   // ドール写真で白い服を測ってあれば、色温度はそれで決める（両方の色の基準があるときは、そちらを優先する）。明るさはそのまま
   function tintOf({ set, take, colors }, layout) {
-    const base = Tint.suggest(set.tint?.color, take.tint?.color) ?? (set.weather === '夜' ? null : guessOf(colors, layout));
+    const base = Tint.suggest(set.tint?.color, take.tint?.color) ?? (set.weather === '夜' ? null : guessOf(set, colors, layout));
     if (!take.white || set.weather === '夜' || (base && !base.guessed)) return base;
     const light = set.tint?.color ?? sceneOf(colors, layout);
     const brightness = base ? base.brightness : Finish.initial(set).brightness;
@@ -116,7 +117,7 @@ const Scene = (() => {
     const foot = layout.part === 'up' ? null : { x: layout.foot.x * colors.sx, y: layout.foot.y * colors.sy };
     return Tint.scene(colors.bg, COLOR_SIZE, COLOR_SIZE, foot);
   }
-  const guessOf = (colors, layout) => (colors?.home ? Tint.guess(sceneOf(colors, layout), colors.home) : null);
+  const guessOf = (set, colors, layout) => (colors?.home ? Tint.guess(sceneOf(colors, layout), colors.home, Finish.initial(set).brightness) : null);
 
   // ---- 置く・描く ----
 
