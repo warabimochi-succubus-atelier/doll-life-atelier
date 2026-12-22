@@ -64,23 +64,27 @@ test('布の色：縁の上と左右の帯の平均。下の帯（床と影）�
   assert.equal(Tint.cloth(image(W, H, () => [40, 160, 60]), W, H), null); // 緑の布
 });
 
-test('背景の光：明るさはドールを置く辺り、色味は全体と置く辺りを半分ずつ', () => {
+test('背景の光の色味：全体と置く辺りを半分ずつ', () => {
   const W = 100, H = 100;
   // 上半分は明るい青空、下半分は日陰の地面。足元は下の真ん中
   const data = image(W, H, (x, y) => (y < 50 ? [150, 180, 230] : [90, 90, 90]));
-  const foot = { x: 50, y: 90 }, c = Tint.scene(data, W, H, foot), l = (q) => 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b;
-  near(l(c), 90, 0.5, '明るさは足元の辺り');
+  const foot = { x: 50, y: 90 }, c = Tint.scene(data, W, H, foot);
+  near(c.r, 105, 0.5); near(c.b, 125, 0.5); // 全体（120・160）と地面（90・90）の真ん中
   assert.ok(c.b > c.r, '色味には全体（空）も入る');
   const all = Tint.scene(data, W, H, null); // アップ：全体だけ
   near(all.r, 120, 0.5); near(all.b, 160, 0.5);
 });
 
-test('推測：色の基準と同じ式で差を求め、その半分だけにする', () => {
+test('推測：色温度だけを色の基準と同じ式で求めて半分にし、明るさは渡した値のままにする', () => {
   const bg = { r: 140, g: 128, b: 112 }, home = { r: 104, g: 108, b: 112 };
-  const full = Tint.suggest(bg, home), g = Tint.guess(bg, home);
+  const full = Tint.suggest(bg, home), g = Tint.guess(bg, home, full.brightness);
   assert.equal(g.guessed, true);
-  near(g.brightness, full.brightness / 2, 0.51); near(g.warmth, full.warmth / 2, 0.51);
-  assert.ok(g.brightness > 0 && g.warmth > 0);
+  assert.equal(g.brightness, full.brightness);
+  near(g.warmth, full.warmth / 2, 0.51);
+  assert.ok(g.warmth > 0);
+  // 背景に写っている物が暗くても（草・アスファルト・水面）、ドールを暗くしない。色味が同じなら色温度も同じ
+  const dark = { r: bg.r / 2, g: bg.g / 2, b: bg.b / 2 };
+  assert.deepEqual(Tint.guess(dark, home, 10), Tint.guess(bg, home, 10));
   assert.equal(Tint.guess(null, home), null);
   // 仕上げの初めの値で、明るさと色温度だけを置き換える
   const v = Finish.initial({ weather: '曇り', template: null }, g);

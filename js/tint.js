@@ -1,5 +1,5 @@
 // 色の基準（グレーカードなど）の色を測り、ドール写真の色温度と明るさの初めの値を決める計算。
-// 色の基準がないときは、背景の明るさと色味と、ドール写真の布の色から推し量る（guess）。画面（DOM）に依存しない
+// 色の基準がないときは、背景の色味と、ドール写真の布の色から色温度だけを推し量る（guess）。画面（DOM）に依存しない
 const Tint = (() => {
   const INSET = 0.25; // 角から、面の真ん中へこの割合だけ内側の範囲を測る（縁や影を避ける）
   const MAX_SAMPLES = 40000; // 測る画素の数の上限（大きく写ったときは間引く）
@@ -89,14 +89,13 @@ const Tint = (() => {
     return n < MIN_SAMPLES ? null : { r: r / n, g: g / n, b: b / n };
   }
 
-  // 背景の光：明るさはドールを置く辺り、色味は全体と置く辺りの平均を半分ずつ。
+  // 背景の光の色味：全体と、ドールを置く辺りの平均を半分ずつ。明るさは、写っている物（草やアスファルト、水面など）の色で決まり、光の強さを表さないので使わない。
   // foot は足元（この画像の画素）か null（アップなど。全体だけを使う）。戻り値は色 { r, g, b } か null
   function scene(data, width, height, foot = null) {
     const all = average(data, width, height, [{ x0: 0, y0: 0, x1: width, y1: height }]);
     const near = foot && average(data, width, height, [{ x0: foot.x - width * NEAR.left, x1: foot.x + width * NEAR.right, y0: foot.y - height * NEAR.up, y1: foot.y + height * NEAR.down }]);
     if (!all || !near) return all;
-    const mix = { r: (all.r + near.r) / 2, g: (all.g + near.g) / 2, b: (all.b + near.b) / 2 }, k = luma(near.r, near.g, near.b) / luma(mix.r, mix.g, mix.b);
-    return { r: mix.r * k, g: mix.g * k, b: mix.b * k };
+    return { r: (all.r + near.r) / 2, g: (all.g + near.g) / 2, b: (all.b + near.b) / 2 };
   }
 
   // ドール写真の布の色（縁の上と左右の帯）。色の基準にならない布なら null
@@ -108,11 +107,17 @@ const Tint = (() => {
     return (max - Math.min(c.r, c.g, c.b)) / max > CLOTH_CHROMA ? null : c;
   }
 
-  // 背景の光とドール写真の布の色から、明るさと色温度の初めの値を推し量る。suggest と同じ式で差を求め、その GUESS の割合だけにする
-  function guess(bg, home) {
-    const s = suggest(bg, home);
-    if (!s) return null;
-    return { brightness: Math.round(s.brightness * GUESS) || 0, warmth: Math.round(s.warmth * GUESS) || 0, limited: false, guessed: true };
+  // 明るさ brightness にしたあとで、色 from の赤と青の比が ratio になる色温度（端で止める前の値。Finish.adjust と同じ式）
+  function warmthFor(from, ratio, brightness) {
+    const e = clamp(2 ** (-brightness / 100), 2 ** -1, 2), k = ratio / ((from.r / 255) ** e / (from.b / 255) ** e);
+    return (((k - 1) / (k + 1)) / WARM_GAIN) * 100;
+  }
+
+  // 背景の光とドール写真の布の色から、色温度の初めの値を推し量る。布が背景の光と同じ赤と青の比になる値の、GUESS の割合だけにする。
+  // 明るさは推し量らず、渡された値（天候に合わせた値）をそのまま使う
+  function guess(bg, home, brightness = 0) {
+    if (!bg || !home || !(bg.b > 0) || !(home.r > 0 && home.b > 0)) return null;
+    return { brightness, warmth: Math.round(clamp(warmthFor(home, bg.r / bg.b, brightness), -100, 100) * GUESS) || 0, limited: false, guessed: true };
   }
 
   // 切り抜きの白い服の色を、タップした点 (x, y)（画素）の周りの円で測る。不透明な画素だけを使う。
@@ -145,10 +150,8 @@ const Tint = (() => {
   // brightness：一緒に使う明るさの値（Finish.adjust と同じ式で、明るさを変えたあとの色で比べる）
   function white(dress, light, brightness, measured) {
     if (!dress || !light || !(dress.b > 0) || !(light.b > 0)) return null;
-    const e = clamp(2 ** (-brightness / 100), 2 ** -1, 2);
     const target = (light.r / light.b) ** (measured ? 1 : 0.5) * (dress.r / dress.b) ** KEEP;
-    const k = target / ((dress.r / 255) ** e / (dress.b / 255) ** e);
-    return Math.round(clamp((((k - 1) / (k + 1)) / WARM_GAIN) * 100, -100, 100)) || 0;
+    return Math.round(clamp(warmthFor(dress, target, brightness), -100, 100)) || 0;
   }
 
   return { sample, suggest, inside, average, scene, cloth, guess, spot, white };
