@@ -80,7 +80,7 @@
   $('#video-kind').addEventListener('change', (e) => { kind = e.target.value; fill(); });
   $('#video-make').addEventListener('click', () => { if (making) making.stop = true; else make(); });
   $('#video-close').addEventListener('click', () => $('#video-dialog').close());
-  $('#video-dialog').addEventListener('close', close);
+  $('#video-dialog').addEventListener('close', () => { if (!$('#video-dialog').open) close(); }); // 知らせが遅れて届き、もう次の動画を開いていれば何もしない
   addEventListener('composechange', fill); // pc/compose-view.js が、合成を開いたときと値が変わったときに知らせる
   Video.supported().then((v) => { able = v; fill(); });
 })();

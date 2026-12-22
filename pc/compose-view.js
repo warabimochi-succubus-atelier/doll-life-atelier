@@ -6,9 +6,9 @@ const ComposeView = (() => {
   const SAVE_DELAY = 400;
 
   const REASONS = {
-    missing: '背景の倍率か上下の傾きが分からないため、大きさを計算できません。撮影セットで補うか、手で合わせてください。',
-    focal: '背景かドール写真の倍率が分からないため、大きさを計算できません。手で合わせてください。',
-    doll: '高さが決まっていないため、大きさを計算できません。「切り抜きの高さ」で決めるか、手で合わせてください。',
+    missing: '背景の倍率か上下の傾きが分からないため、大きさを計算できません。撮影セットで補うか、「見くらべて選ぶ」で合わせてください。',
+    focal: '背景かドール写真の倍率が分からないため、大きさを計算できません。「見くらべて選ぶ」で合わせてください。',
+    doll: '高さが決まっていないため、大きさを計算できません。「切り抜きの高さ」で決めるか、「見くらべて選ぶ」で合わせてください。',
     camera: '置く面がカメラより高いため、大きさを計算できません。',
     horizon: '足元が地平線より上にあります。地面の上に置くと、大きさを計算します。',
     head: 'この位置では、ドールの頭がカメラの後ろに来ます。足元をもっと上に置いてください。',
@@ -1335,5 +1335,8 @@ const ComposeView = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
   // current：開いている合成の状態（開いていなければ null）。動画のタブ（pc/video-view.js）が使う
-  return { show, leave, fileName, current: () => now };
+  // setSize：大きさの倍率を決めて、スライダーに出す（見くらべて選ぶ。pc/size-choice-view.js）
+  const setSize = (factor) => { chooseItem('factor'); setFactor(factor); };
+
+  return { show, leave, fileName, current: () => now, setSize };
 })();

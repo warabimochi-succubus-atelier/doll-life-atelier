@@ -97,7 +97,7 @@ USER_MANUAL.md              使い方
 CLAUDE.md                   Claude Code 向けの作業ルール
 index.html                  画面（iPhone のアプリ：背景・撮影ガイド・ドール・設定。PC で開くと pc.html を案内する）
 pc.html                     PC のアプリの入口（受け取った写真の取り込み、組み合わせの候補、送り出し）
-pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、写真に線を引く画面（line-view.js）、ドール写真の画面（take-view.js）、設定の画面の機械学習での切り抜き（cutout-settings-view.js。PC に入れて使うアプリだけ）、設定の画面のデータの控え（backup-view.js）、iPhone の撮影ガイドを入れる QR コード（guide-qr-view.js）、基準にする物の一覧と登録の画面（ref-view.js）、合成の画面（compose-view.js。配置、仕上げ、書き出し）とその PC だけの部分（compose-pc.js。タブと iPhone へ送る）、動画のタブ（video-view.js）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）、飾りの文字の書体（fonts/。Zen Maru Gothic と Yomogi、ライセンスは *-OFL.txt）。sw.js のキャッシュに入れない
+pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、写真に線を引く画面（line-view.js）、ドール写真の画面（take-view.js）、設定の画面の機械学習での切り抜き（cutout-settings-view.js。PC に入れて使うアプリだけ）、設定の画面のデータの控え（backup-view.js）、iPhone の撮影ガイドを入れる QR コード（guide-qr-view.js）、基準にする物の一覧と登録の画面（ref-view.js）、合成の画面（compose-view.js。配置、仕上げ、書き出し）とその PC だけの部分（compose-pc.js。タブと iPhone へ送る）、動画のタブ（video-view.js）、大きさを見くらべて選ぶ画面（size-choice-view.js）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）、飾りの文字の書体（fonts/。Zen Maru Gothic と Yomogi、ライセンスは *-OFL.txt）。sw.js のキャッシュに入れない
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
 js/app-info.js              アプリの名前（仮称。変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）
@@ -148,6 +148,7 @@ js/qr.js                    QR コードを作る（PC のアプリで、iPhone 
 js/layers.js                合成の描画（背景・影・ドールを重ねる）
 js/scene.js                 合成の1枚：保存してある値と写真から、置いて、描いて、画像にする（画面にも保存場所にも依存しない）
 js/video.js                 合成から短い動画を作る：止まっている層を1回だけ描き、コマごとに置き場所と雨・雪を変えて、MP4 にする（PC のアプリ）
+js/choose.js                見くらべて選ぶときの候補の決め方（並べる値と、選んだ後に細かくする順。PC のアプリ）
 js/camera-move.js           動画のカメラの動き（寄る・流す）と、背景だけをずらす動きの計算
 js/motion.js                動画の雨・雪・しぶきの動きの計算（終わりで元に戻る）
 js/mp4.js                   映像だけの MP4 を作る（日時や位置情報は入れない）
