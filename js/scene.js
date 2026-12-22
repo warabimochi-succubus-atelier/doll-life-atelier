@@ -189,5 +189,5 @@ const Scene = (() => {
     }
   }
 
-  return { stamp, withVersion, snapshot, open, startPart, scan, initialFinish, tintOf, place, box, lookOn, compose, render };
+  return { SHADOW_EXPORT, stamp, withVersion, snapshot, open, startPart, scan, initialFinish, tintOf, place, box, lookOn, compose, render };
 })();

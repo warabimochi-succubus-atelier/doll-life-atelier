@@ -449,6 +449,7 @@
             <button type="button" data-panel="crop" aria-pressed="false">切り取り</button>
             <button type="button" data-panel="deco" aria-pressed="false">飾り</button>
             <button type="button" data-panel="export" aria-pressed="false">書き出し</button>
+            <button type="button" data-panel="video" aria-pressed="false">動画</button>
           </div>
           <div class="pc-tab-panel" data-panel="size">
             <div class="adjust">
@@ -746,6 +747,35 @@
               <button type="button" class="btn btn-primary" id="compose-export">書き出す</button>
             </div>
           </div>
+          <div class="pc-tab-panel" data-panel="video" hidden>
+            <div class="card">
+              <h3>動画</h3>
+              <p class="hint">今の合成から、短い動画（MP4）を作ります。雨や雪を降らせているときは、動画の中で降り続けます。</p>
+              <div class="field">
+                <label for="video-kind">動き</label>
+                <select id="video-kind"></select>
+                <p class="hint" id="video-feet" hidden>「背景をずらす」は、足元が写っていないときに選べます（足が地面を滑って見えるため）。写っている範囲を「アップ」にするか、「切り取り」で足元を外してください。</p>
+              </div>
+              <div class="field" id="video-amount-field">
+                <label for="video-amount">動きの大きさ</label>
+                <select id="video-amount"></select>
+              </div>
+              <div class="field" id="video-turn-field">
+                <label for="video-turn">進み方</label>
+                <select id="video-turn"><option value="once">片道</option><option value="back">行って戻る（くり返しても、つながる）</option></select>
+              </div>
+              <div class="field">
+                <label for="video-seconds">長さ</label>
+                <select id="video-seconds"></select>
+              </div>
+              <p class="hint" id="video-missing" hidden></p>
+              <p>音は入りません。位置情報などの撮影情報は書き込みません。</p>
+              <p class="error" id="video-unable" hidden>この端末のブラウザでは動画を作れません。Chrome か Edge の新しい版で開いてください。</p>
+              <button type="button" class="btn btn-primary" id="video-make">動画を作る</button>
+              <p class="hint" id="video-state" role="status"></p>
+              <p class="error" id="video-error" role="alert" hidden></p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -953,6 +983,16 @@
     </div>
   </dialog>
 
+  <dialog id="video-dialog" class="dialog" aria-labelledby="video-title">
+    <h2 id="video-title">動画ができました</h2>
+    <video id="video-result" class="export-image" loop muted autoplay playsinline controls></video>
+    <p class="hint" id="video-size"></p>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="video-close">閉じる</button>
+      <a class="btn btn-primary" id="video-download">ファイルに保存</a>
+    </div>
+  </dialog>
+
   <dialog id="guide-qr-dialog" class="dialog" aria-labelledby="guide-qr-title">
     <h2 id="guide-qr-title">iPhone の撮影ガイドを入れる</h2>
     <img id="guide-qr" class="guide-qr" alt="iPhone の撮影ガイドのアドレスの QR コード">
@@ -1032,6 +1072,10 @@
   <script src="js/pad.js"></script>
   <script src="js/layers.js"></script>
   <script src="js/scene.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/camera-move.js"></script>
+  <script src="js/mp4.js"></script>
+  <script src="js/video.js"></script>
   <script src="js/set-view.js"></script>
   <script src="pc/line-view.js"></script>
   <script src="pc/take-view.js"></script>
@@ -1045,6 +1089,7 @@
   <script src="pc/receive.js"></script>
   <script src="pc/receive-view.js"></script>
   <script src="pc/compose-pc.js"></script>
+  <script src="pc/video-view.js"></script>
   <script src="pc/app.js"></script>
 </body>
 </html>
