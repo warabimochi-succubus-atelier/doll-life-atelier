@@ -41,6 +41,12 @@ const Scene = (() => {
     };
   }
 
+  // 使い終わった状態の、画像のメモリを返す
+  function close(s) {
+    s.layers.dispose();
+    for (const c of [s.bg, s.cut]) c.width = c.height = 0;
+  }
+
   // 写っている範囲を決める。全身とアップでは置く場所が違うので、位置・大きさ・向きを初めに戻す
   function startPart(s, part) {
     Object.assign(s.layout, { part, factor: 1, rotation: 0, auto: true, flip: false });
@@ -197,5 +203,5 @@ const Scene = (() => {
     }
   }
 
-  return { SHADOW_EXPORT, stamp, withVersion, snapshot, open, startPart, scan, initialFinish, tintOf, place, box, lookOn, compose, sample, render };
+  return { SHADOW_EXPORT, stamp, withVersion, snapshot, open, close, startPart, scan, initialFinish, tintOf, place, box, lookOn, compose, sample, render };
 })();

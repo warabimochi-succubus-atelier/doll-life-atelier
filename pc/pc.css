@@ -115,3 +115,13 @@
 .choice-options.grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .grid .choice-option { padding: 4px; }
 .grid .choice-option canvas { max-height: max(110px, calc((100vh - 390px) / 3)); }
+/* まとめて書き出す */
+.batch-item { display: grid; gap: 6px; height: 100%; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.batch-item:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.batch-item img { width: 100%; aspect-ratio: 1; border-radius: 8px; object-fit: contain; background: var(--bg); }
+.batch-name { display: flex; align-items: center; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.batch-name input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.batch-state { color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
+#batch-list + .hint, #batch-video + .hint { margin-top: 12px; }
+#batch-progress { display: block; width: 100%; margin-top: 12px; }
+#batch-result { margin-top: 8px; font-size: 14px; }

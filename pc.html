@@ -121,6 +121,7 @@
       </div>
       <p class="hint">iPhone 標準のカメラで撮り、受け取りサーバーで送った写真を選んでください（送った写真は「受け取った写真」の画面から撮影セットにできます）。撮影情報の消えた写真では、画角や傾きを計算できません。</p>
       <p class="error" id="set-import-error" role="alert" hidden></p>
+      <p><a href="#batch" class="btn btn-small">まとめて書き出す</a></p>
       <ul class="sets" id="set-list"></ul>
       <p class="empty" id="set-empty" hidden>まだ撮影セットがありません。<br>背景写真を読み込むと、画角・傾き・太陽の向きを計算します。</p>
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
@@ -796,6 +797,56 @@
       </div>
     </section>
 
+    <section class="view" data-view="batch" hidden>
+      <p><a href="#sets" class="back">‹ 撮影セットの一覧</a></p>
+      <h2>まとめて書き出す</h2>
+      <p class="hint">保存してある合成を選んで、画像か動画を一度に書き出します。合成の画面で決めた配置と仕上げを、そのまま使います。</p>
+      <p class="empty" id="batch-empty" hidden>書き出せる合成がまだありません。<br>ドール写真の「合成する」で、ドールを背景に置いてください。</p>
+      <div class="pc-split" id="batch-body" hidden>
+        <div>
+          <div class="pc-actions">
+            <button type="button" class="btn btn-small batch-pick" id="batch-all">すべて選ぶ</button>
+            <button type="button" class="btn btn-small batch-pick" id="batch-none">選択を外す</button>
+          </div>
+          <ul class="sets" id="batch-list"></ul>
+          <p class="hint" id="batch-rest"></p>
+        </div>
+        <div class="pc-panel">
+          <p id="batch-count" role="status"></p>
+          <div class="field">
+            <label for="batch-type">形式</label>
+            <select id="batch-type"><option value="image/jpeg">画像：JPEG（写真向き）</option><option value="image/png">画像：PNG（劣化なし・容量大）</option><option value="video/mp4">動画：MP4</option></select>
+          </div>
+          <div id="batch-video" hidden>
+            <div class="field">
+              <label for="batch-kind">動き</label>
+              <select id="batch-kind"></select>
+              <p class="hint">選んだ動きを使えない合成は、「ゆっくり寄る」にします。</p>
+            </div>
+            <div class="field" id="batch-amount-field">
+              <label for="batch-amount">動きの大きさ</label>
+              <select id="batch-amount"></select>
+            </div>
+            <div class="field" id="batch-turn-field">
+              <label for="batch-turn">進み方</label>
+              <select id="batch-turn"><option value="once">片道</option><option value="back">行って戻る（くり返しても、つながる）</option></select>
+            </div>
+            <div class="field">
+              <label for="batch-seconds">長さ</label>
+              <select id="batch-seconds"></select>
+            </div>
+          </div>
+          <p class="hint"><span id="batch-where"></span>書き出している間に、この画面を離れるとやめます。位置情報などの撮影情報は書き込みません。</p>
+          <p class="error" id="batch-unable" hidden>この端末のブラウザでは動画を作れません。Chrome か Edge の新しい版で開いてください。</p>
+          <button type="button" class="btn btn-primary" id="batch-run">書き出す</button>
+          <progress id="batch-progress" max="1" value="0" hidden></progress>
+          <p class="hint" id="batch-status" role="status"></p>
+          <p class="error" id="batch-error" role="alert" hidden></p>
+          <div id="batch-result" role="status"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="view" data-view="dolls" hidden>
       <div class="view-head">
         <h2>ドール</h2>
@@ -1117,6 +1168,7 @@
   <script src="js/parallax.js"></script>
   <script src="js/video-fx.js"></script>
   <script src="js/video.js"></script>
+  <script src="js/batch.js"></script>
   <script src="js/set-view.js"></script>
   <script src="pc/line-view.js"></script>
   <script src="pc/take-view.js"></script>
@@ -1132,6 +1184,7 @@
   <script src="pc/compose-pc.js"></script>
   <script src="pc/video-view.js"></script>
   <script src="pc/choice-view.js"></script>
+  <script src="pc/batch-view.js"></script>
   <script src="pc/app.js"></script>
 </body>
 </html>
