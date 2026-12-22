@@ -16,6 +16,11 @@ contextBridge.exposeInMainWorld('doaNative', {
   openReleases: () => ipcRenderer.invoke('doa:open-releases'), // 外側の新しい版を置く所を、いつものブラウザで開く
   retry: () => ipcRenderer.invoke('doa:retry'), // つながらないときの案内から、アプリを開き直す
   showReceive: () => ipcRenderer.invoke('doa:show-receive'), // 受け取りの窓（iPhone で開くアドレス・番号・QR コード）を出す
+  // まとめて書き出すときの保存先（electron/folder.js）。フォルダの場所はページに渡さない
+  folder: {
+    pick: () => call('doa:folder-pick'), // フォルダを選ぶ画面を出す。{ id, name（フォルダの名前） }。やめたら null
+    save: (id, name, data) => call('doa:folder-save', id, name, data), // 新しいファイルを書く（data は Uint8Array。同じ名前があれば失敗する）
+  },
   // 機械学習での切り抜き（10-4。electron/cutout.js）。file はモデルのファイル（js/cutout.js の file）
   cutout: {
     has: (file) => call('doa:cutout-has', file), // 外側にファイルがあるか

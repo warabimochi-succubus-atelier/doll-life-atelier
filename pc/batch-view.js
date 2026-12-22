@@ -11,8 +11,9 @@ const BatchView = (() => {
   $('#batch-seconds').value = 6;
 
   const SAMPLE = 360; // 一覧の見本の長辺（画素）
-  // フォルダに直接書けるのはブラウザ（Chrome・Edge）だけ。PC に入れて使うアプリでは許可していないので、1つの zip にまとめて保存する
-  const folder = () => typeof showDirectoryPicker === 'function' && !window.doaNative;
+  // フォルダに直接書けるか：PC に入れて使うアプリでは、外側の関数（1.5.0 から）を使う。ブラウザでは Chrome・Edge だけ。書けなければ、1つの zip にまとめて保存する
+  const native = window.doaNative?.folder ?? null;
+  const folder = () => (window.doaNative ? Boolean(native) : typeof showDirectoryPicker === 'function');
 
   let items = []; // 一覧に出しているもの：[{ set, take, name, box（印の部品）, state（様子の部品） }]
   let opening = 0; // 画面を開くたびに変える番号。読み込みの途中で離れたときに、古い結果を捨てる
@@ -123,6 +124,11 @@ const BatchView = (() => {
         text: '1つの zip にまとめました。保存した場所を確かめてください。',
       };
     }
+    const text = (name) => `フォルダ「${name}」に保存しました。`;
+    if (native) {
+      const to = await native.pick();
+      return to && { save: async (name, blob) => native.save(to.id, name, new Uint8Array(await blob.arrayBuffer())), finish: () => {}, text: text(to.name) };
+    }
     let dir;
     try { dir = await showDirectoryPicker({ id: 'batch', mode: 'readwrite' }); } catch (e) { if (e.name === 'AbortError') return null; throw e; }
     const exists = async (name) => { try { await dir.getFileHandle(name); return true; } catch (e) { if (e.name === 'NotFoundError') return false; throw e; } };
@@ -138,7 +144,7 @@ const BatchView = (() => {
         } catch (e) { await dir.removeEntry(name).catch(() => {}); throw e; } // 空のファイルを残さない
       },
       finish: () => {},
-      text: `フォルダ「${dir.name}」に保存しました。`,
+      text: text(dir.name),
     };
   }
 

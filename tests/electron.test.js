@@ -76,15 +76,15 @@ test('外側の守り：nodeIntegration を使わず、決めた関数だけを�
   assert.match(main, /setPermissionRequestHandler/);
   // ページに渡す関数の名前（増やすときは、仕様書の「ページに渡す関数」とこのテストを直す）
   const names = [...preload.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
-  assert.deepEqual(names, ['version', 'openReleases', 'retry', 'showReceive', 'cutout']);
-  // 切り抜きは、窓の中の公開しているアプリからだけ受け付ける
+  assert.deepEqual(names, ['version', 'openReleases', 'retry', 'showReceive', 'folder', 'cutout']);
+  // 切り抜きとフォルダへの保存は、窓の中の公開しているアプリからだけ受け付ける
   assert.match(main, /const fromApp = \(e\) => Boolean\(win\) && e\.sender === win\.webContents && allowed\(/);
-  for (const ch of ['doa:cutout-has', 'doa:cutout-download', 'doa:cutout-run', 'doa:cutout-state', 'doa:cutout-reset']) assert.match(main, new RegExp(`ipcMain\\.handle\\('${ch}', \\(e[^)]*\\) => answer\\(e,`), ch);
+  for (const ch of ['doa:cutout-has', 'doa:cutout-download', 'doa:cutout-run', 'doa:cutout-state', 'doa:cutout-reset', 'doa:folder-pick', 'doa:folder-save']) assert.match(main, new RegExp(`ipcMain\\.handle\\('${ch}', \\(e[^)]*\\) => answer\\(e,`), ch);
   // 受け取りの番号は、受け取りの窓（外側のファイル）だけが読める
   assert.match(main, /if \(!receiveWin \|\| e\.sender !== receiveWin\.webContents\) return null;/);
   assert.doesNotMatch(preload, /receive-info/);
   // 外のアドレスを書いてよいのは shell.js と、Python 版と同じ許可の一覧を持つ receive.js だけ
-  for (const f of ['electron/main.js', 'electron/preload.js', 'electron/offline.html', 'electron/receive.html', 'electron/receive-preload.js', 'electron/cutout.js']) assert.doesNotMatch(read(f), /https?:\/\/[a-z]/, f);
+  for (const f of ['electron/main.js', 'electron/preload.js', 'electron/offline.html', 'electron/receive.html', 'electron/receive-preload.js', 'electron/cutout.js', 'electron/folder.js']) assert.doesNotMatch(read(f), /https?:\/\/[a-z]/, f);
 });
 
 test('窓の位置と大きさ：今の画面に重なるときだけ使い、小さすぎる大きさは広げる', () => {
