@@ -464,7 +464,10 @@
       <p class="empty" id="compose-missing" hidden>合成に使う写真を読み込めませんでした。ドール写真の画面で、切り抜きを読み込んでください。</p>
       <div id="compose-body" class="pc-split" hidden>
         <div class="pc-left">
-          <p class="hint" id="compose-hint"></p>
+          <div class="compose-head">
+            <p class="hint" id="compose-hint"></p>
+            <button type="button" class="btn btn-small" id="compose-undo" disabled>置き方を元に戻す</button>
+          </div>
           <div class="stage live" id="compose-stage"><canvas id="compose-canvas" role="img" aria-label="合成の見本"></canvas></div>
           <p class="compose-info" id="compose-info" role="status"></p>
           <p class="compose-look" id="compose-look" hidden></p>
@@ -523,7 +526,7 @@
                 <p class="hint" id="compose-camera-hint">大きさは、この高さをもとに計算します。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
               </div>
               <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
-              <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を元に戻す</button>
+              <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を初めの値に戻す</button>
             </div>
             <details class="card" id="marks-details">
               <summary>切り抜きの高さ</summary>
@@ -1183,6 +1186,7 @@
   <script src="js/cut-jobs.js"></script>
   <script src="js/backup.js"></script>
   <script src="js/update.js"></script>
+  <script src="js/history.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/key.js"></script>
   <script src="js/photo.js"></script>

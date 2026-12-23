@@ -47,6 +47,8 @@ const ComposeView = (() => {
     fill();
     $('#compose-body').hidden = false;
     update(false);
+    history.start(placement());
+    showUndo();
     checkDepthMissing();
     autoDepth(s);
   }
@@ -122,7 +124,7 @@ const ComposeView = (() => {
   function fillPart() {
     const up = now.layout.part === 'up';
     $('#compose-part').value = now.layout.part;
-    $('#compose-hint').textContent = up ? 'ドラッグでドールを動かします。切り抜きの切れ目は、写真の端の外に出します。' : 'ドールの足元を置きたい場所を選びます。ドラッグで少しずつ動かせます。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
+    $('#compose-hint').textContent = up ? 'ドラッグでドールを動かします。切り抜きの切れ目は、写真の端の外に出します。' : 'ドラッグでドールを動かします（クリックだけでは動きません）。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
     for (const b of $('#adjust-items').children) b.hidden = up && ITEMS.find((i) => i.key === b.dataset.key).full;
     $('#compose-fixed-field').hidden = $('#compose-grid-field').hidden = $('#compose-camera-field').hidden = $('#marks-details').hidden = up;
   }
@@ -215,12 +217,43 @@ const ComposeView = (() => {
     saveTimer = setTimeout(flush, SAVE_DELAY);
   }
 
+  // ---- 置き方を元に戻す ----
+  // 位置・大きさ・回転・左右反転・置く面の高さ・写っている範囲・写っているドールを、1回の操作ごとに覚える（合成を開いている間だけ）。
+  // カメラの高さと坂は撮影セットの値（ほかの合成にも効く）なので含めない
+  const PLACE = ['foot', 'life', 'lifeAuto', 'factor', 'rotation', 'flip', 'auto', 'surfaceHeight', 'part'];
+  const history = History.create();
+  const placement = () => ({ layout: Object.fromEntries(PLACE.map((k) => [k, now.layout[k]])), doll: now.doll?.id ?? null, keep: now.doll?.life });
+  const showUndo = () => { $('#compose-undo').disabled = !history.any(); };
+  // 変え終わったら覚える（ドラッグの途中と、スライダーを動かしている途中は、離すまで待つ）
+  function settle() {
+    if (!now || dragging || sliding) return;
+    history.settle(placement());
+    showUndo();
+  }
+  $('#compose-undo').addEventListener('click', () => {
+    const before = now && history.undo(placement());
+    if (!before) return;
+    const { layout, doll } = now, part = layout.part;
+    Object.assign(layout, Object.fromEntries(PLACE.map((k) => [k, before.layout[k]]))); // 値のなかった項目は undefined に戻す
+    if (before.doll !== (doll?.id ?? null)) now.doll = now.dolls.find((d) => d.id === before.doll) ?? null;
+    keepLife(before.keep);
+    if (part !== layout.part && !now.touched) now.finish = Scene.initialFinish(now, layout);
+    if (part !== layout.part || now.doll !== doll) fill();
+    $('#compose-flip').checked = layout.flip;
+    $('#compose-fixed').checked = !layout.auto;
+    $('#compose-surface').value = layout.surfaceHeight || '';
+    $('#compose-surface-error').hidden = true;
+    update();
+    showUndo();
+  });
+
   let dollLife = null; // まだ保存していない、ドールの見立ての身長 { doll, life }
   let setChanges = null; // まだ保存していない、撮影セットの値（カメラの高さと坂）
   function flush() {
     if (!saveTimer) return;
     clearTimeout(saveTimer);
     saveTimer = null;
+    settle();
     const { take, layout, doll, finish, touched, set } = now;
     if (dollLife) {
       Store.saveDoll({ life: dollLife.life }, dollLife.doll).catch((e) => { console.error(e); message('ドールの大きさの好みを保存できませんでした。端末の空き容量を確かめてください。'); });
@@ -254,6 +287,7 @@ const ComposeView = (() => {
 
   function drawStage() {
     const canvas = $('#compose-canvas'), { dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = viewport();
+    canvas.classList.toggle('free', !painting && !cropping && !moving); // ドールを動かせるときのカーソル
     x.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y);
     // 前景のブラシでなぞっている間は、なぞる前の前景のまま描き（桃色の印だけを足す）、離したときに作り直す（毎回作り直すと重い）
     now.layers.paint(x, now.fgHeld === undefined ? now : { ...now, foreground: now.fgHeld === null ? null : { ...now.foreground, version: now.fgHeld } });
@@ -621,7 +655,7 @@ const ComposeView = (() => {
     layout.foot = layout.part !== 'up' && layout.auto ? Compose.onGround(foot, set) : foot; // 大きさを変えずに動かすときは、台の上などにも置けるように止めない
     update();
   }
-  // タップした位置に足元を置く（足元のないアップでは、ドラッグだけ）。ドラッグでは、指の動いた分だけ動かす（指でドールが隠れないように）
+  // ドラッグで、指の動いた分だけ動かす（指でドールが隠れないように）。押して離しただけでは動かさない（気づかずに立ち位置を変えてしまうため。0.75.0）
   // 範囲を決めている間は、四隅の印の近く（画面で 32px 以内）なら角を、内側なら範囲を動かす
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: (e) => {
@@ -647,14 +681,14 @@ const ComposeView = (() => {
       layout.crop = grab.corner === 'move' ? Crop.move(grab.rect, dx / k, dy / k, set) : Crop.drag(grab.rect, grab.corner, toPhoto(e), layout.cropRatio ?? 'free', set);
       update();
     },
-    end: (e, moved, cancelled) => {
+    end: () => {
       dragging = false;
       draw(); // ドラッグの間は省いていた風合いをかけ直す（前景のブラシでは、手前に重ねる草も作り直す）
       if (moving) { frontFrom = null; changedFronts(); return; }
       if (painting === 'fg') { stroke = null; delete now.fgHeld; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
       if (painting) { stroke = null; if (painting === 'erase') { finishErase(); dispatchEvent(new Event('erasechange')); } else finishSharp(); return; }
       if (cropping) { grab = null; return; }
-      if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e));
+      settle();
     },
   });
 
@@ -866,9 +900,9 @@ const ComposeView = (() => {
     return b;
   }));
   $('#adjust-range').addEventListener('input', (e) => { if (now) { sliding = true; showGrid(); control().set(Number(e.target.value)); } });
-  $('#adjust-range').addEventListener('change', () => { sliding = false; if (now) { fillItem(); flush(); } });
+  $('#adjust-range').addEventListener('change', () => { sliding = false; if (now) { fillItem(); flush(); settle(); } });
   for (const [id, by] of [['#adjust-less', -1], ['#adjust-more', 1]]) $(id).addEventListener('click', () => { if (now) { showGrid(); control().step(by); } });
-  for (const type of ['pointerup', 'pointercancel']) $('#adjust-range').addEventListener(type, () => { sliding = false; }); // 元の位置に戻して離すと change が来ない
+  for (const type of ['pointerup', 'pointercancel']) $('#adjust-range').addEventListener(type, () => { sliding = false; settle(); }); // 元の位置に戻して離すと change が来ない
   $('#compose-grid').addEventListener('change', draw);
   $('#compose-camera').addEventListener('change', (e) => {
     const custom = e.target.value === 'custom';
