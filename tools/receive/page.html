@@ -25,6 +25,8 @@
   .good { border-color: #2a9d5a !important; }
   .bad { border-color: #d33 !important; color: #d33; }
   .out img { display: block; max-width: 100%; max-height: 360px; margin: 8px 0; border-radius: 8px; }
+  details { margin: 14px 0; }
+  summary { font-weight: 600; padding: 8px 0; cursor: pointer; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
 </style>
 </head>
@@ -43,14 +45,19 @@
 <p class="note">何枚でもまとめて送れます。</p>
 
 <h2>ドールを送る</h2>
-<p class="note">元のドール写真と、写真アプリで切り抜いた PNG を組にして送ります。切り抜きには撮影情報が残らないので、元の写真と組にしておきます。切り抜きは、あとで PC で作るなら選ばなくてかまいません。</p>
+<label class="button">ドール写真を選んで送る<input id="dolls" type="file" accept="image/*" multiple></label>
+<p class="note">何枚でもまとめて送れます。切り抜きは、送ったあとに PC のアプリで作れます。</p>
+<details>
+<summary>写真アプリで切り抜いた画像も一緒に送る</summary>
+<p class="note">元のドール写真と、写真アプリで切り抜いた PNG を、1組ずつ送ります。切り抜きには撮影情報が残らないので、元の写真と組にしておきます。</p>
 <div class="row">
   <label class="button sub">ドール写真を選ぶ<input id="doll" type="file" accept="image/*"></label>
-  <label class="button sub">切り抜きを選ぶ（任意）<input id="cutout" type="file" accept="image/png"></label>
+  <label class="button sub">切り抜きを選ぶ<input id="cutout" type="file" accept="image/png"></label>
 </div>
 <div class="pair" id="pair"></div>
 <button id="send-doll" disabled>この組を送る</button>
 <p class="note">切り抜きが PNG で届かないときは、フォトライブラリの「オプション」を「現在のフォーマット」にしてから選び直してください。</p>
+</details>
 
 <div class="log" id="log"></div>
 
@@ -116,14 +123,24 @@
     }
   }
 
-  $('#bg').addEventListener('change', async (e) => {
-    const files = [...e.target.files];
-    e.target.value = '';
+  // 選んだ写真を、1枚ずつ順に送る（背景・ドール写真）。番号が合わずに止められたら、残りは送らない
+  async function sendAll(input, kind) {
+    const files = [...input.files];
+    input.value = '';
     if (!files.length || needCode()) return;
-    for (const f of files) if (!(await send(f, 'background')) && code() === '') break;
-  });
+    input.disabled = true;
+    let sent = 0;
+    for (const f of files) {
+      if (await send(f, kind)) sent++;
+      else if (code() === '') break;
+    }
+    input.disabled = false;
+    if (files.length > 1) line(`${KIND[kind]}：${files.length} 枚のうち ${sent} 枚を送りました`, sent === files.length ? 'good' : 'bad');
+  }
+  $('#bg').addEventListener('change', (e) => sendAll(e.target, 'background'));
+  $('#dolls').addEventListener('change', (e) => sendAll(e.target, 'doll'));
 
-  // ドールの組
+  // ドール写真と切り抜きの組
   const chosen = { doll: null, cutout: null };
   function showPair() {
     const box = $('#pair');

@@ -54,7 +54,9 @@ test('ページの場所の許可と、受け取りのページは Python 版と
   assert.deepEqual([...Receive.ALLOWED].sort(), allowed.sort());
   assert.equal(Receive.PORT, Number(py.match(/'--port', type=int, default=(\d+)/)[1]));
   assert.equal(Receive.LOCAL_PORT, Number(py.match(/'--local-port', type=int, default=(\d+)/)[1]));
-  assert.ok(Receive.readPage().includes('写真の受け取り'));
+  const page = Receive.readPage().toString();
+  assert.ok(page.includes('写真の受け取り'));
+  for (const id of ['bg', 'dolls']) assert.match(page, new RegExp(`<input id="${id}" type="file" accept="image/\\*" multiple>`)); // 背景もドール写真も、まとめて選べる
 });
 
 // 2つのサーバーを動かして、口を確かめる
