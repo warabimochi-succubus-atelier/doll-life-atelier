@@ -106,6 +106,11 @@
 .pc-tab-panel > .card:first-child, .pc-tab-panel > .adjust:first-child { margin-top: 0; }
 /* 共有の画面は iPhone で使う */
 .pc #export-share { display: none; }
+.compose-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+.compose-head > * { margin: 0; }
+.compose-head .btn { flex: none; }
+#compose-canvas.free { cursor: grab; }
+#compose-canvas.free:active { cursor: grabbing; }
 .pc-left #compose-stage { width: min(100%, calc((100vh - 230px) * var(--ratio))); }
 .pc-tab-panel .chips { flex-wrap: wrap; overflow: visible; }
 
