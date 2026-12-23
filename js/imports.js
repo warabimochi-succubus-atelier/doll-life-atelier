@@ -7,7 +7,7 @@ const Imports = (() => {
     const value = {
       name: Shot.defaultName(info) || name.replace(/\.[^.]*$/, '') || '背景写真',
       info, width, height, thumb: await Photo.thumbnail(img),
-      cameraHeight: Shot.CAMERA_HEIGHTS[0].value, cameraChosen: false, weather: null, story: null, template: null, manual: {},
+      ...Shot.firstCamera(Store.standingHeight()), weather: null, story: null, template: null, manual: {},
     };
     // 天候は、写真から推し量った値を入れておく（weatherAuto：推し量った値のまま。選び直すと false）
     const guess = Weather.estimate(info, Shot.resolve(value).sunElevation, Weather.stats(await Photo.pixels(img, 64), 64, 64));

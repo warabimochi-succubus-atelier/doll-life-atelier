@@ -100,7 +100,7 @@
     },
     change(s, value, state) { setTo(s, state, value); return s; },
     apply: (value, state) => ComposeView.setSize(state.real ? { life: value } : { factor: value }),
-    read: ({ doll, layout: { life, lifeAuto, factor } }) => ({ layout: { life, lifeAuto, factor }, keep: doll?.life }),
+    read: ({ set, doll, layout: { life, lifeAuto, factor } }) => ({ layout: { life, lifeAuto, factor }, keep: Life.kept(doll, set) }),
     restore: (before) => ComposeView.setSize(before),
     // まだ選んでいないときは、同じ大きさでも「選んだ」ことを残す
     same: ({ layout }, value, state) => !(state.real && layout.lifeAuto) && near(value * 1000, state.first * 1000),

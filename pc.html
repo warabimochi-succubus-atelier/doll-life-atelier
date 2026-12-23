@@ -505,7 +505,7 @@
               <button type="button" class="btn" id="size-choose">見くらべて選ぶ</button>
               <button type="button" class="btn btn-small" id="size-real" hidden>実物大にする</button>
               <button type="button" class="btn btn-small" id="size-undo" hidden>選ぶ前の大きさに戻す</button>
-              <p class="hint">ドールを何cmの人として立たせるか、見本を並べて選びます。選んだ身長は、次に加える写真の初めの大きさにもなります。</p>
+              <p class="hint">ドールを何cmの人として立たせるか、見本を並べて選びます。選んだ身長は、家の中と外で別々に覚え、次に加える写真の初めの大きさにもなります。</p>
               <p class="hint" id="size-guess" hidden>この写真では大きさを計算できないので、今は仮の大きさです。ここで合わせてください。</p>
             </div>
             <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
@@ -891,6 +891,15 @@
         </dl>
         <button type="button" class="btn" id="cutout-reset" hidden>GPU の失敗の記録を消す</button>
         <p class="error" id="cutout-settings-error" role="alert" hidden></p>
+      </div>
+      <div class="card">
+        <h3>背景の撮影</h3>
+        <div class="field">
+          <label for="standing-height">立って撮るときのカメラの高さ（cm）</label>
+          <input id="standing-height" type="text" inputmode="decimal" autocomplete="off" placeholder="例：145" aria-describedby="standing-height-error">
+          <p class="error" id="standing-height-error" hidden>50〜250の数値で入力してください</p>
+        </div>
+        <p>立って iPhone を構えたときの、地面からレンズまでの高さです。これから読み込む背景は、この高さで撮ったものとして計算します。しゃがむなど、違う高さで撮った背景は、背景ごとに選び直してください。空欄なら、背景ごとに選びます。前に読み込んだ背景は変わりません。</p>
       </div>
       <div class="card">
         <h3>家での撮影</h3>

@@ -3,6 +3,14 @@
 const Shot = (() => {
   // カメラの高さの選択肢（cm）
   const CAMERA_HEIGHTS = [{ value: 145, label: '立って撮った' }, { value: 70, label: 'しゃがんで撮った' }, { value: 40, label: 'ひざより低く構えた' }, { value: 15, label: '地面に立てて撮った' }];
+  // 選択肢。立って撮った高さは、設定で決めた値 standing（cm。決めていなければ null）にする
+  const cameraHeights = (standing) => CAMERA_HEIGHTS.map((h, i) => (i === 0 && standing ? { ...h, value: standing } : h));
+  const cameraOptions = (standing) => [{ value: '', label: `選んでください（今は約${CAMERA_HEIGHTS[0].value}cmで計算）`, disabled: true },
+    ...cameraHeights(standing).map((h) => ({ value: String(h.value), label: `${h.label}（約${h.value}cm）`, disabled: false })), { value: 'custom', label: '数値で入力', disabled: false }];
+  // 選択肢のうち、その撮影セットで選んでいるもの
+  const cameraValue = (set, standing) => (cameraUnset(set) ? '' : cameraHeights(standing).some((h) => h.value === set.cameraHeight) ? String(set.cameraHeight) : 'custom');
+  // 新しい撮影セットの高さ。設定で決めてあれば、選んだものとして扱う
+  const firstCamera = (standing) => ({ cameraHeight: standing ?? CAMERA_HEIGHTS[0].value, cameraChosen: Boolean(standing) });
   const CAMERA_HEIGHT_RANGE = [1, 500];
   // カメラの高さをまだ選んでいないか（初めの値のまま）。選んだかどうかを残していない、前の版の撮影セットも含む
   const cameraUnset = (set) => !set.cameraChosen && set.cameraHeight === CAMERA_HEIGHTS[0].value;
@@ -93,5 +101,5 @@ const Shot = (() => {
     return v >= min && v <= max ? v : null;
   }
 
-  return { resolve, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
+  return { resolve, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, cameraOptions, cameraValue, firstCamera, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
 })();

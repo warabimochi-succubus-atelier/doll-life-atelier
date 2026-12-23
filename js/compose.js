@@ -66,9 +66,9 @@ const Compose = (() => {
     };
   }
 
-  // 置き方の初めの設定。足元は、撮影ガイドでドールを置く位置を決めていればそこ、なければ写真の下寄りの中央
+  // 置き方の初めの設定。足元は、撮影ガイドでドールを置く位置を決めていればそこ、なければ写真の下寄りの中央（高さは背景の種類による。js/life.js）
   const initial = (set) => ({
-    part: 'full', foot: set.spot ? { ...set.spot } : { x: set.width / 2, y: set.height * 0.85 }, auto: true, base: set.height * 0.3, factor: 1, rotation: 0, flip: false,
+    part: 'full', foot: set.spot ? { ...set.spot } : { x: set.width / 2, y: set.height * Life.first(set).y }, auto: true, base: set.height * Life.first(set).tall, factor: 1, rotation: 0, flip: false,
     heightMode: 'height', customHeight: null, surfaceHeight: 0, marks: null,
     life: 0, lifeAuto: false,
   });
