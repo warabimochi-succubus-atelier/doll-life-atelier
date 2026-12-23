@@ -56,3 +56,11 @@ test('残りも失敗する誤りでは、そこで止める', async () => {
   assert.equal(s.left, 2);
   assert.equal(s.fatal.message, 'gpu');
 });
+
+test('先にと頼んだものは、待っているものの前に並ぶ。もう並んでいれば前へ移す', async () => {
+  const order = [];
+  const jobs = CutJobs.create(async (id) => { order.push(id); if (id === 'a') { jobs.add(['d', 'a'], true); jobs.add(['e'], true); } return true; });
+  jobs.add(['a', 'b', 'c', 'd']);
+  await settle(jobs);
+  assert.deepEqual(order, ['a', 'e', 'd', 'b', 'c']);
+});

@@ -5,6 +5,7 @@ const CutQueue = (() => {
   let text = '', part = null; // 処理している1枚の様子と、取ったファイルの割合（取っていなければ null）
   let setOf = new Map(); // ドール写真の id → 撮影セットの id（終わったときに開く所）
   let lone = []; // 開いている撮影セットの、切り抜きがまだのドール写真
+  const held = new Set(); // 自動では切り抜かないドール写真（失敗した・止めた・元の写真がない。ページを開いている間だけ覚える）
 
   // 切り抜く前に知らせること（取るファイルの大きさと、GPU を使えないときの遅さ）
   const slow = !CutoutModel.native && !CutoutModel.usesGpu();
@@ -13,6 +14,29 @@ const CutQueue = (() => {
   async function check() {
     try { missing = await CutoutModel.missing(CutoutModel.chosen()); } catch (e) { console.error(e); }
     render();
+  }
+
+  // 自動で切り抜くか（端末ごとに覚える）。GPU を使えないブラウザでは、切り抜きのあいだ画面が止まるので、初めは切っておく
+  const AUTO_KEY = 'doa.pc.autoCut';
+  const auto = () => (localStorage.getItem(AUTO_KEY) ?? (slow ? 'off' : 'on')) === 'on';
+  const setAuto = (on) => localStorage.setItem(AUTO_KEY, on ? 'on' : 'off');
+
+  // 開いた撮影セット・ドール写真の、切り抜きがまだのものを自動で切り抜く。機械学習のファイルをまだ取っていなければ、
+  // 開いただけで大きなダウンロードが始まらないよう、何もしない（ボタンか取り込みで一度切り抜くと、次から自動になる）
+  async function autoAdd(ids, first = false) {
+    await check();
+    if (!auto() || missing) return;
+    const ready = [];
+    for (const id of ids) {
+      if (held.has(id)) continue;
+      try { if (await Store.original(id)) ready.push(id); else held.add(id); } catch (e) { console.error(e); }
+    }
+    if (ready.length && auto() && !jobs.state().stopping) jobs.add(ready.filter((id) => !held.has(id)), first);
+  }
+  // 頼まれて切り抜く（取り込んだ後と、「まとめて切り抜く」のボタン）
+  function add(ids) {
+    for (const id of ids) held.delete(id);
+    jobs.add(ids);
   }
 
   const say = (t, p = null) => { text = t; part = p; render(); };
@@ -52,19 +76,24 @@ const CutQueue = (() => {
       return true;
     } catch (e) {
       console.error(e);
+      held.add(id);
       e.userMessage ??= CutoutModel.explain(e, step);
-      throw step === 'download' || e.code === 'gpu-lost' ? stopAll(e) : e;
+      if (step === 'download' || e.code === 'gpu-lost') stopAll(e);
+      if (e.fatal) hold();
+      throw e;
     } finally {
       if (canvas) canvas.width = canvas.height = 0;
       free();
     }
   }
 
+  const hold = () => { for (const id of jobs.state().waiting) held.add(id); }; // 残りを自動で始め直さない
   const jobs = CutJobs.create(cut, () => { render(); dispatchEvent(new Event('cutqueuechange')); });
 
   function render() {
     const s = jobs.state(), over = s.done.length + s.failed.length;
     $('#cut-queue').hidden = !s.running && !over && !s.left;
+    $('#cut-auto').checked = auto();
     $('#cut-all').hidden = !lone.length;
     const rest = lone.filter((id) => id !== s.now && !s.waiting.includes(id));
     $('#cut-all').disabled = !rest.length;
@@ -90,13 +119,16 @@ const CutQueue = (() => {
     $('#cut-queue-close').hidden = s.running;
   }
 
-  $('#cut-queue-stop').addEventListener('click', jobs.stop);
+  $('#cut-queue-stop').addEventListener('click', () => { hold(); jobs.stop(); });
   $('#cut-queue-close').addEventListener('click', jobs.clear);
   $('#cut-queue-reload').addEventListener('click', () => location.reload());
-  $('#cut-all').addEventListener('click', () => jobs.add(lone));
+  $('#cut-all').addEventListener('click', () => add(lone));
+  $('#cut-auto').addEventListener('change', (e) => { setAuto(e.target.checked); if (e.target.checked) autoAdd(lone); });
   // 撮影セットの画面が、ドール写真の一覧を出したとき（js/set-view.js）
-  addEventListener('takesshown', (e) => { lone = e.detail.filter((t) => !t.cutout).map((t) => t.id); check(); });
+  addEventListener('takesshown', (e) => { lone = e.detail.filter((t) => !t.cutout).map((t) => t.id); autoAdd(lone); });
+  // ドール写真の画面が開いたとき（pc/take-view.js）。見ている写真なので、先に切り抜く
+  addEventListener('takeopened', (e) => { if (!e.detail.cutout) autoAdd([e.detail.id], true); });
 
   const has = (id) => { const s = jobs.state(); return s.now === id || s.waiting.includes(id); };
-  return { slow, note, check, add: jobs.add, has, running: () => jobs.state().running };
+  return { note, check, auto, setAuto, add, has, now: () => jobs.state().now, running: () => jobs.state().running };
 })();

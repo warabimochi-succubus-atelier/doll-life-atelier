@@ -55,6 +55,7 @@ const TakeView = (() => {
     render();
     checkMissing(); // 奥行きの推定で、共通の推論の道具を先に取り終えていることがある
     $('#take-body').hidden = false;
+    dispatchEvent(new CustomEvent('takeopened', { detail: take })); // 切り抜きがまだなら、自動で切り抜く（pc/cut-queue.js）
   }
 
   function leave() {
@@ -368,7 +369,7 @@ const TakeView = (() => {
     bar.hidden = !busy || mlBusy.part === null;
     bar.value = (busy && mlBusy.part) || 0;
     if (mlBusy) { $('#ml-status').textContent = busy ? mlBusy.text : 'ほかのドール写真を切り抜いています。終わると、このドール写真も切り抜けます。'; return; }
-    if (queue) { $('#ml-status').textContent = CutQueue.has(take.id) ? 'まとめて切り抜いています。順番が来ると、このドール写真も切り抜きます。' : 'ほかのドール写真をまとめて切り抜いています。終わると、このドール写真も切り抜けます。'; return; }
+    if (queue) { $('#ml-status').textContent = CutQueue.now() === take.id ? 'このドール写真を切り抜いています。終わると、ここに出ます。' : CutQueue.has(take.id) ? 'まとめて切り抜いています。順番が来ると、このドール写真も切り抜きます。' : 'ほかのドール写真をまとめて切り抜いています。終わると、このドール写真も切り抜けます。'; return; }
     const parts = [];
     if (!original) parts.push('このドール写真は前の版で取り込んだので、元の写真が保存されていません。元の写真を選ぶと切り抜けます（選んだ写真は、次から選ばずに済むよう保存します）。');
     if (mlMissing) parts.push(`初めての切り抜きでは、機械学習のファイル（約 ${MB(mlMissing)} MB）をダウンロードします（写真は送りません）。`);

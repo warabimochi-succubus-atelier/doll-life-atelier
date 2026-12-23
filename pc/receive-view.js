@@ -282,12 +282,10 @@ const ReceiveView = (() => {
     $('#panel').replaceChildren(...parts);
   }
 
-  // 取り込んだら続けて切り抜くか（端末ごとに覚える）。GPU を使えないブラウザでは、切り抜きのあいだ画面が止まるので、初めは外しておく
-  const AUTO_KEY = 'doa.pc.autoCut';
-  const autoCut = () => (localStorage.getItem(AUTO_KEY) ?? (CutQueue.slow ? 'off' : 'on')) === 'on';
+  // 取り込んだら続けて切り抜くか（撮影セットの画面の「自動で切り抜く」と同じ設定）
   function cutChoice() {
-    const check = el('input', { type: 'checkbox', checked: autoCut(), disabled: busy });
-    check.addEventListener('change', () => { localStorage.setItem(AUTO_KEY, check.checked ? 'on' : 'off'); render(); });
+    const check = el('input', { type: 'checkbox', checked: CutQueue.auto(), disabled: busy });
+    check.addEventListener('change', () => { CutQueue.setAuto(check.checked); render(); });
     const note = CutQueue.note();
     return el('div', { className: 'pc-auto' }, el('label', { className: 'check' }, check, ' 取り込んだら、続けて機械学習で切り抜く'), check.checked && note ? el('p', { className: 'hint', textContent: note }) : null);
   }
@@ -368,7 +366,7 @@ const ReceiveView = (() => {
       const one = dolls.length === 1, uncut = added.filter((t) => !t.cut).map((t) => t.id);
       const text = !dolls.length ? `撮影セット「${set.name}」を作りました。` : added.length ? `撮影セット「${set.name}」にドール写真${one ? '' : ` ${added.length} 枚`}を加えました。` : '';
       const bad = failed.length ? `${one ? '' : `${failed.length} 枚を取り込めませんでした。`}${[...new Set(failed.map((f) => f.text))].join('')}` : '';
-      const auto = autoCut() && uncut.length > 0;
+      const auto = CutQueue.auto() && uncut.length > 0;
       done = { text: [text, bad, ...new Set(notes), auto ? '続けて切り抜いています（右下に様子が出ます）。' : '', leftover.length ? `受け取りサーバーから消せなかった写真があります（${leftover.join('、')}）。一覧から消してください。` : ''].filter(Boolean).join(''), href: one && added.length ? `#take/${added[0].id}` : `#set/${set.id}` };
       if (auto) CutQueue.add(uncut);
     } catch (e) {
