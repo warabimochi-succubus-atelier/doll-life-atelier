@@ -42,6 +42,7 @@ const Guide = (() => {
     if (resolved.focal35) out.push(`背景と同じ ${Match.zoomLabel(resolved.focal35)} で撮ります`);
     if (template === 'far') out.push('遠近感を合わせるため、ドールから 2m 以上離れて、ズームで撮ります');
     if (template === 'hand') out.push('実際に手でドールを持って撮り、手ごと切り抜きます');
+    else out.push('全身を撮るときは、靴の底まで写るように、足の下に余白を空けます');
     return out;
   }
 

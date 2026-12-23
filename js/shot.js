@@ -8,12 +8,11 @@ const Shot = (() => {
   const cameraUnset = (set) => !set.cameraChosen && set.cameraHeight === CAMERA_HEIGHTS[0].value;
   const MAX_SLOPE = 30; // 地面の坂の上限（±度）
   const WEATHERS = ['晴れ', '曇り', '雨', '日陰', '夕方', '夜', '室内'];
+  // 撮り方（構図）。距離・影・ぼかしの計算を変えるものだけ。その子が何をしているかは js/story.js の場面で選ぶ。
+  // 0.67.0 までの back（後ろ姿）・ground（全身で接地）・eye（ドール目線）は、選んでいないのと同じに扱う
   const TEMPLATES = [
-    { id: 'back', label: '後ろ姿', ease: '◎', text: 'ドールが風景を眺める構図。顔の光合わせがいりません' },
-    { id: 'ground', label: '全身で接地', ease: '◯', text: '地面・石・ベンチに立つ、または座る構図。影と大きさが大切です' },
-    { id: 'far', label: '引きの構図', ease: '◎', text: '風景が主役で、ドールは小さめ。細部の差が目立ちません' },
-    { id: 'hand', label: '手持ち', ease: '◯', text: '手でドールを持って撮る構図。背景をぼかす前提です' },
-    { id: 'eye', label: 'ドール目線', ease: '◯', text: '低い位置から、ドールの目の高さで撮る構図。寄りに向きます' },
+    { id: 'far', label: '引きの構図', text: '風景が主役で、ドールは小さめ。細部の差が目立ちません' },
+    { id: 'hand', label: '手持ち', text: '手でドールを持って撮る構図。背景をぼかす前提です' },
   ];
   // 撮影情報が足りないときの選択肢。太陽の高さを知るには、おおまかな地域で足りる
   const ZOOMS = [{ value: 13, label: '0.5倍' }, { value: 26, label: '1倍' }, { value: 52, label: '2倍' }];

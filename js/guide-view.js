@@ -212,6 +212,9 @@ void main() {
     $('#guide-light-figure').toggleAttribute('hidden', light.direction === null);
     if (light.direction !== null) $('#guide-sun').setAttribute('transform', `rotate(${light.direction} 100 100)`);
     $('#guide-quality').textContent = light.quality ?? (item.weather ? '' : '背景の画面で天候を選ぶと、光の硬さを提案します');
+    $('#guide-story').hidden = !Story.find(item.story);
+    $('#guide-story-name').textContent = Story.find(item.story)?.label ?? '';
+    $('#guide-story-rows').replaceChildren(...Story.guide(item.story).flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: `${v}。` })]));
     $('#guide-tips').replaceChildren(...Guide.tips(r, item.template).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
     showMeter();
     $('#guide-body').hidden = false;

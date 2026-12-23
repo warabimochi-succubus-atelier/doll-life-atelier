@@ -51,7 +51,7 @@ const SetView = (() => {
       el('a', { className: 'set', href: `#set/${s.id}` },
         el('img', { src: imageUrl('list', s.thumb), alt: '' }),
         el('span', { className: 'set-name', textContent: s.name }),
-        el('span', { className: 'set-sub', textContent: [s.weather, Shot.TEMPLATES.find((t) => t.id === s.template)?.label].filter(Boolean).join('・') })))));
+        el('span', { className: 'set-sub', textContent: Story.summary(s) })))));
   }
 
   // ---- 詳細 ----
@@ -84,7 +84,8 @@ const SetView = (() => {
     $('#set-camera-error').hidden = true;
     $('#set-weather').value = item.weather ?? '';
     if (!item.weatherGuess) guessWeather(item, blob);
-    $('#set-template').value = item.template ?? '';
+    $('#set-story').value = Story.find(item.story)?.id ?? '';
+    $('#set-template').value = Shot.TEMPLATES.some((t) => t.id === item.template) ? item.template : '';
     fillManual();
     if (withTakes) $('#take-import-error').hidden = true;
     if (withTakes) $('#take-list').replaceChildren(...takes.map((t) => el('li', {},
@@ -133,6 +134,7 @@ const SetView = (() => {
     $('#manual-sun-line').textContent = r.fromLine.sun ? `写真の影から求めた向き（${Shot.sunText(r.sunDirection)}）を使っています。上で選ぶと、そちらに替わります。` : '引いた線から太陽の向きを求められません。カメラの倍率と傾きを補うか、線を引き直してください。';
     const t = Shot.TEMPLATES.find((x) => x.id === current.template);
     $('#set-template-text').textContent = t ? t.text : '';
+    $('#set-story-text').textContent = Story.note(current.story, current.weather);
   }
 
   // 保存の結果を画面の下に出す。うまくいったときは少しで消し、失敗は次の操作まで残す
@@ -162,11 +164,14 @@ const SetView = (() => {
   const option = (value, label) => el('option', { value, textContent: label });
   $('#set-camera').append(Object.assign(option('', '選んでください（今は約145cmで計算）'), { disabled: true }), ...Shot.CAMERA_HEIGHTS.map((h) => option(h.value, `${h.label}（約${h.value}cm）`)), option('custom', '数値で入力'));
   $('#set-weather').append(option('', '選んでください'), ...Shot.WEATHERS.map((w) => option(w, w)));
-  $('#set-template').append(option('', '選んでください'), ...Shot.TEMPLATES.map((t) => option(t.id, t.label)));
+  $('#set-story').append(option('', '選んでください'), ...['外', '家の中'].map((place) => { const g = el('optgroup', {}, ...Story.LIST.filter((s) => s.place === place).map((s) => option(s.id, s.label))); g.label = place; return g; }));
+  $('#set-template').append(option('', 'ふつう（置いて撮る）'), ...Shot.TEMPLATES.map((t) => option(t.id, t.label)));
   $('#manual-focal35').append(option('', '選んでください'), ...Shot.ZOOMS.map((z) => option(z.value, z.label)));
   $('#manual-region').append(option('', '選んでください'), ...Shot.REGIONS.map((r) => option(r.id, r.label)));
   $('#manual-sunDirection').append(option('', '選んでください'), ...Shot.SUN_DIRECTIONS.map((d) => option(d.value, d.label)));
-  $('#template-list').append(...Shot.TEMPLATES.map((t) => el('li', {}, el('b', { textContent: t.label }), el('span', { className: 'ease', textContent: `合成しやすさ ${t.ease}` }), el('p', { textContent: t.text }))));
+  // 場面の一覧（背景を撮りに行く前にも見る）
+  $('#story-list').append(...Story.LIST.map((s) => el('li', {}, el('b', { textContent: s.label }), el('span', { className: 'ease', textContent: `${s.place}・合成は${s.ease}` }),
+    el('p', { textContent: `${s.doing}。` }), el('p', { textContent: `背景：${s.back}。` }), el('p', { textContent: `ドール：${s.pose}。目線は${s.gaze}。` }))));
 
   $('#set-name').addEventListener('change', (e) => {
     const name = e.target.value.trim().slice(0, 100);
@@ -203,6 +208,7 @@ const SetView = (() => {
       await Store.updateSet(item.id, { info, weatherGuess: guess });
     } catch (e) { console.error(e); }
   }
+  $('#set-story').addEventListener('change', (e) => save({ story: e.target.value || null }));
   $('#set-template').addEventListener('change', (e) => save({ template: e.target.value || null }));
   $('#set-camera').addEventListener('change', (e) => {
     const custom = e.target.value === 'custom';
