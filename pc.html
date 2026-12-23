@@ -32,6 +32,11 @@
     <span id="notice-text"></span>
     <button type="button" class="btn btn-small" id="notice-reload">再読み込み</button>
   </div>
+  <!-- 公開しているアプリに新しい版があることの知らせ（pc/update-view.js） -->
+  <div id="update-notice" class="notice" role="status" hidden>
+    <span id="update-text"></span>
+    <button type="button" class="btn btn-small" id="update-now">更新する</button>
+  </div>
   <!-- PC のアプリ（Electron）の外側が古いときの案内（electron/。Web のブラウザでは出さない） -->
   <div id="shell-notice" class="notice" role="status" hidden>
     <span>PC のアプリの新しい版があります。新しい zip を入れ直してください。</span>
@@ -1177,6 +1182,7 @@
   <script src="js/cutout-model.js"></script>
   <script src="js/cut-jobs.js"></script>
   <script src="js/backup.js"></script>
+  <script src="js/update.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/key.js"></script>
   <script src="js/photo.js"></script>
@@ -1212,5 +1218,6 @@
   <script src="pc/stand-view.js"></script>
   <script src="pc/batch-view.js"></script>
   <script src="pc/app.js"></script>
+  <script src="pc/update-view.js"></script>
 </body>
 </html>

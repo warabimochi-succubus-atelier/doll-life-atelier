@@ -216,5 +216,5 @@ const BatchView = (() => {
   addEventListener('beforeunload', (e) => { if (job) e.preventDefault(); }); // 書き出しの途中で閉じようとしたら、確かめる
   Video.supported().then((v) => { able = v; fill(); });
 
-  return { show, leave };
+  return { show, leave, running: () => Boolean(job) };
 })();
