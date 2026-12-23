@@ -68,3 +68,36 @@ test('基準にする物で測った、家と現地の比較', () => {
   assert.equal(same.heightOff, false); assert.equal(same.near, false);
   assert.equal(T.homeCompare(set, { marker: { height: 42, distance: 110 } }).field.distance, null); // ドールを置く位置を決めていない
 });
+
+test('足元が、元の写真の下の端で切れているか', () => {
+  const picture = (shape, width, height) => {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (shape(x, y)) data[(y * width + x) * 4 + 3] = 255;
+    return { data, width, height };
+  };
+  // 広いスカートと、2本の細い足（足は bottom まで）
+  const doll = (bottom) => (x, y) => (y >= 40 && y < 200 && Math.abs(x - 150) < 100) || (y >= 200 && y < bottom && (Math.abs(x - 120) < 12 || Math.abs(x - 180) < 12));
+  const photo = { height: 400 };
+  // 元の写真と同じ大きさの切り抜き
+  assert.equal(Take.bottomCut(picture(doll(400), 300, 400), photo, 0), 'foot');
+  assert.equal(Take.bottomCut(picture(doll(390), 300, 400), photo, 0), null);
+  assert.equal(Take.bottomCut(picture((x, y) => y >= 40 && Math.abs(x - 150) < 100, 300, 400), photo, 0), 'wide');
+  // 余白を取った切り抜きは、同じ画像でも、元の写真の中の位置で決まる
+  const tight = picture((x, y) => doll(400)(x + 50, y + 40), 200, 360);
+  assert.equal(Take.bottomCut(tight, photo, 40), 'foot');
+  assert.equal(Take.bottomCut(tight, photo, 20), null);
+  assert.equal(Take.bottomCut(picture(() => false, 300, 400), photo, 0), null);
+});
+
+test('切り抜きの大きさの候補：2400万画素の写真では、写真アプリが縮めて切り抜いた大きさも調べる', () => {
+  assert.deepEqual(plain(Take.cutoutScales({ width: 3024, height: 4032 })), [1]);
+  assert.deepEqual(plain(Take.cutoutScales({ width: 4284, height: 5712 })), [1, 4032 / 5712]);
+});
+
+test('切れているときの文：アップと決めてあれば出さない', () => {
+  assert.equal(Take.cutNote(null), '');
+  assert.equal(Take.cutNote('foot', 'up'), '');
+  assert.match(Take.cutNote('foot'), /^足元が.*余白.*丸い台/);
+  assert.match(Take.cutNote('wide'), /「アップ」として始まります/);
+  assert.match(Take.cutNote('wide', 'full'), /^足元が/);
+});
