@@ -59,9 +59,9 @@ test('Service Worker は検証用のページ（prototypes/）と PC のアプ�
   const self = { location: new URL('https://example.test/app/sw.js'), addEventListener: (type, f) => { listeners[type] = f; } };
   const ctx = vm.createContext({ self, URL, importScripts: () => vm.runInContext(read('js/version.js'), ctx) });
   vm.runInContext(read('sw.js'), ctx);
-  const handled = (url, mode = 'navigate') => {
+  const handled = (url, mode = 'navigate', cache = 'default') => {
     let responded = false;
-    listeners.fetch({ request: { method: 'GET', url, mode }, respondWith: (p) => { responded = true; p.catch(() => {}); } }); // 応答の中身（caches）までは確かめない
+    listeners.fetch({ request: { method: 'GET', url, mode, cache }, respondWith: (p) => { responded = true; p.catch(() => {}); } }); // 応答の中身（caches）までは確かめない
     return responded;
   };
   assert.equal(handled('https://example.test/app/prototypes/height-check/'), false);
@@ -72,6 +72,10 @@ test('Service Worker は検証用のページ（prototypes/）と PC のアプ�
   assert.equal(handled('https://example.test/app/pc/app.js', 'no-cors'), false);
   assert.equal(handled('https://example.test/app/'), true);
   assert.equal(handled('https://example.test/app/js/app.js', 'no-cors'), true);
+  // 新しい版の確認だけは、サーバーに直接聞く
+  assert.equal(handled('https://example.test/app/js/version.js', 'cors'), true);
+  assert.equal(handled('https://example.test/app/js/version.js', 'cors', 'no-store'), false);
+  assert.equal(handled('https://example.test/app/js/app.js', 'cors', 'no-store'), true);
   // PC のアプリだけが使う js/ のファイルも、キャッシュに入れない
   assert.equal(handled('https://example.test/app/js/finish.js', 'no-cors'), false);
 });

@@ -72,6 +72,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   // 同じサイトのファイルだけを扱う（外部へのリンクなどはブラウザに任せる）
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin || req.url.startsWith(PROTOTYPES) || PC.some((u) => req.url.startsWith(u))) return;
+  // 新しい版の確認（pc/update-view.js）は、キャッシュを通さずサーバーに直接聞く
+  if (req.cache === 'no-store' && req.url === new URL('./js/version.js', self.location.href).href) return;
   // 画面とアプリのファイルだけを扱う。PC のアプリが読む js/ のファイル（ASSETS にないもの）は、キャッシュに入れずブラウザに任せる
   if (req.mode !== 'navigate' && !assetUrls.has(req.url.split(/[?#]/)[0])) return;
   e.respondWith((async () => {
