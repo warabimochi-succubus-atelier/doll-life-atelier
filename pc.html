@@ -38,6 +38,20 @@
     <button type="button" class="btn btn-small" id="shell-releases">入手する</button>
   </div>
 
+  <!-- ドール写真をまとめて切り抜いている様子（pc/cut-queue.js）。どの画面でも右下に出す -->
+  <aside class="cut-queue" id="cut-queue" aria-label="まとめて切り抜く" hidden>
+    <h2 id="cut-queue-title" role="status"></h2>
+    <p id="cut-queue-text"></p>
+    <progress id="cut-queue-progress" max="1" value="0" aria-label="まとめて切り抜く進み具合"></progress>
+    <p class="error" id="cut-queue-error" role="alert" hidden></p>
+    <div class="tools">
+      <button type="button" class="btn btn-small" id="cut-queue-stop">止める</button>
+      <a class="btn btn-small" id="cut-queue-open" hidden>撮影セットを開く</a>
+      <button type="button" class="btn btn-small" id="cut-queue-reload" hidden>ページを読み込み直す</button>
+      <button type="button" class="btn btn-small" id="cut-queue-close">閉じる</button>
+    </div>
+  </aside>
+
   <main class="pc-main">
     <section class="view" data-view="receive" hidden>
     <section aria-labelledby="received-title">
@@ -166,6 +180,8 @@
           </div>
           <p>切り抜く前の、元の写真を選んでください。背景と角度や倍率が合っているかを調べます。</p>
           <p class="error" id="take-import-error" role="alert" hidden></p>
+          <button type="button" class="btn btn-small" id="cut-all" hidden></button>
+          <p class="hint" id="cut-all-note"></p>
           <ul class="sets" id="take-list"></ul>
         </div>
 
@@ -1205,6 +1221,7 @@
   <script src="js/depth-model.js"></script>
   <script src="js/cutout.js"></script>
   <script src="js/cutout-model.js"></script>
+  <script src="js/cut-jobs.js"></script>
   <script src="js/backup.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/key.js"></script>
@@ -1223,6 +1240,7 @@
   <script src="js/video.js"></script>
   <script src="js/batch.js"></script>
   <script src="js/set-view.js"></script>
+  <script src="pc/cut-queue.js"></script>
   <script src="pc/line-view.js"></script>
   <script src="pc/take-view.js"></script>
   <script src="pc/cutout-settings-view.js"></script>

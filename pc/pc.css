@@ -47,6 +47,21 @@
 .pc-badge.retake { color: var(--bad); }
 .pc-badge.unknown { color: var(--ink-2); }
 
+.pc-checkable { display: flex; align-items: stretch; gap: 4px; }
+.pc-check { display: flex; align-items: center; justify-content: center; flex: none; width: 36px; cursor: pointer; }
+.pc-check input { width: 22px; height: 22px; }
+.pc-photo.also { border-color: var(--accent); }
+.pc-also-title { margin-top: 12px; }
+.pc-also { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; font-size: 13px; }
+.pc-also img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
+.pc-auto { margin-top: 12px; }
+.cut-queue { position: fixed; z-index: 15; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 4px 16px rgb(5 12 32 / .25); font-size: 14px; }
+.cut-queue[hidden] { display: none; }
+.cut-queue h2 { font-size: 15px; }
+.cut-queue p { margin: 6px 0 0; }
+.cut-queue progress { width: 100%; margin-top: 8px; }
+.cut-queue .tools { margin-top: 10px; }
+
 .pc-reading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .pc-reading[hidden] { display: none; }
 .pc-reading p { margin: 0; }

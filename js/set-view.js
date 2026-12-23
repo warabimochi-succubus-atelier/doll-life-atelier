@@ -88,13 +88,26 @@ const SetView = (() => {
     $('#set-template').value = Shot.TEMPLATES.some((t) => t.id === item.template) ? item.template : '';
     fillManual();
     if (withTakes) $('#take-import-error').hidden = true;
-    if (withTakes) $('#take-list').replaceChildren(...takes.map((t) => el('li', {},
-      el('a', { className: 'set', href: `#take/${t.id}` },
-        el('img', { src: imageUrl('detail', t.cutout ? t.cutout.thumb : t.thumb), alt: 'ドール写真', className: t.cutout ? 'checker' : '' }),
-        el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })))));
+    if (withTakes) showTakes(takes);
     render();
     $('#set-body').hidden = false;
   }
+
+  // ドール写真の一覧（PC）。まとめての切り抜き（pc/cut-queue.js）にも知らせる
+  function showTakes(takes) {
+    $('#take-list').replaceChildren(...takes.map((t) => el('li', {},
+      el('a', { className: 'set', href: `#take/${t.id}` },
+        el('img', { src: imageUrl('detail', t.cutout ? t.cutout.thumb : t.thumb), alt: 'ドール写真', className: t.cutout ? 'checker' : '' }),
+        el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })))));
+    dispatchEvent(new CustomEvent('takesshown', { detail: takes }));
+  }
+  // 開いている間に、まとめての取り込み・切り抜きで、ドール写真が増えたり変わったりしたとき
+  if (withTakes) addEventListener('takesaved', async () => {
+    const id = current?.id;
+    if (!id) return;
+    const takes = await Store.takes(id);
+    if (current?.id === id) showTakes(takes);
+  });
 
   function leave() {
     opening++;

@@ -101,3 +101,9 @@ test('切れているときの文：アップと決めてあれば出さない',
   assert.match(Take.cutNote('wide'), /「アップ」として始まります/);
   assert.match(Take.cutNote('wide', 'full'), /^足元が/);
 });
+
+test('切り抜きを付け替えると、印と消した所は決め直す。置いた位置は、アップのときだけ捨てる', () => {
+  assert.deepEqual(plain(Take.recut(null)), { layout: null, erase: null, white: null });
+  assert.deepEqual(plain(Take.recut({ part: 'full', foot: { x: 1, y: 2 }, factor: 1.2, marks: {} }).layout), { factor: 1.2, foot: { x: 1, y: 2 }, marks: null });
+  assert.deepEqual(plain(Take.recut({ part: 'up', foot: { x: 1, y: 2 }, factor: 1.2, marks: {} }).layout), { factor: 1.2, marks: null });
+});

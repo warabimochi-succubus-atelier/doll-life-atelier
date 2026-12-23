@@ -15,6 +15,13 @@ const Take = (() => {
   const APP_EDGE = 4032;
   const cutoutScales = ({ width, height }) => { const long = Math.max(width, height); return long > APP_EDGE ? [1, APP_EDGE / long] : [1]; };
 
+  // 切り抜きを付け替えるときに、一緒に変える値。印と写っている範囲は、新しい切り抜きから決め直す。置いた位置などは残す
+  // （アップの位置は切り抜きの形で決まるので残さない）。消しブラシで消した所と白い服の基準は、前の切り抜きに付けたものなので捨てる
+  function recut(old) {
+    const { part, foot, ...rest } = old ?? {};
+    return { layout: old ? { ...rest, ...(part === 'up' ? {} : { foot }), marks: null } : null, erase: null, white: null };
+  }
+
   const EDGE = 0.004; // 元の写真の下の端までの残りが、写真の高さのこの割合以下なら、端に届いているとみなす
 
   // ドールが、元の写真の下の端で切れているか。cut：切り抜き { data（RGBA）, width, height }、photo：元の写真 { height }、y：切り抜きの上端の、元の写真での位置（どれも同じ縮尺）。
@@ -63,5 +70,5 @@ const Take = (() => {
     return { grow, home: { height: m.height, distance: m.distance }, field, heightGap, heightOff: Math.abs(heightGap) > HEIGHT_GAP, near: Boolean(gap?.near) };
   }
 
-  return { fits, hasTransparency, cutoutScales, bottomCut, cutNote, match, homeCompare };
+  return { fits, hasTransparency, recut, cutoutScales, bottomCut, cutNote, match, homeCompare };
 })();

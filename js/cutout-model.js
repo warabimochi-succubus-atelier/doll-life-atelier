@@ -117,9 +117,33 @@ const CutoutModel = (() => {
     throw new Error('cutout');
   }
 
+  // 選んだモデル（端末ごとに覚える）
+  const MODEL_KEY = 'doa.atelier.cutoutModel';
+  function chosen() {
+    let id = null;
+    try { id = localStorage.getItem(MODEL_KEY); } catch { /* 覚えておけないときは初めのモデル */ }
+    return Cutout.pick(id, where);
+  }
+  function choose(id) { try { localStorage.setItem(MODEL_KEY, id); } catch (e) { console.error(e); } }
+
+  // 切り抜きは1枚ずつ（ドール写真の画面と、まとめての切り抜きが重ならないように）。前のものが終わるのを待ち、終わったら呼ぶ関数を返す
+  let tail = Promise.resolve();
+  function acquire() {
+    let free;
+    const before = tail;
+    tail = new Promise((resolve) => { free = resolve; });
+    return before.then(() => free);
+  }
+
+  // 失敗したときに画面に出す文。step：'download'（ファイルを取っている間）か 'run'
+  const explain = (e, step) => (e.message === 'hash' ? 'ダウンロードしたファイルが、決まった中身と違いました。時間をおいて、もう一度試してください。'
+    : e.code === 'gpu-lost' ? `GPU の処理が止まり、切り抜けませんでした（初めての切り抜きで起きることがあります）。「ページを読み込み直す」を押してから、もう一度切り抜いてください。${e.again ? '続けて止まったので、次からは GPU を使わずに切り抜きます（1枚に 1〜2 分かかり、そのあいだ画面が止まります）。' : ''}`
+    : step === 'download' ? '機械学習のファイルをダウンロードできませんでした。通信できる所で、もう一度試してください（取り終えた分は残ります）。'
+      : `切り抜けませんでした。もう一度試してください。（${String(e.message).split('\n')[0].slice(0, 120)}）`);
+
   // 外側の GPU の様子と、失敗の記録を消す（設定の画面）
   const state = () => native.state();
   const reset = () => native.reset();
 
-  return { where, native: Boolean(native), choosable, MODES, mode, setMode, triesGpu, state, reset, ready, missing, download, run, release, usesGpu };
+  return { where, native: Boolean(native), choosable, MODES, mode, setMode, triesGpu, state, reset, ready, missing, download, run, release, usesGpu, chosen, choose, acquire, explain };
 })();
