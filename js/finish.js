@@ -19,10 +19,6 @@ const Finish = (() => {
       { key: 'rain', label: '強さ' }, { key: 'rainAngle', label: '向き（右で右へ流れる）', signed: true },
       { key: 'flake', label: '粒の大きさ' }, { key: 'fallSeed', label: '降り方（位置を変える）' },
     ] },
-    // 濡れた地面（js/wet.js）。塗った所があるときだけ使う
-    { id: 'wet', fold: true, title: '濡れた地面', items: [{ key: 'wet', label: '濡れ具合' }, { key: 'ripple', label: '水面の揺れ' }] },
-    // 積もった雪（js/snow.js）。塗った所があるときだけ使う
-    { id: 'snow', fold: true, title: '積もった雪', items: [{ key: 'pile', label: '積もる量' }] },
     // 窓ガラス（js/glass.js）
     { id: 'glass', fold: true, title: '窓ガラス', items: [
       { key: 'glass', label: 'ガラス越しに見せる', options: [['none', 'なし'], ['in', 'ドールは窓の内側（背景だけガラス越し）'], ['out', 'ドールも窓の外（全体がガラス越し）']] },
@@ -58,7 +54,7 @@ const Finish = (() => {
   // depth が true（距離に応じてぼかせる）なら、遠くのぼかしを 50 から始める。新しく作る仕上げは blurDepth を持つ（前の版の仕上げは一様にぼかす）。
   // くっきり具合（soften）は 0 から始め、利用者が決める（前の版の仕上げに soften がなくても 0＝見た目を変えない）
   function initial({ weather, template }, tint = null, depth = false) {
-    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...Wet.NONE, ...Snow.NONE, ...Fall.NONE, ...Glass.NONE, ...Look.NONE, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
+    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...Fall.NONE, ...Glass.NONE, ...Look.NONE, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
     return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
   }
 
@@ -151,7 +147,7 @@ const Finish = (() => {
     }
     return view;
   }
-  // 背景のカメラ。ドールの置き方によらない（濡れた地面と、雨・雪のかすみに使う。ドールを動かしたときに変わらないように）。
+  // 背景のカメラ。ドールの置き方によらない（雨・雪のかすみに使う。ドールを動かしたときに変わらないように）。
   // 上下の傾きが分からなければ、地平線が仮の高さにあるとみなす
   function backdrop(set) {
     const view = cameraOf(set);
@@ -264,6 +260,8 @@ const Finish = (() => {
   const SOFT = {
     band: 0.03, // 足の輪郭に沿う影に使う、列ごとのいちばん下の不透明な画素から上の幅
     reach: 0.08, // いちばん下の不透明な画素が足元の印からこれより上の列（手やすそ）は使わない
+    // ただし、far より下で、足元の印から左右 side までにあり、その少し上（up）での横のつながりが wide 以下なら、奥の足とみなして使う（すそは横に広い）
+    back: { far: 0.16, side: 0.25, up: 0.015, wide: 0.2 },
     layers: [{ offset: 0.0027, sigma: 0.0027, density: 0.9 }, { offset: 0.0053, sigma: 0.0074, density: 0.75 }, { offset: 0.0085, sigma: 0.018, density: 0.6 }],
     gain: 1.35, // 足の輪郭に沿う影は、ぼかしたあとの値をこの倍にして 1 で止める（細い足でも薄くなりすぎないように）
     // 服の下の広い影（楕円のぼかし。中心は足元より up 上）。試作の exp(−(x/a)²) の a は 横 22.9%・縦 7.2% なので、標準偏差はその 1/√2
@@ -277,19 +275,28 @@ const Finish = (() => {
     if (!det || !(H > 0) || (!shadow && !contact)) return null;
     const foot = { x: a * layout.marks.foot.x + c * layout.marks.foot.y + e, y: b * layout.marks.foot.x + d * layout.marks.foot.y + f };
     const toCut = (X, Y) => { const x = X - e, y = Y - f; return { x: (d * x - c * y) / det, y: (a * y - b * x) / det }; };
-    const { band, reach, layers, gain, wide } = SOFT, last = layers.at(-1), alpha = sampler(mask);
+    const { band, reach, back, layers, gain, wide } = SOFT, last = layers.at(-1), alpha = sampler(mask);
     // 描く範囲：広い影の 3σ と、足の輪郭を調べる高さ
-    const half = (3 * wide.sx + 0.5) * H, left = foot.x - half, top = foot.y - Math.max(reach + band, wide.up + 3 * wide.sy) * H;
+    const half = (3 * wide.sx + 0.5) * H, left = foot.x - half, top = foot.y - Math.max(back.far + band, wide.up + 3 * wide.sy) * H;
     const bottom = foot.y + Math.max(3 * wide.sy - wide.up, last.offset + 3 * last.sigma) * H;
     const scale = Math.max((2 * half) / Math.max(edge, 768), H * 0.001), W = Math.ceil((2 * half) / scale), R = Math.ceil((bottom - top) / scale);
     const at = (i, j) => alpha(toCut(left + (i + 0.5) * scale, top + (j + 0.5) * scale));
     // 列ごとに、いちばん下の不透明な画素から上へ band H までの不透明さ
     const feet = new Float32Array(W * R), rows = Math.max(1, Math.round((band * H) / scale));
     let x0 = Infinity, x1 = -Infinity;
+    const isBack = (i, low) => {
+      if (Math.abs(left + (i + 0.5) * scale - foot.x) > back.side * H) return false;
+      const j = Math.max(0, low - Math.round((back.up * H) / scale)), most = (back.wide * H) / scale;
+      let a = i, b = i;
+      while (b - a <= most && a > 0 && at(a - 1, j) > 0.5) a--;
+      while (b - a <= most && b < W - 1 && at(b + 1, j) > 0.5) b++;
+      return b - a <= most;
+    };
     for (let i = 0; i < W; i++) {
       let low = -1;
       for (let j = R - 1; j >= 0 && low < 0; j--) if (at(i, j) > 0.5) low = j;
-      if (low < 0 || top + (low + 0.5) * scale < foot.y - reach * H) continue;
+      const above = low < 0 ? Infinity : foot.y - (top + (low + 0.5) * scale);
+      if (above > back.far * H || (above > reach * H && !isBack(i, low))) continue;
       x0 = Math.min(x0, i); x1 = Math.max(x1, i);
       for (let j = Math.max(0, low - rows + 1); j <= low; j++) feet[j * W + i] = at(i, j);
     }
@@ -337,7 +344,7 @@ const Finish = (() => {
   // 戻り値：{ nx, ny, nz }（x は右、y は下、z はカメラの向きが正）
   function relief(alpha, width, height) {
     const r = Math.max(2, Math.round(Math.max(width, height) * RELIEF));
-    const h = blur(Float32Array.from(alpha, (a) => a / 255), width, height, 1, r, false);
+    const h = blur(Float32Array.from(alpha, (a) => a / 255), width, height, 1, r);
     const n = width * height, nx = new Float32Array(n), ny = new Float32Array(n), nz = new Float32Array(n), s = r * 2.5;
     for (let y = 0, i = 0; y < height; y++) {
       for (let x = 0; x < width; x++, i++) {
@@ -409,10 +416,11 @@ const Finish = (() => {
     return { x: Math.sin(direction * RAD) * c * (flip ? -1 : 1), y: -Math.sin(elevation * RAD), z: -Math.cos(direction * RAD) * c };
   }
 
-  // 縁に背景の光を回り込ませる所（ライトラップ）：縁のすぐ内側ほど強い（0〜255）。alpha：不透明さ（0〜255）の並び
+  // 縁に背景の光を回り込ませる所（ライトラップ）：縁のすぐ内側ほど強い（0〜255）。alpha：不透明さ（0〜255）の並び。
+  // 並びの端の外は、端の値が続いているとみなす（写真の端で切れた所は、輪郭ではないので縁にしない）
   function rim(alpha, width, height) {
     const r = Math.max(1, Math.round(Math.max(width, height) * RIM));
-    const h = blur(Float32Array.from(alpha, (a) => a / 255), width, height, 1, r, false), out = new Uint8ClampedArray(alpha.length);
+    const h = blur(Float32Array.from(alpha, (a) => a / 255), width, height, 1, r), out = new Uint8ClampedArray(alpha.length);
     for (let i = 0; i < out.length; i++) out[i] = alpha[i] * clamp((1 - h[i]) * 2, 0, 1);
     return out;
   }
@@ -425,7 +433,7 @@ const Finish = (() => {
     const r = Math.max(1, Math.round(size)), INSIDE = 0.98;
     const alpha = new Float32Array(width * height);
     for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3] / 255;
-    const near = blur(alpha, width, height, 1, r, false); // 縁で約 0.5、内側に入ると 1
+    const near = blur(alpha, width, height, 1, r); // 縁で約 0.5、内側に入ると 1（写真の端で切れた所は縁とみなさない）
     // 内側の色を粗いマスに集めてぼかし、縁まで広げる
     const gw = Math.ceil(width / r), gh = Math.ceil(height / r), cells = new Float32Array(gw * gh * 4);
     for (let y = 0, i = 0; y < height; y++) {
