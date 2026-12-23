@@ -40,6 +40,12 @@ test('天候を推し量る', () => {
   assert.equal(e(lv(12), 5, warmSky), '夕方');
   assert.equal(e(lv(9), -10, graySky), '夜');
   assert.equal(e(lv(5), null, graySky), '夜');
+  // 昼なのに、屋外ではありえないほど暗ければ室内。太陽の高さが分からないとき・低いときは決めない
+  assert.equal(e(lv(6.6), 31, graySky), '室内');
+  assert.equal(e(lv(8.9), 12, warmSky), '室内');
+  assert.equal(e(lv(9), 31, graySky), '曇り');
+  assert.equal(e(lv(6.6), 5, graySky), '夜');
+  assert.equal(e(lv(6.6), null, graySky), '夜');
   assert.equal(e({}, 40, blueSky), '曇り'); // 露出がなく、明暗の差も小さい
   const r = Weather.estimate(lv(15.2), 50, blueSky);
   assert.equal(r.sure, true);

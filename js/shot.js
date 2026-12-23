@@ -7,7 +7,7 @@ const Shot = (() => {
   // カメラの高さをまだ選んでいないか（初めの値のまま）。選んだかどうかを残していない、前の版の撮影セットも含む
   const cameraUnset = (set) => !set.cameraChosen && set.cameraHeight === CAMERA_HEIGHTS[0].value;
   const MAX_SLOPE = 30; // 地面の坂の上限（±度）
-  const WEATHERS = ['晴れ', '曇り', '雨', '日陰', '夕方', '夜'];
+  const WEATHERS = ['晴れ', '曇り', '雨', '日陰', '夕方', '夜', '室内'];
   const TEMPLATES = [
     { id: 'back', label: '後ろ姿', ease: '◎', text: 'ドールが風景を眺める構図。顔の光合わせがいりません' },
     { id: 'ground', label: '全身で接地', ease: '◯', text: '地面・石・ベンチに立つ、または座る構図。影と大きさが大切です' },

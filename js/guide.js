@@ -20,6 +20,7 @@ const Guide = (() => {
     晴れ: '小さく強いライトを1灯。反対側に白いレフ板を置きます',
     曇り: '窓際のやわらかい光か、ディフューザー越しの光にします',
     夕方: '低い位置から、暖色寄りのライトを当てます',
+    室内: '窓際のやわらかい光で撮ります。背景の写真で窓や照明がある側から、光が当たるように向けます',
   };
   LIGHTS.雨 = LIGHTS.日陰 = LIGHTS.曇り;
 
@@ -28,6 +29,7 @@ const Guide = (() => {
   function light(resolved, weather) {
     const { sunDirection: d, sunElevation: e } = resolved;
     const quality = LIGHTS[weather] ?? null;
+    if (weather === '室内') return { direction: null, text: '室内の背景です。太陽の向きは使いません', quality };
     if (weather === '夜' || (e !== null && e < 0)) return { direction: null, text: '太陽の光がない時間の背景です', quality };
     if (d === null) return { direction: null, text: '太陽の向きが分かりません。背景の画面で足りない情報を補ってください', quality };
     const side = Math.abs(d) < 75 ? 'ドールの後ろ側から当たる光' : Math.abs(d) <= 105 ? 'ドールの真横から当たる光' : 'ドールの手前側から当たる光';

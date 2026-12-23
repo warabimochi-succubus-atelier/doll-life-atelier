@@ -42,13 +42,17 @@ test('初めの値：晴れは暖かくくっきり、曇り・雨は明るく�
   assert.deepEqual([sunny.shadowSource, cloudy.shadowSource, cloudy.shadow, cloudy.contact], ['pseudo', 'soft', 30, 30]);
   assert.equal(at('日陰').shadowSource, 'soft');
   assert.deepEqual(at('雨'), cloudy);
+  // 室内は向きのない影で、曇りより暗く、影は濃い。色温度は変えない
+  const room = at('室内');
+  assert.deepEqual([room.shadowSource, room.warmth, room.contrast], ['soft', 0, 0]);
+  assert.ok(room.brightness < 0 && room.shadow > cloudy.shadow && room.contact > cloudy.contact);
   assert.equal(at('夜').shadow, 0);
   const hand = at('晴れ', 'hand');
   assert.deepEqual([hand.shadow, hand.contact, hand.blur > 0], [0, 0, true]);
   // どの天候でも、すべての項目に値がある
   // （選ぶ欄の項目は、選べる値のどれか）
   const items = Finish.GROUPS.flatMap((g) => g.items);
-  for (const w of ['晴れ', '曇り', '雨', '日陰', '夕方', '夜', null]) {
+  for (const w of ['晴れ', '曇り', '雨', '日陰', '夕方', '夜', '室内', null]) {
     for (const { key, options } of items) {
       if (options) assert.ok(options.some(([v]) => v === at(w)[key]), `${w} ${key}`);
       else assert.equal(typeof at(w)[key], 'number', `${w} ${key}`);
