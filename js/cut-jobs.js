@@ -32,11 +32,12 @@ const CutJobs = (() => {
       changed();
     }
 
-    // 順番待ちに加える。動いていなければ、前の結果を捨てて始める
-    function add(ids) {
+    // 順番待ちに加える。動いていなければ、前の結果を捨てて始める。first：待っているものより先にする（もう並んでいれば前へ移す）
+    function add(ids, first = false) {
       if (!running) reset();
       stopping = false;
-      waiting.push(...new Set(ids.filter((id) => id !== now && !waiting.includes(id))));
+      const news = [...new Set(ids)].filter((id) => id !== now && (first || !waiting.includes(id)));
+      waiting = first ? [...news, ...waiting.filter((id) => !news.includes(id))] : [...waiting, ...news];
       if (running) changed(); else if (waiting.length) loop();
     }
 
