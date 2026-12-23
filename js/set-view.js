@@ -185,7 +185,7 @@ const SetView = (() => {
     const why = `（${g.reasons.join('、')}${g.sure ? '' : '。はっきりしません'}）`;
     if (current.weather === g.weather) {
       if (!current.weatherAuto) return;
-      el.textContent = `写真から推し量って「${g.weather}」にしました${why}。違うときは選び直してください。雨の日は「雨」を選んでください（写真からは曇りと見分けられません）。`;
+      el.textContent = `写真から推し量って「${g.weather}」にしました${why}。違うときは選び直してください。雨の日は「雨」を、家の中は「室内」を選んでください（写真からは曇りと見分けられないことがあります）。`;
     } else {
       el.textContent = `写真から推し量ると「${g.weather}」です${why}。`;
       $('#set-weather-use').hidden = false;

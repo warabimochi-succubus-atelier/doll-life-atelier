@@ -1,6 +1,7 @@
 // 合成の描画：背景（積もる雪・ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨・雪 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨・雪 → 窓ガラス → 手前のぼけ（前景レイヤー）の順に重ねる（ドールが窓の内側なら、背景 → 雨・雪 → 窓ガラス → ドール → 手前のぼけ）。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
+  const ROOM_SHADOW = [18, 13, 10]; // 室内の影の色。青空の光が入らないので、青くしない
   const GLASS_EDGE = 1200, GLASS_QUICK = 900; // ガラスの曇りをぼかすときの画像の長辺の上限と、ドラッグの間に描くガラスの長辺（画素）
   const WET_EDGE = 1400, WET_QUICK = 700; // 濡れた地面を作る画像の長辺と、ドラッグの間の長辺（画素）
   const SNOW_EDGE = 1600, SNOW_QUICK = 700, BLUR_QUICK = 512; // 積もった雪を作る画像の長辺と、「積もる量」を動かす間の長辺・そのときの背景のぼかしの長辺（画素）
@@ -569,9 +570,9 @@ const Layers = (() => {
     }
 
     // 影の濃さの並びを、影の色の画像にする
-    function tinted(r) {
+    function tinted(r, [red, green, blue] = SHADOW_COLOR) {
       if (!r) return null;
-      const image = new ImageData(r.width, r.height), d = image.data, [red, green, blue] = SHADOW_COLOR;
+      const image = new ImageData(r.width, r.height), d = image.data;
       for (let i = 0, k = 0; i < r.data.length; i++) { d[k++] = red; d[k++] = green; d[k++] = blue; d[k++] = r.data[i]; }
       const c = canvas(r.width, r.height);
       context(c).putImageData(image, 0, 0);
@@ -579,12 +580,12 @@ const Layers = (() => {
     }
 
     // 実写の影：元の写真の画素の影を、切り抜きの画素に直してから、ドールと同じ置き方で描く。100 で撮ったときの濃さ
-    function drawPlate(x, p, matrix, strength) {
-      const c = cached('plate', p.img, () => {
+    function drawPlate(x, p, matrix, strength, color) {
+      const c = cached('plate', [p.img, color], () => {
         const t = canvas(p.img.naturalWidth || p.img.width, p.img.naturalHeight || p.img.height), tx = context(t);
         tx.drawImage(p.img, 0, 0);
         tx.globalCompositeOperation = 'source-in';
-        tx.fillStyle = `rgb(${SHADOW_COLOR.join(',')})`;
+        tx.fillStyle = `rgb(${color.join(',')})`;
         tx.fillRect(0, 0, t.width, t.height);
         return { canvas: t };
       }).canvas;
@@ -774,19 +775,20 @@ const Layers = (() => {
       if (feet) x.translate(0, -feet.lift);
       // 実写の影を使うときは、太陽の向きから作る影と接地影は付けない（二重になるため）
       const real = plate && finish.shadowSource === 'real' && layout.part !== 'up';
-      if (real && finish.shadow) drawPlate(x, plate, matrix, finish.shadow);
-      // 向きのない影（曇り）：画面上で足元に付ける。アップと手で持つ構図では付けない。太陽の向きから作る影と接地影は付けない
+      const shade = set.weather === '室内' ? ROOM_SHADOW : SHADOW_COLOR;
+      if (real && finish.shadow) drawPlate(x, plate, matrix, finish.shadow, shade);
+      // 向きのない影（曇り・室内など）：画面上で足元に付ける。アップと手で持つ構図では付けない。太陽の向きから作る影と接地影は付けない
       const soft = !real && finish.shadowSource === 'soft', contact = feet ? 0 : finish.contact; // 雪に沈んだ足の接地影は drawFeet で描く
       if (soft && layout.part !== 'up' && set.template !== 'hand' && (finish.shadow || contact)) {
-        drawShadow(x, cached('soft', [layout.marks, height, matrix, ev(), finish.shadow, contact], () => tinted(Finish.soft({ layout, height, matrix, mask: mask(), shadow: finish.shadow, contact, edge: shadowEdge }))), 100);
+        drawShadow(x, cached('soft', [layout.marks, height, matrix, ev(), finish.shadow, contact, shade], () => tinted(Finish.soft({ layout, height, matrix, mask: mask(), shadow: finish.shadow, contact, edge: shadowEdge }), shade)), 100);
       }
       const g = !real && !soft && (finish.shadow || contact) ? Finish.ground({ set, layout, height }) : null;
       if (g) {
         const where = [layout, height, matrix, ev()], args = { g, layout, height, matrix, box, mask: mask(), edge: shadowEdge };
         if (finish.shadow && sun.direction !== null) {
-          drawShadow(x, cached('shadow', [where, sun, finish.softness], () => tinted(Finish.shadow({ ...args, sun, softness: finish.softness }))), finish.shadow);
+          drawShadow(x, cached('shadow', [where, sun, finish.softness, shade], () => tinted(Finish.shadow({ ...args, sun, softness: finish.softness }), shade)), finish.shadow);
         }
-        if (contact) drawShadow(x, cached('contact', where, () => tinted(Finish.contact(args))), finish.contact);
+        if (contact) drawShadow(x, cached('contact', [where, shade], () => tinted(Finish.contact(args), shade)), finish.contact);
       }
       x.restore();
       if (feet && !real && finish.contact) drawFeet(x, feet, Math.min(1, finish.contact / (soft ? 40 : 70)));

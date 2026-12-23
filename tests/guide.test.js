@@ -59,6 +59,10 @@ test('光の向きと硬さ', () => {
   assert.equal(Guide.light({ sunDirection: 0, sunElevation: -3 }, '夕方').direction, null);
   assert.equal(Guide.light({ sunDirection: 0, sunElevation: 30 }, '夜').direction, null);
   assert.equal(Guide.light({ sunDirection: null, sunElevation: 30 }, '雨').direction, null);
+  const room = Guide.light({ sunDirection: 0, sunElevation: 30 }, '室内'); // 部屋には日なたの光が入らないので、太陽の向きを使わない
+  assert.equal(room.direction, null);
+  assert.match(room.text, /室内/);
+  assert.match(room.quality, /窓/);
 });
 
 test('焦点距離・構図の注意と、布の色', () => {

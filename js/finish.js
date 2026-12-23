@@ -42,11 +42,15 @@ const Finish = (() => {
   // 影の初めの値 30 は、試作の期待画像の明るさ（背景に対する比）に合わせた。明るさ・コントラスト・色温度・彩度も、
   // 試作（白い服を基準に合わせた色）に、ドールの所の色の分かれ方が一番近くなる値（prototypes/harmonize-check/cloudy.py）
   const CLOUDY = { shadowSource: 'soft', shadow: 30, contact: 30, softness: 70, brightness: 14, contrast: -19, warmth: -25, saturation: 0, sunSide: 0 };
+  // 室内：窓や照明の光は広がっているので、向きのない影にする。部屋は屋外より暗く、床の色も濃いので、ドールは少し暗く、影は濃くする。
+  // 部屋の写真で、手で合わせた値から決めた（仮の値）
+  const INDOOR = { ...NEUTRAL, shadowSource: 'soft', shadow: 60, contact: 85, softness: 70, brightness: -12 };
   const WEATHER = {
     晴れ: { shadow: 55, softness: 15, brightness: 10, contrast: 10, warmth: 10, saturation: 5, sunSide: 30, skyShade: 30 },
     夕方: { shadow: 50, softness: 25, brightness: 0, contrast: 5, warmth: 25, saturation: 5, sunSide: 30, skyShade: 20 },
     曇り: CLOUDY, 雨: CLOUDY, 日陰: CLOUDY,
     夜: { ...NEUTRAL, shadow: 0, softness: 50 },
+    室内: INDOOR,
   };
 
   // 仕上げの初めの値。手で持つ構図は地面に接していないので影を付けず、背景を少しぼかす。
@@ -255,7 +259,7 @@ const Finish = (() => {
   }
 
   // 接地影：足元に接している部分のすぐ下の、濃い影
-  // ---- 向きのない影（曇り・雨・日陰） ----
+  // ---- 向きのない影（曇り・雨・日陰・室内） ----
   // 画面上で描く（地面に投影しない）。大きさは背景に置いたドールの高さ H に対する割合（試作の値）
   const SOFT = {
     band: 0.03, // 足の輪郭に沿う影に使う、列ごとのいちばん下の不透明な画素から上の幅

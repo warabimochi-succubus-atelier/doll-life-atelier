@@ -66,7 +66,7 @@ const Match = (() => {
 
   // カメラから見た光の向き（度。右がプラス）どうしを比べる。ドールを窓からの日差しで撮ったときだけ意味がある
   function light(bg, doll) {
-    if (!known(bg, doll)) return { ...missing('light'), message: '太陽の向きが分からないか、日の出ていない時間のため比べられません' };
+    if (!known(bg, doll)) return { ...missing('light'), message: '太陽の向きが分からないか、日の出ていない時間や室内の背景のため比べられません' };
     const diff = Math.round(Math.abs(((((doll - bg + 180) % 360) + 360) % 360) - 180));
     const lv = level(diff, LIMITS.light);
     const side = (v) => Sun.describe(v).replace(/（.*）/, '');
