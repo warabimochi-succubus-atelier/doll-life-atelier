@@ -199,6 +199,15 @@ test('縁に背景の光を回り込ませる所：縁のすぐ内側だけ', ()
   assert.equal(r[at(190, 100)], 0); // 外
 });
 
+test('縁に背景の光を回り込ませる所：写真の端で切れた所には出さない', () => {
+  // 下の端まで続く、幅 100 の切り抜き
+  const n = 200, a = new Uint8ClampedArray(n * n), at = (x, y) => y * n + x;
+  for (let y = 60; y < n; y++) for (let x = 50; x < 150; x++) a[at(x, y)] = 255;
+  const r = Finish.rim(a, n, n);
+  assert.equal(r[at(100, n - 1)], 0); // 下の端
+  assert.ok(r[at(50, n - 1)] > 100 && r[at(100, 60)] > 100); // 左の輪郭と上の輪郭
+});
+
 test('縁に回り込ませる初めの値：夜は 0、それ以外は 25', () => {
   assert.equal(Finish.initial({ weather: '晴れ', template: null }).wrap, 25);
   assert.equal(Finish.initial({ weather: null, template: null }).wrap, 25);
@@ -270,6 +279,22 @@ test('向きのない影：前後にずれた両足のそれぞれの下に付�
   const lighter = Finish.soft({ layout, height: H, matrix: [1, 0, 0, 1, 0, 0], mask: m, shadow: 40, contact: 0, edge: 384 });
   assert.ok(lighter.data.every((v, i) => v <= r.data[i]));
   assert.equal(Finish.soft({ layout, height: H, matrix: [1, 0, 0, 1, 0, 0], mask: m, shadow: 0, contact: 0, edge: 384 }), null);
+});
+
+test('向きのない影：奥の足が 8% より上でも付く。長いすそには付かない', () => {
+  const W = 1000, H = 2000, layout = { marks: { top: { x: 500, y: 0 }, foot: { x: 450, y: 2000 } } };
+  const run = (...parts) => {
+    const m = { width: W, height: H, scale: 1, data: new Uint8Array(W * H) };
+    for (const [x0, x1, y0, y1] of parts) for (let y = y0; y < y1; y++) m.data.fill(255, y * W + x0, y * W + x1);
+    const r = Finish.soft({ layout, height: H, matrix: [1, 0, 0, 1, 0, 0], mask: m, shadow: 0, contact: 85, edge: 384 });
+    return (x, y) => r.data[Math.floor((y - r.y) / r.scale) * r.width + Math.floor((x - r.x) / r.scale)] / 255;
+  };
+  // 奥の足の下端は、足元の 10% 上（y=1800）
+  const legs = run([400, 500, 1500, 2000], [520, 640, 1500, 1800]);
+  assert.ok(legs(580, 1812) > 0.5 && legs(450, 2012) > 0.5);
+  // 同じ高さに広がるすそ（幅 30%）
+  const hem = run([400, 500, 1500, 2000], [200, 800, 1000, 1800]);
+  assert.ok(hem(700, 1812) < 0.02 && hem(450, 2012) > 0.5);
 });
 
 test('空の色：上の青い空と全体を混ぜた色の比。飛んだ所は除き、鮮やかさは 0.25 で止める', () => {

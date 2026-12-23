@@ -6,7 +6,6 @@ const Scene = (() => {
   const CUT = 1280; // 見本でドールの仕上げを処理するときの、切り抜きの長辺の上限（画素）
   const SHADOW = 384, SHADOW_EXPORT = 1280; // 影を計算する大きさ（見本と書き出し）
   const SCAN = 1024; // 切り抜きの印を決めるときに調べる画像の長辺（画素）
-  const MASKS = ['sharp', 'wet', 'snow', 'dust']; // 背景に重なる1枚のマスク
 
   // マスクと奥行きに付ける番号。中身が変わるたびに新しくし、描き直すかを決める（消して作り直しても重ならない）
   let version = 0;
@@ -24,7 +23,7 @@ const Scene = (() => {
     const img = await Photo.decode(cutBlob), pixels = scanPixels(img), full = scan(pixels, take.cutout);
     if (!full) return null;
     const eraseMask = Mask.restoreSingle(take.erase, take.cutout), erase = snapshot(eraseMask);
-    const singles = Object.fromEntries(MASKS.flatMap((n) => { const m = Mask.restoreSingle(take[n], set); return [[`${n}Mask`, m], [n, snapshot(m)]]; }));
+    const sharpMask = Mask.restoreSingle(take.sharp, set);
     const marks = (erase && scan(pixels, take.cutout, erase)) || full;
     const layout = { ...Compose.initial(set), ...(take.layout ? {} : Life.start(doll)), ...take.layout }, colors = await loadColors(set, take), depthMap = withVersion(depth);
     layout.marks ??= { top: marks.top, foot: marks.foot };
@@ -34,7 +33,7 @@ const Scene = (() => {
     const cut = Photo.reduce(img, PREVIEW);
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box: full.box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
     return {
-      set, take, doll, layout, depthMap, auto: marks, box: cutBox, sides, fullBox: full.box, pixels, eraseMask, erase, ...singles, bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
+      set, take, doll, layout, depthMap, auto: marks, box: cutBox, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp: snapshot(sharpMask), bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
       fronts: await loadFronts(take),
       // 前の版で保存した仕上げは見た目を変えない：blurDepth がなければ背景を一様にぼかし、shadowSource がなければ太陽の向きから作る影（初めの値から引き継がない）
       colors, finish: { ...initialFinish({ set, take, colors, depthMap }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo', ...Fall.pick(take.finish) } : {}) }, plate: await loadPlate(take),

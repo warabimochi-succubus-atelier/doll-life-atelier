@@ -1,10 +1,8 @@
-// 合成の描画：背景（積もる雪・ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨・雪 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨・雪 → 窓ガラス → 手前のぼけ（前景レイヤー）の順に重ねる（ドールが窓の内側なら、背景 → 雨・雪 → 窓ガラス → ドール → 手前のぼけ）。画面の見本と書き出しで同じものを使う
+// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨・雪 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨・雪 → 窓ガラス → 手前のぼけ（前景レイヤー）の順に重ねる（ドールが窓の内側なら、背景 → 雨・雪 → 窓ガラス → ドール → 手前のぼけ）。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
   const ROOM_SHADOW = [18, 13, 10]; // 室内の影の色。青空の光が入らないので、青くしない
   const GLASS_EDGE = 1200, GLASS_QUICK = 900; // ガラスの曇りをぼかすときの画像の長辺の上限と、ドラッグの間に描くガラスの長辺（画素）
-  const WET_EDGE = 1400, WET_QUICK = 700; // 濡れた地面を作る画像の長辺と、ドラッグの間の長辺（画素）
-  const SNOW_EDGE = 1600, SNOW_QUICK = 700, BLUR_QUICK = 512; // 積もった雪を作る画像の長辺と、「積もる量」を動かす間の長辺・そのときの背景のぼかしの長辺（画素）
   const FALL_EDGE = 4032; // 雨と雪を描く画像の長辺の上限（画素。書き出す画像の長辺と同じ）
   const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
 
@@ -17,8 +15,7 @@ const Layers = (() => {
 
   // bg / cut：背景と切り抜きの画像か Canvas。bgSize / cutSize：それぞれの元の画素数。box：切り抜きの不透明な部分（元の画素。消しブラシで消す前）。
   // cutScale：切り抜きを何倍に縮めて処理するか、shadowEdge：影を計算する大きさ
-  function create({ bg: photo, bgSize, cut, cutSize, box, cutScale, shadowEdge }) {
-    let bg = photo; // 描くのに使う背景。雪を積もらせるときは、雪を重ねた背景（paint のたびに snowed で決める）
+  function create({ bg, bgSize, cut, cutSize, box, cutScale, shadowEdge }) {
     // 処理は重いので、関係する値が変わったときだけやり直す
     const cache = {};
     function cached(name, key, make) {
@@ -83,7 +80,7 @@ const Layers = (() => {
     // 遠くのかすみの色。背景の上のほう（空）の平均を、灰色に寄せた色（夜の背景では暗いまま）
     const airColor = () => cached('air', 0, () => {
       const c = canvas(32, 32), a = context(c);
-      a.drawImage(photo, 0, 0, 32, 32);
+      a.drawImage(bg, 0, 0, 32, 32);
       const { data } = a.getImageData(0, 0, 32, 12), sum = [0, 0, 0];
       release({ canvas: c });
       for (let i = 0; i < data.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += data[i + k];
@@ -139,168 +136,6 @@ const Layers = (() => {
         r.restore();
       }
       release({ canvas: dot });
-    }
-
-    // ---- 積もる雪（js/snow.js） ----
-
-    // 雪を背景に重ねた画像を bg にする（背景のぼかし・前景・縁に回り込む光・映り込みにも、雪が入るように）。塗った所がないか、積もる量が 0 なら元の写真。
-    // 戻り値：雪の積もり方 { deep, area, width, height, view, pile }（地面に積もっていなければ deep は 0）。雪がなければ null
-    let snowKey = '', rough = false; // rough：「積もる量」を動かしている間か（背景のぼかしも粗く作る）
-    const OF_BG = /^(bg|bgRough|wrapBg|sharp|front|wet.*|glass|depth:.*)$/; // 背景の画像から作るもの（cache の名前）
-    function snowed({ set, finish, snow, dust, snowQuick }) {
-      const { pile } = Snow.pick(finish), on = pile > 0 && (snow || dust), key = on ? JSON.stringify([snow?.version, dust?.version, pile, Finish.backdrop(set), Boolean(snowQuick)]) : '';
-      if (key === snowKey) return on ? cache.snow.value : null;
-      snowKey = '';
-      for (const n of [...Object.keys(cache).filter((c) => OF_BG.test(c)), 'snow']) { release(cache[n]?.value); delete cache[n]; }
-      bg = photo;
-      rough = false;
-      const made = on ? cached('snow', key, () => snowLayer({ snow, dust, pile, view: Finish.backdrop(set), edge: snowQuick ? SNOW_QUICK : SNOW_EDGE })) : null;
-      snowKey = key;
-      rough = Boolean(made && snowQuick);
-      if (made) bg = made.canvas;
-      return made;
-    }
-    function snowLayer({ snow, dust, pile, view, edge }) {
-      const k = Math.min(1, edge / Math.max(bgSize.width, bgSize.height)), width = Math.round(bgSize.width * k), height = Math.round(bgSize.height * k);
-      const small = canvas(width, height), y = context(small), area = Snow.area([snow, dust], width, height);
-      y.imageSmoothingQuality = 'high';
-      y.drawImage(photo, 0, 0, width, height);
-      const r = Snow.layer({ bg: y.getImageData(0, 0, width, height).data, snow, dust, view, width, height, area }, { pile });
-      release({ canvas: small });
-      const sheet = canvas(area.width, area.height), full = canvas(photo.naturalWidth || photo.width, photo.naturalHeight || photo.height), x = full.getContext('2d');
-      context(sheet).putImageData(new ImageData(r.data, area.width, area.height), 0, 0);
-      x.drawImage(photo, 0, 0, full.width, full.height);
-      const kx = full.width / width, ky = full.height / height;
-      x.imageSmoothingQuality = 'high';
-      x.drawImage(sheet, area.x * kx, area.y * ky, area.width * kx, area.height * ky);
-      release({ canvas: sheet });
-      return { canvas: full, deep: r.deep, area, width, height, view, pile };
-    }
-
-    // 積もった雪に隠れている割合（0〜255）を、写真を width × height に縮めた画像の範囲 a で返す（濡れた地面は、雪の下では見えない）。雪がなければ null
-    function snowOver(a, width, height) {
-      const s = snowKey && cache.snow.value;
-      if (!s) return null;
-      const out = new Uint8Array(a.width * a.height), kx = s.width / width, ky = s.height / height;
-      for (let y = 0; y < a.height; y++) {
-        const sy = Math.floor((y + a.y + 0.5) * ky) - s.area.y;
-        if (sy < 0 || sy >= s.area.height) continue;
-        for (let x = 0; x < a.width; x++) {
-          const sx = Math.floor((x + a.x + 0.5) * kx) - s.area.x;
-          if (sx >= 0 && sx < s.area.width) out[y * a.width + x] = s.deep[sy * s.area.width + sx];
-        }
-      }
-      return out;
-    }
-
-    // 雪に沈む足：{ path（ドールを描く範囲。背景の画素）, lift（影を持ち上げる画素数）, feet（足ごとの、雪に触れる所。背景の画素） }。足元が雪の上になければ null
-    function sunk(cover, { set, layout, placed: { height, matrix } }) {
-      if (!cover || layout.part === 'up' || set.template === 'hand') return null;
-      return cached('sunk', [snowKey, matrix, height, ev()], () => {
-        const [a, b, c, d, e, f] = matrix, at = (x, y) => ({ x: a * x + c * y + e, y: b * x + d * y + f });
-        const corners = [at(box.left, box.top), at(box.right, box.top), at(box.left, box.bottom), at(box.right, box.bottom)];
-        const left = Math.min(...corners.map((p) => p.x)), right = Math.max(...corners.map((p) => p.x)), bottom = Math.max(...corners.map((p) => p.y)) + 2, top = bottom - height * 0.35;
-        const q = Math.min(1, 700 / (right - left)), t = canvas((right - left) * q, (bottom - top) * q), x = context(t);
-        x.setTransform(q, 0, 0, q, -left * q, -top * q);
-        x.transform(...matrix);
-        x.imageSmoothingQuality = 'high';
-        drawCut(x, 0, 0, cutSize.width, cutSize.height);
-        const alpha = alphaOf(x.getImageData(0, 0, t.width, t.height)), { area, deep, width, view, pile } = cover, k = bgSize.width / width, locate = Snow.ground(view, k), g = {};
-        const depth = (px, py) => {
-          const sx = Math.round((left + px / q) / k), sy = Math.round((top + py / q) / k), cx = sx - area.x, cy = sy - area.y;
-          if (cx < 0 || cy < 0 || cx >= area.width || cy >= area.height || locate(sx, sy, g).near <= 1) return 0;
-          return Snow.raised(g, pile) * (deep[cy * area.width + cx] / 255) * k * q;
-        };
-        const r = Snow.sink(alpha, t.width, t.height, height * q, depth), far = 1e6;
-        release({ canvas: t });
-        if (!r) return null;
-        const path = new Path2D();
-        path.moveTo(-far, -far);
-        path.lineTo(far, -far);
-        path.lineTo(far, far);
-        const n = r.line.length, y = (i) => (r.line[i] === Infinity ? far : top + r.line[i] / q);
-        path.lineTo(left + n / q, far);
-        for (let i = n - 1; i >= 0; i--) { path.lineTo(left + (i + 1) / q, y(i)); path.lineTo(left + i / q, y(i)); }
-        path.lineTo(left, far);
-        path.lineTo(-far, far);
-        path.closePath();
-        return { path, lift: r.lift / q, feet: r.feet.map((o) => ({ x: left + o.x / q, y: top + o.y / q, width: o.width / q })), tall: height };
-      });
-    }
-    // 雪に沈んだ足の接地影：足の輪郭に沿う影は雪の面と合わないので、足ごとに、雪に触れる所の周りをぼんやり陰らせる
-    function drawFeet(x, { feet, tall }, strength) {
-      for (const f of feet) {
-        const rx = f.width * 0.85, ry = Math.min(rx * 0.3, tall * 0.02), g = x.createRadialGradient(0, 0, 0, 0, 0, rx);
-        for (let t = 0; t <= 8; t++) g.addColorStop(t / 8, `rgba(${Snow.SHADE},${0.6 * strength * (1 - (t / 8) ** 2) ** 2})`);
-        x.save();
-        x.translate(f.x, f.y);
-        x.scale(1, ry / rx);
-        x.fillStyle = g;
-        x.fillRect(-rx, -rx, rx * 2, rx * 2);
-        x.restore();
-      }
-    }
-
-    // ---- 濡れた地面（js/wet.js） ----
-
-    // 塗った所の濡れ方と、ドールの入った映り込み。塗った所がないか、濡れ具合が 0 なら null。mirrored：ドールを映すか
-    function wetLayer(s, sun, mirrored) {
-      const { set, layout, finish, wet: m, placed: { matrix } } = s, v = Wet.pick(finish), quick = Boolean(s.quick), tag = quick ? ':quick' : '';
-      if (!m || !v.wet) return null;
-      const long = Math.max(bgSize.width, bgSize.height), k = Math.min(1, (quick ? WET_QUICK : WET_EDGE) / long), width = Math.round(bgSize.width * k), height = Math.round(bgSize.height * k);
-      const area = Wet.area(m, width, height), view = Finish.backdrop(set);
-      if (!area) return null;
-      const key = [m.version, v, view, finish.blur];
-      const base = cached(`wetBase${tag}`, key, () => {
-        const read = (img) => { const c = canvas(width, height), y = context(c); y.imageSmoothingQuality = 'high'; y.drawImage(img, 0, 0, width, height); const d = y.getImageData(0, 0, width, height).data; release({ canvas: c }); return d; };
-        const own = read(bg), r = Wet.surface({ bg: own, src: finish.blur ? read(blurred(finish.blur)) : own, mask: m, dry: snowOver(area, width, height), view, width, height, area }, v);
-        const c = canvas(area.width, area.height), seen = canvas(area.width, area.height);
-        context(c).putImageData(new ImageData(r.tone, area.width, area.height), 0, 0);
-        context(seen).putImageData(new ImageData(r.mirror, area.width, area.height), 0, 0);
-        return { canvas: c, seen, ...r };
-      });
-      const looks = [...Object.keys(Look.NONE), ...Object.keys(Fall.NONE), ...Object.keys(Glass.NONE)], rest = Object.fromEntries(Object.entries(finish).filter(([n]) => !looks.includes(n)));
-      const image = cached(`wet${mirrored ? '' : 'Plain'}${tag}`, [key, mirrored && [matrix, rest, layout.foot, sun, ev()]], () => {
-        const c = canvas(area.width, area.height), y = context(c);
-        y.drawImage(base.seen, 0, 0);
-        if (mirrored) {
-          y.save();
-          y.imageSmoothingQuality = 'high';
-          y.setTransform(width / bgSize.width, 0, 0, height / bgSize.height, -area.x, -area.y);
-          y.transform(...Wet.flip(layout.foot, view.roll));
-          y.transform(...matrix);
-          const d = doll(finish, Finish.lightVector(sun, layout.flip), Math.hypot(matrix[0], matrix[1]));
-          y.drawImage(d.canvas, rect.x - d.pad, rect.y - d.pad, rect.width + d.pad * 2, rect.height + d.pad * 2);
-          y.restore();
-        }
-        // 濡れただけの所：縦に流れてぼけた映り込み。小さくした画像をぼかして拡大する
-        const unit = width / 1000, small = canvas(area.width / (6 * unit), area.height / (18 * unit)), z = context(small), wide = canvas(area.width, area.height), w = context(wide);
-        z.imageSmoothingQuality = w.imageSmoothingQuality = 'high';
-        z.drawImage(c, 0, 0, small.width, small.height);
-        const soft = z.getImageData(0, 0, small.width, small.height);
-        soft.data.set(Finish.blur(soft.data, small.width, small.height, 4, 2));
-        z.putImageData(soft, 0, 0);
-        w.drawImage(small, 0, 0, wide.width, wide.height);
-        const out = y.createImageData(area.width, area.height);
-        Wet.reflect(out.data, y.getImageData(0, 0, area.width, area.height).data, w.getImageData(0, 0, area.width, area.height).data, base, area.width, area.height);
-        y.putImageData(out, 0, 0);
-        release({ canvas: small });
-        release({ canvas: wide });
-        return { canvas: c };
-      });
-      const kx = bgSize.width / width, ky = bgSize.height / height;
-      return { tone: base.canvas, image: image.canvas, x: area.x * kx, y: area.y * ky, width: area.width * kx, height: area.height * ky };
-    }
-    // 地面を暗く、色を濃くしてから、映り込みを重ねる。影は先に描いてあるので、水面では映り込みに隠れて薄くなる
-    function drawWet(x, r) {
-      if (!r) return;
-      x.save();
-      x.imageSmoothingQuality = 'high';
-      x.globalCompositeOperation = 'multiply';
-      x.drawImage(r.tone, r.x, r.y, r.width, r.height);
-      x.globalCompositeOperation = 'source-over';
-      x.drawImage(r.image, r.x, r.y, r.width, r.height);
-      x.restore();
     }
 
     // ---- 窓ガラス（js/glass.js） ----
@@ -377,8 +212,15 @@ const Layers = (() => {
         // ぼかすと輪郭が外へ広がるので、その分（3σ）の余白を足してからぼかす。pad は余白の幅（処理する画素）
         const pad = soften ? Math.ceil(soften * 3) : 0, out = pad ? new ImageData(image.width + pad * 2, image.height + pad * 2) : image;
         if (pad) {
-          for (let y = 0; y < image.height; y++) out.data.set(image.data.subarray(y * image.width * 4, (y + 1) * image.width * 4), ((y + pad) * out.width + pad) * 4);
+          // 余白には端の画素を続けておき、ぼかした後、写真の端で切れている側の余白を消す（切れた所が透けて、背景が帯に見えないように。ほかの側の端は透明）
+          const from = new Uint32Array(image.data.buffer), to = new Uint32Array(out.data.buffer), near = (v, n) => Math.min(n - 1, Math.max(0, v - pad));
+          for (let y = 0, i = 0; y < out.height; y++) for (let x = 0; x < out.width; x++, i++) to[i] = from[near(y, image.height) * image.width + near(x, image.width)];
           Texture.soften(out.data, out.width, out.height, soften);
+          const ends = { left: rect.x <= 0, top: rect.y <= 0, right: rect.right >= cutSize.width, bottom: rect.bottom >= cutSize.height };
+          for (let y = 0, i = 0; y < out.height; y++) {
+            const gone = (ends.top && y < pad) || (ends.bottom && y >= pad + image.height);
+            for (let x = 0; x < out.width; x++, i++) if (gone || (ends.left && x < pad) || (ends.right && x >= pad + image.width)) to[i] = 0;
+          }
         }
         const c = canvas(out.width, out.height);
         context(c).putImageData(out, 0, 0);
@@ -415,7 +257,7 @@ const Layers = (() => {
     function skyOf() {
       if (sky === undefined) {
         const c = canvas(128, 128), x = context(c);
-        x.drawImage(photo, 0, 0, 128, 128);
+        x.drawImage(bg, 0, 0, 128, 128);
         sky = Finish.skyColor(x.getImageData(0, 0, 128, 128).data, 128, 128);
         release({ canvas: c });
       }
@@ -454,20 +296,12 @@ const Layers = (() => {
       x.restore();
     }
 
-    // ぼかしのもとにする背景。「積もる量」を動かす間は、縮めたものを1つ作って使い回す（元の大きさから段ごとに縮めると重い）
-    const blurSource = () => (!rough ? bg : cached('bgRough', 0, () => {
-      const k = Math.min(1, BLUR_QUICK / Math.max(bgSize.width, bgSize.height)), c = canvas(bgSize.width * k, bgSize.height * k), x = context(c);
-      x.imageSmoothingQuality = 'high';
-      x.drawImage(bg, 0, 0, c.width, c.height);
-      return { canvas: c };
-    }).canvas);
-
     // ぼかした背景。小さくした画像をぼかして拡大する
     const blurred = (strength, name = 'bg') => cached(name, strength, () => {
       const sigma = Finish.blurSigma(strength), long = Math.max(bgSize.width, bgSize.height);
-      const edge = Math.min(rough ? BLUR_QUICK : 1600, long, 3 / sigma), c = canvas((bgSize.width * edge) / long, (bgSize.height * edge) / long), x = context(c);
+      const edge = Math.min(1600, long, 3 / sigma), c = canvas((bgSize.width * edge) / long, (bgSize.height * edge) / long), x = context(c);
       x.imageSmoothingQuality = 'high';
-      x.drawImage(blurSource(), 0, 0, c.width, c.height);
+      x.drawImage(bg, 0, 0, c.width, c.height);
       const image = x.getImageData(0, 0, c.width, c.height);
       image.data.set(Finish.blur(image.data, c.width, c.height, 4, Math.max(1, sigma * edge - 0.5)));
       x.putImageData(image, 0, 0);
@@ -482,9 +316,9 @@ const Layers = (() => {
     const level = (sigma) => {
       const q = 2 ** (Math.round(Math.log2(sigma) * SIGMA_STEP) / SIGMA_STEP), name = `depth:${q}`;
       return { name, canvas: cached(name, q, () => {
-        const long = Math.max(bgSize.width, bgSize.height), edge = Math.min(rough ? BLUR_QUICK : 1024, long, (long * 3.5) / q), c = canvas((bgSize.width * edge) / long, (bgSize.height * edge) / long), x = context(c);
+        const long = Math.max(bgSize.width, bgSize.height), edge = Math.min(1024, long, (long * 3.5) / q), c = canvas((bgSize.width * edge) / long, (bgSize.height * edge) / long), x = context(c);
         x.imageSmoothingQuality = 'high';
-        x.drawImage(blurSource(), 0, 0, c.width, c.height);
+        x.drawImage(bg, 0, 0, c.width, c.height);
         // 3回重ねた平均の幅 r の標準偏差は √(r(r+1))。縮めた分のぼけがあるので、足りない分だけぼかす
         const s = (q * c.width) / bgSize.width, r = Math.floor(Math.sqrt(s * s + 0.25) - 0.5);
         if (r >= 1) {
@@ -668,9 +502,7 @@ const Layers = (() => {
     // plate：実写の影（{ img, x, y, width, height, scale, offset }。take.plate に画像を足したもの）。
     // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
     // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う。
-    // wet：濡らす所（同じ形。js/wet.js）。snow・dust：雪を積もらせる地面と、雪を乗せる物（同じ形。js/snow.js）。
     // depthMap：背景の奥行き（js/depth.js の pack の形と version。なければ null）。あれば、距離に応じたぼかしに使う
-    // snowQuick：「積もる量」のスライダーを動かしている間か（雪を粗く作って速くする）
     // quick：ドラッグの間か（ドールも窓の外のとき、ガラスを粗く描いて速くする）
     // take：雨・雪・水滴の種に使う（同じドール写真なら、いつも同じに降る）
     // part：動画のために層を分けて描くとき、'back'（背景・影・かすみ）・'doll'（ドール）・'fore'（前景）・'near'（手前のぼけ）・'outside'（窓の外の景色）のどれか。雨・雪と窓ガラスは描かない。
@@ -681,8 +513,8 @@ const Layers = (() => {
       if (part === 'near') { for (const f of s.fronts) drawFront(x, f); return null; }
       const { set, take, layout, placed: { height, matrix }, finish } = s, resolved = Shot.resolve(set), id = Look.seed(take?.id ?? '');
       const fall = Fall.active(finish) ? Fall.pick(finish) : null, pane = Glass.active(finish) ? Glass.pick(finish) : null;
-      const line = fall && horizonLine(set, layout, height), cover = snowed(s);
-      const w = { sun: Finish.sun(resolved, set.weather), fall, seed: fall ? id + fall.fallSeed * 1013 : 0, horizon: line ? Math.round(line.at * 1000) / 1000 : 0.4, ground: Boolean(line), sunk: pane?.glass === 'in' ? null : sunk(cover, s) };
+      const line = fall && horizonLine(set, layout, height);
+      const w = { sun: Finish.sun(resolved, set.weather), fall, seed: fall ? id + fall.fallSeed * 1013 : 0, horizon: line ? Math.round(line.at * 1000) / 1000 : 0.4, ground: Boolean(line) };
       if (part === 'outside') return drawOutside(x, s, w, false);
       if (part) return drawScene(x, s, w, part);
       if (!pane) drawScene(x, s, w);
@@ -691,7 +523,7 @@ const Layers = (() => {
         x.save();
         if (pane.glass === 'in') {
           // ドールは窓の内側：外の景色と雨・雪だけをガラス越しにする。背景のぼかしはガラスの曇りに任せ、外の地面に付く影・しぶきと、前景（外の草や枝）は描かない
-          const sheet = cached('glass', [pane, seed, fall, w.seed, w.horizon, snowKey, s.wet?.version, Wet.pick(finish)], () => glassSheet((y) => {
+          const sheet = cached('glass', [pane, seed, fall, w.seed, w.horizon], () => glassSheet((y) => {
             drawOutside(y, s, w);
             if (fall) drawFallFront(y, fall, w.seed);
           }, pane, seed));
@@ -699,7 +531,7 @@ const Layers = (() => {
           drawDoll(x, s, w);
         } else {
           const look = Object.keys(Look.NONE), rest = Object.fromEntries(Object.entries(finish).filter(([k]) => !look.includes(k))); // 風合いはガラスの後に掛けるので、変えても描き直さない
-          const key = [pane, seed, rest, layout, height, matrix, resolved, set.weather, set.template, set.cameraHeight, w.seed, ev(), s.foreground?.version, s.sharp?.version, s.wet?.version, snowKey, s.depthMap?.version, Boolean(s.plate), Boolean(s.quick)];
+          const key = [pane, seed, rest, layout, height, matrix, resolved, set.weather, set.template, set.cameraHeight, w.seed, ev(), s.foreground?.version, s.sharp?.version, s.depthMap?.version, Boolean(s.plate), Boolean(s.quick)];
           x.drawImage(cached('glass', key, () => glassSheet((y) => drawScene(y, s, w), pane, seed, s.quick)).canvas, 0, 0, bgSize.width, bgSize.height);
         }
         x.restore();
@@ -712,7 +544,6 @@ const Layers = (() => {
       const { layout, placed: { height }, finish } = s;
       x.imageSmoothingQuality = 'high';
       x.drawImage(bg, 0, 0, bgSize.width, bgSize.height);
-      drawWet(x, wetLayer({ ...s, quick: false, finish: { ...finish, blur: 0 } }, sun, false));
       if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, false, grains);
       return fall && { v: fall, seed, splash: false };
     }
@@ -725,9 +556,7 @@ const Layers = (() => {
     function drawFallFront(x, fall, seed) { x.drawImage(fallSheet('fallFront', ['mid', 'near'], fall, seed), 0, 0, bgSize.width, bgSize.height); }
 
     // 仕上げをしたドールと、縁に回り込む背景の光
-    function drawDoll(x, { layout, placed: { matrix }, finish }, { sun, sunk: feet }) {
-      x.save();
-      if (feet) x.clip(feet.path); // 雪に沈んだ足を隠す
+    function drawDoll(x, { layout, placed: { matrix }, finish }, { sun }) {
       x.save();
       x.transform(...matrix);
       const d = doll(finish, Finish.lightVector(sun, layout.flip), Math.hypot(matrix[0], matrix[1]));
@@ -736,13 +565,12 @@ const Layers = (() => {
       x.drawImage(d.canvas, rect.x - d.pad, rect.y - d.pad, rect.width + d.pad * 2, rect.height + d.pad * 2);
       x.restore();
       if (finish.wrap) drawWrap(x, finish, matrix);
-      x.restore();
     }
 
     // 背景から、ドールの前の雨・雪まで（窓ガラスと手前のぼけより下）
     function drawScene(x, s, w, part = null) {
-      const { fall, seed, ground, sunk: feet } = w, { set, foreground } = s;
-      const splash = ground && set.template !== 'hand' && !feet; // 雪の上では、しぶきは上がらない
+      const { fall, seed, ground } = w, { set, foreground } = s;
+      const splash = ground && set.template !== 'hand';
       x.imageSmoothingQuality = 'high';
       if (!part || part === 'back') drawBack(x, s, w, splash, !part);
       if (!part || part === 'doll') drawDoll(x, s, w);
@@ -754,8 +582,8 @@ const Layers = (() => {
       return fall && { v: fall, seed, splash: fall.fall === 'rain' && splash };
     }
 
-    // ドールの後ろ：背景・影・濡れた地面・後ろの雨や雪
-    function drawBack(x, s, { sun, fall, seed, horizon, sunk: feet }, splash, grains) {
+    // ドールの後ろ：背景・影・後ろの雨や雪
+    function drawBack(x, s, { sun, fall, seed, horizon }, splash, grains) {
       const { set, layout, placed: { height, matrix }, finish, plate, sharp, depthMap = null } = s;
       // 背景：奥行きの推定があればそれで、なければ地面の式でぼかす。
       // 前の版で保存した仕上げ（blurDepth がない）と、どちらも決められないときは、全体を同じ強さでぼかす
@@ -770,15 +598,12 @@ const Layers = (() => {
         if (k) x.drawImage(k.canvas, k.x, k.y, k.width, k.height);
       }
 
-      // 雪に沈んだ分だけ、影も雪の面まで持ち上げる
-      x.save();
-      if (feet) x.translate(0, -feet.lift);
       // 実写の影を使うときは、太陽の向きから作る影と接地影は付けない（二重になるため）
       const real = plate && finish.shadowSource === 'real' && layout.part !== 'up';
       const shade = set.weather === '室内' ? ROOM_SHADOW : SHADOW_COLOR;
       if (real && finish.shadow) drawPlate(x, plate, matrix, finish.shadow, shade);
       // 向きのない影（曇り・室内など）：画面上で足元に付ける。アップと手で持つ構図では付けない。太陽の向きから作る影と接地影は付けない
-      const soft = !real && finish.shadowSource === 'soft', contact = feet ? 0 : finish.contact; // 雪に沈んだ足の接地影は drawFeet で描く
+      const soft = !real && finish.shadowSource === 'soft', { contact } = finish;
       if (soft && layout.part !== 'up' && set.template !== 'hand' && (finish.shadow || contact)) {
         drawShadow(x, cached('soft', [layout.marks, height, matrix, ev(), finish.shadow, contact, shade], () => tinted(Finish.soft({ layout, height, matrix, mask: mask(), shadow: finish.shadow, contact, edge: shadowEdge }), shade)), 100);
       }
@@ -790,10 +615,6 @@ const Layers = (() => {
         }
         if (contact) drawShadow(x, cached('contact', [where, shade], () => tinted(Finish.contact(args), shade)), finish.contact);
       }
-      x.restore();
-      if (feet && !real && finish.contact) drawFeet(x, feet, Math.min(1, finish.contact / (soft ? 40 : 70)));
-
-      drawWet(x, wetLayer(s, sun, layout.part !== 'up' && set.template !== 'hand'));
       if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, splash, grains);
     }
 
