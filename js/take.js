@@ -10,6 +10,29 @@ const Take = (() => {
     return false;
   }
 
+  // 切り抜きが、元の写真の何倍の大きさで保存されているか、の候補。
+  // 写真アプリは、2400万画素の写真（長辺 5712）を長辺 4032 に縮めてから切り抜く（iPhone 16 Plus の写真で確かめた）
+  const APP_EDGE = 4032;
+  const cutoutScales = ({ width, height }) => { const long = Math.max(width, height); return long > APP_EDGE ? [1, APP_EDGE / long] : [1]; };
+
+  const EDGE = 0.004; // 元の写真の下の端までの残りが、写真の高さのこの割合以下なら、端に届いているとみなす
+
+  // ドールが、元の写真の下の端で切れているか。cut：切り抜き { data（RGBA）, width, height }、photo：元の写真 { height }、y：切り抜きの上端の、元の写真での位置（どれも同じ縮尺）。
+  // 写真アプリの切り抜きは余白を取ってあり、いつも画像の下の端に届くので、元の写真の中の位置で確かめる。
+  // 戻り値：null（切れていない）/ 'foot'（切れ目が細い。足元）/ 'wide'（切れ目が広い。合成ではアップとして始まる）
+  function bottomCut(cut, photo, y) {
+    const m = Compose.findMarks(cut.data, cut.width, cut.height);
+    if (!m || photo.height - (y + m.box.bottom) > Math.max(1, photo.height * EDGE)) return null;
+    return Compose.findCut(cut.data, cut.width, cut.height, m.box).bottom ? 'wide' : 'foot';
+  }
+
+  const RETAKE = '全身で使うなら、足の下に余白を空けて撮り直すと、靴の底まで入ります。切れているのがスタンドの丸い台だけなら、撮り直さずに、合成の「丸い台を消す」で消せます。';
+  // 切れているときに出す文。part：合成で決めた範囲（full・up。まだなら null）。アップと決めてあれば、切れていてよいので出さない
+  function cutNote(cut, part = null) {
+    if (!cut || part === 'up') return '';
+    return `${cut === 'wide' && !part ? 'ドールが写真の下の端で切れています。合成では「アップ」として始まります。' : '足元が、写真の下の端で切れています。'}${RETAKE}`;
+  }
+
   // 背景（撮影セット）とドール写真を比べる。足元の位置を決めた後は、足元を見下ろす角度も使う。戻り値は Match.compare と同じ
   function match(set, take) {
     const bg = Shot.resolve(set), doll = Shot.resolve(take);
@@ -40,5 +63,5 @@ const Take = (() => {
     return { grow, home: { height: m.height, distance: m.distance }, field, heightGap, heightOff: Math.abs(heightGap) > HEIGHT_GAP, near: Boolean(gap?.near) };
   }
 
-  return { fits, hasTransparency, match, homeCompare };
+  return { fits, hasTransparency, cutoutScales, bottomCut, cutNote, match, homeCompare };
 })();
