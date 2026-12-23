@@ -7,6 +7,11 @@ const { load, plain } = require('./load');
 const { Update, APP_VERSION } = load();
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
+test('混ざったファイルを直す pc/repair.js は、ほかより先に読む', () => {
+  const scripts = [...read('pc.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(scripts.slice(0, 2), ['js/update.js', 'pc/repair.js']);
+});
+
 test('js/version.js から版を読む', () => {
   assert.equal(Update.version(read('js/version.js')), APP_VERSION);
   assert.equal(Update.version('<!doctype html>'), null);
