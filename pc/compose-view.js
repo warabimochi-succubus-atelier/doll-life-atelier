@@ -392,6 +392,15 @@ const ComposeView = (() => {
     eraseTimer = setTimeout(saveErase, SAVE_DELAY);
   }
 
+  // 消しマスクの写し（まだ消していなければ null）と、消しマスクを丸ごと入れ替える（丸い台を消す。pc/stand-view.js）
+  const erased = () => (now.eraseMask ? { width: now.eraseMask.width, height: now.eraseMask.height, data: now.eraseMask.data.slice() } : null);
+  function setErased(mask) {
+    now.eraseMask = mask;
+    if (now.eraseShown) now.eraseShown.width = now.eraseShown.height = 0;
+    now.eraseShown = null;
+    finishErase();
+  }
+
   function saveErase() {
     clearTimeout(eraseTimer);
     eraseTimer = 0;
@@ -651,7 +660,7 @@ const ComposeView = (() => {
       draw(); // ドラッグの間は省いていた風合いをかけ直す（前景のブラシでは、手前に重ねる草も作り直す）
       if (moving) { frontFrom = null; changedFronts(); return; }
       if (painting === 'fg') { stroke = null; delete now.fgHeld; clearTimeout(fgTimer); fgTimer = setTimeout(saveForeground, 400); return; }
-      if (painting) { stroke = null; if (painting === 'erase') finishErase(); else finishSingle(painting); return; }
+      if (painting) { stroke = null; if (painting === 'erase') { finishErase(); dispatchEvent(new Event('erasechange')); } else finishSingle(painting); return; }
       if (cropping) { grab = null; return; }
       if (!moved && !cancelled && now.layout.part !== 'up') moveFoot(toPhoto(e));
     },
@@ -671,10 +680,8 @@ const ComposeView = (() => {
   for (const t of TOOLS) $(`#${t}-edit`).addEventListener('click', () => { if (now) setPainting(painting === t ? false : t); });
   $('#erase-clear').addEventListener('click', () => {
     if (!now?.eraseMask) return;
-    now.eraseMask = null;
-    if (now.eraseShown) now.eraseShown.width = now.eraseShown.height = 0;
-    now.eraseShown = null;
-    finishErase();
+    setErased(null);
+    dispatchEvent(new Event('erasechange'));
   });
   for (const t of Object.keys(SINGLES)) {
     $(`#${t}-clear`).addEventListener('click', () => {
@@ -1387,5 +1394,5 @@ const ComposeView = (() => {
     update();
   }
 
-  return { show, leave, load, fileName, current: () => now, byLife, setSize, setColor, depthState, estimateDepth };
+  return { show, leave, load, fileName, current: () => now, byLife, setSize, setColor, erased, setErased, depthState, estimateDepth };
 })();

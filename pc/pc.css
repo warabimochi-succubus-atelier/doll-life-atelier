@@ -114,6 +114,12 @@
 .choice-option canvas { max-width: 100%; max-height: calc(100vh - 330px); border-radius: 6px; }
 .choice-options.grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .grid .choice-option { padding: 4px; }
+/* 丸い台を消す：台の色（肌に近いベージュ）も白い服も見分けられる地の色にする */
+.stand { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.stand-dialog { width: min(1100px, calc(100vw - 32px)); }
+.stand-steps { margin-top: 12px; }
+.stand-status { min-height: 3.2em; }
+#stand-canvas { display: block; width: min(100%, calc((100vh - 330px) * var(--ratio, 1))); min-height: 200px; aspect-ratio: var(--ratio, 1); margin: 10px auto 0; border-radius: 10px; background: #34505c; cursor: crosshair; touch-action: none; }
 .grid .choice-option canvas { max-height: max(110px, calc((100vh - 390px) / 3)); }
 /* まとめて書き出す */
 .batch-item { display: grid; gap: 6px; height: 100%; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
