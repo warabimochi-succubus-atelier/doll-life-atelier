@@ -8,7 +8,7 @@
   <!-- 名前は js/app-info.js と同じにする（tests/app-files.test.js で確かめる）。画面の中の名前は data-app-name に入れる -->
   <title>Doll Outing Atelier</title>
   <meta name="apple-mobile-web-app-title" content="Outing">
-  <meta name="description" content="ドールとのお出かけを、ドールを連れ出さずに。">
+  <meta name="description" content="うちの子が、生きている世界。ドールが暮らす世界を写真にするアプリ。">
   <meta name="theme-color" content="#edf6fe" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0c1b33" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
@@ -59,9 +59,10 @@
       <p class="empty" id="set-empty" hidden>まだ背景がありません。<br>背景写真を読み込むと、画角・傾き・太陽の向きを計算し、撮影ガイドを出せます。</p>
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
       <details class="card">
-        <summary>背景を撮るときの構図</summary>
+        <summary>場面の一覧（背景を撮る前に）</summary>
         <p>ドールを置く場所を空けて撮ります。ふつうに人を撮るつもりで、立って撮れば大丈夫です。合成では、ドールを「身長何cmの人」として立たせるかを選べます。家では、撮影ガイドに出る距離と高さで、ドールに近づいて撮ります。ドールを実物大で大きく写したいときは、置きたい場所の近くで、低い位置から撮ってください。</p>
-        <ul class="templates" id="template-list"></ul>
+        <p>その子が何をしているところかを先に決めると、撮る背景が選びやすくなります。</p>
+        <ul class="templates" id="story-list"></ul>
       </details>
     </section>
 
@@ -76,6 +77,11 @@
         <img id="set-photo" class="set-photo" alt="背景写真">
         <p class="note" id="set-cropped" hidden>縦横比が 4:3 ではありません。切り取った写真だと、ドールの大きさがずれることがあります。</p>
         <p class="saved" id="set-saved" role="status"></p>
+        <div class="field">
+          <label for="set-story">場面（その子が何をしているところか）</label>
+          <select id="set-story" aria-describedby="set-story-text"></select>
+          <p class="hint" id="set-story-text"></p>
+        </div>
         <a class="btn btn-primary btn-wide" id="set-guide">撮影ガイドを開く</a>
 
         <div class="card" id="set-manual" hidden>
@@ -127,7 +133,7 @@
             <button type="button" class="btn btn-small" id="set-weather-use" hidden>この天候にする</button>
           </div>
           <div class="field">
-            <label for="set-template">構図</label>
+            <label for="set-template">撮り方</label>
             <select id="set-template" aria-describedby="set-template-text"></select>
             <p class="hint" id="set-template-text"></p>
           </div>
@@ -159,6 +165,10 @@
         <div class="guide-controls">
           <button type="button" class="btn btn-primary" id="guide-start">ガイドを始める</button>
           <button type="button" class="btn" id="guide-stop" hidden>止める</button>
+        </div>
+        <div class="card" id="guide-story" hidden>
+          <h3>場面：<span id="guide-story-name"></span></h3>
+          <dl class="facts" id="guide-story-rows"></dl>
         </div>
         <div class="card guide-overlay">
           <h3>重ね方</h3>
@@ -317,6 +327,7 @@
   <script src="js/doll.js"></script>
   <script src="js/lines.js"></script>
   <script src="js/shot.js"></script>
+  <script src="js/story.js"></script>
   <script src="js/weather.js"></script>
   <script src="js/store.js"></script>
   <script src="js/guide.js"></script>

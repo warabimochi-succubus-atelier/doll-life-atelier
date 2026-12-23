@@ -126,9 +126,10 @@
       <p class="empty" id="set-empty" hidden>まだ撮影セットがありません。<br>背景写真を読み込むと、画角・傾き・太陽の向きを計算します。</p>
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
       <details class="card">
-        <summary>背景を撮るときの構図</summary>
+        <summary>場面の一覧（背景を撮る前に）</summary>
         <p>ドールを置く場所を空けて撮ります。人を撮るつもりで立って撮れば、合成で「何cmの人として立たせるか」を選べます。ドールを実物大で大きく写したいときは、置きたい場所の近くで、低い位置から撮ってください。</p>
-        <ul class="templates" id="template-list"></ul>
+        <p>その子が何をしているところかを先に決めると、撮る背景が選びやすくなります。</p>
+        <ul class="templates" id="story-list"></ul>
       </details>
     </section>
 
@@ -216,7 +217,12 @@
             <button type="button" class="btn btn-small" id="set-weather-use" hidden>この天候にする</button>
           </div>
           <div class="field">
-            <label for="set-template">構図</label>
+            <label for="set-story">場面（その子が何をしているところか）</label>
+            <select id="set-story" aria-describedby="set-story-text"></select>
+            <p class="hint" id="set-story-text"></p>
+          </div>
+          <div class="field">
+            <label for="set-template">撮り方</label>
             <select id="set-template" aria-describedby="set-template-text"></select>
             <p class="hint" id="set-template-text"></p>
           </div>
@@ -1153,6 +1159,7 @@
   <script src="js/doll.js"></script>
   <script src="js/lines.js"></script>
   <script src="js/shot.js"></script>
+  <script src="js/story.js"></script>
   <script src="js/weather.js"></script>
   <script src="js/store.js"></script>
   <script src="js/guide.js"></script>

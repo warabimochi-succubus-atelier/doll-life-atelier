@@ -1,7 +1,7 @@
 {
   "name": "Doll Outing Atelier",
   "short_name": "Outing",
-  "description": "ドールとのお出かけを、ドールを連れ出さずに。",
+  "description": "うちの子が、生きている世界。ドールが暮らす世界を写真にするアプリ。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
