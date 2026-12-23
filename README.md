@@ -99,7 +99,7 @@ USER_MANUAL.md              使い方
 CLAUDE.md                   Claude Code 向けの作業ルール
 index.html                  画面（iPhone のアプリ：背景・撮影ガイド・ドール・設定。PC で開くと pc.html を案内する）
 pc.html                     PC のアプリの入口（受け取った写真の取り込み、組み合わせの候補、送り出し）
-pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、写真に線を引く画面（line-view.js）、ドール写真の画面（take-view.js）、設定の画面の機械学習での切り抜き（cutout-settings-view.js。PC に入れて使うアプリだけ）、設定の画面のデータの控え（backup-view.js）、iPhone の撮影ガイドを入れる QR コード（guide-qr-view.js）、基準にする物の一覧と登録の画面（ref-view.js）、合成の画面（compose-view.js。配置、仕上げ、書き出し）とその PC だけの部分（compose-pc.js。タブと iPhone へ送る）、動画のタブ（video-view.js）、大きさや色を見くらべて選ぶ画面（choice-view.js）、まとめて書き出す画面（batch-view.js）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）、飾りの文字の書体（fonts/。Zen Maru Gothic と Yomogi、ライセンスは *-OFL.txt）。sw.js のキャッシュに入れない
+pc/                         PC のアプリの画面の切り替え（app.js）、受け取った写真の画面（receive-view.js）、写真に線を引く画面（line-view.js）、ドール写真の画面（take-view.js）、設定の画面の機械学習での切り抜き（cutout-settings-view.js。PC に入れて使うアプリだけ）、設定の画面のデータの控え（backup-view.js）、iPhone の撮影ガイドを入れる QR コード（guide-qr-view.js）、基準にする物の一覧と登録の画面（ref-view.js）、合成の画面（compose-view.js。配置、仕上げ、書き出し）とその PC だけの部分（compose-pc.js。タブと iPhone へ送る）、動画のタブ（video-view.js）、大きさや色を見くらべて選ぶ画面（choice-view.js）、丸い台のスタンドを消す窓（stand-view.js）、まとめて書き出す画面（batch-view.js）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）、飾りの文字の書体（fonts/。Zen Maru Gothic と Yomogi、ライセンスは *-OFL.txt）。sw.js のキャッシュに入れない
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
 js/app-info.js              アプリの名前（仮称。変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）
@@ -127,6 +127,7 @@ js/plate.js                 実写の影（クリーンプレート）の取り�
 js/tint.js                  色の基準の色を測り、合成の明るさと色温度の初めの値を決める計算
 js/texture.js               ドールのくっきり具合を背景に合わせる計算（質感のなじませ。輪郭ごとぼかす）
 js/fall.js                  天気の演出の計算（降る雨の筋・しぶき・降る雪の粒・遠くのかすみ）
+js/stand.js                 切り抜きに残った、丸い台のスタンドを消す計算
 js/glass.js                 窓ガラスの計算（曇り・水滴・水滴の流れた跡）
 js/wet.js                   濡れた地面の計算（濡れ方・水たまり・映り込み）
 js/snow.js                  積もる雪の計算（地面・物の上の雪、雪に沈む足）
@@ -172,6 +173,7 @@ prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その�
 prototypes/dml-check/       切り抜きのモデルを Electron の外側の DirectML と CPU で動かす試作（onnxruntime-node。node_modules はコミットしない）
 prototypes/rain-check/      雨の演出（降る雨・濡れた地面・曇りガラス）を計算だけで描く試作（本体とは別）
 prototypes/snow-cover/      地面や木に積もった雪を計算だけで描く試作（本体とは別）
+prototypes/stand-check/     丸い台のスタンドを消す計算を、写真で確かめる道具と結果（計算は本体の js/stand.js）
 prototypes/video-check/     雨や雪が降り続ける動画と、ゆっくり寄る・流す動画、奥行きのある動きの動画（MP4）を、ブラウザの中だけで作る試作（本体とは別）
 docs/history/               旧構想の仕様書（参照用。実装の根拠にはしない）
 ```

@@ -544,6 +544,13 @@
           <div class="pc-tab-panel" data-panel="paint" hidden>
             <div class="card">
               <h3>切り抜きを消す</h3>
+              <div class="stand">
+                <p>ドールスタンドの丸い台が残っているときは、縁と足を教えると、台と支柱をまとめて消せます。</p>
+                <div class="tools">
+                  <button type="button" class="btn btn-small" id="stand-open">丸い台を消す</button>
+                  <button type="button" class="btn btn-small" id="stand-undo" hidden>台を消す前に戻す</button>
+                </div>
+              </div>
               <p>ドールスタンドの支柱や、腕と髪の間に残った元の背景など、ドールと一緒に切り抜かれた物をなぞって消します。元の切り抜きの画像は変えないので、いつでも戻せます。</p>
               <div class="field">
                 <label for="erase-mode">塗り方</label>
@@ -1073,6 +1080,22 @@
     </div>
   </dialog>
 
+  <dialog id="stand-dialog" class="dialog stand-dialog" aria-labelledby="stand-title">
+    <h2 id="stand-title">丸い台を消す</h2>
+    <div class="chips stand-steps">
+      <button type="button" data-stand="rim" aria-pressed="true">1. 台の縁</button>
+      <button type="button" data-stand="feet" aria-pressed="false">2. 残す足</button>
+      <button type="button" data-stand="pole" aria-pressed="false">3. 支柱（見えていれば）</button>
+    </div>
+    <p class="stand-status" id="stand-status" role="status"></p>
+    <canvas id="stand-canvas" aria-label="切り抜きの足元"></canvas>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="stand-cancel">やめる</button>
+      <button type="button" class="btn" id="stand-back">1つ戻す</button>
+      <button type="button" class="btn btn-primary" id="stand-done">消す</button>
+    </div>
+  </dialog>
+
   <dialog id="video-dialog" class="dialog" aria-labelledby="video-title">
     <h2 id="video-title">動画ができました</h2>
     <video id="video-result" class="export-image" loop muted autoplay playsinline controls></video>
@@ -1138,6 +1161,7 @@
   <script src="js/compose.js"></script>
   <script src="js/crop.js"></script>
   <script src="js/mask.js"></script>
+  <script src="js/stand.js"></script>
   <script src="js/front.js"></script>
   <script src="js/plate.js"></script>
   <script src="js/tint.js"></script>
@@ -1186,6 +1210,7 @@
   <script src="pc/compose-pc.js"></script>
   <script src="pc/video-view.js"></script>
   <script src="pc/choice-view.js"></script>
+  <script src="pc/stand-view.js"></script>
   <script src="pc/batch-view.js"></script>
   <script src="pc/app.js"></script>
 </body>
