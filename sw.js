@@ -13,7 +13,7 @@ const CACHE = `${CACHE_PREFIX}${APP_VERSION}`;
 // iPhone のアプリ（撮影ガイド）が使うファイルだけ。js/ にある PC のアプリだけが使う計算のファイルは入れない（index.html が読むファイルと同じ）
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './icons/apple-touch-icon.png',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png', './icons/face-96.png', './icons/apple-touch-icon.png',
   './js/app-info.js', './js/version.js', './js/exif.js', './js/sun.js', './js/camera.js', './js/scale.js', './js/life.js', './js/match.js',
   './js/doll.js', './js/lines.js', './js/shot.js', './js/story.js', './js/weather.js', './js/store.js', './js/guide.js', './js/overlay.js', './js/take.js',
   './js/compose.js', './js/photo.js', './js/imports.js', './js/set-view.js', './js/guide-view.js', './js/doll-view.js',
