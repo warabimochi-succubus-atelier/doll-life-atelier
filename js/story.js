@@ -18,6 +18,7 @@ const Story = (() => {
       back: '廊下と、その先の部屋や開いたドア', pose: '片足を前に出し、体を進む先へ向けます', gaze: '進む先か、少し横へ。カメラは見ません', camera: '斜め前から撮ります' },
   ];
   const find = (id) => LIST.find((s) => s.id === id) ?? null;
+  const isHome = (id) => find(id)?.place === HOME;
 
   // 背景の画面で、選んだ場面の下に出す文。家の中の場面なのに天候が違うときは知らせる
   function note(id, weather) {
@@ -35,5 +36,5 @@ const Story = (() => {
   // 一覧に出す名前：天候・場面・撮り方
   const summary = (set) => [set.weather, find(set.story)?.label, Shot.TEMPLATES.find((t) => t.id === set.template)?.label].filter(Boolean).join('・');
 
-  return { LIST, find, note, guide, summary };
+  return { LIST, find, isHome, note, guide, summary };
 })();

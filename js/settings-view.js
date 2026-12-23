@@ -12,14 +12,19 @@ const SettingsView = (() => {
     $('#persist-state').textContent = kept === null ? 'この開き方では確かめられません' : kept ? '有効' : '無効（端末の空きが少ないときなどに、ブラウザがデータを消すことがあります）';
     $('#persist').hidden = kept !== false;
   }
-  $('#home-distance').value = Store.homeDistance() ?? '';
-  $('#home-distance').addEventListener('change', () => {
-    const input = $('#home-distance'), text = input.value.trim(), v = text ? Shot.parseNumber(text, Store.HOME_RANGE) : null;
-    const bad = Boolean(text) && v === null;
-    input.setAttribute('aria-invalid', bad);
-    $('#home-distance-error').hidden = !bad;
-    if (!bad) Store.setHomeDistance(v);
-  });
+  // 数値を1つ入れる欄（cm。空欄なら決めない）
+  function number(id, range, value, save) {
+    const input = $(`#${id}`);
+    input.value = value ?? '';
+    input.addEventListener('change', () => {
+      const text = input.value.trim(), v = text ? Shot.parseNumber(text, range) : null, bad = Boolean(text) && v === null;
+      input.setAttribute('aria-invalid', bad);
+      $(`#${id}-error`).hidden = !bad;
+      if (!bad) { input.value = v ?? ''; save(v); }
+    });
+  }
+  number('standing-height', Store.STANDING_RANGE, Store.standingHeight(), Store.setStandingHeight);
+  number('home-distance', Store.HOME_RANGE, Store.homeDistance(), Store.setHomeDistance);
   $('#persist').addEventListener('click', async () => {
     const ok = await navigator.storage.persist().catch(() => false);
     await render();

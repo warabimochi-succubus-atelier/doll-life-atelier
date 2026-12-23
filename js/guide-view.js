@@ -274,6 +274,8 @@ void main() {
     const select = $('#guide-life'), doll = chosenDoll(), cm = Life.guide(current, doll);
     const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
     select.replaceChildren(option(0, doll ? `実物大（${doll.height}cm）` : '実物大'), ...Life.OPTIONS.map((o) => option(o.cm, `${o.cm}cm（${o.label}）`)));
+    // 低い位置から撮った背景では、初めの身長が候補の間の値になる
+    if (![...select.options].some((o) => o.value === String(cm))) select.append(option(cm, `${cm}cm（この背景に合わせた初めの値）`));
     select.value = String(cm);
   }
 

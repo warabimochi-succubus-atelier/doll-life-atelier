@@ -77,9 +77,10 @@ const SetView = (() => {
     $('#set-name').value = item.name;
     showStatus('');
     $('#set-cropped').hidden = !Shot.maybeCropped(item.width, item.height);
-    const preset = Shot.CAMERA_HEIGHTS.some((h) => h.value === item.cameraHeight);
-    $('#set-camera').value = Shot.cameraUnset(item) ? '' : preset ? String(item.cameraHeight) : 'custom';
-    $('#set-camera-custom').hidden = preset;
+    const standing = Store.standingHeight(), camera = Shot.cameraValue(item, standing);
+    $('#set-camera').replaceChildren(...Shot.cameraOptions(standing).map((o) => el('option', { value: o.value, textContent: o.label, disabled: o.disabled })));
+    $('#set-camera').value = camera;
+    $('#set-camera-custom').hidden = camera !== 'custom';
     $('#set-camera-cm').value = item.cameraHeight;
     $('#set-camera-error').hidden = true;
     $('#set-weather').value = item.weather ?? '';
@@ -175,7 +176,6 @@ const SetView = (() => {
   }
 
   const option = (value, label) => el('option', { value, textContent: label });
-  $('#set-camera').append(Object.assign(option('', '選んでください（今は約145cmで計算）'), { disabled: true }), ...Shot.CAMERA_HEIGHTS.map((h) => option(h.value, `${h.label}（約${h.value}cm）`)), option('custom', '数値で入力'));
   $('#set-weather').append(option('', '選んでください'), ...Shot.WEATHERS.map((w) => option(w, w)));
   $('#set-story').append(option('', '選んでください'), ...['外', '家の中'].map((place) => { const g = el('optgroup', {}, ...Story.LIST.filter((s) => s.place === place).map((s) => option(s.id, s.label))); g.label = place; return g; }));
   $('#set-template').append(option('', 'ふつう（置いて撮る）'), ...Shot.TEMPLATES.map((t) => option(t.id, t.label)));

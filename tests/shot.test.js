@@ -60,6 +60,16 @@ test('数値の入力', () => {
   for (const s of ['', 'a', '0', '501', '-3']) assert.equal(Shot.parseNumber(s, [1, 500]), null, s);
 });
 
+test('立って撮るときのカメラの高さを設定してあれば、新しい背景の値と「立って撮った」の値にする', () => {
+  assert.deepEqual(plain(Shot.firstCamera(null)), { cameraHeight: 145, cameraChosen: false });
+  assert.deepEqual(plain(Shot.firstCamera(138)), { cameraHeight: 138, cameraChosen: true });
+  assert.deepEqual(plain(Shot.cameraOptions(138).map((o) => o.value)), ['', '138', '70', '40', '15', 'custom']);
+  assert.equal(Shot.cameraOptions(null)[1].value, '145');
+  assert.equal(Shot.cameraValue({ cameraHeight: 138, cameraChosen: true }, 138), '138');
+  assert.equal(Shot.cameraValue({ cameraHeight: 145, cameraChosen: true }, 138), 'custom'); // 設定を変えても、前の背景の値は変えない
+  assert.equal(Shot.cameraValue({ cameraHeight: 145, cameraChosen: false }, 138), '');
+});
+
 test('カメラの高さを選んだか：前の版の撮影セットは、初めの値のままなら選んでいないとみなす', () => {
   assert.equal(Shot.cameraUnset({ cameraHeight: 145, cameraChosen: false }), true);
   assert.equal(Shot.cameraUnset({ cameraHeight: 145 }), true);

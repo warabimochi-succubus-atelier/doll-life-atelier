@@ -130,9 +130,10 @@ const ComposeView = (() => {
   }
 
   function fillCamera() {
-    const { id, cameraHeight } = now.set, preset = Shot.CAMERA_HEIGHTS.some((h) => h.value === cameraHeight);
-    $('#compose-camera').value = Shot.cameraUnset(now.set) ? '' : preset ? String(cameraHeight) : 'custom';
-    $('#compose-camera-custom').hidden = preset;
+    const { id, cameraHeight } = now.set, standing = Store.standingHeight(), camera = Shot.cameraValue(now.set, standing);
+    $('#compose-camera').replaceChildren(...Shot.cameraOptions(standing).map((o) => Object.assign(document.createElement('option'), { value: o.value, textContent: o.label, disabled: o.disabled })));
+    $('#compose-camera').value = camera;
+    $('#compose-camera-custom').hidden = camera !== 'custom';
     $('#compose-camera-cm').value = cameraHeight;
     $('#compose-camera-error').hidden = true;
     $('#compose-camera-line').href = `#line/${id}/height/${now.take.id}`;
@@ -172,18 +173,19 @@ const ComposeView = (() => {
   const isReal = (p) => Math.abs(p.grow - 1) < 0.01;
   const lifeText = (p) => (isReal(p) ? `実物大（${Math.round(p.life)}cm）です。` : `身長 ${Math.round(p.life)}cm の人の大きさです（実物大の約 ${p.grow.toFixed(1)}倍）。`);
 
-  // ドールごとに、最後に選んだ身長を覚える（undefined は、まだ選んでいない）
-  function keepLife(life) {
-    if (!now.doll || now.doll.life === life) return;
-    now.doll.life = life;
-    dollLife = { doll: now.doll, life };
+  // ドールごとに、最後に選んだ身長を、背景の種類（家の中・外・引きの構図）ごとに覚える（undefined は、まだ選んでいない）。
+  // value は、立って撮った背景での値（Life.toKeep）
+  function keepLife(value) {
+    if (!now.doll || Life.kept(now.doll, now.set) === value) return;
+    now.doll.lives = Life.withKept(now.doll, now.set, value);
+    dollLife = now.doll;
   }
 
   // 見立ての身長を決める（cm。0 か実際の身長なら実物大）。次に加える写真の初めの値にもする
   function setLife(cm) {
     const real = Life.body(now.layout, now.doll), life = !cm || Math.abs(cm - real) < 0.5 ? 0 : clamp(cm, ...Life.RANGE);
     Object.assign(now.layout, { life, lifeAuto: false, factor: 1 });
-    keepLife(life);
+    if (now.doll) keepLife(Life.toKeep(now.doll, now.set, life));
     update();
   }
 
@@ -222,7 +224,7 @@ const ComposeView = (() => {
   // カメラの高さと坂は撮影セットの値（ほかの合成にも効く）なので含めない
   const PLACE = ['foot', 'life', 'lifeAuto', 'factor', 'rotation', 'flip', 'auto', 'surfaceHeight', 'part'];
   const history = History.create();
-  const placement = () => ({ layout: Object.fromEntries(PLACE.map((k) => [k, now.layout[k]])), doll: now.doll?.id ?? null, keep: now.doll?.life });
+  const placement = () => ({ layout: Object.fromEntries(PLACE.map((k) => [k, now.layout[k]])), doll: now.doll?.id ?? null, keep: Life.kept(now.doll, now.set) });
   const showUndo = () => { $('#compose-undo').disabled = !history.any(); };
   // 変え終わったら覚える（ドラッグの途中と、スライダーを動かしている途中は、離すまで待つ）
   function settle() {
@@ -247,7 +249,7 @@ const ComposeView = (() => {
     showUndo();
   });
 
-  let dollLife = null; // まだ保存していない、ドールの見立ての身長 { doll, life }
+  let dollLife = null; // 見立ての身長（lives）をまだ保存していないドール
   let setChanges = null; // まだ保存していない、撮影セットの値（カメラの高さと坂）
   function flush() {
     if (!saveTimer) return;
@@ -256,7 +258,7 @@ const ComposeView = (() => {
     settle();
     const { take, layout, doll, finish, touched, set } = now;
     if (dollLife) {
-      Store.saveDoll({ life: dollLife.life }, dollLife.doll).catch((e) => { console.error(e); message('ドールの大きさの好みを保存できませんでした。端末の空き容量を確かめてください。'); });
+      Store.saveDoll({ lives: dollLife.lives }, dollLife).catch((e) => { console.error(e); message('ドールの大きさの好みを保存できませんでした。端末の空き容量を確かめてください。'); });
       dollLife = null;
     }
     if (setChanges) {
@@ -840,7 +842,6 @@ const ComposeView = (() => {
   });
 
   // カメラの高さは撮影セットの値。ここでも変えられるようにし、すぐに保存する
-  $('#compose-camera').append(Object.assign(document.createElement('option'), { value: '', textContent: '選んでください（今は約145cmで計算）', disabled: true }), ...Shot.CAMERA_HEIGHTS.map((h) => Object.assign(document.createElement('option'), { value: h.value, textContent: `${h.label}（約${h.value}cm）` })), Object.assign(document.createElement('option'), { value: 'custom', textContent: '数値で入力' }));
   function saveCamera(cameraHeight) {
     changeSet({ cameraHeight, cameraChosen: true });
     flush();
@@ -921,9 +922,9 @@ const ComposeView = (() => {
     if (l.auto) l.foot = Compose.onGround(l.foot, now.set);
   });
   bind('#compose-height', 'change', (l, t) => { l.heightMode = t.value; $('#compose-custom').hidden = t.value !== 'custom'; });
-  bind('#compose-doll', 'change', (l, t) => { now.doll = now.dolls.find((d) => d.id === t.value) ?? null; if (l.lifeAuto) Object.assign(l, Life.start(now.doll)); fillHeight(); });
+  bind('#compose-doll', 'change', (l, t) => { now.doll = now.dolls.find((d) => d.id === t.value) ?? null; if (l.lifeAuto) Object.assign(l, Life.start(now.doll, now.set)); fillHeight(); });
   $('#compose-reset').addEventListener('click', () => {
-    Object.assign(now.layout, { factor: 1, rotation: 0, auto: true, ...Life.start(now.doll) });
+    Object.assign(now.layout, { factor: 1, rotation: 0, auto: true, ...Life.start(now.doll, now.set) });
     $('#compose-fixed').checked = false;
     if (now.layout.part !== 'up') now.layout.foot = Compose.onGround(now.layout.foot, now.set);
     update();

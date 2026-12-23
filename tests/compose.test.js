@@ -237,5 +237,6 @@ test('背景の距離と家で撮った距離：半分より近ければ知ら�
 
 test('撮影ガイドでドールを置く位置を決めていれば、合成の初めの足元にする', () => {
   assert.deepEqual(plain(Compose.initial({ ...size, spot: { x: 100, y: 3000 } }).foot), { x: 100, y: 3000 });
-  assert.deepEqual(plain(Compose.initial(size).foot), { x: 1512, y: 4032 * 0.85 });
+  assert.deepEqual(plain(Compose.initial(size).foot), { x: 1512, y: 4032 * 0.92 });
+  assert.deepEqual(plain(Compose.initial({ ...size, template: 'far' }).foot), { x: 1512, y: 4032 * 0.85 }); // 引きの構図は、奥に小さめ
 });
