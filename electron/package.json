@@ -1,7 +1,7 @@
 {
   "name": "doll-outing-atelier-pc",
   "productName": "Doll Outing Atelier",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "PC のアプリの外側（画面と計算は GitHub Pages から読む）",
   "main": "main.js",
