@@ -100,8 +100,8 @@ test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れ�
 });
 
 // 合成の1枚を描く部分（js/scene.js）は、画面の部品にも保存場所にも依存しない（動画やコマンドからも同じ描き方で使うため）
-test('js/scene.js と js/batch.js は、画面の部品と保存場所を使わない', () => {
-  for (const f of ['js/scene.js', 'js/batch.js']) {
+test('js/scene.js・js/batch.js・js/cut-jobs.js は、画面の部品と保存場所を使わない', () => {
+  for (const f of ['js/scene.js', 'js/batch.js', 'js/cut-jobs.js']) {
     const code = read(f).split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
     assert.doesNotMatch(code, /querySelector|getElementById|\bStore\b|localStorage|\bPad\b|location\b/, f);
   }

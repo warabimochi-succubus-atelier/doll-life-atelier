@@ -308,11 +308,7 @@ const TakeView = (() => {
 
   // 切り抜きを保存する（読み込んだときも、グリーンバックで切り抜いたときも）。more はほかに一緒に保存するもの
   async function useCutout(cutout, blob, more = {}) {
-    // 印と写っている範囲は、新しい切り抜きから決め直す。置いた位置などは残す（アップの位置は切り抜きの形で決まるので残さない）
-    const { part, foot, ...rest } = take.layout ?? {};
-    const layout = take.layout ? { ...rest, ...(part === 'up' ? {} : { foot }), marks: null } : null;
-    // 消しブラシで消した所は、前の切り抜きに付けたものなので捨てる
-    try { await save({ ...more, cutout, layout, erase: null, white: null }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    try { await save({ ...more, ...Take.recut(take.layout), cutout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
   }
 
   // 読み込んだドール写真と同じ写真か（画素数と撮った日時）
@@ -332,18 +328,13 @@ const TakeView = (() => {
   // ---- 機械学習で切り抜く（モデルの一覧は js/cutout.js、推論は js/cutout-model.js） ----
   // 元の写真の画素数のまま切り抜き、縮小版で見せる。「この切り抜きを使う」で保存する
 
-  const MODEL_KEY = 'doa.atelier.cutoutModel'; // 選んだモデル（端末ごと）
   const MB = (n) => Math.round(n / 1e6);
   let mlBusy = null; // 切り抜いている間だけ { id（ドール写真）, text（様子）, part（取ったファイルの割合。取っていなければ null） }
   let mlResult = null; // { id, canvas（元の画素数）, model }
   let mlMissing = null; // 選んだモデルで、まだ取っていないファイルの大きさ（バイト。調べ終わるまで null）
   let mlUnder = null; // 下地にする撮影セットの背景 { setId, img }
 
-  function chosenModel() {
-    let id = null;
-    try { id = localStorage.getItem(MODEL_KEY); } catch { /* 覚えておけないときは初めのモデル */ }
-    return Cutout.pick(id, CutoutModel.where);
-  }
+  const chosenModel = CutoutModel.chosen;
 
   // モデルが2つ以上あるときだけ、選ぶ欄を出す（Electron では、ブラウザで動かない BiRefNet_lite も選べる）
   const models = Cutout.list(CutoutModel.where);
@@ -351,7 +342,7 @@ const TakeView = (() => {
   $('#ml-model').value = chosenModel()?.id ?? '';
   $('#ml-model-field').hidden = models.length < 2;
   $('#ml-model').addEventListener('change', (e) => {
-    try { localStorage.setItem(MODEL_KEY, e.target.value); } catch (err) { console.error(err); }
+    CutoutModel.choose(e.target.value);
     checkMissing();
   });
 
@@ -368,14 +359,16 @@ const TakeView = (() => {
   function showMl() {
     if (!take) return;
     const busy = mlBusy?.id === take.id, bar = $('#ml-progress'), again = take.cutout ? '切り抜き直す' : '切り抜く';
-    $('#ml-run').hidden = !original || busy || Boolean(mlBusy);
-    $('#ml-pick').hidden = Boolean(original) || busy || Boolean(mlBusy);
+    const queue = CutQueue.running(); // まとめて切り抜いている間（pc/cut-queue.js）
+    $('#ml-run').hidden = !original || Boolean(mlBusy) || queue;
+    $('#ml-pick').hidden = Boolean(original) || Boolean(mlBusy) || queue;
     $('#ml-run').textContent = `機械学習で${again}`;
     $('#ml-pick span').textContent = `元の写真を選んで機械学習で${again}`;
-    $('#ml-model').disabled = Boolean(mlBusy);
+    $('#ml-model').disabled = Boolean(mlBusy) || queue;
     bar.hidden = !busy || mlBusy.part === null;
     bar.value = (busy && mlBusy.part) || 0;
     if (mlBusy) { $('#ml-status').textContent = busy ? mlBusy.text : 'ほかのドール写真を切り抜いています。終わると、このドール写真も切り抜けます。'; return; }
+    if (queue) { $('#ml-status').textContent = CutQueue.has(take.id) ? 'まとめて切り抜いています。順番が来ると、このドール写真も切り抜きます。' : 'ほかのドール写真をまとめて切り抜いています。終わると、このドール写真も切り抜けます。'; return; }
     const parts = [];
     if (!original) parts.push('このドール写真は前の版で取り込んだので、元の写真が保存されていません。元の写真を選ぶと切り抜けます（選んだ写真は、次から選ばずに済むよう保存します）。');
     if (mlMissing) parts.push(`初めての切り抜きでは、機械学習のファイル（約 ${MB(mlMissing)} MB）をダウンロードします（写真は送りません）。`);
@@ -387,6 +380,14 @@ const TakeView = (() => {
     $('#ml-status').textContent = parts.join('');
   }
 
+  addEventListener('cutqueuechange', () => { showMl(); if (!CutQueue.running()) checkMissing(); });
+  // 開いているドール写真を、まとめての切り抜きが切り抜いたとき
+  addEventListener('takesaved', async (e) => {
+    if (take?.id !== e.detail) return;
+    const t = await Store.take(e.detail);
+    if (t && take?.id === t.id) { take = t; render(); }
+  });
+
   function closeMl() {
     if (mlResult) mlResult.canvas.width = mlResult.canvas.height = 0;
     mlResult = null;
@@ -397,12 +398,13 @@ const TakeView = (() => {
     if (mlBusy || !take) return;
     const id = take.id, m = chosenModel();
     const status = (text, part = null) => { mlBusy = { id, text, part }; showMl(); }; // 画面を離れて戻っても、様子を出せるように覚えておく
-    let step = 'download';
+    let step = 'download', free = null;
     closeMl();
     $('#ml-error').hidden = true;
     $('#ml-reload').hidden = true;
     status(`${m.label} で切り抜いています…`);
     try {
+      free = await CutoutModel.acquire();
       if (!(await CutoutModel.ready(m))) {
         status('機械学習のファイルをダウンロードしています…', 0);
         await CutoutModel.download(m, (done, total) => status(`機械学習のファイルをダウンロードしています… ${MB(done)} / ${MB(total)} MB`, done / total));
@@ -430,13 +432,11 @@ const TakeView = (() => {
       if (take?.id === id) {
         // GPU が止まると、ページを読み込み直すまで切り抜けない（js/cutout-model.js）
         $('#ml-reload').hidden = e.code !== 'gpu-lost';
-        $('#ml-error').textContent = e.message === 'hash' ? 'ダウンロードしたファイルが、決まった中身と違いました。時間をおいて、もう一度試してください。'
-          : e.code === 'gpu-lost' ? `GPU の処理が止まり、切り抜けませんでした（初めての切り抜きで起きることがあります）。「ページを読み込み直す」を押してから、もう一度切り抜いてください。${e.again ? '続けて止まったので、次からは GPU を使わずに切り抜きます（1枚に 1〜2 分かかり、そのあいだ画面が止まります）。' : ''}`
-          : step === 'download' ? '機械学習のファイルをダウンロードできませんでした。通信できる所で、もう一度試してください（取り終えた分は残ります）。'
-            : `切り抜けませんでした。もう一度試してください。（${String(e.message).split('\n')[0].slice(0, 120)}）`;
+        $('#ml-error').textContent = CutoutModel.explain(e, step);
         $('#ml-error').hidden = false;
       }
     } finally {
+      free?.();
       mlBusy = null;
       showMl();
     }
