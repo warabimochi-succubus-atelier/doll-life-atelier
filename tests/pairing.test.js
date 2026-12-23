@@ -57,8 +57,6 @@ test('合う順に並べる：持ち方 → 撮る順 → 段階 → 比べら�
   const doll = photo('d', { minutes: 30 });
   const bgs = [photo('later', { minutes: 60 }), photo('earlier', { pitch: -9, minutes: 0 })];
   assert.deepEqual(Pairing.rank(doll, bgs, { role: 'doll' }).map((r) => r.photo.id), ['earlier', 'later']);
-  // ドール → 背景の順で撮ったとき
-  assert.deepEqual(Pairing.rank(doll, bgs, { role: 'doll', order: 'doll-first' }).map((r) => r.photo.id), ['later', 'earlier']);
 });
 
 test('続けて撮った写真をまとまりにする（10分以内）', () => {

@@ -31,15 +31,14 @@ const Pairing = (() => {
   const time = (p) => (Number.isFinite(p.info?.time) ? p.info.time : null);
 
   // target に合う順に others を並べる。role：target が 'background'（others はドール写真）か 'doll'（others は背景）か。
-  // 撮る順は背景 → ドール（ドール → 背景の順は将来。order: 'doll-first'）。
-  // 並べ方（前のものほど優先）：持ち方が同じ → 撮る順に合う（背景 → ドールなら、背景より前に撮ったドール写真は後ろ）
+  // 並べ方（前のものほど優先）：持ち方が同じ → 撮る順（背景 → ドール）に合う（背景より前に撮ったドール写真は後ろ）
   //   → 段階（このままでよい・補正できる・撮り直し推奨・比べられない） → 比べられない項目がない → ずれの合計が小さい
   // 戻り値：[{ photo, overall, score, items, missing, turned, early（撮る順に合わない） }]
-  function rank(target, others, { role, order = 'background-first' }) {
+  function rank(target, others, { role }) {
     const rows = others.map((photo) => {
       const [bg, doll] = role === 'background' ? [target, photo] : [photo, target];
       const tb = time(bg), td = time(doll);
-      const early = tb !== null && td !== null && (order === 'background-first' ? td < tb : td > tb);
+      const early = tb !== null && td !== null && td < tb;
       return { photo, ...compare(bg, doll), early };
     });
     const key = (r) => [r.turned ? 1 : 0, r.early ? 1 : 0, LEVELS.indexOf(r.overall), r.missing ? 1 : 0, r.score];
