@@ -66,15 +66,16 @@
     if (note) return note;
     if (reason === 'few') return step === 'rim' ? `台の縁を、離して${Stand.MIN_RIM}か所以上押してください（あと${left}か所）。足やすそに隠れた所と、写真の端で切れた所は飛ばします。` : `先に「1. 台の縁」で、縁を${Stand.MIN_RIM}か所以上押してください。`;
     if (reason) return '縁の点が、楕円に合っていません。点を台の縁まで動かすか、「1つ戻す」で押し直してください。';
-    if (!feet.length) return step === 'feet' ? '残す足を、片足ずつ線でなぞってください。足首からつま先まで、足の真ん中を通します。' : '点線が台の縁に合っていたら、「2. 残す足」を押して足をなぞってください。';
+    if (!feet.length) return step === 'feet' ? '残す足の中を、足首からつま先まで、片足ずつ1本の線でなぞってください。足と台の境目（輪郭）はなぞりません。線の色を足の色として覚え、境目はアプリが見つけます。' : '点線が台の縁に合っていたら、「2. 残す足」を押して足の中をなぞってください。';
     if (!result) return '台と足を分けられませんでした。足のなぞりを足すか、点を直してください。';
     if (step === 'pole' && pole.length < 2) return '支柱の、見えている所の上と下を押してください。';
-    return '青い所が消えます。足が青くなっていたら、そこをなぞり足します。支柱が残っていたら、「3. 支柱」で上と下を押します。よければ「消す」を押してください。';
+    return '青い所が消えます。足が青くなっていたら、その青い所の中をなぞり足します。支柱が残っていたら、「3. 支柱」で上と下を押します。よければ「消す」を押してください。';
   }
 
   function refresh() {
     for (const b of dialog.querySelectorAll('[data-stand]')) b.setAttribute('aria-pressed', String(b.dataset.stand === step));
     $('#stand-status').textContent = guide();
+    $('#stand-samples').hidden = step !== 'feet';
     $('#stand-back').disabled = !order.length;
     $('#stand-done').disabled = busy || !result;
     draw();
@@ -136,7 +137,7 @@
         const f = line, { disc } = Stand.fit(rim), long = f.reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - f[i - 1][0], p[1] - f[i - 1][1]) : 0), 0);
         line = null;
         if (cancelled) { draw(); return; }
-        if (long < (disc?.half ?? s.fullBox.right - s.fullBox.left) * SHORT) { note = 'なぞりが短すぎます。マウスのボタンを押したまま、足首からつま先まで線を引いてください。'; refresh(); return; }
+        if (long < (disc?.half ?? s.fullBox.right - s.fullBox.left) * SHORT) { note = 'なぞりが短すぎます。マウスのボタンを押したまま、足の中に、足首からつま先まで線を引いてください。'; refresh(); return; }
         feet.push(f);
         order.push('feet');
       }

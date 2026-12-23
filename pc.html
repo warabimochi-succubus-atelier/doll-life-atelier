@@ -50,7 +50,13 @@
           <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>すべて消す</button>
         </div>
       </div>
-      <p class="hint" id="server-state">受け取りサーバーを確かめています…</p>
+      <!-- 開いてすぐの読み込み中。一覧が出るまでのあいだ、動いていることが分かるように出す -->
+      <div class="pc-reading card" id="received-loading" role="status">
+        <span class="pc-spinner" aria-hidden="true"></span>
+        <p id="received-loading-text">受け取った写真を確かめています…</p>
+        <progress id="received-progress" max="1" value="0" aria-label="読み込んだ写真" hidden></progress>
+      </div>
+      <p class="hint" id="server-state"></p>
       <div class="pc-help card" id="server-help" hidden>
         <h3>受け取りサーバーにつながりません</h3>
         <div data-in="browser">
@@ -599,51 +605,6 @@
               <p class="error" id="sharp-error" role="alert" hidden>くっきり残す所を保存できませんでした。端末の空き容量を確かめてください。</p>
             </div>
             <div class="card">
-              <h3>地面を濡らす</h3>
-              <p>なぞった地面を濡らし、景色とドールを映り込ませます。先に「濡らす」で広くなぞり、「水たまり」を足元などに置くと、雨上がりのように見えます。草むらには向きません。「積もった」雪の下は濡れて見えないので、水たまりを見せたい所は、雪を「戻す」でなぞります。</p>
-              <div class="field">
-                <label for="wet-mode">塗り方</label>
-                <select id="wet-mode">
-                  <option value="damp">濡らす</option>
-                  <option value="puddle">水たまり</option>
-                  <option value="restore">戻す</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="wet-size">ブラシの太さ</label>
-                <input type="range" id="wet-size" min="1" max="100" value="60">
-              </div>
-              <div class="tools">
-                <button type="button" class="btn btn-small" id="wet-edit" aria-pressed="false">なぞる</button>
-                <button type="button" class="btn btn-small" id="wet-clear">すべて戻す</button>
-              </div>
-              <p class="hint" id="wet-hint" hidden>左の見本の地面をなぞります。濡らす所は水色で、水たまりは濃く示します。マウスのボタンを離すと濡れて見えます。強さは「仕上げ」の「濡れた地面」で変えます。終わったら「なぞり終える」を押します。</p>
-              <p class="error" id="wet-error" role="alert" hidden>濡らす所を保存できませんでした。端末の空き容量を確かめてください。</p>
-            </div>
-            <div class="card">
-              <h3>雪を積もらせる</h3>
-              <p>なぞった所に雪を積もらせます。地面は「うっすら」か「積もった」で、木・草・屋根は「物の上」でなぞります。草むらを「積もった」でなぞると、草ごと平らに埋まります。</p>
-              <div class="field">
-                <label for="snow-mode">塗り方</label>
-                <select id="snow-mode">
-                  <option value="deep">積もった（地面を隠す）</option>
-                  <option value="thin">うっすら（地面にまだらに）</option>
-                  <option value="dust">物の上（木・草・屋根）</option>
-                  <option value="restore">戻す</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="snow-size">ブラシの太さ</label>
-                <input type="range" id="snow-size" min="1" max="100" value="60">
-              </div>
-              <div class="tools">
-                <button type="button" class="btn btn-small" id="snow-edit" aria-pressed="false">なぞる</button>
-                <button type="button" class="btn btn-small" id="snow-clear">すべて戻す</button>
-              </div>
-              <p class="hint" id="snow-hint" hidden>左の見本の、雪を積もらせたい所をなぞります。地面はピンクで（「積もった」は濃く）、物の上は紫で示します。マウスのボタンを離すと雪になります。空や電線は避けてください。量は「仕上げ」の「積もった雪」で変えます。終わったら「なぞり終える」を押します。</p>
-              <p class="error" id="snow-error" role="alert" hidden>雪を積もらせる所を保存できませんでした。端末の空き容量を確かめてください。</p>
-            </div>
-            <div class="card">
               <h3>手前に重ねる（草・枝葉）</h3>
               <p>ドールの手前に来る草や枝をなぞると、背景のその部分をドールの上に重ねます。草の中や枝葉の中にいるように見せられます。</p>
               <div class="field">
@@ -688,6 +649,51 @@
                 <p class="hint" id="front-hint" hidden>左の見本をドラッグして前景を動かします。前景をクリックすると、その前景を選びます。終わったら「動かし終える」を押します。</p>
               </div>
             </div>
+            <details class="card">
+              <summary>地面を濡らす</summary>
+              <p>なぞった地面を濡らし、景色とドールを映り込ませます。先に「濡らす」で広くなぞり、「水たまり」を足元などに置くと、雨上がりのように見えます。草むらには向きません。「積もった」雪の下は濡れて見えないので、水たまりを見せたい所は、雪を「戻す」でなぞります。</p>
+              <div class="field">
+                <label for="wet-mode">塗り方</label>
+                <select id="wet-mode">
+                  <option value="damp">濡らす</option>
+                  <option value="puddle">水たまり</option>
+                  <option value="restore">戻す</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="wet-size">ブラシの太さ</label>
+                <input type="range" id="wet-size" min="1" max="100" value="60">
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="wet-edit" aria-pressed="false">なぞる</button>
+                <button type="button" class="btn btn-small" id="wet-clear">すべて戻す</button>
+              </div>
+              <p class="hint" id="wet-hint" hidden>左の見本の地面をなぞります。濡らす所は水色で、水たまりは濃く示します。マウスのボタンを離すと濡れて見えます。強さは「仕上げ」の「濡れた地面」で変えます。終わったら「なぞり終える」を押します。</p>
+              <p class="error" id="wet-error" role="alert" hidden>濡らす所を保存できませんでした。端末の空き容量を確かめてください。</p>
+            </details>
+            <details class="card">
+              <summary>雪を積もらせる</summary>
+              <p>なぞった所に雪を積もらせます。地面は「うっすら」か「積もった」で、木・草・屋根は「物の上」でなぞります。草むらを「積もった」でなぞると、草ごと平らに埋まります。</p>
+              <div class="field">
+                <label for="snow-mode">塗り方</label>
+                <select id="snow-mode">
+                  <option value="deep">積もった（地面を隠す）</option>
+                  <option value="thin">うっすら（地面にまだらに）</option>
+                  <option value="dust">物の上（木・草・屋根）</option>
+                  <option value="restore">戻す</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="snow-size">ブラシの太さ</label>
+                <input type="range" id="snow-size" min="1" max="100" value="60">
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="snow-edit" aria-pressed="false">なぞる</button>
+                <button type="button" class="btn btn-small" id="snow-clear">すべて戻す</button>
+              </div>
+              <p class="hint" id="snow-hint" hidden>左の見本の、雪を積もらせたい所をなぞります。地面はピンクで（「積もった」は濃く）、物の上は紫で示します。マウスのボタンを離すと雪になります。空や電線は避けてください。量は「仕上げ」の「積もった雪」で変えます。終わったら「なぞり終える」を押します。</p>
+              <p class="error" id="snow-error" role="alert" hidden>雪を積もらせる所を保存できませんでした。端末の空き容量を確かめてください。</p>
+            </details>
           </div>
           <div class="pc-tab-panel" data-panel="crop" hidden>
             <div class="card">
@@ -1094,7 +1100,20 @@
       <button type="button" data-stand="feet" aria-pressed="false">2. 残す足</button>
       <button type="button" data-stand="pole" aria-pressed="false">3. 支柱（見えていれば）</button>
     </div>
-    <p class="stand-status" id="stand-status" role="status"></p>
+    <div class="stand-guide">
+      <p class="stand-status" id="stand-status" role="status"></p>
+      <!-- 足のなぞり方の見本：足の中を通す線（よい）と、輪郭に沿った線（よくない） -->
+      <div class="stand-samples" id="stand-samples" hidden>
+        <figure>
+          <svg viewBox="0 0 100 72" aria-hidden="true"><ellipse class="disc" cx="50" cy="58" rx="46" ry="11"/><path class="foot" d="M24 0H44V30Q60 36 76 46 84 55 75 59H27Q18 57 21 45Z"/><path class="case" d="M34 5L33 40Q38 47 50 49L70 53"/><path class="good" d="M34 5L33 40Q38 47 50 49L70 53"/></svg>
+          <figcaption>○ 足の中を通す</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox="0 0 100 72" aria-hidden="true"><ellipse class="disc" cx="50" cy="58" rx="46" ry="11"/><path class="foot" d="M24 0H44V30Q60 36 76 46 84 55 75 59H27Q18 57 21 45Z"/><path class="case" d="M44 5V30Q60 36 76 46 82 53 77 58"/><path class="bad" d="M44 5V30Q60 36 76 46 82 53 77 58"/></svg>
+          <figcaption>× 輪郭に沿わせる</figcaption>
+        </figure>
+      </div>
+    </div>
     <canvas id="stand-canvas" aria-label="切り抜きの足元"></canvas>
     <div class="dialog-foot">
       <button type="button" class="btn" id="stand-cancel">やめる</button>

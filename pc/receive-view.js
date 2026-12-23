@@ -64,18 +64,30 @@ const ReceiveView = (() => {
     for (const e of document.querySelectorAll('#server-help [data-in]')) e.hidden = e.dataset.in !== 'app';
   }
 
+  // 読み込みの進み具合。開いてすぐ（まだ一覧がない）は、一覧の場所に動く印と棒を出す。2回目からは1行だけ。part：0〜1（まだ分からなければ null）
+  function progress(text, part = null) {
+    const first = $('#columns').hidden;
+    $('#received-loading').hidden = !first;
+    $('#server-state').textContent = first ? '' : text;
+    $('#received-loading-text').textContent = text;
+    $('#received-progress').hidden = part === null;
+    if (part !== null) $('#received-progress').value = part;
+  }
+
   async function load() {
     urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
     cards.clear();
     bigs.clear();
     $('#received-error').hidden = true;
-    $('#server-state').textContent = '受け取りサーバーを確かめています…';
+    $('#reload').disabled = true;
+    progress('受け取った写真を確かめています…');
     await readSets();
     try {
       const { photos, folder } = await Receive.list();
-      const list = await inTurn(photos.filter((p) => p.kind !== 'cutout'), 3, readPhoto, (n, all) => {
-        $('#server-state').textContent = `受け取った写真を読み込んでいます…（${n} / ${all}）`;
-      });
+      const reading = (n, all) => progress(`受け取った写真を読み込んでいます…（${n} / ${all}）`, n / all);
+      const main = photos.filter((p) => p.kind !== 'cutout');
+      if (main.length) reading(0, main.length);
+      const list = await inTurn(main, 3, readPhoto, reading);
       for (const c of photos.filter((p) => p.kind === 'cutout')) {
         const doll = list.find((p) => p.name === c.pair);
         if (doll) { const blob = await Receive.file(c.name); doll.cutout = { name: c.name, blob, url: await small(blob, 'image/png', 240) }; }
@@ -90,6 +102,8 @@ const ReceiveView = (() => {
       $('#server-state').textContent = '';
       if (!e.offline) showError(e.userMessage || '受け取った写真を読み込めませんでした。');
     }
+    $('#received-loading').hidden = true;
+    $('#reload').disabled = false;
     $('#server-help').hidden = online;
     // 消えた写真の選択は外す
     for (const k of ['background', 'doll']) if (pick[k] && !find(pick[k])) pick[k] = null;
