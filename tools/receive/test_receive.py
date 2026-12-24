@@ -120,6 +120,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('写真の受け取り'.encode(), body)
         self.assertIn("connect-src 'self'", res.getheader('Content-Security-Policy'))
+        self.assertIn('frame-ancestors ', res.getheader('Content-Security-Policy'))
+        self.assertIn(ORIGIN, res.getheader('Content-Security-Policy'))
         status, body, _ = self.request(self.phone_server, 'GET', '/boot')
         self.assertEqual(body['boot'], self.code.boot)
 

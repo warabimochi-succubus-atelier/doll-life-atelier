@@ -50,7 +50,7 @@ async function startReceive() {
     receiving.folder = `${store.base}（受け取った写真 received\\、送り出し outbox\\）`;
     if (ip) {
       receiving.url = `https://${ip}:${receiving.server.port}/`;
-      receiving.qr = `data:image/svg+xml;base64,${Buffer.from(Qr.toSvg(Qr.encode(receiving.url))).toString('base64')}`;
+      receiving.qr = `data:image/svg+xml;base64,${Buffer.from(Qr.toSvg(Qr.encode(Receive.qrText(receiving.url, code)))).toString('base64')}`;
     }
     log(`受け取りを始めました（番号 ${code.value}）`);
   } catch (e) {

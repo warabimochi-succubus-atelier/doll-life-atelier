@@ -59,6 +59,15 @@ test('ページの場所の許可と、受け取りのページは Python 版と
   for (const id of ['bg', 'dolls']) assert.match(page, new RegExp(`<input id="${id}" type="file" accept="image/\\*" multiple>`)); // 背景もドール写真も、まとめて選べる
 });
 
+test('QR コードの文字：撮影ガイドのアプリと受け取りのページが、番号と起動の印を読める', () => {
+  const { PcLink, QrRead } = require('./load').load(), Qr = require('../electron/qr'), code = new Receive.Code('012345');
+  const text = Receive.qrText('https://192.168.0.5:8770/', code), link = PcLink.parse(QrRead.decode(Qr.encode(text)));
+  assert.equal(link.url, text);
+  assert.equal(link.code, `012345.${code.boot.slice(0, 8)}`);
+  assert.equal(PcLink.PORT, Receive.PORT);
+  assert.match(Receive.readPage().toString(), /location\.hash\.match\(\/\^#\(\\d\{6\}\)/);
+});
+
 // 2つのサーバーを動かして、口を確かめる
 async function withServers(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'doa-receive-'));
@@ -90,6 +99,8 @@ test('受け取りのページと起動の印', () => withServers(async (t) => {
   assert.equal(r.status, 200);
   assert.ok(r.body.toString().includes('写真の受け取り'));
   assert.match(r.headers['content-security-policy'], /connect-src 'self'/);
+  // 枠の中に出せるのは、許可した場所（撮影ガイドのアプリ）だけ
+  assert.deepEqual(r.headers['content-security-policy'].match(/frame-ancestors ([^;]*)/)[1].split(' ').sort(), [...Receive.ALLOWED].sort());
   assert.equal((await t.phone('GET', '/boot')).body.boot, t.code.boot);
 }));
 

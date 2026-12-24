@@ -27,7 +27,7 @@ const ALLOWED = new Set([
   'http://localhost:8766', 'http://127.0.0.1:8766',
   'https://localhost:8767', 'https://127.0.0.1:8767',
 ]);
-const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'";
+const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors " + [...ALLOWED].join(' '); // 枠の中に出せるのは、撮影ガイドのアプリ（許可した場所）だけ
 
 // ---- 画像の中身（計算だけ） ----
 
@@ -228,6 +228,10 @@ class Code {
     return false;
   }
 }
+
+// 受け取りの窓の QR コードに入れる文字。# の後ろは「番号.起動の印の初めの8文字」（撮影ガイドの js/pc-link.js と page.html が読む）。
+// 番号を入れなくて済むようにする。# の後ろは通信では送られない。起動の印は、起動し直したあとに古い番号で送らないため
+const qrText = (url, code) => `${url}#${code.value}.${code.boot.slice(0, 8)}`;
 
 // ---- 通信 ----
 
@@ -452,4 +456,4 @@ function readPage(dir = __dirname) {
 
 const defaultBase = () => path.join(os.homedir(), 'Doll Outing Atelier');
 
-module.exports = { PORT, LOCAL_PORT, ALLOWED, kindOf, hasExif, hasMetadata, safeName, Store, Code, start, lanAddress, certificate, readPage, defaultBase };
+module.exports = { PORT, LOCAL_PORT, ALLOWED, kindOf, hasExif, hasMetadata, safeName, qrText, Store, Code, start, lanAddress, certificate, readPage, defaultBase };

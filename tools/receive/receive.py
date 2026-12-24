@@ -45,6 +45,10 @@ ALLOWED = {
     'https://localhost:8767', 'https://127.0.0.1:8767',
 }
 
+# 枠の中に出せるのは、撮影ガイドのアプリ（許可した場所）だけ
+PAGE_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'; "
+            'frame-ancestors ' + ' '.join(sorted(ALLOWED)))
+
 
 # ---- 画像の中身（計算だけ。ファイルやネットワークに触れない） ----
 
@@ -311,7 +315,7 @@ class PhoneHandler(Base):
         path = self.path.split('?')[0]
         if path == '/':
             self.send_body(200, self.page, 'text/html; charset=utf-8', [
-                ('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'"),
+                ('Content-Security-Policy', PAGE_CSP),
                 ('Referrer-Policy', 'no-referrer'),
             ])
         elif path == '/boot':
