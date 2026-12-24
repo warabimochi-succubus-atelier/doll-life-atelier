@@ -13,6 +13,10 @@
     { id: 'cpu32', name: '④ CPU（基準）', note: '32ビット・CPU', model: 'modnet', backend: 'wasm' },
   ];
   const BIG = { id: 'big', name: '⑤ 512版', note: 'BiRefNet_lite・16ビット・GPU', model: 'birefnet-lite-512-fp16', backend: 'webgpu', newer: true };
+  // ben2-export.py と ben2-small.py で作った 512×512 版。写真全体を渡す（U2-NetP は使わない）。
+  // ?ben2=all なら ort.all で、?weights=16 なら重みが16ビットの版（196MB）で動かす。?cache= は GPU メモリの使い回し方（既定は lazyRelease。PC でいちばん少なかった）。?opt= は準備での最適化（既定は disabled。同じ理由）
+  const Q = new URLSearchParams(location.search);
+  const BEN2 = { id: 'ben2', name: '⑥ BEN2 512版', note: `重み${Q.get('weights') === '16' ? 16 : 4}ビット・GPU`, model: Q.get('weights') === '16' ? 'ben2-512-fp16' : 'ben2-512-int4', backend: 'webgpu', newer: Q.get('ben2') !== 'all', cache: Q.get('cache') || 'lazyRelease' };
 
   // ---- 記録（ページが開き直されても残す）
   let text = '';
@@ -70,12 +74,18 @@
     return new main.Tensor('float32', input, [1, 3, ih, iw]);
   }
 
-  async function run(model, backend, tensor, ort = main) {
+  async function run(model, backend, tensor, ort = main, cache = '') {
+    const stage = (s) => save(RUN, `${model} の${s}`); // 途中でページが開き直されたとき、どこで止まったかが分かるように
+    stage('読み込み');
     const url = `models/${model}.onnx`, t0 = performance.now();
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${url} を読めない（${res.status}）`);
-    const bytes = new Uint8Array(await res.arrayBuffer()), t1 = performance.now();
-    const session = await ort.InferenceSession.create(bytes, { executionProviders: [backend], enableCpuMemArena: false, enableMemPattern: false });
+    let bytes = new Uint8Array(await res.arrayBuffer());
+    const t1 = performance.now();
+    stage('準備');
+    const session = await ort.InferenceSession.create(bytes, { executionProviders: [cache ? { name: backend, storageBufferCacheMode: cache } : backend], ...(cache ? { graphOptimizationLevel: Q.get('opt') || 'disabled' } : {}), enableCpuMemArena: false, enableMemPattern: false });
+    bytes = null; // 推論の間、読み込んだファイルを抱えない
+    stage('計算');
     try {
       const t2 = performance.now(), feeds = { [session.inputNames[0]]: tensor };
       let result = await session.run(feeds);
@@ -122,6 +132,11 @@
   }
 
   async function way(photo, place, w) {
+    if (w.id === 'ben2') {
+      const r = await run(w.model, w.backend, tensorOf(shrink(photo.data, photo.w, photo.h, 512, 512), 3, 512, 512, IMAGENET), w.newer ? await loadNewer() : main, w.newer ? w.cache : '');
+      const c = cut(photo, r.data, r.w, r.h);
+      return { both: c, alone: c, time: r.time };
+    }
     if (w.id === 'big') {
       if (!place.box) throw new Error('ドールの場所が見つからない');
       const b = place.box, m = 0.08 * Math.max((b.x1 - b.x0) * photo.w, (b.y1 - b.y0) * photo.h);
@@ -147,7 +162,7 @@
     const box = $('#out');
     box.textContent = '';
     if (!photo) return;
-    const items = [{ name: '元の写真', note: '', c: photo.canvas }, ...[...WAYS, BIG].filter((w) => cuts[w.id]).map((w) => ({ name: w.name, note: w.note, c: cuts[w.id][$('#alone').checked ? 'alone' : 'both'] }))];
+    const items = [{ name: '元の写真', note: '', c: photo.canvas }, ...[...WAYS, BIG, BEN2].filter((w) => cuts[w.id]).map((w) => ({ name: w.name, note: w.note, c: cuts[w.id][$('#alone').checked ? 'alone' : 'both'] }))];
     for (const it of items) {
       const f = document.createElement('figure'), c = canvasOf(it.c.width, it.c.height), t = document.createElement('figcaption');
       c.getContext('2d').drawImage(it.c, 0, 0);
@@ -168,9 +183,9 @@
 
   async function guard(job) {
     if (busy) return;
-    busy = true; $('#pick').classList.add('busy'); $('#big').disabled = true;
+    busy = true; $('#pick').classList.add('busy'); $('#big').disabled = true; $('#ben2').disabled = true;
     try { await job(); state('終わりました。'); } catch (e) { console.error(e); log(`途中で失敗：${e.message}`); state('途中で失敗しました。'); }
-    busy = false; $('#pick').classList.remove('busy'); $('#big').disabled = !place;
+    busy = false; $('#pick').classList.remove('busy'); $('#big').disabled = !place; $('#ben2').disabled = !photo;
   }
 
   const start = (file) => guard(async () => {
@@ -184,6 +199,7 @@
     photo = { img, canvas, data: pixels(canvas), w: canvas.width, h: canvas.height };
     log(`\n写真：${img.naturalWidth}×${img.naturalHeight}（${photo.w}×${photo.h} にして使う）`);
     draw();
+    if ($('#only').checked) { photo.img = null; await step(BEN2); return; } // 元の大きさの写真は手放す
     state('ドールの場所を探しています…');
     save(RUN, 'U2-NetP');
     place = await find(photo);
@@ -202,6 +218,7 @@
 
   $('#photo').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) await start(f); e.target.value = ''; });
   $('#big').addEventListener('click', () => guard(() => step(BIG)));
+  $('#ben2').addEventListener('click', () => guard(() => step(BEN2)));
   $('#alone').addEventListener('change', draw);
   $('#dark').addEventListener('change', (e) => $('#out').classList.toggle('dark', e.target.checked));
   $('#copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(text); state('コピーしました。'); } catch { state('コピーできませんでした。下の文を長押しして選んでください。'); } });

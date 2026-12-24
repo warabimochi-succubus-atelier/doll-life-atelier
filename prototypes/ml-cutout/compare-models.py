@@ -30,6 +30,9 @@ MODELS = {
     "ormbg": ("ormbg.onnx", "square", ORMBG, "minmax"),
     "modnet-fp16": ("modnet-fp16.onnx", "short512", HALF, "prob"),
     "ben2-fp16": ("ben2-fp16.onnx", "square", IMAGENET, "prob"),
+    "ben2-512": ("ben2-512-fp16.onnx", "square512", IMAGENET, "prob"),  # ben2-export.py で作る
+    "ben2-512-int4": ("ben2-512-int4.onnx", "square512", IMAGENET, "prob"),  # ben2-small.py で作る
+    "ben2-1024": ("ben2-1024-fp16.onnx", "square", IMAGENET, "prob"),  # 同じ（作り方の確認用）
     "ben2-int8": ("ben2-int8.onnx", "square", IMAGENET, "minmax"),
     "ben2-int4": ("ben2-int4.onnx", "square", IMAGENET, "minmax"),
     "rmbg14-fp16": ("rmbg14-fp16.onnx", "square", ORMBG, "minmax"),
