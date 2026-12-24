@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="送信の確認">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<title>送信の確認</title>
+<style>
+  :root { color-scheme: light dark; --accent: #2f6fb5; --soft: #8883; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; padding: 16px 16px 48px; max-width: 640px; line-height: 1.6; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 6px 0; }
+  .note { font-size: .88rem; opacity: .8; }
+  .state { padding: 8px 12px; border-left: 4px solid #d33; background: var(--soft); }
+  .state.good { border-color: #2a9d5a; }
+  input, select { font: inherit; font-size: 1.1rem; width: 100%; padding: 8px 10px; border: 1px solid #8888; border-radius: 8px; background: Canvas; color: CanvasText; }
+  a.button, button { display: inline-block; font: inherit; font-weight: 600; padding: 11px 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; text-decoration: none; cursor: pointer; margin: 4px 0; }
+  a.button.off { opacity: .4; pointer-events: none; }
+  button:disabled { opacity: .4; }
+  .card { border: 1px solid var(--soft); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+  iframe { display: block; width: 100%; height: 320px; border: 2px dashed #8888; border-radius: 8px; margin: 8px 0; background: #fff; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; background: var(--soft); padding: 10px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>送信の確認</h1>
+<p class="note">ホーム画面のアプリの中から、PC の受け取りページを開いて写真を送れるかを確かめます。このページは写真を扱わず、アドレスと記録はこの iPhone の中にだけ残ります。</p>
+<p id="state" class="state"></p>
+
+<h2>1. PC のアドレス</h2>
+<p class="note">PC のアプリで F2 を押すと出る窓のアドレスです。数字と点だけでもかまいません（例：192.168.1.10）。</p>
+<input id="address" type="text" inputmode="url" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="PC のアドレス">
+<p id="target" class="note"></p>
+
+<h2>2. 開き方を試す</h2>
+<p class="note">上から順に試し、結果を選んでください。</p>
+
+<div class="card">
+  <p><b>A. ふつうのリンク</b></p>
+  <a class="button off" id="open-a">A で開く</a>
+  <select data-way="A" aria-label="A の結果"></select>
+</div>
+<div class="card">
+  <p><b>B. 新しい画面で開くリンク</b></p>
+  <a class="button off" id="open-b" target="_blank" rel="noopener noreferrer">B で開く</a>
+  <select data-way="B" aria-label="B の結果"></select>
+</div>
+<div class="card">
+  <p><b>C. このページの枠の中（iframe）</b></p>
+  <p class="note">たぶん表示されません。A か B で警告を越えたあとに試してください。</p>
+  <button id="open-c" disabled>C で開く</button>
+  <div id="frame"></div>
+  <select data-way="C" aria-label="C の結果"></select>
+</div>
+
+<h2>3. 記録</h2>
+<button id="copy">記録をコピー</button> <button id="clear">記録を消す</button>
+<p id="copied" class="note" role="status"></p>
+<pre id="log"></pre>
+<script src="send-check.js"></script>
+</body>
+</html>
