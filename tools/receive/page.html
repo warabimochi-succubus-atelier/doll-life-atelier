@@ -80,16 +80,24 @@
     return d;
   }
 
-  // 番号：同じ起動のあいだは覚えておく（起動し直すと番号が変わるので、そのときは入れ直す）
+  // 番号：同じ起動のあいだは覚えておく（起動し直すと番号が変わるので、そのときは入れ直す）。
+  // QR コードで開いたときは、アドレスの # の後ろ（番号.起動の印の初めの8文字）から入れる
   async function loadCode() {
+    const given = location.hash.match(/^#(\d{6})(?:\.([0-9a-f]{8}))?$/);
+    if (given) history.replaceState(null, '', location.pathname); // 番号をアドレス欄と履歴に残さない
     try {
       boot = (await (await fetch('/boot')).json()).boot;
+      if (given && (!given[2] || boot.startsWith(given[2]))) { $('#code').value = given[1]; rememberCode(); return; }
+      if (given) { line('PC のアプリが起動し直されて、番号が変わりました。PC の QR コードを読み直すか、今の番号を入れてください', 'bad'); return; }
       const saved = JSON.parse(localStorage.getItem('receive-code') || 'null');
       if (saved && saved.boot === boot) $('#code').value = saved.code;
     } catch (e) { console.error(e); }
   }
   const code = () => $('#code').value.trim();
-  function rememberCode() { if (boot) localStorage.setItem('receive-code', JSON.stringify({ boot, code: code() })); }
+  function rememberCode() {
+    // 覚えておけないとき（アプリの枠の中など）も、送るのは続ける
+    try { if (boot) localStorage.setItem('receive-code', JSON.stringify({ boot, code: code() })); } catch (e) { console.error(e); }
+  }
   function needCode() {
     if (/^\d{6}$/.test(code())) return false;
     line('PC の画面に出ている6桁の番号を入れてください', 'bad');
@@ -108,7 +116,7 @@
       if (!res.ok) {
         row.textContent = `${KIND[kind]}：${body.error}`;
         row.className = 'bad';
-        if (body.stopped) $('#code').value = '';
+        if (res.status === 403) $('#code').value = ''; // まちがった番号で、残りの写真を送り続けない（10回で止まるため）
         return null;
       }
       rememberCode();
@@ -217,7 +225,13 @@
       }
     });
     done.addEventListener('click', async () => {
-      if (!confirm('PC の送り出しから、この画像を消します。写真アプリに保存してありますか？')) return;
+      // アプリの枠の中では確認の窓（confirm）が出ないので、2回押して消す
+      if (!done.dataset.sure) {
+        done.dataset.sure = '1';
+        done.textContent = 'PC から消す';
+        result.textContent = 'PC の送り出しから、この画像を消します。写真アプリに保存してあれば、もう一度押してください';
+        return;
+      }
       const d = await fetch(`/outbox/${encodeURIComponent(entry.name)}`, { method: 'DELETE', headers: { 'X-Code': code() } });
       if (d.ok) { URL.revokeObjectURL(img.src); box.remove(); line('完成した画像を、PC の送り出しから消しました', 'good'); }
       else result.textContent = '消せませんでした';
@@ -232,6 +246,8 @@
     return box;
   }
 
+  // 撮影ガイドのアプリの枠の中で開いたときに、開けたことを知らせる（番号などは渡さない）
+  if (window.parent !== window) window.parent.postMessage('doa-receive-ready', '*');
   loadCode();
 </script>
 </body>

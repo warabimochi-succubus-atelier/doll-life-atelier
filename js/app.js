@@ -25,6 +25,8 @@
     else SetView.leave();
     if (name === 'guide') GuideView.show(id);
     else GuideView.leave();
+    if (name === 'send') SendView.show();
+    else SendView.leave();
     if (name === 'sets') SetView.showList();
   }
   addEventListener('hashchange', showView);

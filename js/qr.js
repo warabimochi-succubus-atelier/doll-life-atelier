@@ -245,5 +245,5 @@ const Qr = (() => {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size * cell}" height="${size * cell}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
   }
 
-  return { encode, toSvg };
+  return { encode, toSvg, BLOCKS, ALIGN, MASKS, formatBits }; // 後ろの4つは、読むほう（js/qr-read.js）で使う
 })();

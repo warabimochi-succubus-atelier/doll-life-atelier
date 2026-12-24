@@ -2,8 +2,9 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <!-- 読み込めるのはこのサイトのファイルだけにする（写真や位置情報を外へ送らない。インラインのスクリプトも動かさない） -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- 読み込めるのはこのサイトのファイルだけにする（写真や位置情報を外へ送らない。インラインのスクリプトも動かさない）。
+       frame-src だけは https を許す：「送る」で PC の受け取りのページを枠に出すため。CSP では家の中のアドレスだけに絞れないので、js/pc-link.js で絞る -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; font-src 'self'; manifest-src 'self'; frame-src https:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- 名前は js/app-info.js と同じにする（tests/app-files.test.js で確かめる）。画面の中の名前は data-app-name に入れる -->
   <title>Doll Outing Atelier</title>
@@ -29,6 +30,10 @@
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M12 11l-5 10h10z"/></svg>
         <span>ドール</span>
       </a>
+      <a href="#send" data-tab="send">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 14v4.5A1.5 1.5 0 0 0 5.500 20h13a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
+        <span>送る</span>
+      </a>
       <a href="#settings" data-tab="settings">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
         <span>設定</span>
@@ -52,7 +57,7 @@
         </label>
       </div>
       <p class="hint">iPhone 標準のカメラで撮った写真を、フォトライブラリから選んでください。「写真を撮る」でその場で撮ると、撮影情報が残りません。ドール写真の照合・合成・書き出しは、PC のアプリで行います。</p>
-      <p class="note" id="phone-cleared" role="status" hidden>このアプリは撮影ガイドだけになりました。ドール写真・切り抜き・合成の設定・基準にする物・機械学習のファイルは、この iPhone から消しました（写真アプリの写真は残っています）。続きは、写真を受け取りで PC へ送って、PC のアプリで行います。</p>
+      <p class="note" id="phone-cleared" role="status" hidden>このアプリは撮影ガイドだけになりました。ドール写真・切り抜き・合成の設定・基準にする物・機械学習のファイルは、この iPhone から消しました（写真アプリの写真は残っています）。続きは、「送る」で写真を PC へ送って、PC のアプリで行います。</p>
       <p class="note" id="phone-on-pc" hidden>これは iPhone の撮影ガイドです。PC では <a href="pc.html">PC のアプリ</a>を開いてください。</p>
       <p class="error" id="set-import-error" role="alert" hidden></p>
       <ul class="sets" id="set-list"></ul>
@@ -240,6 +245,46 @@
 
     </section>
 
+    <section class="view" data-view="send" hidden>
+      <div id="send-start">
+        <div class="view-head"><h2>PC へ送る</h2></div>
+        <p class="hint">同じ Wi-Fi の自分の PC へ写真を送ります。PC のアプリで受け取りの窓（F2）を出し、その QR コードを読んでください。公共の Wi-Fi では使わないでください。</p>
+        <button type="button" class="btn btn-primary btn-wide" id="send-read">PC の QR コードを読む</button>
+        <p class="error" id="send-error" role="alert" hidden></p>
+        <div class="card" id="send-last" hidden>
+          <h3>前に開いた PC</h3>
+          <p><span id="send-last-host"></span><br>PC のアプリを起動し直していなければ、QR コードを読まずに開けます。</p>
+          <button type="button" class="btn" id="send-again">この PC を開く</button>
+        </div>
+        <details class="card">
+          <summary>アドレスを入れて開く</summary>
+          <form id="send-form" novalidate>
+            <div class="field">
+              <label for="send-address">受け取りの窓のアドレス</label>
+              <input id="send-address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例：192.168.1.10" aria-describedby="send-address-error">
+              <p class="error" id="send-address-error" hidden>家の中のアドレス（192.168.… など）を入れてください</p>
+            </div>
+            <button type="submit" class="btn">開く</button>
+          </form>
+          <p>番号は、開いたページで入れます。</p>
+        </details>
+      </div>
+      <div id="send-scan" hidden>
+        <div class="view-head"><h2>QR コードを読む</h2><button type="button" class="btn" id="send-cancel">やめる</button></div>
+        <video id="send-video" class="send-video" playsinline muted></video>
+        <p class="hint" id="send-found" role="status"></p>
+      </div>
+      <div id="send-open" hidden>
+        <div class="view-head"><p class="hint">PC：<span id="send-host"></span></p><button type="button" class="btn" id="send-close">閉じる</button></div>
+        <div class="note" id="send-slow" role="status" hidden>
+          <p>下に「写真の受け取り」が出ていれば、そのまま使えます。出ないときは、PC のアプリが開いているか、同じ Wi-Fi かを確かめて、「接続を許可する」を押してください。</p>
+          <p>「接続はプライベートではありません」と出たら、アドレスが PC の表示と同じことを確かめ、「詳細を表示」→「このWebサイトを閲覧」で進みます。ページが出たら、閉じてここに戻ります。</p>
+          <a class="btn" id="send-permit" target="_blank" rel="noopener noreferrer">接続を許可する</a>
+        </div>
+        <div id="send-frame" class="send-frame"></div>
+      </div>
+    </section>
+
     <section class="view" data-view="settings" hidden>
       <div class="view-head"><h2>設定</h2></div>
       <div class="card">
@@ -271,7 +316,7 @@
       </div>
       <div class="card">
         <h3>データの保存場所</h3>
-        <p>登録した内容は、この端末のブラウザの中にだけ保存します。どこにも送信しません。</p>
+        <p>登録した内容は、この端末のブラウザの中にだけ保存します。どこにも送信しません。写真を送るのは、「送る」で開いた自分の PC へ、選んだものだけです。</p>
         <p>iPhone では、Safari で開いたときと、ホーム画面のアイコンから開いたときで、保存場所が分かれます。ホーム画面に追加してから登録するのがおすすめです。</p>
       </div>
     </section>
@@ -348,6 +393,10 @@
   <script src="js/set-view.js"></script>
   <script src="js/guide-view.js"></script>
   <script src="js/doll-view.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/qr-read.js"></script>
+  <script src="js/pc-link.js"></script>
+  <script src="js/send-view.js"></script>
   <script src="js/settings-view.js"></script>
   <script src="js/app.js"></script>
 </body>
