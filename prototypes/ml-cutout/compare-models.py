@@ -23,13 +23,19 @@ HALF = (np.array([0.5] * 3, np.float32), np.array([0.5] * 3, np.float32))
 ZERO = (np.zeros(3, np.float32), np.ones(3, np.float32))
 ORMBG = (np.array([0.5] * 3, np.float32), np.ones(3, np.float32))
 
-# ファイル、入力の大きさ（"square" は 1024×1024 に伸ばす、"pad" は正方形に余白を足してから、"short512" は短辺 512・32 の倍数）、正規化、出力の扱い
+# ファイル、入力の大きさ（"square" は 1024×1024、"square320" は 320×320 に伸ばす、"pad" は正方形に余白を足してから、"short512" は短辺 512・32 の倍数）、正規化、出力の扱い
 MODELS = {
     "birefnet-lite-fp16": ("birefnet-lite-fp16.onnx", "square", IMAGENET, "sigmoid"),
     "anime-seg": ("anime-seg.onnx", "pad", ZERO, "prob"),
     "ormbg": ("ormbg.onnx", "square", ORMBG, "minmax"),
     "modnet-fp16": ("modnet-fp16.onnx", "short512", HALF, "prob"),
     "ben2-fp16": ("ben2-fp16.onnx", "square", IMAGENET, "prob"),
+    "ben2-int8": ("ben2-int8.onnx", "square", IMAGENET, "minmax"),
+    "ben2-int4": ("ben2-int4.onnx", "square", IMAGENET, "minmax"),
+    "rmbg14-fp16": ("rmbg14-fp16.onnx", "square", ORMBG, "minmax"),
+    "rmbg14-q8": ("rmbg14-q8.onnx", "square", ORMBG, "minmax"),
+    "isnet": ("isnet.onnx", "square", ORMBG, "minmax"),
+    "u2netp": ("u2netp.onnx", "square320", IMAGENET, "minmax"),
 }
 
 
@@ -37,6 +43,8 @@ def prepare(photo, how):
     w, h = photo.size
     if how == "square":
         return photo.resize((1024, 1024), Image.BILINEAR), None
+    if how == "square320":
+        return photo.resize((320, 320), Image.BILINEAR), None
     if how == "pad":
         s = max(w, h)
         canvas = Image.new("RGB", (s, s), (0, 0, 0))
