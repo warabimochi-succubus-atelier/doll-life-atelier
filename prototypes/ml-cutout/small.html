@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!-- 外へ通信しない。モデルと onnxruntime-web は同じサーバーから読む。選んだ写真は端末の中だけで扱う -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小さいモデルでの切り抜きの検証</title>
+<style>
+  body { margin: 0; padding: 16px; font: 15px/1.6 -apple-system, system-ui, sans-serif; color: #222; background: #f6f7fb; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  h2 { font-size: 16px; margin: 20px 0 6px; }
+  .btn { display: inline-block; margin: 4px 8px 4px 0; padding: 10px 16px; border-radius: 10px; background: #3b5bdb; color: #fff; font: inherit; font-weight: 700; border: 0; }
+  .btn.sub { background: #e7ebf8; color: #223; }
+  .btn:disabled, .btn.busy { opacity: .45; pointer-events: none; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+  figure { margin: 0; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 8px; background: #cddcea; }
+  .dark canvas { background: #1d2a1d; }
+  figcaption { font-size: 13px; color: #444; }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; background: #fff; padding: 12px; border-radius: 12px; }
+  .hint { font-size: 13px; color: #555; }
+  #state { font-weight: 700; min-height: 1.6em; }
+</style>
+<script src="node_modules/onnxruntime-web/dist/ort.all.min.js"></script>
+<script src="small.js" defer></script>
+</head>
+<body>
+<h1>小さいモデルでの切り抜きの検証</h1>
+<p class="hint">ドールの写真を1枚選ぶと、4通りの動かし方で順に切り抜きます。写真は端末の外に出しません。</p>
+<p>
+  <label class="btn" id="pick"><input type="file" id="photo" accept="image/*,.heic,.heif" class="visually-hidden"><span>ドールの写真を選ぶ</span></label>
+  <button class="btn sub" id="big" disabled>512版も試す（98MB）</button>
+</p>
+<p class="hint">「512版も試す」は、メモリが足りずにページが開き直されることがあります。記録は残ります。</p>
+<p>
+  <label><input type="checkbox" id="alone"> 場所を絞る前（MODNet だけ）を見る</label><br>
+  <label><input type="checkbox" id="dark"> 暗い下地で見る</label>
+</p>
+<p id="state" role="status"></p>
+<div class="grid" id="out"></div>
+<h2>結果（コピーして伝えてください）</h2>
+<p><button class="btn sub" id="copy">結果をコピー</button> <button class="btn sub" id="clear">記録を消す</button></p>
+<pre id="log"></pre>
+</body>
+</html>
