@@ -66,7 +66,24 @@ const Store = (() => {
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
   // 登録した順（古いものが先）
-  const dolls = async () => (await run('dolls', 'readonly', (s) => s.getAll())).sort((a, b) => a.createdAt - b.createdAt);
+  async function dolls() {
+    await firstDolls();
+    return (await run('dolls', 'readonly', (s) => s.getAll())).sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  // この端末で初めて使うとき、ドールが1つもなければ Doll.PRESETS を登録しておく。一度だけ行い、消したものは戻さない
+  const FIRST_KEY = 'doa.atelier.dollsReady';
+  let first = null;
+  const firstDolls = () => (first ??= addFirstDolls().catch((e) => { first = null; throw e; }));
+  async function addFirstDolls() {
+    try { if (localStorage.getItem(FIRST_KEY)) return; } catch { return; } // 済んだことを残せないなら、行わない（消しても戻ってしまうため）
+    await run('dolls', 'readwrite', (s) => {
+      const count = s.count(), now = Date.now();
+      count.onsuccess = () => { if (!count.result) Doll.PRESETS.forEach((p, i) => s.put({ ...p, fullHeight: null, createdAt: now + i, updatedAt: now + i })); };
+      return count;
+    });
+    try { localStorage.setItem(FIRST_KEY, '1'); } catch (e) { console.error(e); }
+  }
 
   // 新しく登録する（old なし）か、old を書き換える。value は Doll.check の戻り値
   async function saveDoll(value, old = null) {
