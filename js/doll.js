@@ -3,6 +3,9 @@ const Doll = (() => {
   const NAME_MAX = 50;
   const MIN = 5, MAX = 200; // 身長・高さとして受け付ける範囲（cm）
 
+  // 初めから登録しておくドール。身長はボークスの公式ページ「DDボディサイズと種類」の値（2026年12月24日に確かめた。ベースボディ2.0）
+  const PRESETS = [{ id: 'preset-mdd', name: 'MDD', height: 43.5 }];
+
   // 入力した文字を cm の数値にする（全角の数字と「cm」も読む。0.1cm 単位）。空なら null、読めなければ NaN
   function parseCm(text) {
     const s = String(text ?? '').normalize('NFKC').trim().replace(/\s*cm$/i, '');
@@ -29,5 +32,5 @@ const Doll = (() => {
     return { value, errors };
   }
 
-  return { check, parseCm, NAME_MAX };
+  return { check, parseCm, NAME_MAX, PRESETS };
 })();

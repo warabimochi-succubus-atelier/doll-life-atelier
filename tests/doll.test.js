@@ -23,3 +23,8 @@ test('帽子込みの高さは任意。身長より低いときは知らせる',
   assert.deepEqual(Object.keys(check('a', '60', '59.9').errors), ['fullHeight']);
   assert.deepEqual(Object.keys(check('a', '60', 'x').errors), ['fullHeight']);
 });
+
+test('初めから登録しておくドールは、そのまま登録できる値', () => {
+  assert.deepEqual(plain(Doll.PRESETS.map((p) => [p.name, p.height])), [['MDD', 43.5]]);
+  for (const p of Doll.PRESETS) assert.deepEqual(check(p.name, String(p.height), ''), { value: { name: p.name, height: p.height, fullHeight: null }, errors: {} });
+});
