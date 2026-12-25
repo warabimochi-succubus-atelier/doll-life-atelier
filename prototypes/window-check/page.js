@@ -2,10 +2,10 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const EDGE = 1600; // ガラスを選ぶ・画面に出すときの長辺
-  const FINISH = ['reflect', 'room', 'warmth', 'bright', 'blur'];
+  const FINISH = ['reflect', 'room', 'warmth', 'bright', 'blur', 'shadow', 'floor'];
   const view = $('view'), paint = view.getContext('2d', { willReadFrequently: true });
   let photo = null, small = null, mask = null, doll = null, place = null, placed = false, tuned = false, first = null;
-  let past = [], corners = [], drag = null, queued = false, before = false;
+  let past = [], corners = [], drag = null, queued = false, before = false, lining = false, feet = [];
 
   const tool = () => document.querySelector('input[name=tool]:checked').value;
   const setTool = (v) => { document.querySelector(`input[name=tool][value=${v}]`).checked = true; };
@@ -40,7 +40,10 @@
     const box = WindowGlass.bounds(alpha, w, h);
     if (!box || !clear) { say('透明な所のない画像です。切り抜いたドールの PNG を選んでください。'); return; }
     doll = [canvas(box.width, box.height)]; // [0] が元の大きさ。縮めたものを、使うときに後ろへ足す
-    doll[0].getContext('2d').drawImage(x.canvas, -box.x, -box.y);
+    const cut = doll[0].getContext('2d', { willReadFrequently: true });
+    cut.drawImage(x.canvas, -box.x, -box.y);
+    const rgba = cut.getImageData(0, 0, box.width, box.height).data;
+    feet = WindowGlass.contacts(Uint8Array.from({ length: box.width * box.height }, (_, i) => rgba[i * 4 + 3]), box.width, box.height);
     say(glass() ? '「ドールを動かす」を選ぶと、ドラッグで動かせます。' : 'ガラスを選ぶと、ドールが窓の奥に入ります。');
     if (glass()) setTool('move');
   });
@@ -79,21 +82,55 @@
     return doll[n];
   }
 
+  // ---- 床に立たせる ----
+  const door = () => $('door').checked;
+  // 床と奥の壁の境目（small の画素）。ガラスの下の端に平行に引く
+  let sloped = { mask: null, slope: 0 };
+  function floorLine(g) {
+    if (sloped.mask !== mask) sloped = { mask, slope: WindowGlass.bottomSlope(mask, small.width, small.height, g) };
+    const middle = g.x + g.width / 2, bottom = g.y + g.height - (Math.abs(sloped.slope) * g.width) / 2;
+    return { slope: sloped.slope, at: (x) => bottom - (g.height * Number($('line').value)) / 100 + sloped.slope * (x - middle) };
+  }
+  const startPlace = (g) => (door() ? WindowGlass.placeOnFloor(g, first, floorLine(g).at(first ?? g.x + g.width / 2)) : WindowGlass.place(g, first));
+  // 足元の影：足の触れている所の濃い影と、そのまわりの広い影（部屋の明かりは上にあるので、ほぼ真下に落ちる）
+  function shade(width, height, left, top, wide, tall) {
+    const out = new Uint8Array(width * height);
+    if (!feet.length) return out;
+    // 足元のまわりだけを計算する
+    const mx = left + (feet.reduce((s, p) => s + p.x, 0) / feet.length) * wide, my = top + (feet.reduce((s, p) => s + p.y, 0) / feet.length) * tall;
+    const x0 = Math.max(0, Math.floor(mx - tall * 0.25)), y0 = Math.max(0, Math.floor(my - tall * 0.12));
+    const w = Math.min(width, Math.ceil(mx + tall * 0.25)) - x0, h = Math.min(height, Math.ceil(my + tall * 0.12)) - y0;
+    if (w < 1 || h < 1) return out;
+    const x = canvas(w, h).getContext('2d', { willReadFrequently: true }), touch = canvas(w, h), t = touch.getContext('2d'), step = wide / 200;
+    for (const p of feet) t.fillRect(left + p.x * wide - step - x0, top + p.y * tall - tall * 0.012 - y0, step * 2, tall * 0.018);
+    x.filter = `blur(${tall * 0.014}px)`; x.fillStyle = 'rgba(0,0,0,0.6)';
+    x.beginPath(); x.ellipse(mx - x0, my - y0, tall * 0.13, tall * 0.032, 0, 0, 7); x.fill();
+    x.filter = `blur(${tall * 0.004}px)`; x.globalAlpha = 0.9;
+    x.drawImage(touch, 0, 0);
+    const d = x.getImageData(0, 0, w, h).data;
+    for (let y = 0; y < h; y++) for (let u = 0; u < w; u++) out[(y + y0) * width + u + x0] = d[(y * w + u) * 4 + 3];
+    return out;
+  }
+
   // 縮めた大きさ（small）で決めた置き方を、w×h の大きさの画像 x に描く。計算するのはガラスの範囲だけ
   function render(w, h, x) {
     x.drawImage(photo, 0, 0, w, h);
     const m = doll && coverFor(w, h);
     if (!m) return x;
     const k = w / small.width, g = glass(), { box } = m, v = values();
-    if (!place || !placed) place = WindowGlass.place(g, first); // 自分で動かすまでは、ガラスを足すたびに置き直す
+    if (!place || !placed) place = startPlace(g); // 自分で動かすまでは、ガラスを足すたびに置き直す
     const layer = canvas(box.width, box.height).getContext('2d', { willReadFrequently: true });
     const tall = place.height * k, from = dollFor(tall), wide = (tall * from.width) / from.height;
     layer.imageSmoothingQuality = 'high';
     if (v.blur) layer.filter = `blur(${(tall * v.blur) / 100 * 0.004}px)`;
     layer.drawImage(from, place.x * k - wide / 2 - box.x, place.y * k - box.y, wide, tall);
-    const base = x.getImageData(box.x, box.y, box.width, box.height);
+    const base = x.getImageData(box.x, box.y, box.width, box.height), line = door() && floorLine(g);
+    const stand = line && {
+      line: line.at(box.x / k) * k - box.y, slope: line.slope,
+      shade: shade(box.width, box.height, place.x * k - wide / 2 - box.x, place.y * k - box.y, wide, tall),
+    };
     WindowGlass.compose(base.data, layer.getImageData(0, 0, box.width, box.height).data, m.data, box.width, box.height, {
-      values: v,
+      values: v, stand,
       glass: { x: g.x * k - box.x, y: g.y * k - box.y, width: g.width * k, height: g.height * k },
       light: { x: place.x * k - box.x, y: (Math.max(g.y, place.y) + g.height * 0.2) * k - box.y },
     });
@@ -135,8 +172,21 @@
       paint.beginPath(); corners.forEach((p) => paint.lineTo(p.x, p.y)); paint.stroke();
       for (const p of corners) { paint.beginPath(); paint.arc(p.x, p.y, view.width / 200, 0, 7); paint.fill(); }
     }
-    if (moving && g && place && doll && place.y + place.height < g.y + g.height) say('ドールの下の端が、ガラスの中に見えています。大きくするか、下げてください。');
-    else if (moving) say('ドラッグでドールを動かします。ホイールで大きさを変えられます。');
+    $('stand').hidden = !door();
+    if (door() && lining && g) {
+      const line = floorLine(g);
+      paint.strokeStyle = '#00c8ff'; paint.lineWidth = view.width / 600;
+      paint.beginPath(); paint.moveTo(g.x, line.at(g.x)); paint.lineTo(g.x + g.width, line.at(g.x + g.width)); paint.stroke();
+    }
+    if (!moving) return;
+    const foot = place && place.y + place.height, bottom = g && g.y + g.height;
+    if (door() && g && doll && place) {
+      const line = floorLine(g).at(place.x);
+      say(foot > bottom ? '足元がガラスの下に隠れています。少し上げてください。'
+        : foot < line ? '足が床の奥の線より上にあり、浮いて見えます。下げるか、「床の奥の線」を上げてください。'
+          : 'ドラッグで動かします。上へ動かすほど部屋の奥に立つので、大きさも少し小さくします。');
+    } else if (g && place && doll && foot < bottom) say('ドールの下の端が、ガラスの中に見えています。大きくするか、下げてください。');
+    else say('ドラッグでドールを動かします。ホイールで大きさを変えられます。');
   }
 
   // ---- 操作 ----
@@ -181,8 +231,8 @@
     redraw();
   };
   view.onpointerup = view.onpointercancel = () => { drag = null; };
-  // 顔の位置（上から1割ほど）を動かさずに、大きさを変える
-  function resize(height) { placed = true; place.y += (place.height - height) * 0.1; place.height = height; redraw(); }
+  // 顔の位置（上から1割ほど）を動かさずに、大きさを変える。床に立たせるときは、足元を動かさない
+  function resize(height) { placed = true; place.y += (place.height - height) * (door() ? 1 : 0.1); place.height = height; redraw(); }
   view.addEventListener('wheel', (e) => {
     if (tool() !== 'move' || !place) return;
     e.preventDefault();
@@ -190,6 +240,10 @@
   }, { passive: false });
   $('size').oninput = () => { const g = glass(); if (place && g) resize((g.height * Number($('size').value)) / 100); };
   for (const id of FINISH) $(id).oninput = () => { if (id === 'reflect') tuned = true; redraw(); };
+  $('door').onchange = () => { placed = false; if (glass() && doll) setTool('move'); redraw(); };
+  // 床の線は、動かしている間だけ見せる
+  $('line').oninput = () => { lining = true; redraw(); };
+  $('line').onchange = () => { lining = false; redraw(); };
   for (const id of ['tolerance', 'radius']) $(id).oninput = redraw;
   for (const r of document.querySelectorAll('input[name=tool]')) r.onchange = () => { corners = []; redraw(); };
   $('close').onclick = closeCorners;

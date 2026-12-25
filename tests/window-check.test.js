@@ -66,3 +66,32 @@ test('映り込みの初めの値は、暗いガラスでは写真のまま、�
   assert.ok(flat(120) > flat(180));
   assert.equal(W.reflection(new Uint8ClampedArray(16), new Uint8Array(4)), 100);
 });
+
+test('床に触れている列だけを拾い、すそは入れない', () => {
+  const cw = 100, ch = 200, a = new Uint8Array(cw * ch);
+  const rect = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) a.fill(255, y * cw + x0, y * cw + x1); };
+  rect(10, 0, 90, 150); rect(30, 150, 40, 200); rect(60, 150, 70, 190);
+  const xs = W.contacts(a, cw, ch, 1);
+  assert.equal(xs.length, 20);
+  assert.deepEqual([...new Set(xs.map((p) => p.y))], [1, 0.95]);
+});
+
+test('斜めの窓では、床の線をガラスの下の端に平行にする', () => {
+  const m = W.polygon(w, h, [{ x: 20, y: 20 }, { x: 220, y: 20 }, { x: 220, y: 160 }, { x: 20, y: 180 }]).map((v) => v * 255);
+  assert.ok(Math.abs(W.bottomSlope(m, w, h, W.bounds(m, w, h)) + 0.1) < 0.02);
+});
+
+test('足元の影は床だけに落ち、ドールと壁とガラスの外は変えない', () => {
+  const draw = (shadow) => {
+    const base = scene(), mask = new Uint8Array(w * h), doll = new Uint8ClampedArray(w * h * 4);
+    W.add(mask, W.pick(base, w, h, 40, 150, 40, 3));
+    for (let y = 40; y < 170; y++) for (let x = 60; x < 80; x++) doll.set([200, 200, 200, 255], (y * w + x) * 4);
+    W.compose(base, doll, mask, w, h, { glass: W.bounds(mask, w, h), light: { x: 70, y: 60 }, values: { shadow }, stand: { line: 150, slope: 0, shade: new Uint8Array(w * h).fill(255) } });
+    return (x, y) => base[(y * w + x) * 4];
+  };
+  const off = draw(0), on = draw(100);
+  assert.ok(on(50, 170) < off(50, 170));
+  assert.equal(on(50, 120), off(50, 120));
+  assert.equal(on(10, 170), off(10, 170));
+  assert.ok(off(70, 160) - on(70, 160) <= 6, 'ドール自身は、手前の映り込みの分しか変わらない');
+});
