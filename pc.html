@@ -630,26 +630,35 @@
               <p class="error" id="sharp-error" role="alert" hidden>くっきり残す所を保存できませんでした。端末の空き容量を確かめてください。</p>
             </div>
             <div class="card">
-              <h3>手前に重ねる（草・枝葉）</h3>
-              <p>ドールの手前に来る草や枝をなぞると、背景のその部分をドールの上に重ねます。草の中や枝葉の中にいるように見せられます。</p>
+              <h3>手前に重ねる（草・枝葉・柱）</h3>
+              <p>ドールの手前に来る草・枝・柱などを選ぶと、背景のその部分をドールの上に重ねます。草の中や、柱・アーチの奥にいるように見せられます。</p>
               <div class="field">
-                <label for="fg-mode">塗り方</label>
+                <label for="fg-mode">選び方</label>
                 <select id="fg-mode">
                   <option value="color">緑の所だけ（草・葉）</option>
                   <option value="dry">枯れ草の所だけ（穂・枯れ葉）</option>
                   <option value="whole">なぞった所すべて（枝など）</option>
-                  <option value="erase">戻す</option>
+                  <option value="corner">角をつないで囲む（柱・塀）</option>
+                  <option value="outside">角をつないで、囲んだ外側（アーチ・入口）</option>
+                  <option value="pick">クリックで選ぶ（一色の柱・壁）</option>
+                  <option value="erase">戻す（なぞる）</option>
                 </select>
               </div>
-              <div class="field">
+              <div class="field" id="fg-size-field">
                 <label for="fg-size">ブラシの太さ</label>
                 <input type="range" id="fg-size" min="1" max="100" value="35">
               </div>
+              <div class="field" id="fg-near-field" hidden>
+                <label for="fg-near">クリックで広がる範囲</label>
+                <input type="range" id="fg-near" min="5" max="100" value="35">
+              </div>
               <div class="tools">
-                <button type="button" class="btn btn-small" id="fg-edit" aria-pressed="false">なぞる</button>
+                <button type="button" class="btn btn-small" id="fg-edit" aria-pressed="false">選ぶ</button>
+                <button type="button" class="btn btn-small" id="fg-close" hidden disabled>囲みを閉じる</button>
+                <button type="button" class="btn btn-small" id="fg-undo" disabled>1つ戻す</button>
                 <button type="button" class="btn btn-small" id="fg-clear">すべて消す</button>
               </div>
-              <p class="hint" id="fg-hint" hidden>左の見本をなぞります。手前に重ねる所は桃色で示します。細い草は「拡大して見る」で大きくしてからなぞると楽です。終わったら「なぞり終える」を押します。</p>
+              <p class="hint" id="fg-hint" role="status" hidden></p>
               <p class="error" id="fg-error" role="alert" hidden>前景を保存できませんでした。端末の空き容量を確かめてください。</p>
             </div>
             <div class="card">
@@ -1180,6 +1189,7 @@
   <script src="js/compose.js"></script>
   <script src="js/crop.js"></script>
   <script src="js/mask.js"></script>
+  <script src="js/area.js"></script>
   <script src="js/stand.js"></script>
   <script src="js/front.js"></script>
   <script src="js/plate.js"></script>
