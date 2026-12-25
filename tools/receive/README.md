@@ -28,11 +28,11 @@ python tools/receive/receive.py
 |---|---|---|
 | `--port` | 8770 | iPhone から開く口（https） |
 | `--local-port` | 8771 | この PC の中だけの口（`http://127.0.0.1`） |
-| `--dir` | ユーザーのフォルダの `Doll Outing Atelier` | 置き場所 |
+| `--dir` | ユーザーのフォルダの `Doll Life Atelier` | 置き場所 |
 
 ## 置き場所
 
-ユーザーのフォルダ（`C:\Users\<名前>\Doll Outing Atelier`）。リポジトリの外。「ドキュメント」は OneDrive で同期されることがあるので使わない。
+ユーザーのフォルダ（`C:\Users\<名前>\Doll Life Atelier`）。リポジトリの外。「ドキュメント」は OneDrive で同期されることがあるので使わない。
 
 | フォルダ | 中身 |
 |---|---|

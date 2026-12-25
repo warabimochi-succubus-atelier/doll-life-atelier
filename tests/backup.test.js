@@ -14,7 +14,7 @@ async function joined(parts) {
 const reader = (bytes) => async (offset, length) => bytes.slice(offset, offset + length);
 
 test('CRC-32：zip と同じ値（Node の zlib.crc32 と比べる）', () => {
-  for (const text of ['', 'a', 'Doll Outing Atelier', 'ドール'.repeat(100)]) {
+  for (const text of ['', 'a', 'Doll Life Atelier', 'ドール'.repeat(100)]) {
     const b = bytesOf(text);
     assert.equal(Backup.crc32(b), zlib.crc32(b), text);
   }
@@ -105,7 +105,7 @@ test('目録：数を数え、ファイルの一覧を作る。確かめで、�
 });
 
 test('ファイルの名前と、控えに入れる設定', () => {
-  assert.equal(Backup.fileName('Doll Outing Atelier', new Date(2026, 11, 21, 9, 5)), 'DollOutingAtelier-backup-20261221-0905.zip');
+  assert.equal(Backup.fileName('Doll Life Atelier', new Date(2026, 11, 21, 9, 5)), 'DollLifeAtelier-backup-20261221-0905.zip');
   assert.ok(Backup.localKey('doa.atelier.homeDistance'));
   assert.ok(Backup.localKey('doa.atelier.cutoutMode'));
   assert.equal(Backup.localKey('doa.atelier.gpuHung'), false); // この PC だけの記録

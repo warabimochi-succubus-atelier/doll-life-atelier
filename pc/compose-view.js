@@ -1344,7 +1344,7 @@ const ComposeView = (() => {
   // 書き出すファイルの名前。ext は拡張子
   function fileName(ext) {
     const d = new Date(), pad = (n) => String(n).padStart(2, '0');
-    return `${APP_INFO.shortName.toLowerCase()}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
+    return `${APP_INFO.filePrefix}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
   }
 
   function closeResult() {

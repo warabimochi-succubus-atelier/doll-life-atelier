@@ -14,6 +14,7 @@ const Receive = require('./receive');
 const Qr = require('./qr');
 const Cutout = require('./cutout');
 const Folder = require('./folder');
+const Migrate = require('./migrate');
 
 const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
 // 開発中（zip にしていないとき）だけ、環境変数 DOA_DEV_URL で手元のページ（この PC の localhost の pc.html など）を開ける
@@ -211,8 +212,23 @@ ipcMain.handle('doa:receive-info', (e) => {
   return info;
 });
 
+// 前の名前（1.5.2 まで）のフォルダのデータを、初めて開いたときに写す。app の準備の前（Chromium がデータを開く前）に行う。
+// 写せないときは開かない（空のデータで始まり、消えたように見えるのを防ぐ）
+function migrate() {
+  try {
+    if (Migrate.userData(app.getPath('userData'))) log('前の名前のアプリのデータを写しました');
+    if (Migrate.receiveBase(Receive.defaultBase())) log('前の名前のフォルダから、受け取った写真を写しました');
+    return true;
+  } catch (e) {
+    dialog.showErrorBox('前のデータを写せませんでした', `前の名前のアプリ（${Migrate.OLD_NAME}）が開いていたら、閉じてから、もう一度開いてください。閉じてもだめなときは、ディスクの空きを確かめてください。前のデータはそのまま残っています。\n\n${e.message}`);
+    return false;
+  }
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
+} else if (!migrate()) {
+  app.exit(1);
 } else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(async () => {

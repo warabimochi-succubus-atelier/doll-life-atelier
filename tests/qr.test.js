@@ -46,7 +46,7 @@ test('アドレスの QR コード：大きさ、位置検出・タイミング�
 test('ページ用の QR コード（js/qr.js）は、外側のものと同じ模様と SVG になる', () => {
   const { load } = require('./load');
   const Page = load().Qr;
-  const texts = ['https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/', 'https://192.168.10.20:8770/?k=0123456789abcdef', 'ドール', 'x'.repeat(200)];
+  const texts = ['https://warabimochi-succubus-atelier.github.io/doll-life-atelier/', 'https://192.168.10.20:8770/?k=0123456789abcdef', 'ドール', 'x'.repeat(200)];
   for (const t of texts) {
     assert.equal(JSON.stringify(Page.encode(t)), JSON.stringify(Qr.encode(t)), t);
     assert.equal(Page.toSvg(Page.encode(t)), Qr.toSvg(Qr.encode(t)), t);

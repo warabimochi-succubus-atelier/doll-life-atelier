@@ -1,4 +1,4 @@
-# Doll Outing Atelier（仮称）
+# Doll Life Atelier
 
 **うちの子が、生きている世界。** ドールを撮影するアプリではなく、ドールが暮らす世界を写真にするアプリです。
 
@@ -18,7 +18,7 @@ MVP の機能がそろい、iPhone の実機で動作を確認しました。実
 | PC | Windows の Chrome・Edge（将来は Electron のアプリ）。編集・仕上げ | `pc.html`：受け取りから撮影セット・ドール写真・合成・書き出し・iPhone へ送るまで |
 | 写真の行き来 | PC の受け取りサーバー（同じ Wi-Fi の中だけ） | [tools/receive/](tools/receive/) |
 
-- アプリ：https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/
+- アプリ：https://warabimochi-succubus-atelier.github.io/doll-life-atelier/
 - 使い方：[USER_MANUAL.md](USER_MANUAL.md)
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 検証用ツール：[tools/exif-test/](tools/exif-test/)（写真の撮影情報がどこまで読めるかを確かめるページ）
@@ -28,7 +28,7 @@ MVP の機能がそろい、iPhone の実機で動作を確認しました。実
 
 ## Overview (English)
 
-**Doll Outing Atelier** (working title) is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your own devices (your iPhone and, on the same Wi-Fi, your own PC). The app is moving to a split where the iPhone handles shooting guidance and a PC (Chrome/Edge, later an Electron app) handles editing and finishing. The specification is in Japanese. Status: all MVP features are implemented and run on a real iPhone; tuning with real photos is ongoing. App: https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/
+**Doll Life Atelier** is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your own devices (your iPhone and, on the same Wi-Fi, your own PC). The app is moving to a split where the iPhone handles shooting guidance and a PC (Chrome/Edge, later an Electron app) handles editing and finishing. The specification is in Japanese. Status: all MVP features are implemented and run on a real iPhone; tuning with real photos is ongoing. App: https://warabimochi-succubus-atelier.github.io/doll-life-atelier/
 
 ## 起動
 
@@ -101,7 +101,7 @@ index.html                  画面（iPhone のアプリ：背景・撮影ガイ
 pc.html                     PC のアプリの入口（受け取った写真の取り込み、組み合わせの候補、送り出し）
 pc/                         PC のアプリの画面の切り替え（app.js）、新しい版の知らせ（update-view.js）、新旧のファイルが混ざって止まったときの開き直し（repair.js）、受け取った写真の画面（receive-view.js）、写真に線を引く画面（line-view.js）、ドール写真の画面（take-view.js）、ドール写真をまとめて切り抜く（cut-queue.js）、設定の画面の機械学習での切り抜き（cutout-settings-view.js。PC に入れて使うアプリだけ）、設定の画面のデータの控え（backup-view.js）、iPhone の撮影ガイドを入れる QR コード（guide-qr-view.js）、基準にする物の一覧と登録の画面（ref-view.js）、合成の画面（compose-view.js。配置、仕上げ、書き出し）とその PC だけの部分（compose-pc.js。タブと iPhone へ送る）、動画のタブ（video-view.js）、大きさや色を見くらべて選ぶ画面（choice-view.js）、丸い台のスタンドを消す窓（stand-view.js）、まとめて書き出す画面（batch-view.js）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）、飾りの文字の書体（fonts/。Zen Maru Gothic と Yomogi、ライセンスは *-OFL.txt）。sw.js のキャッシュに入れない
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
-js/app-info.js              アプリの名前（仮称。変えるときはここ）
+js/app-info.js              アプリの名前（変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）
 js/exif.js                  撮影情報の読み取り（JPEG / HEIC / PNG、Apple MakerNote）
 js/sun.js                   太陽の位置（NOAA）と、カメラから見た向き
@@ -171,7 +171,7 @@ icons/                      アイコン（icons/source/icon.png から作る。
 tests/                      テスト（fixtures.js が合成データを組み立てる）
 tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う。--cert / --key で mkcert の証明書も使える）
 tools/exif-test/index.html  撮影情報（EXIF）の確認ページ（js/ のモジュールを使う）
-electron/                   PC のアプリの外側（Electron）：窓・守り（main.js）、ページに渡す関数（preload.js）、開ける場所と版の決まり（shell.js）、つながらないときの案内（offline.html）、写真の受け取り（receive.js。tools/receive/receive.py と同じ口）とその窓（receive.html・receive-preload.js）、QR コード（qr.js）、機械学習での切り抜きの推論（cutout.js。onnxruntime-node の DirectML か CPU）、まとめて書き出すときのフォルダへの保存（folder.js）、ビルドの設定（package.json）
+electron/                   PC のアプリの外側（Electron）：窓・守り（main.js）、ページに渡す関数（preload.js）、開ける場所と版の決まり（shell.js）、つながらないときの案内（offline.html）、写真の受け取り（receive.js。tools/receive/receive.py と同じ口）とその窓（receive.html・receive-preload.js）、QR コード（qr.js）、機械学習での切り抜きの推論（cutout.js。onnxruntime-node の DirectML か CPU）、まとめて書き出すときのフォルダへの保存（folder.js）、前の名前のフォルダからのデータの引き継ぎ（migrate.js）、ビルドの設定（package.json）
 tools/receive/              写真の受け取りサーバー（receive.py）、iPhone の受け取りのページ（page.html）、PC で口を確かめるページ（check.html）、テスト
 prototypes/height-check/    カメラの高さの検証ページ（8th Wall Engine のバイナリ版。本体とは別。node_modules と vendor/ はコミットしない）
 prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その場で合成・輪郭の線・左右に分けるなど。本体とは別）

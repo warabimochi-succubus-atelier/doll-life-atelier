@@ -156,7 +156,7 @@ const BatchView = (() => {
     let to;
     try { to = await destination(); } catch (e) { console.error(e); error('フォルダを使えませんでした。別のフォルダを選んでください。'); return; }
     if (!to || job || !list.length || ticket !== opening) return; // フォルダを選ぶのをやめたか、その間に画面を離れた
-    const mine = { stop: false }, date = new Date(), bar = $('#batch-progress'), base = (i) => Batch.name(APP_INFO.shortName, date, i, list.length);
+    const mine = { stop: false }, date = new Date(), bar = $('#batch-progress'), base = (i) => Batch.name(APP_INFO.filePrefix, date, i, list.length);
     job = mine;
     for (const i of items) i.state.textContent = '';
     fill();

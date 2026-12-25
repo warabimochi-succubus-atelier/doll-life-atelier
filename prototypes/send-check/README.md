@@ -11,7 +11,7 @@ iPhone の PWA（ホーム画面のアプリ）から離れずに、PC の受け
 ## 試し方（iPhone）
 
 1. PC のアプリを開き、F2 で受け取りの窓を出す。iPhone を同じ Wi-Fi につなぐ
-2. Safari で https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/prototypes/send-check/ を開き、共有ボタン →「ホーム画面に追加」
+2. Safari で https://warabimochi-succubus-atelier.github.io/doll-life-atelier/prototypes/send-check/ を開き、共有ボタン →「ホーム画面に追加」
 3. ホーム画面の「送信の確認」を開き、PC の窓のアドレスを入れる
 4. A・B・C を順に試す。警告が出たら、アドレスが PC の表示と同じことを確かめて「詳細を表示」→「このWebサイトを閲覧」。開けたら番号を入れて写真を1枚送り、閉じて戻る
 5. 結果を選び、「記録をコピー」する（記録にアドレスは入らない）

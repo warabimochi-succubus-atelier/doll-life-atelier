@@ -40,5 +40,5 @@ test('選んだフォルダに新しいファイルだけを書く。上書き�
 
 test('まとめて書き出すファイルの名前は、外側で書ける形', () => {
   const { Batch, APP_INFO } = load();
-  for (const ext of ['jpg', 'png', 'mp4']) assert.match(`${Batch.name(APP_INFO.shortName, new Date(), 0, 1000)}.${ext}`, Folder.NAME);
+  for (const ext of ['jpg', 'png', 'mp4']) assert.match(`${Batch.name(APP_INFO.filePrefix, new Date(), 0, 1000)}.${ext}`, Folder.NAME);
 });
