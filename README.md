@@ -2,35 +2,44 @@
 
 **うちの子が、生きている世界。** ドールを撮影するアプリではなく、ドールが暮らす世界を写真にするアプリです。
 
-本物のドールを外に連れ出さずに「ドールとのお出かけ写真」を作るための、撮影アシスタント Web アプリ（PWA）です。
+外では iPhone 標準のカメラで風景（背景）だけを撮り、ドールは家で撮って、1枚の写真に合成します。本物のドールを外に連れ出す必要はありません。写真に残る撮影情報（焦点距離・日時・位置・カメラの向き・傾き）から、ドールの大きさ・光の向き・カメラの角度を計算し、背景に合うドール写真を撮れるように案内します。
 
-外では iPhone 標準のカメラで風景（背景）だけを撮り、ドールは自宅で撮影して合成します。アプリは写真に残る撮影情報（焦点距離・日時・位置・カメラの向き・傾き）を読み取り、ドールの大きさ・光の向き・カメラの角度を計算して、背景に合う素材を撮れるよう導きます。写真も位置情報も、自分の端末（iPhone と、同じ Wi-Fi の自分の PC）の外には送りません。
+## 使う
 
-## 状態
+撮影は iPhone、編集と仕上げは PC で行います。
 
-MVP の機能がそろい、iPhone の実機で動作を確認しました。実際の写真で使いながら調整しています。
-
-**撮影は iPhone、編集・仕上げは PC に分ける移行中です**（仕様の「iPhone と PC の役割」「PC への移行」、案と経緯は [docs/pc-iphone-plan.md](docs/pc-iphone-plan.md)）。
-
-| | 動作環境 | 今 |
+| | 使い方 | できること |
 |---|---|---|
-| iPhone | Safari（ホーム画面に追加した PWA）。撮影ガイド | 背景の読み込みと撮影ガイド、ドール、設定だけ（ドール写真・合成・書き出しは PC） |
-| PC | Windows の Chrome・Edge（将来は Electron のアプリ）。編集・仕上げ | `pc.html`：受け取りから撮影セット・ドール写真・合成・書き出し・iPhone へ送るまで |
-| 写真の行き来 | PC の受け取りサーバー（同じ Wi-Fi の中だけ） | [tools/receive/](tools/receive/) |
+| iPhone | Safari で [アプリ](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/) を開き、ホーム画面に追加します（オフラインでも動きます） | 背景の読み込み、撮影ガイド、ドールの登録、PC への写真の送信 |
+| PC（おすすめ） | [リリース](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest) の zip を展開して開きます（Windows 10・11、64ビット） | 写真の受け取り、背景との照合、切り抜き、合成、仕上げ、画像と短い動画の書き出し、iPhone への送り返し |
+| PC（ブラウザ） | Chrome か Edge で [`pc.html`](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/pc.html) を開きます。写真の受け取りには、別に [受け取りサーバー](tools/receive/README.md) を動かします | 同じ（切り抜きのモデルは BEN2 だけ） |
 
-- アプリ：https://warabimochi-succubus-atelier.github.io/doll-life-atelier/
-- 使い方：[USER_MANUAL.md](USER_MANUAL.md)
-- 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
-- 検証用ツール：[tools/exif-test/](tools/exif-test/)（写真の撮影情報がどこまで読めるかを確かめるページ）
-- 試作：[prototypes/receive-check/](prototypes/receive-check/)（iPhone と PC の間の写真の行き来）、[prototypes/ml-cutout/](prototypes/ml-cutout/)（機械学習での切り抜き。PC のブラウザで BEN2 が動く）
-- 検証用ページ：[prototypes/height-check/](prototypes/height-check/)（8th Wall Engine でカメラの高さを測れるかを確かめた。誤差が大きく使わないと結論。本体とは別。準備はその README）
-- 経緯：[docs/history/](docs/history/)（旧構想「Doll Motion Atelier」の元の仕様書）
+くわしい使い方は [USER_MANUAL.md](USER_MANUAL.md) にあります。iPhone 16 Plus と Windows 11 の PC で動作を確かめ、実際の写真で使いながら調整を続けています。
+
+## 写真と位置情報の扱い
+
+- 写真も位置情報も、自分の端末（iPhone と、同じ Wi-Fi の自分の PC）の外には送りません。クラウドもアカウントも使いません
+- 書き出す画像と動画に、位置情報などの撮影情報は入りません
+- 機械学習の切り抜きと、背景の奥行きの推定も、PC の中で動きます。初めて使うときに、そのファイルだけを Hugging Face と jsDelivr からダウンロードします
 
 ## Overview (English)
 
-**Doll Life Atelier** is a web app (PWA) that helps you make "outing photos" with your doll without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background. Photos and location data never leave your own devices (your iPhone and, on the same Wi-Fi, your own PC). The app is moving to a split where the iPhone handles shooting guidance and a PC (Chrome/Edge, later an Electron app) handles editing and finishing. The specification is in Japanese. Status: all MVP features are implemented and run on a real iPhone; tuning with real photos is ongoing. App: https://warabimochi-succubus-atelier.github.io/doll-life-atelier/
+**Doll Life Atelier** makes photos of the world your doll lives in, without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background.
 
-## 起動
+- **iPhone**: a web app (PWA) for shooting guidance, also used to send photos to your PC. [Open the app](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/) in Safari and add it to the Home Screen.
+- **Windows PC**: a desktop app for cutting out the doll, compositing, finishing, and exporting images and short videos. Get the zip from [Releases](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest), or open `pc.html` in Chrome or Edge.
+- **Privacy**: photos and location data never leave your own devices (your iPhone and, on the same Wi-Fi, your own PC). Machine learning runs on your PC; only the model and runtime files are downloaded.
+
+The app, the manual and the specification are in Japanese.
+
+## 開発
+
+- 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
+- 作業ルール：[CLAUDE.md](CLAUDE.md)
+- 比べた案と経緯：[docs/](docs/)、旧構想「Doll Motion Atelier」の仕様書は [docs/history/](docs/history/)
+- 試作と検証：[prototypes/](prototypes/)（本体とは別。結果は、それぞれの README か仕様書にあります）
+
+### 起動
 
 ```bash
 python tools/dev-server.py
@@ -49,9 +58,9 @@ python tools/dev-server.py
 - **PC で確かめる**：JPEG を使います。HEIC は PC のブラウザでは表示できないことがあります（撮影情報は読めます）。
 - `test-photos/` と `.` で始まるファイルは、同じ Wi-Fi の端末から見えないよう配信しません。
 
-## 写真の受け取りサーバー
+### 写真の受け取りサーバー
 
-iPhone で撮った写真を同じ Wi-Fi の PC へ送り、PC で仕上げた画像を iPhone に戻す道具です（撮影は iPhone、編集は PC に分ける移行の途中）。
+iPhone で撮った写真を同じ Wi-Fi の PC へ送り、PC で仕上げた画像を iPhone に戻す道具です。PC に入れて使うアプリは同じ受け取りを中に持っているので、要るのは、PC のブラウザで使うときと開発のときだけです。同時には動かせません（同じ口を使うため）。
 
 ```bash
 python tools/receive/receive.py
@@ -59,15 +68,13 @@ python tools/receive/receive.py
 
 使い方・置き場所・口の一覧は [tools/receive/README.md](tools/receive/README.md)。テストは `python -m unittest discover -s tools/receive`。
 
-## PC のアプリ
+### PC のアプリ
 
-PC の Chrome・Edge で `pc.html` を開きます（公開しているアプリの `pc.html`、開発中は http://localhost:8766/pc.html）。受け取りサーバーが受け取った写真を一覧にし、背景とドール写真を傾きと倍率が合う順に並べて、撮影セットに取り込みます。書き出した完成画像を、受け取りサーバーから iPhone へ送り出せます。撮影セット・線を引く・ドール写真・合成・ドール・設定も、PC の画面（左に画像、右に操作）で使えます。合成の画面で書き出した画像は、「iPhone へ送る」で受け取りサーバーの送り出しに直接置けます。
+入口は `pc.html`、画面のファイルは `pc/` です（開発中は http://localhost:8766/pc.html）。計算と保存のファイル（`js/`）は iPhone のアプリと共通です。`pc.html` と `pc/` は iPhone の PWA のキャッシュに入れません（`sw.js` が扱わない）。ブラウザで使うときの保存場所（IndexedDB）は、同じサイトの `index.html` と共通です。
 
-`pc.html` と `pc/` は iPhone の PWA のキャッシュに入れません（`sw.js` が扱わない）。保存場所（IndexedDB）は同じサイトの `index.html` と共通です。
+#### PC に入れて使うアプリ（Electron）
 
-### PC のアプリ（Electron）
-
-公開している `pc.html` を開くだけの Electron の外側を `electron/` に置いています（「PC への移行」の 10。写真の受け取りと、機械学習での切り抜きの推論も中で動かす）。使う人向けの入れ方は USER_MANUAL.md の「PC の準備」。作るには Node.js が要ります。
+`electron/` は、公開している `pc.html` を開く外側です。写真の受け取り、機械学習での切り抜き、フォルダへの保存など、PC でしかできない部分だけを持ちます。画面の直しは main に push すると反映され、zip の作り直しが要るのは外側を変えたときだけです。作るには Node.js が要ります。
 
 ```
 cd electron
@@ -79,11 +86,11 @@ npm run dist           # electron/dist/ に zip（Windows x64）を作る。GitH
 
 手元のページで試すときは、`python tools/dev-server.py` を起動してから、環境変数 `DOA_DEV_URL=http://localhost:8766/pc.html` を付けて `npm start` します（zip にしたものでは使えません）。
 
-## 公開
+### 公開
 
 GitHub Pages で、main ブランチの内容をそのまま配信しています。main に push すると数分で反映されます。アプリのファイルを変えたときは、push の前に `js/version.js` の版を上げます（利用中の端末には「新しい版があります」と表示されます）。
 
-## テスト
+### テスト
 
 ```bash
 node --test tests/
@@ -91,15 +98,35 @@ node --test tests/
 
 Node.js だけで動きます（追加のパッケージは不要）。写真のデータはテストの中で組み立てた合成データで、実写の写真や実際の撮影場所は含みません。
 
-## ファイル構成
+### ファイル構成
 
 ```
 SPECIFICATION.md            仕様書（正本）
 USER_MANUAL.md              使い方
 CLAUDE.md                   Claude Code 向けの作業ルール
-index.html                  画面（iPhone のアプリ：背景・撮影ガイド・ドール・設定。PC で開くと pc.html を案内する）
-pc.html                     PC のアプリの入口（受け取った写真の取り込み、組み合わせの候補、送り出し）
-pc/                         PC のアプリの画面の切り替え（app.js）、新しい版の知らせ（update-view.js）、新旧のファイルが混ざって止まったときの開き直し（repair.js）、受け取った写真の画面（receive-view.js）、写真に線を引く画面（line-view.js）、ドール写真の画面（take-view.js）、ドール写真をまとめて切り抜く（cut-queue.js）、設定の画面の機械学習での切り抜き（cutout-settings-view.js。PC に入れて使うアプリだけ）、設定の画面のデータの控え（backup-view.js）、iPhone の撮影ガイドを入れる QR コード（guide-qr-view.js）、基準にする物の一覧と登録の画面（ref-view.js）、合成の画面（compose-view.js。配置、仕上げ、書き出し）とその PC だけの部分（compose-pc.js。タブと iPhone へ送る）、動画のタブ（video-view.js）、大きさや色を見くらべて選ぶ画面（choice-view.js）、丸い台のスタンドを消す窓（stand-view.js）、まとめて書き出す画面（batch-view.js）、受け取りサーバーとのやり取り（receive.js）、広い画面向けのスタイル（pc.css）、飾りの文字の書体（fonts/。Zen Maru Gothic と Yomogi、ライセンスは *-OFL.txt）。sw.js のキャッシュに入れない
+index.html                  iPhone のアプリの入口（背景・撮影ガイド・ドール・送る・設定。PC で開くと pc.html を案内する）
+pc.html                     PC のアプリの入口（画面の HTML はすべてここ）
+pc/                         PC のアプリの画面。sw.js のキャッシュに入れない
+  app.js                    画面の切り替え
+  update-view.js            新しい版の知らせ
+  repair.js                 新旧のファイルが混ざって止まったときの開き直し
+  receive-view.js           受け取った写真の画面（取り込み、組み合わせの候補、送り出し）
+  receive.js                受け取りサーバーとのやり取り
+  guide-qr-view.js          iPhone の撮影ガイドを入れる QR コード
+  line-view.js              写真に線を引く画面
+  ref-view.js               基準にする物の一覧と登録の画面
+  take-view.js              ドール写真の画面
+  cut-queue.js              ドール写真をまとめて切り抜く
+  compose-view.js           合成の画面（配置、仕上げ、書き出し）
+  compose-pc.js             合成の画面のタブと「iPhone へ送る」
+  choice-view.js            大きさや色を見くらべて選ぶ画面
+  stand-view.js             丸い台のスタンドを消す窓
+  video-view.js             動画のタブ
+  batch-view.js             まとめて書き出す画面
+  cutout-settings-view.js   設定の「機械学習での切り抜き」（PC に入れて使うアプリだけ）
+  backup-view.js            設定の「データの控え」
+  pc.css                    広い画面向けのスタイル
+  fonts/                    飾りの文字の書体（Zen Maru Gothic と Yomogi。ライセンスは *-OFL.txt）
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
 js/app-info.js              アプリの名前（変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）
@@ -164,24 +191,43 @@ js/parallax.js              動画の「奥行きのある動き」：背景の1
 js/camera-move.js           動画のカメラの動き（寄る・流す）と、背景だけをずらす動きの計算
 js/motion.js                動画の雨・雪・しぶきの動きの計算（終わりで元に戻る）
 js/mp4.js                   映像だけの MP4 を作る（日時や位置情報は入れない）
-js/app.js                   画面の切り替え、更新の案内、撮影ガイドだけにした版での編集のデータの片付け（iPhone のアプリ）
+js/app.js                   画面の切り替え、更新の案内、前の版で残った編集のデータの片付け（iPhone のアプリ）
 sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト
 icons/                      アイコン（icons/source/icon.png から作る。favicon と、画面の左上の face-96 は顔に寄せて切り出す）
 tests/                      テスト（fixtures.js が合成データを組み立てる）
 tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う。--cert / --key で mkcert の証明書も使える）
 tools/exif-test/index.html  撮影情報（EXIF）の確認ページ（js/ のモジュールを使う）
-electron/                   PC のアプリの外側（Electron）：窓・守り（main.js）、ページに渡す関数（preload.js）、開ける場所と版の決まり（shell.js）、つながらないときの案内（offline.html）、写真の受け取り（receive.js。tools/receive/receive.py と同じ口）とその窓（receive.html・receive-preload.js）、QR コード（qr.js）、機械学習での切り抜きの推論（cutout.js。onnxruntime-node の DirectML か CPU）、まとめて書き出すときのフォルダへの保存（folder.js）、前の名前のフォルダからのデータの引き継ぎ（migrate.js）、ビルドの設定（package.json）
+electron/                   PC に入れて使うアプリの外側（Electron）
+  main.js                   窓、守り、メニュー、起動
+  preload.js                ページに渡す関数
+  shell.js                  開ける場所と版の決まり
+  offline.html              つながらないときの案内
+  receive.js                写真の受け取り（tools/receive/receive.py と同じ口）
+  receive.html・receive-preload.js  受け取りの窓
+  qr.js                     QR コードを作る（js/qr.js と同じ作り）
+  cutout.js                 機械学習での切り抜きの推論（onnxruntime-node の DirectML か CPU）
+  folder.js                 まとめて書き出すときのフォルダへの保存
+  migrate.js                前の名前（Doll Outing Atelier）のフォルダからのデータの引き継ぎ
+  package.json              版とビルドの設定
 tools/receive/              写真の受け取りサーバー（receive.py）、iPhone の受け取りのページ（page.html）、PC で口を確かめるページ（check.html）、テスト
-prototypes/height-check/    カメラの高さの検証ページ（8th Wall Engine のバイナリ版。本体とは別。node_modules と vendor/ はコミットしない）
-prototypes/overlay-check/   撮影ガイドの重ね合わせの試作（その場で合成・輪郭の線・左右に分けるなど。本体とは別）
-prototypes/dml-check/       切り抜きのモデルを Electron の外側の DirectML と CPU で動かす試作（onnxruntime-node。node_modules はコミットしない）
-prototypes/rain-check/      雨の演出（降る雨・濡れた地面・曇りガラス）を計算だけで描く試作（本体とは別）
-prototypes/snow-cover/      地面や木に積もった雪を計算だけで描く試作（本体とは別）
-prototypes/send-check/      ホーム画面のアプリの中から PC の受け取りページを開けるかを確かめる検証ページ（本体とは別）
-prototypes/stand-check/     丸い台のスタンドを消す計算を、写真で確かめる道具と結果（計算は本体の js/stand.js）
-prototypes/video-check/     雨や雪が降り続ける動画と、ゆっくり寄る・流す動画、奥行きのある動きの動画（MP4）を、ブラウザの中だけで作る試作（本体とは別）
-docs/history/               旧構想の仕様書（参照用。実装の根拠にはしない）
+prototypes/                 試作と検証（本体とは別）
+  receive-check/            iPhone と PC の間の写真の行き来
+  send-check/               ホーム画面のアプリの中から PC の受け取りページを開けるか
+  overlay-check/            撮影ガイドの重ね合わせ
+  height-check/             カメラの高さを 8th Wall Engine で測れるか（誤差が大きく、使わないと結論。node_modules と vendor/ はコミットしない）
+  heic-depth/               HEIC に入っている奥行きを取り出せるか
+  depth-check/              背景の奥行きの推定
+  normal-check/             ドールの面の向きの推定
+  harmonize-check/          色合わせの初めの値を機械学習で推し量れるか
+  ml-cutout/                機械学習での切り抜き（モデルの比較、iPhone での検証ページ）
+  dml-check/                切り抜きのモデルを Electron の外側で動かす（node_modules はコミットしない）
+  stand-check/              丸い台のスタンドを消す計算を写真で確かめる
+  rain-check/               雨の演出
+  snow-cover/               積もった雪
+  video-check/              短い動画
+docs/                       比べた案と経緯の記録（決まったことは SPECIFICATION.md が正本）
+  history/                  旧構想の仕様書（参照用。実装の根拠にはしない）
 ```
 
 ## ライセンス

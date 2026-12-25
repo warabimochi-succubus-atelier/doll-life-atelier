@@ -8,12 +8,12 @@
 
 ## 方針（変えない前提）
 
-- 撮影は iPhone、編集・仕上げは PC に分ける（SPECIFICATION.md の「iPhone と PC の役割」。案と経緯は `docs/pc-iphone-plan.md`）。PC 版ができるまでは、今の iPhone のアプリ（撮影セットから書き出しまで）を残す。
+- 撮影は iPhone、編集・仕上げは PC に分ける（SPECIFICATION.md の「iPhone と PC の役割」。案と経緯は `docs/pc-iphone-plan.md`）。iPhone のアプリは撮影ガイドと PC への送信だけにした。
   - iPhone：撮影ガイドの PWA。ビルド不要の静的 PWA（HTML / CSS / JavaScript）で、iPhone の Safari で動かす。ガイドはフォトライブラリから写真を直接読んで作り、PC からデータを受け取らない（オフラインで動く）。
-  - PC：編集・仕上げのアプリ。今は Web（GitHub Pages、Windows の Chrome・Edge）。将来 Electron にし、画面と計算は GitHub Pages から読み、外側には受け取り・ファイル・GPU だけを入れる。署名はしない（zip で配る）。「ビルド不要」は iPhone の PWA に向けた決まり。Electron の外側（`electron/`）は Node.js・npm・electron-builder でビルドしてよい（`node_modules/` と作った zip はコミットしない）。決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は `docs/electron-plan.md`。
+  - PC：編集・仕上げのアプリ。Windows に入れて使う Electron のアプリ（リリースの zip）と、Chrome・Edge で `pc.html` を開く形がある。画面と計算はどちらも GitHub Pages から読み、Electron の外側には受け取り・ファイル・GPU だけを入れる。署名はしない（zip で配る）。「ビルド不要」は iPhone の PWA に向けた決まり。Electron の外側（`electron/`）は Node.js・npm・electron-builder でビルドしてよい（`node_modules/` と作った zip はコミットしない）。決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は `docs/electron-plan.md`。
   - 入口（ページ）は iPhone 用と PC 用に分け、iPhone の PWA のキャッシュに PC 用のファイルを入れない。計算のファイル（`js/`）は共通にする。
 - 外部サービス・外部 API・CDN を使わない。フォントやライブラリも同梱する。写真・位置情報・撮影記録は自分の端末（iPhone と自分の PC）の中にだけ保存し、インターネットのサーバーへ送らない。
-  - 例外：写真は、同じネットワークにある自分の PC（受け取りサーバー）にだけ送れる。起動のたびに作る番号が合う通信だけを受け付け、PC のアプリが写真を読む口は PC の中（`127.0.0.1`）だけで開く。位置情報の入った画像は iPhone へ送り出さない。決まりは SPECIFICATION.md の「自分の PC への写真の送信」、受け取りサーバーは `tools/receive/`（試作は `prototypes/receive-check/`）。受け取りサーバーは別の道具で、「ビルド不要」の決まりの外。
+  - 例外：写真は、同じネットワークにある自分の PC（受け取りサーバー）にだけ送れる。起動のたびに作る番号が合う通信だけを受け付け、PC のアプリが写真を読む口は PC の中（`127.0.0.1`）だけで開く。位置情報の入った画像は iPhone へ送り出さない。決まりは SPECIFICATION.md の「自分の PC への写真の送信」、受け取りサーバーは `electron/receive.js` と `tools/receive/`（口と決まりは同じ。変えるときは両方を直す。試作は `prototypes/receive-check/`）。受け取りサーバーは別の道具で、「ビルド不要」の決まりの外。
   - 外部サービスの例外は機械学習のファイル（モデルと onnxruntime-web）だけ。大きいのでリポジトリに入れず、版を固定したアドレス（Hugging Face・jsDelivr）から取り、SHA-256 を確かめてから端末に保存する。写真などは送らない。アドレスとハッシュは `js/ml-files.js`・`js/depth-model.js`・`js/cutout.js`、決まりは SPECIFICATION.md の「機械学習のファイル」。同じファイルを GitHub のリリース `ml-files-1` に保管する。ほかの外部サービスや CDN は使わない。
 - 書き出す画像には撮影情報（特に位置情報）を書き込まない。
 - 3D は扱わない（スキャン・3Dモデルの読み込みはしない）。
@@ -28,7 +28,7 @@
 
 ## 構成
 
-- MVP の機能は実装済み（ドール登録、撮影セット、写真の線での補助、撮影ガイド、照合、合成、書き出し）。GitHub Pages で main をそのまま公開している（push すると反映される）。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。今はまだ iPhone のアプリ1つで、PC への移行の段階は「開発ロードマップ」の「PC への移行」。
+- MVP の機能は実装済み（ドール登録、撮影セット、写真の線での補助、撮影ガイド、照合、合成、書き出し）。GitHub Pages で main をそのまま公開している（push すると反映される）。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。iPhone のアプリの入口は `index.html`、PC のアプリの入口は `pc.html`（画面は `pc/`、Electron の外側は `electron/`）。PC への移行は終わっていて、段階の記録は「開発ロードマップ」の「PC への移行」。
 - `js/` のファイルは通常のスクリプト（ES モジュールではない）。1ファイルに1つの定数（`Exif`・`Camera` など）を作る。計算のファイルは画面（DOM）に依存させない。
 - 起動: `python tools/dev-server.py` → http://localhost:8766/（iPhone でカメラやセンサーを使うときは `--https`）
 - テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。受け取りサーバー（`tools/receive/`）を変えたら `python -m unittest discover -s tools/receive` も実行する。
