@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>窓の中に置く試作</title>
+<style>
+body{font-family:sans-serif;margin:0;background:#e9e7e3;color:#222;display:grid;grid-template-columns:320px 1fr;height:100vh}
+#side{padding:12px;overflow:auto;background:#fff}
+h1{font-size:17px;margin:0 0 8px} h2{font-size:14px;margin:16px 0 6px}
+p{font-size:13px;margin:6px 0;line-height:1.5}
+label{display:block;font-size:13px;margin:5px 0} label.way{display:inline-block;margin-right:10px}
+input[type=range]{width:100%;margin:2px 0} input[type=file]{width:100%}
+output{float:right} button{font-size:13px;padding:5px 9px;margin:3px 2px 3px 0}
+#stage{padding:12px;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+#view{max-width:100%;max-height:calc(100vh - 24px);touch-action:none;background:#ccc}
+#note{min-height:3em;color:#7a3d00}
+</style>
+<div id="side">
+<h1>窓の中に置く（閉まった窓）</h1>
+<p id="note" role="status">窓の写真を選んでください。</p>
+<h2>1. 写真</h2>
+<label>窓の写真 <input type="file" id="photo" accept="image/*"></label>
+<label>切り抜いたドール（透過 PNG） <input type="file" id="cut" accept="image/png,image/webp"></label>
+<h2>2. ガラスを選ぶ</h2>
+<label class="way"><input type="radio" name="tool" value="pick" checked> クリックで選ぶ</label>
+<label class="way"><input type="radio" name="tool" value="corner"> 角をつないで囲む</label>
+<label class="way"><input type="radio" name="tool" value="brush"> ブラシで足す</label>
+<label class="way"><input type="radio" name="tool" value="erase"> ブラシで消す</label>
+<label>クリックで広がる範囲 <output></output><input type="range" id="tolerance" min="5" max="120" value="50"></label>
+<label>ブラシの太さ <output></output><input type="range" id="radius" min="2" max="80" value="14"></label>
+<button id="close">囲みを閉じる</button><button id="undo">1つ戻す</button><button id="clear">選び直す</button>
+<h2>3. ドールを置く</h2>
+<label class="way"><input type="radio" name="tool" value="move"> ドールを動かす</label>
+<label>大きさ（ガラスの高さに対する％） <output></output><input type="range" id="size" min="30" max="500" value="115"></label>
+<h2>4. なじませる</h2>
+<label>映り込みを残す強さ <output></output><input type="range" id="reflect" min="0" max="100"></label>
+<label>部屋の明かり <output></output><input type="range" id="room" min="0" max="150"></label>
+<label>明かりの色（白い ← → 電球色） <output></output><input type="range" id="warmth" min="0" max="100"></label>
+<label>ドールの明るさ <output></output><input type="range" id="bright" min="10" max="150"></label>
+<label>ドールのぼけ <output></output><input type="range" id="blur" min="0" max="100"></label>
+<button id="reset">初めの値に戻す</button>
+<h2>5. 見くらべる・保存する</h2>
+<button id="before">押している間、元の写真</button><button id="save" disabled>JPEG で保存</button>
+</div>
+<div id="stage"><canvas id="view" width="800" height="600"></canvas></div>
+<script src="../../js/mask.js"></script>
+<script src="window.js"></script>
+<script src="page.js"></script>
