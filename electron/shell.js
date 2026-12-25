@@ -1,9 +1,9 @@
 // PC のアプリの外側（Electron）の決まり：開ける場所、外で開くアドレス、版の比べ方。Electron に依存しない（node --test で確かめる）。
 // 決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は docs/electron-plan.md
-const APP_BASE = 'https://warabimochi-succubus-atelier.github.io/doll-outing-atelier/';
+const APP_BASE = 'https://warabimochi-succubus-atelier.github.io/doll-life-atelier/';
 const APP_URL = `${APP_BASE}pc.html`;
 // 外側の新しい版を置く所。「新しい版があります」から、いつものブラウザで開く
-const RELEASES_URL = 'https://github.com/warabimochi-succubus-atelier/doll-outing-atelier/releases';
+const RELEASES_URL = 'https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases';
 
 // 窓の中で開いてよいか：公開しているアプリの場所（https のみ）と、つながらないときの案内（外側のファイル）だけ。
 // devBase：開発中（zip にしていないとき）だけ、手元のページ（http://localhost:8766/ など）も開ける

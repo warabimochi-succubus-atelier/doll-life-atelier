@@ -3,7 +3,7 @@
 // - iPhone から：同じ Wi-Fi の https://<PC の IP>:8770/ で受け取りのページ（tools/receive/page.html）を開き、写真を送る。完成画像を受け取る
 // - PC のアプリから：この PC の中だけの口 http://127.0.0.1:8771/ で、受け取った写真を読み・消し、完成画像を送り出しに置く
 // - 起動するたびに6桁の番号を作る。iPhone からの通信は番号が合うものだけを受け付ける。10回まちがえたら止まる
-// - 置き場所はユーザーのフォルダの「Doll Outing Atelier」（Python 版と共通）。消すときはゴミ箱に入れない
+// - 置き場所はユーザーのフォルダの「Doll Life Atelier」（Python 版と共通）。消すときはゴミ箱に入れない
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -429,7 +429,7 @@ async function certificate(folder, ip) {
   if (!fresh) {
     const selfsigned = require('selfsigned'); // 証明書を作るときだけ読む（テストでは使わない）
     const altNames = [{ type: 2, value: 'localhost' }, { type: 7, ip: '127.0.0.1' }, ...(ip ? [{ type: 7, ip }] : [])];
-    const pems = await selfsigned.generate([{ name: 'commonName', value: 'doll-outing-receive' }], {
+    const pems = await selfsigned.generate([{ name: 'commonName', value: 'doll-life-receive' }], {
       keySize: 2048,
       algorithm: 'sha256',
       notAfterDate: new Date(Date.now() + 365 * 86400 * 1000),
@@ -454,6 +454,6 @@ function readPage(dir = __dirname) {
   throw new Error('受け取りのページ（page.html）が見つかりません');
 }
 
-const defaultBase = () => path.join(os.homedir(), 'Doll Outing Atelier');
+const defaultBase = () => path.join(os.homedir(), 'Doll Life Atelier');
 
 module.exports = { PORT, LOCAL_PORT, ALLOWED, kindOf, hasExif, hasMetadata, safeName, qrText, Store, Code, start, lanAddress, certificate, readPage, defaultBase };

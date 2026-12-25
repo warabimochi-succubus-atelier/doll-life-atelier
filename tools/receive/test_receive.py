@@ -211,6 +211,21 @@ class ServerTest(unittest.TestCase):
             data = sock.recv(1024)
         self.assertTrue(data.startswith(b'HTTP/1.0 400'), data[:40])
 
+    def test_default_base(self):
+        # 前の名前のフォルダは、初めに1回だけ写す。元は残す
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            self.assertFalse(receive.default_base(home).exists())
+            old = home / 'Doll Outing Atelier' / 'received'
+            old.mkdir(parents=True)
+            (old / 'a.jpg').write_bytes(b'x')
+            new = receive.default_base(home) / 'received' / 'a.jpg'
+            self.assertEqual(new.read_bytes(), b'x')
+            new.unlink()
+            receive.default_base(home)
+            self.assertFalse(new.exists())
+            self.assertTrue((old / 'a.jpg').exists())
+
     def test_too_large(self):
         status, _, _ = self.request(self.phone_server, 'POST', '/upload', b'', {'X-Code': '123456', 'X-Kind': 'background'})
         self.assertEqual(status, 413)

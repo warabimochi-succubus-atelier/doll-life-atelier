@@ -9,7 +9,7 @@
 - PC のアプリから：この PC の中だけの口 http://127.0.0.1:8771/ で、受け取った写真の一覧・中身を読み、
   取り込んだら消す。完成画像を送り出しに置く。読めるのは、公開しているアプリと開発用サーバーの場所だけ
 - 起動するたびに6桁の番号を作る。iPhone からの通信は番号が合うものだけを受け付ける。10回まちがえたら止まる
-- 置き場所は、ふだんはユーザーのフォルダの「Doll Outing Atelier」（リポジトリの外。OneDrive で同期されることが
+- 置き場所は、ふだんはユーザーのフォルダの「Doll Life Atelier」（リポジトリの外。OneDrive で同期されることが
   ある「ドキュメント」は避ける）。受け取った写真は received/、送り出しは outbox/、証明書は cert/
 - 消すときはゴミ箱に入れない（位置情報の入った写真がゴミ箱に残らないように）
 - 公共の Wi-Fi では使わない。止めるときは Ctrl+C
@@ -481,6 +481,20 @@ def make_servers(store, code, port, local_port, tls=None):
     return phone_server, local_server
 
 
+# ---- 置き場所 ----
+
+def default_base(home=None):
+    """ふだんの置き場所。前の名前（Doll Outing Atelier）のフォルダだけがあれば、初めに1回写す（元は残す。electron/migrate.js と同じ）"""
+    home = home or Path.home()
+    base, old, temp = home / 'Doll Life Atelier', home / 'Doll Outing Atelier', home / 'Doll Life Atelier.copying'
+    if old.exists() and not base.exists():
+        if temp.exists():
+            shutil.rmtree(temp)  # 前に途中で止まった写しかけ
+        shutil.copytree(old, temp)
+        temp.rename(base)
+    return base
+
+
 # ---- 証明書と IP アドレス ----
 
 def lan_address():
@@ -516,7 +530,7 @@ def certificate(folder, ip):
     if not fresh:
         config = folder / 'openssl.cnf'
         config.write_text(
-            '[req]\nprompt=no\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\nCN=doll-outing-receive\n'
+            '[req]\nprompt=no\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\nCN=doll-life-receive\n'
             f'[ext]\nsubjectAltName={names}\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:FALSE\n')
         subprocess.run([find_openssl(), 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '365',
                         '-config', str(config), '-keyout', str(key), '-out', str(cert)],
@@ -530,9 +544,9 @@ def main():
     parser = argparse.ArgumentParser(description='写真の受け取りサーバー')
     parser.add_argument('--port', type=int, default=8770, help='iPhone から開く口（https）')
     parser.add_argument('--local-port', type=int, default=8771, help='この PC の中だけの口（http://127.0.0.1）')
-    parser.add_argument('--dir', type=Path, default=Path.home() / 'Doll Outing Atelier', help='置き場所')
+    parser.add_argument('--dir', type=Path, default=None, help='置き場所（ふだんはユーザーのフォルダの Doll Life Atelier）')
     args = parser.parse_args()
-    store, code = Store(args.dir), Code()
+    store, code = Store(args.dir or default_base()), Code()
     ip = lan_address()
     try:
         phone, local = make_servers(store, code, args.port, args.local_port, certificate(store.base / 'cert', ip))

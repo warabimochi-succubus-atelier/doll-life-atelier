@@ -19,9 +19,9 @@ test('窓の中で開けるのは、公開しているアプリの場所と、�
   assert.ok(shell.allowed(`${offline}#x`, offline));
   for (const u of [
     'https://warabimochi-succubus-atelier.github.io/other-app/pc.html', // 同じドメインのほかのアプリ
-    'http://warabimochi-succubus-atelier.github.io/doll-outing-atelier/pc.html', // https でない
-    'https://example.com/doll-outing-atelier/pc.html',
-    'https://warabimochi-succubus-atelier.github.io.example.com/doll-outing-atelier/',
+    'http://warabimochi-succubus-atelier.github.io/doll-life-atelier/pc.html', // https でない
+    'https://example.com/doll-life-atelier/pc.html',
+    'https://warabimochi-succubus-atelier.github.io.example.com/doll-life-atelier/',
     'file:///C:/Windows/system32/',
     'javascript:alert(1)',
     'not a url',
@@ -47,7 +47,7 @@ test('版の比べ方と、つながらないことによる失敗の見分け�
 test('外側の名前・版・道具の版：名前は js/app-info.js と同じ。道具は版を固定する。画面が求める版は外側の版以下', () => {
   assert.equal(pkg.productName, APP_INFO.name);
   assert.ok(!pkg.description.includes(APP_INFO.name));
-  // exe と zip の名前は、アプリ名から空白を抜いたもの（姉妹アプリに合わせる。例：DollOutingAtelier.exe、DollOutingAtelier-1.4.1-win-x64.zip）
+  // exe と zip の名前は、アプリ名から空白を抜いたもの（姉妹アプリに合わせる。例：DollLifeAtelier.exe、DollLifeAtelier-1.6.0-win-x64.zip）
   const bare = APP_INFO.name.replace(/\s+/g, '');
   assert.equal(pkg.build.executableName, bare);
   assert.equal(pkg.build.artifactName, `${bare}-\${version}-win-x64.\${ext}`);
