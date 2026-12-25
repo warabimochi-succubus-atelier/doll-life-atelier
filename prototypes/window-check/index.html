@@ -31,6 +31,12 @@ output{float:right} button{font-size:13px;padding:5px 9px;margin:3px 2px 3px 0}
 <button id="close">囲みを閉じる</button><button id="undo">1つ戻す</button><button id="clear">選び直す</button>
 <h2>3. ドールを置く</h2>
 <label class="way"><input type="radio" name="tool" value="move"> ドールを動かす</label>
+<label><input type="checkbox" id="door"> 足元まで見える窓（床に立たせる）</label>
+<div id="stand" hidden>
+<label>床の奥の線（ガラスの下から％） <output></output><input type="range" id="line" min="3" max="40" value="14"></label>
+<label>足元の影 <output></output><input type="range" id="shadow" min="0" max="100"></label>
+<label>床の明るさ（0 で床を足さない） <output></output><input type="range" id="floor" min="0" max="100"></label>
+</div>
 <label>大きさ（ガラスの高さに対する％） <output></output><input type="range" id="size" min="30" max="500" value="115"></label>
 <h2>4. なじませる</h2>
 <label>映り込みを残す強さ <output></output><input type="range" id="reflect" min="0" max="100"></label>
