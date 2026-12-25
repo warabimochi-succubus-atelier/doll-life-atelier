@@ -12,7 +12,7 @@ test('書き出せるのは、切り抜きと置き方があるドール写真�
 });
 
 test('選んだ動きを使えない合成は「ゆっくり寄る」にする', () => {
-  const s = { set: { width: 3000, height: 4000 }, layout: { part: 'full', foot: { x: 1500, y: 3400 } }, finish: { glass: 'none', fall: 'none' }, depthMap: null };
+  const s = { set: { width: 3000, height: 4000 }, layout: { part: 'full', foot: { x: 1500, y: 3400 } }, finish: { fall: 'none' }, depthMap: null };
   assert.equal(Batch.kindFor(s, 'slideRight'), 'in'); // 足元が写っている
   assert.equal(Batch.kindFor(s, 'none'), 'in'); // 雨も雪もない
   assert.equal(Batch.kindFor(s, 'left'), 'left');
