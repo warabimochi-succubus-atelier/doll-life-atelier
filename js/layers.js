@@ -1,8 +1,7 @@
-// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨・雪 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨・雪 → 窓ガラス → 手前のぼけ（前景レイヤー）の順に重ねる（ドールが窓の内側なら、背景 → 雨・雪 → 窓ガラス → ドール → 手前のぼけ）。画面の見本と書き出しで同じものを使う
+// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨・雪 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨・雪 → 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
   const ROOM_SHADOW = [18, 13, 10]; // 室内の影の色。青空の光が入らないので、青くしない
-  const GLASS_EDGE = 1200, GLASS_QUICK = 900; // ガラスの曇りをぼかすときの画像の長辺の上限と、ドラッグの間に描くガラスの長辺（画素）
   const FALL_EDGE = 4032; // 雨と雪を描く画像の長辺の上限（画素。書き出す画像の長辺と同じ）
   const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
 
@@ -136,35 +135,6 @@ const Layers = (() => {
         r.restore();
       }
       release({ canvas: dot });
-    }
-
-    // ---- 窓ガラス（js/glass.js） ----
-
-    // draw(x) で描いた景色（座標は背景の画素）を、ガラス越しにした画像
-    function glassSheet(draw, v, seed, quick) {
-      const long = Math.max(bgSize.width, bgSize.height), k = Math.min(1, (quick ? GLASS_QUICK : FALL_EDGE) / long, (bg.naturalWidth || bg.width) / bgSize.width);
-      const c = canvas(bgSize.width * k, bgSize.height * k), y = context(c);
-      y.setTransform(c.width / bgSize.width, 0, 0, c.height / bgSize.height, 0, 0);
-      draw(y);
-      y.setTransform(1, 0, 0, 1, 0, 0);
-      const sharp = y.getImageData(0, 0, c.width, c.height);
-      // 曇り：小さくした画像をぼかして拡大し（ぼかしの幅が 3 画素ほどになる大きさまで縮める）、空の色に近い白を重ねる
-      if (v.fog > 0) {
-        const sigma = Glass.blurOf(bgSize, v), edge = Math.min(GLASS_EDGE, Math.max(c.width, c.height), (long * 3.5) / sigma), small = canvas((bgSize.width * edge) / long, (bgSize.height * edge) / long), z = context(small);
-        z.imageSmoothingQuality = 'high';
-        z.drawImage(c, 0, 0, small.width, small.height);
-        const image = z.getImageData(0, 0, small.width, small.height), q = (sigma * edge) / long, r = Math.floor(Math.sqrt(q * q + 0.25) - 0.5);
-        if (r >= 1) { image.data.set(Finish.blur(image.data, small.width, small.height, 4, r)); z.putImageData(image, 0, 0); }
-        y.imageSmoothingQuality = 'high';
-        y.drawImage(small, 0, 0, c.width, c.height);
-        y.fillStyle = `rgba(${airColor()},${Glass.veilOf(v)})`;
-        y.fillRect(0, 0, c.width, c.height);
-        release({ canvas: small });
-      }
-      const out = y.getImageData(0, 0, c.width, c.height);
-      Glass.apply(out.data, sharp.data, c.width, c.height, bgSize, v, seed);
-      y.putImageData(out, 0, 0);
-      return { canvas: c };
     }
 
     // ドールの後ろの雨・雪：遠くのかすみ・遠い筋か粒・雨の足元のしぶき（アップと手で持つ構図では、足元が地面の上にないので描かない）
@@ -503,49 +473,20 @@ const Layers = (() => {
     // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
     // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う。
     // depthMap：背景の奥行き（js/depth.js の pack の形と version。なければ null）。あれば、距離に応じたぼかしに使う
-    // quick：ドラッグの間か（ドールも窓の外のとき、ガラスを粗く描いて速くする）
-    // take：雨・雪・水滴の種に使う（同じドール写真なら、いつも同じに降る）
-    // part：動画のために層を分けて描くとき、'back'（背景・影・かすみ）・'doll'（ドール）・'fore'（前景）・'near'（手前のぼけ）・'outside'（窓の外の景色）のどれか。雨・雪と窓ガラスは描かない。
+    // take：雨・雪の種に使う（同じドール写真なら、いつも同じに降る）
+    // part：動画のために層を分けて描くとき、'back'（背景・影・かすみ）・'doll'（ドール）・'fore'（前景）・'near'（手前のぼけ）のどれか。雨・雪は描かない。
     // その戻り値は、降るものの値 { v, seed, splash（しぶきを描くか） }（なければ null）
     function paint(x, s, part = null) {
       erase = s.erase ?? null;
       x.imageSmoothingQuality = 'high';
       if (part === 'near') { for (const f of s.fronts) drawFront(x, f); return null; }
-      const { set, take, layout, placed: { height, matrix }, finish } = s, resolved = Shot.resolve(set), id = Look.seed(take?.id ?? '');
-      const fall = Fall.active(finish) ? Fall.pick(finish) : null, pane = Glass.active(finish) ? Glass.pick(finish) : null;
+      const { set, take, layout, placed: { height }, finish } = s, resolved = Shot.resolve(set), id = Look.seed(take?.id ?? '');
+      const fall = Fall.active(finish) ? Fall.pick(finish) : null;
       const line = fall && horizonLine(set, layout, height);
       const w = { sun: Finish.sun(resolved, set.weather), fall, seed: fall ? id + fall.fallSeed * 1013 : 0, horizon: line ? Math.round(line.at * 1000) / 1000 : 0.4, ground: Boolean(line) };
-      if (part === 'outside') return drawOutside(x, s, w, false);
       if (part) return drawScene(x, s, w, part);
-      if (!pane) drawScene(x, s, w);
-      else {
-        const seed = id + pane.glassSeed * 1013;
-        x.save();
-        if (pane.glass === 'in') {
-          // ドールは窓の内側：外の景色と雨・雪だけをガラス越しにする。背景のぼかしはガラスの曇りに任せ、外の地面に付く影・しぶきと、前景（外の草や枝）は描かない
-          const sheet = cached('glass', [pane, seed, fall, w.seed, w.horizon], () => glassSheet((y) => {
-            drawOutside(y, s, w);
-            if (fall) drawFallFront(y, fall, w.seed);
-          }, pane, seed));
-          x.drawImage(sheet.canvas, 0, 0, bgSize.width, bgSize.height);
-          drawDoll(x, s, w);
-        } else {
-          const look = Object.keys(Look.NONE), rest = Object.fromEntries(Object.entries(finish).filter(([k]) => !look.includes(k))); // 風合いはガラスの後に掛けるので、変えても描き直さない
-          const key = [pane, seed, rest, layout, height, matrix, resolved, set.weather, set.template, set.cameraHeight, w.seed, ev(), s.foreground?.version, s.sharp?.version, s.depthMap?.version, Boolean(s.plate), Boolean(s.quick)];
-          x.drawImage(cached('glass', key, () => glassSheet((y) => drawScene(y, s, w), pane, seed, s.quick)).canvas, 0, 0, bgSize.width, bgSize.height);
-        }
-        x.restore();
-      }
+      drawScene(x, s, w);
       for (const f of s.fronts ?? []) drawFront(x, f);
-    }
-
-    // 窓の外の景色（ドールが窓の内側のとき）。grains：遠い筋・粒も描くか
-    function drawOutside(x, s, { sun, fall, seed, horizon }, grains = true) {
-      const { layout, placed: { height }, finish } = s;
-      x.imageSmoothingQuality = 'high';
-      x.drawImage(bg, 0, 0, bgSize.width, bgSize.height);
-      if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, false, grains);
-      return fall && { v: fall, seed, splash: false };
     }
 
     // 地平線の高さ（背景の高さに対する割合）{ at }。足元が地面の上にない構図（アップなど）では null
@@ -567,7 +508,7 @@ const Layers = (() => {
       if (finish.wrap) drawWrap(x, finish, matrix);
     }
 
-    // 背景から、ドールの前の雨・雪まで（窓ガラスと手前のぼけより下）
+    // 背景から、ドールの前の雨・雪まで（手前のぼけより下）
     function drawScene(x, s, w, part = null) {
       const { fall, seed, ground } = w, { set, foreground } = s;
       const splash = ground && set.template !== 'hand';
@@ -620,7 +561,7 @@ const Layers = (() => {
 
     function dispose() { for (const k of Object.keys(cache)) { release(cache[k].value); delete cache[k]; } }
 
-    return { paint, dispose, sky: () => skyOf(), air: () => airColor() };
+    return { paint, dispose, sky: () => skyOf() };
   }
 
   return { create };
