@@ -32,11 +32,12 @@ const Scene = (() => {
     if (!take.layout?.part && sides.bottom) startPart({ set, take, doll, layout, box: cutBox, sides }, 'up');
     const cut = Photo.reduce(img, PREVIEW);
     const layers = Layers.create({ bg, bgSize: set, cut, cutSize: take.cutout, box: full.box, cutScale: Math.min(1, CUT / Math.max(take.cutout.width, take.cutout.height)), shadowEdge: SHADOW });
+    const pane = withVersion(Pane.restore(take.window, set));
     return {
-      set, take, doll, layout, depthMap, auto: marks, box: cutBox, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp: snapshot(sharpMask), bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)),
+      set, take, doll, layout, depthMap, auto: marks, box: cutBox, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp: snapshot(sharpMask), bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)), window: pane,
       fronts: await loadFronts(take),
       // 前の版で保存した仕上げは見た目を変えない：blurDepth がなければ背景を一様にぼかし、shadowSource がなければ太陽の向きから作る影（初めの値から引き継がない）
-      colors, finish: { ...initialFinish({ set, take, colors, depthMap }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo', ...Fall.pick(take.finish) } : {}) }, plate: await loadPlate(take),
+      colors, finish: { ...initialFinish({ set, take, colors, depthMap, window: pane }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo', ...Fall.pick(take.finish) } : {}) }, plate: await loadPlate(take),
     };
   }
 
@@ -84,8 +85,11 @@ const Scene = (() => {
   }
 
   // 仕上げの初めの値。実写の影があれば、それを撮ったときの濃さで使う。距離に応じてぼかせるなら、背景のぼかしを 50 から始める
-  // s は { set, take, colors, depthMap }。奥行きの推定があれば、背景の倍率や傾きが分からなくても距離に応じてぼかせる
-  const initialFinish = (s, layout) => ({ ...Finish.initial(s.set, tintOf(s, layout), Finish.depthReady(s.set, layout.part) || Boolean(s.depthMap && Depth.ready(s.set, layout.part))), ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
+  // s は { set, take, colors, depthMap, window }。窓の中に置くときは、部屋の中の影から始める（Pane.finish）。奥行きの推定があれば、背景の倍率や傾きが分からなくても距離に応じてぼかせる
+  const initialFinish = (s, layout) => ({ ...Finish.initial(s.set, tintOf(s, layout), Finish.depthReady(s.set, layout.part) || Boolean(s.depthMap && Depth.ready(s.set, layout.part))), ...(inWindow(s) ? Pane.finish(s.window) : {}), ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
+
+  // 窓の中に置くか（選んだ所があるか）
+  const inWindow = (s) => Mask.painted(s.window);
 
   // 明るさと色温度の初めの値。背景とドール写真の両方で測った色の基準があればそれから、なければ明るさは天候メモの値にし、
   // 色温度を背景の光とドール写真の布の色から推し量る。
@@ -125,6 +129,10 @@ const Scene = (() => {
     const p = Compose.place(s);
     s.placed = p;
     if (s.layout.auto && p.computed) s.layout.base = p.computed; // 連動を外したときや計算できない位置に動かしたときに、大きさが急に変わらないように
+    if (s.window) {
+      s.light = Pane.face(p.matrix, s.layout.marks);
+      s.reflect = s.window.reflect ?? (s.colors ? Pane.reflection({ data: s.colors.bg, width: COLOR_SIZE, height: COLOR_SIZE }, s.window, s.set, s.light) : 50);
+    }
     return p;
   }
 

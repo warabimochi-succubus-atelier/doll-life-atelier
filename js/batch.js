@@ -22,6 +22,7 @@ const Batch = (() => {
       const { blob } = await Scene.render(s, { ...photos, type: options.type });
       return { blob, ext: options.type === 'image/png' ? 'png' : 'jpg', changed: false };
     }
+    if (Video.blocked(s, 'in') === 'window') throw Object.assign(new Error('window'), { reason: 'window' });
     const kind = kindFor(s, options.kind), v = await Video.open(s, { ...photos, ...options, kind });
     try {
       const r = await Video.encode(v, progress);

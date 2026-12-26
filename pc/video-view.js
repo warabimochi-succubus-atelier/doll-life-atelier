@@ -16,18 +16,19 @@
   function fill() {
     const s = ComposeView.current();
     if (!s || making) return;
-    const feet = Video.feetSeen(s);
+    const inside = Video.blocked(s, 'in') === 'window', feet = !inside && Video.feetSeen(s);
     const can = (k) => [null, 'depth'].includes(Video.blocked(s, k)); // 奥行きは、選んでから推定できる
     for (const o of $('#video-kind').options) o.disabled = !can(o.value);
     const now = kind && can(kind) ? kind : feet ? 'in' : 'slideRight';
     $('#video-kind').value = now;
+    $('#video-window').hidden = !inside;
     $('#video-feet').hidden = !feet;
     $('#video-amount-field').hidden = $('#video-turn-field').hidden = now === 'none';
     const need = Video.blocked(s, now) === 'depth';
     $('#video-deep').hidden = !Video.KINDS[now].deep;
     $('#video-depth').hidden = !need;
     if (need) fillDepth();
-    $('#video-make').disabled = able === false || need;
+    $('#video-make').disabled = able === false || need || inside;
     $('#video-unable').hidden = able !== false;
   }
 

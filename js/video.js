@@ -60,6 +60,7 @@ const Video = (() => {
 
   // この動きで作れるか。作れなければその理由。depth は、背景の奥行きを推定すれば作れる
   function blocked(s, kind) {
+    if (Mask.painted(s.window)) return 'window'; // 窓の中に置いた合成の動画は、まだ作れない
     if (KINDS[kind].deep) {
       if (!Depth.ready(s.set, s.layout.part)) return 'ground'; // 足元が地面にない構図では、止める距離が決まらない
       return !s.depthMap ? 'depth' : Depth.footValue(s.depthMap, s.layout.foot, s.set) === null ? 'ground' : null;
