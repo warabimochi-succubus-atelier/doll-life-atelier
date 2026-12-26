@@ -1,11 +1,11 @@
 // 窓の中に置く：ガラスの範囲だけにドールを描き、映り込みと部屋の明かりを足す計算（SPECIFICATION.md「窓の中に置く」）。画面（DOM）に依存しない。
-// ドール写真の window に保存する：{ width, height, data（背景に重なる1枚のマスク。0〜255）, glass（閉まった窓か。false は開いた窓や戸）,
+// ドール写真の window に保存する：{ width, height, data（背景に重なる1枚のマスク。0〜255）, glass（閉まった窓の奥か。false は開いた窓や戸と、out）, out（部屋の中から外を見る窓か。ドールは外にいる。glass は false にする）,
 //   reflect（映り込みを残す強さ 0〜100。null なら、ドールの顔の辺りの明るさから決める）, room（部屋の明かり 0〜100）, warmth（明かりの色 0〜100） }
 const Pane = (() => {
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
   const mix = (a, b, t) => a + (b - a) * t;
 
-  const INITIAL = { glass: true, reflect: null, room: 60, warmth: 70 };
+  const INITIAL = { glass: true, out: false, reflect: null, room: 60, warmth: 70 };
   // スライダーで変える値
   const SLIDERS = [
     { key: 'reflect', label: '映り込みの強さ' },
@@ -14,7 +14,7 @@ const Pane = (() => {
   ];
 
   const create = (bgSize) => ({ ...Mask.createSingle(bgSize), ...INITIAL });
-  const valuesOf = (p) => ({ glass: p.glass !== false, reflect: p.reflect ?? null, room: p.room ?? INITIAL.room, warmth: p.warmth ?? INITIAL.warmth });
+  const valuesOf = (p) => ({ glass: p.glass !== false, out: Boolean(p.out), reflect: p.reflect ?? null, room: p.room ?? INITIAL.room, warmth: p.warmth ?? INITIAL.warmth });
   // 保存する形（選んだ所がなければ null）
   const pack = (p) => (Mask.painted(p) ? { width: p.width, height: p.height, data: p.data.slice(), ...valuesOf(p) } : null);
   // 保存してあったものを、今の背景の大きさに合うか確かめて返す（合わなければ null）
@@ -25,10 +25,16 @@ const Pane = (() => {
   // 選んだ所（Area の戻り値）を足す
   function add(p, area) { for (let i = 0; i < area.length; i++) if (area[i] > p.data[i]) p.data[i] = area[i]; }
 
-  // 仕上げの初めの値のうち、窓の中では変えるもの。部屋の中なので、空の下の影・背景のぼかし（窓枠までぼける）・雨や雪は使わない。
+  // 窓の様子（画面で選ぶ値）：closed（外から見る、閉まった窓の奥）・open（開いた窓や戸）・out（部屋の中から外を見る）
+  const stateOf = (p) => (p.glass ? 'closed' : p.out ? 'out' : 'open');
+  const fromState = (state) => ({ glass: state === 'closed', out: state === 'out' });
+
+  // 仕上げの初めの値のうち、窓の中では変えるもの。背景のぼかしは使わない（窓枠までぼけるため）。影は、部屋の中や軒下に合う、向きのない影にする。
+  // ドールが外にいて（out）日が差していれば、天候の値のまま、太陽の向きから作る影を使う。
   // ガラスがあれば、色は部屋の明かりで合わせるので、色合わせは 0 から始める
-  function finish(p) {
-    const inside = { blur: 0, shadowSource: 'soft', shadow: 60, contact: 85, softness: 70, ...Fall.NONE };
+  function finish(p, weather = null) {
+    if (p.out && ['晴れ', '夕方'].includes(weather)) return { blur: 0 };
+    const inside = { blur: 0, shadowSource: 'soft', shadow: 60, contact: 85, softness: 70 };
     return p.glass ? { ...inside, ...Finish.NEUTRAL } : inside;
   }
 
@@ -97,5 +103,5 @@ const Pane = (() => {
     }
   }
 
-  return { INITIAL, SLIDERS, create, pack, restore, add, finish, face, reflection, compose };
+  return { INITIAL, SLIDERS, create, pack, restore, add, stateOf, fromState, finish, face, reflection, compose };
 })();

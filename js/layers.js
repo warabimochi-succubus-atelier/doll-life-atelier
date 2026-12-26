@@ -1,8 +1,7 @@
-// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨・雪 → 仕上げをしたドール（窓の中に置くときは、影とドールをガラスの範囲だけに描く） → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨・雪 → 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
+// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → 仕上げをしたドール（窓の中に置くときは、影とドールをガラスの範囲だけに描く） → 前景（前景マスクで選んだ背景の画素）の順に重ねる。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
   const ROOM_SHADOW = [18, 13, 10]; // 室内の影の色。青空の光が入らないので、青くしない
-  const FALL_EDGE = 4032; // 雨と雪を描く画像の長辺の上限（画素。書き出す画像の長辺と同じ）
   const PAD = 4; // 切り抜きの不透明な部分の外側に残す余白（画素）
 
   const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) });
@@ -73,92 +72,6 @@ const Layers = (() => {
       release({ canvas: c });
       return m;
     });
-
-    // ---- 天気の演出（雨・雪。js/fall.js） ----
-
-    // 遠くのかすみの色。背景の上のほう（空）の平均を、灰色に寄せた色（夜の背景では暗いまま）
-    const airColor = () => cached('air', 0, () => {
-      const c = canvas(32, 32), a = context(c);
-      a.drawImage(bg, 0, 0, 32, 32);
-      const { data } = a.getImageData(0, 0, 32, 12), sum = [0, 0, 0];
-      release({ canvas: c });
-      for (let i = 0; i < data.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += data[i + k];
-      const rgb = sum.map((v) => v / (data.length / 4)), l = (rgb[0] + rgb[1] + rgb[2]) / 3;
-      return rgb.map((v) => Math.round((v + l) / 2));
-    });
-
-    // 雨の筋か雪の粒の層をまとめて描いた画像。数千を毎回描くと重いので、値が変わったときだけ描き直す
-    function fallSheet(name, layers, v, seed) {
-      return cached(name, [v, seed], () => {
-        const k = Math.min(1, FALL_EDGE / Math.max(bgSize.width, bgSize.height), (bg.naturalWidth || bg.width) / bgSize.width), c = canvas(bgSize.width * k, bgSize.height * k), r = c.getContext('2d');
-        r.scale(c.width / bgSize.width, c.height / bgSize.height);
-        r.lineCap = 'round';
-        for (const layer of layers) {
-          if (v.fall === 'snow') { drawFlakes(r, layer, v, seed); continue; }
-          // 近い筋はピントが外れているので、太さの違う線を重ねて縁をぼかす（Canvas の filter は使えないことがある）
-          const passes = Fall.LAYERS[layer].soft ? [[2, 0.22], [1.4, 0.3], [0.8, 0.45]] : [[1, 1]];
-          for (const s of Fall.streaks(layer, bgSize, v, seed)) {
-            const g = r.createLinearGradient(s.x, s.y, s.x + s.dx, s.y + s.dy);
-            g.addColorStop(0, 'rgba(232,238,244,0)');
-            g.addColorStop(0.6, 'rgba(232,238,244,1)');
-            g.addColorStop(1, 'rgba(245,248,252,.7)');
-            r.strokeStyle = g;
-            for (const [w, a] of passes) {
-              r.globalAlpha = s.a * a;
-              r.lineWidth = s.w * w;
-              r.beginPath();
-              r.moveTo(s.x, s.y);
-              r.lineTo(s.x + s.dx, s.y + s.dy);
-              r.stroke();
-            }
-          }
-        }
-        return { canvas: c };
-      }).canvas;
-    }
-
-    // 雪の粒：ぼかした丸を1つ描いておき、粒ごとに大きさと向きを変えて重ねる。遠い粒は縁が残り、近い粒は大きくぼける
-    function drawFlakes(r, layer, v, seed) {
-      const { soft } = Fall.FLAKES[layer], dot = canvas(64, 64), d = dot.getContext('2d'), g = d.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, 'rgba(252,253,255,1)');
-      g.addColorStop(1 - soft * 0.75, 'rgba(252,253,255,.92)');
-      g.addColorStop(1 - soft * 0.3, 'rgba(250,252,255,.4)');
-      g.addColorStop(1, 'rgba(250,252,255,0)');
-      d.fillStyle = g;
-      d.fillRect(0, 0, 64, 64);
-      for (const f of Fall.flakes(layer, bgSize, v, seed)) {
-        r.save();
-        r.translate(f.x, f.y);
-        r.rotate(-f.angle);
-        r.globalAlpha = f.a;
-        r.drawImage(dot, -f.r, -f.r * f.long, f.r * 2, f.r * 2 * f.long);
-        r.restore();
-      }
-      release({ canvas: dot });
-    }
-
-    // ドールの後ろの雨・雪：遠くのかすみ・遠い筋か粒・雨の足元のしぶき（アップと手で持つ構図では、足元が地面の上にないので描かない）
-    // horizon は地平線の高さ（0〜1）、splash：しぶきを描くか
-    function drawFallBack(x, { layout, height }, v, seed, horizon, splash) {
-      const air = airColor().map((c) => (v.fall === 'snow' ? Math.round(c * 0.92) : c)), fill = x.createLinearGradient(0, 0, 0, bgSize.height);
-      for (const [at, a] of Fall.haze(v, horizon)) fill.addColorStop(at, `rgba(${air},${a})`);
-      x.save();
-      x.fillStyle = fill;
-      x.fillRect(0, 0, bgSize.width, bgSize.height);
-      x.drawImage(fallSheet('fallBack', ['far'], v, seed), 0, 0, bgSize.width, bgSize.height);
-      if (v.fall === 'rain' && splash) {
-        for (const s of Fall.splashes(bgSize, layout.foot, height, v, seed)) {
-          x.strokeStyle = `rgba(240,244,248,${s.a * 0.35})`;
-          x.lineWidth = s.s * 0.12;
-          x.beginPath();
-          x.ellipse(s.x, s.y, s.s * 1.3, s.s * 0.35, 0, 0, Math.PI * 2);
-          x.stroke();
-          x.fillStyle = `rgba(245,248,252,${s.a})`;
-          for (const d of s.drops) { x.beginPath(); x.arc(d.x, d.y, d.r, 0, Math.PI * 2); x.fill(); }
-        }
-      }
-      x.restore();
-    }
 
     // 縁の色かぶりを取り、色を合わせ、くっきり具合を背景に合わせたドール。
     // scale：背景の1画素に当たる、切り抜きの画素の数の逆数（置き方の倍率。背景の画素 ÷ 切り抜きの画素）。ぼかしは背景の画素で決めるので、ここで処理する画素に直す
@@ -439,59 +352,18 @@ const Layers = (() => {
       return { canvas: c, ...area };
     }
 
-    // 手前のぼけ：前景の画像を、ぼかしに合う大きさまで縮めてからぼかし、明るさを変える。ぼけが外へ広がる分の余白を付ける
-    function blurredFront(f) {
-      const w = Front.work(f, f, bgSize), c = canvas(w.width + w.pad * 2, w.height + w.pad * 2), x = context(c);
-      x.imageSmoothingQuality = 'high';
-      x.drawImage(f.img, w.pad, w.pad, w.width, w.height);
-      const image = x.getImageData(0, 0, c.width, c.height);
-      if (w.radius >= 1) {
-        const d = Float32Array.from(image.data);
-        Front.premultiply(d);
-        const b = Finish.blur(d, c.width, c.height, 4, w.radius - 0.5, false);
-        Front.unpremultiply(b);
-        image.data.set(b);
-      }
-      if (f.brightness) Finish.adjust(image.data, c.width, c.height, { ...Finish.NEUTRAL, brightness: f.brightness }, null);
-      x.putImageData(image, 0, 0);
-      return { canvas: c, width: w.width, pad: w.pad };
-    }
-    function drawFront(x, f) {
-      const r = cached(`front:${f.id}`, [f.blur, f.size, f.brightness], () => blurredFront(f)), b = Front.box(f, f, bgSize), k = b.width / r.width;
-      x.save();
-      x.globalAlpha *= f.opacity / 100;
-      x.translate(b.cx, b.cy);
-      x.rotate(b.angle);
-      if (f.flip) x.scale(-1, 1);
-      x.drawImage(r.canvas, -b.width / 2 - r.pad * k, -b.height / 2 - r.pad * k, r.canvas.width * k, r.canvas.height * k);
-      x.restore();
-    }
-
     // 背景の画素を単位にした x に、全部を重ねて描く。
-    // state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める）, fronts（手前のぼけ。置き方と img・width・height） }
+    // state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める） }
     // plate：実写の影（{ img, x, y, width, height, scale, offset }。take.plate に画像を足したもの）。
     // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
     // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う。
     // depthMap：背景の奥行き（js/depth.js の pack の形と version。なければ null）。あれば、距離に応じたぼかしに使う
     // window：窓の中に置くときのガラス（js/pane.js の形と version。なければ null）。reflect：映り込みを残す強さ、light：部屋の明かりの中心（Scene.place が決める）
-    // take：雨・雪の種に使う（同じドール写真なら、いつも同じに降る）
     function paint(x, s) {
       erase = s.erase ?? null;
       x.imageSmoothingQuality = 'high';
-      const { set, take, layout, placed: { height }, finish } = s, resolved = Shot.resolve(set), id = Look.seed(take?.id ?? '');
-      const fall = Fall.active(finish) ? Fall.pick(finish) : null;
-      const line = fall && horizonLine(set, layout, height);
-      const w = { sun: Finish.sun(resolved, set.weather), fall, seed: fall ? id + fall.fallSeed * 1013 : 0, horizon: line ? Math.round(line.at * 1000) / 1000 : 0.4, ground: Boolean(line) };
-      drawScene(x, s, w);
-      for (const f of s.fronts ?? []) drawFront(x, f);
+      drawScene(x, s, { sun: Finish.sun(Shot.resolve(s.set), s.set.weather) });
     }
-
-    // 地平線の高さ（背景の高さに対する割合）{ at }。足元が地面の上にない構図（アップなど）では null
-    function horizonLine(set, layout, height) {
-      const g = Finish.ground({ set, layout, height }), l = g && Camera.horizon(Finish.backdrop(set));
-      return l && { at: (l[0].y + l[1].y) / 2 / bgSize.height };
-    }
-    function drawFallFront(x, fall, seed) { x.drawImage(fallSheet('fallFront', ['mid', 'near'], fall, seed), 0, 0, bgSize.width, bgSize.height); }
 
     // 仕上げをしたドールと、縁に回り込む背景の光
     function drawDoll(x, { layout, placed: { matrix }, finish }, { sun }) {
@@ -505,20 +377,18 @@ const Layers = (() => {
       if (finish.wrap) drawWrap(x, finish, matrix);
     }
 
-    // 背景から、ドールの前の雨・雪まで（手前のぼけより下）
+    // 背景・影・ドール・手前に重ねる所
     function drawScene(x, s, w) {
-      const { fall, seed, ground } = w, { set, foreground } = s;
+      const { foreground } = s;
       const pane = s.window ? cached('pane', s.window.version ?? 0, () => paneOf(s.window)) : null; // 選んだ所がなければ null
-      const splash = ground && set.template !== 'hand' && !pane;
       x.imageSmoothingQuality = 'high';
-      drawBack(x, s, w, splash, Boolean(pane));
+      drawBack(x, s, w, Boolean(pane));
       if (pane) drawInside(x, s, w, pane);
       else drawDoll(x, s, w);
       if (foreground) {
         const f = cached('front', foreground.version ?? 0, () => front(foreground));
         if (f) x.drawImage(f.canvas, f.x, f.y, f.width, f.height);
       }
-      if (fall) drawFallFront(x, fall, seed);
     }
 
     // 窓のガラスの形（不透明さ）と、その範囲（背景の画素）
@@ -566,9 +436,9 @@ const Layers = (() => {
       made.forEach(release);
     }
 
-    // ドールの後ろ：背景・影・後ろの雨や雪。inside（窓の中に置く）なら、影はここでは描かない（drawInside）
-    function drawBack(x, s, w, splash, inside) {
-      const { set, layout, placed: { height }, finish, sharp, depthMap = null } = s, { fall, seed, horizon } = w;
+    // ドールの後ろ：背景と影。inside（窓の中に置く）なら、影はここでは描かない（drawInside）
+    function drawBack(x, s, w, inside) {
+      const { set, layout, placed: { height }, finish, sharp, depthMap = null } = s;
       // 背景：奥行きの推定があればそれで、なければ地面の式でぼかす。
       // 前の版で保存した仕上げ（blurDepth がない）と、どちらも決められないときは、全体を同じ強さでぼかす
       const byDepth = finish.blur && finish.blurDepth;
@@ -582,7 +452,6 @@ const Layers = (() => {
         if (k) x.drawImage(k.canvas, k.x, k.y, k.width, k.height);
       }
       if (!inside) drawShades(x, s, w);
-      if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, splash);
     }
 
     // ドールの影：実写の影・向きのない影・太陽の向きから作る影と接地影のどれか

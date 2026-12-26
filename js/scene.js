@@ -35,9 +35,8 @@ const Scene = (() => {
     const pane = withVersion(Pane.restore(take.window, set));
     return {
       set, take, doll, layout, depthMap, auto: marks, box: cutBox, sides, fullBox: full.box, pixels, eraseMask, erase, sharpMask, sharp: snapshot(sharpMask), bg, cut, layers, foreground: withVersion(Mask.restore(take.foreground, set)), window: pane,
-      fronts: await loadFronts(take),
       // 前の版で保存した仕上げは見た目を変えない：blurDepth がなければ背景を一様にぼかし、shadowSource がなければ太陽の向きから作る影（初めの値から引き継がない）
-      colors, finish: { ...initialFinish({ set, take, colors, depthMap, window: pane }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo', ...Fall.pick(take.finish) } : {}) }, plate: await loadPlate(take),
+      colors, finish: { ...initialFinish({ set, take, colors, depthMap, window: pane }, layout), ...take.finish, ...(take.finish ? { blurDepth: Boolean(take.finish.blurDepth), shadowSource: take.finish.shadowSource ?? 'pseudo' } : {}) }, plate: await loadPlate(take),
     };
   }
 
@@ -71,22 +70,22 @@ const Scene = (() => {
     return { sides, top: point(m.top), foot: point(m.foot), box: { left: m.box.left * kx, right: m.box.right * kx, top: m.box.top * ky, bottom: m.box.bottom * ky } };
   }
 
-  // 保存してある前景の画像を読む。読めない画像は飛ばす
-  async function loadFronts(take) {
-    const list = await Promise.all((take.fronts ?? []).map(async (f) => {
-      try { return { ...f, img: await Photo.decode(f.image) }; } catch (e) { console.error(e); return null; }
-    }));
-    return list.filter(Boolean);
-  }
-
   async function loadPlate(take) {
     if (!take.plate) return null;
     try { return { ...take.plate, img: await Photo.decode(take.plate.image) }; } catch (e) { console.error(e); return null; }
   }
 
   // 仕上げの初めの値。実写の影があれば、それを撮ったときの濃さで使う。距離に応じてぼかせるなら、背景のぼかしを 50 から始める
-  // s は { set, take, colors, depthMap, window }。窓の中に置くときは、部屋の中の影から始める（Pane.finish）。奥行きの推定があれば、背景の倍率や傾きが分からなくても距離に応じてぼかせる
-  const initialFinish = (s, layout) => ({ ...Finish.initial(s.set, tintOf(s, layout), Finish.depthReady(s.set, layout.part) || Boolean(s.depthMap && Depth.ready(s.set, layout.part))), ...(inWindow(s) ? Pane.finish(s.window) : {}), ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}) });
+  // s は { set, take, colors, depthMap, window }。窓の中に置くときは、部屋の中の影から始める（Pane.finish）。奥行きの推定があれば、背景の倍率や傾きが分からなくても距離に応じてぼかせる。
+  // 部屋の中から外を見る窓では、ドールは外にいるので、背景の天候が「室内」でも曇りの日の値にする（室内の値では、明るい外で暗く沈む）
+  function initialFinish(s, layout) {
+    const set = inWindow(s) && s.window.out && s.set.weather === '室内' ? { ...s.set, weather: '曇り' } : s.set;
+    return {
+      ...Finish.initial(set, tintOf({ ...s, set }, layout), Finish.depthReady(set, layout.part) || Boolean(s.depthMap && Depth.ready(set, layout.part))),
+      ...(inWindow(s) ? Pane.finish(s.window, set.weather) : {}),
+      ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}),
+    };
+  }
 
   // 窓の中に置くか（選んだ所があるか）
   const inWindow = (s) => Mask.painted(s.window);
@@ -136,27 +135,11 @@ const Scene = (() => {
     return p;
   }
 
-  // Canvas に風合いをかける。photo は写真の位置（Canvas の画素。粒の位置の基準）、scale は Canvas の1画素に当たる書き出す画像の画素、
-  // long は書き出す写真の長辺。周辺の暗さは写真の中心と隅で決める
-  function lookOn(x, { finish, take }, photo, scale, long) {
-    const c = x.canvas;
-    if (!Look.active(finish)) return;
-    const left = Math.max(0, Math.floor(photo.x)), top = Math.max(0, Math.floor(photo.y)), w = Math.min(c.width, Math.ceil(photo.x + photo.width)) - left, h = Math.min(c.height, Math.ceil(photo.y + photo.height)) - top;
-    if (w <= 0 || h <= 0) return;
-    const image = x.getImageData(left, top, w, h);
-    Look.apply(image.data, w, h, finish, {
-      seed: Look.seed(take.id), scale, x: photo.x - left, y: photo.y - top, long,
-      frame: { x: photo.x - left, y: photo.y - top, width: photo.width, height: photo.height },
-    });
-    x.putImageData(image, left, top);
-  }
-
   // 書き出す画像の大きさ
   const box = (s) => Compose.outputSize(Crop.fit(s.layout.crop, s.set));
 
-  // 書き出す画像のうち、スタンプと文字の下（写真・風合い）を描く。このあと Deco.items を重ねる（風合いをかけず、くっきり残す）。x は、書き出す画像の画素で描けるように変換したコンテキスト。
-  // device：Canvas の1画素に当たる書き出す画像の画素と、その変換（風合いを Canvas の画素でかけるため）
-  function compose(x, s, layers, b, device) {
+  // 書き出す画像のうち、スタンプと文字の下（写真）を描く。このあと Deco.items を重ねる。x は、書き出す画像の画素で描けるように変換したコンテキスト
+  function compose(x, s, layers, b) {
     const crop = Crop.fit(s.layout.crop, s.set);
     x.save();
     x.beginPath();
@@ -167,11 +150,9 @@ const Scene = (() => {
     x.translate(-crop.x, -crop.y);
     layers.paint(x, s);
     x.restore();
-    const { k, ox, oy } = device;
-    lookOn(x, s, { x: ox, y: oy, width: b.width * k, height: b.height * k }, 1 / k, Math.max(b.width, b.height));
   }
 
-  // 見本：背景の area（背景の画素）の範囲を、canvas いっぱいに描く。s は状態の写し（置き方を変えたもの）でよい。風合いとスタンプ・文字は付けない
+  // 見本：背景の area（背景の画素）の範囲を、canvas いっぱいに描く。s は状態の写し（置き方を変えたもの）でよい。スタンプ・文字は付けない
   function sample(s, canvas, area) {
     place(s);
     const x = canvas.getContext('2d');
@@ -194,7 +175,7 @@ const Scene = (() => {
       const [ma, mb] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(ma, mb) * (b.width / crop.width) * k);
       layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box: s.fullBox, cutScale, shadowEdge: SHADOW_EXPORT });
       if (k < 1) x.setTransform(k, 0, 0, k, 0, 0);
-      compose(x, s, layers, b, { k, ox: 0, oy: 0 });
+      compose(x, s, layers, b);
       Deco.items(x, b, Deco.of(s.layout));
       // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない
       const blob = await new Promise((resolve) => c.toBlob(resolve, type, quality));
@@ -206,5 +187,5 @@ const Scene = (() => {
     }
   }
 
-  return { SHADOW_EXPORT, stamp, withVersion, snapshot, open, close, startPart, scan, initialFinish, tintOf, place, box, lookOn, compose, sample, render };
+  return { SHADOW_EXPORT, stamp, withVersion, snapshot, open, close, startPart, scan, initialFinish, tintOf, place, box, compose, sample, render };
 })();

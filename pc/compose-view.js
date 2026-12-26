@@ -19,8 +19,7 @@ const ComposeView = (() => {
   let painting = false, stroke = null, eraseTimer = 0, sharpTimer = 0;
   const TOOLS = ['fg', 'pane', 'erase', 'sharp'];
   const editLabel = (tool, on) => (tool === 'fg' || tool === 'pane' ? (on ? '選び終える' : '選ぶ') : on ? 'なぞり終える' : 'なぞる');
-  let dragging = false; // 合成の写真をドラッグしている途中か（その間は風合いを省いて軽くする）
-  let moving = false, frontFrom = null, frontTimer = 0; // 手前のぼけを動かしている途中か。動かし始めの置き方
+  let dragging = false; // 合成の写真をドラッグしている途中か（その間は、置き方を「元に戻す」のために覚えない）
   let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
   // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺。box と sides は消したあとの切り抜きで決める）,
   //   fullBox（消す前の box）, pixels（印を調べる縮小した切り抜きの画素）, eraseMask（なぞっている消しマスク）, erase（描くのに使う写し）,
@@ -62,7 +61,7 @@ const ComposeView = (() => {
     if (!set || !bg || !cut) return null;
     const depth = await Store.depth(set.id).catch((e) => { console.error(e); return null; });
     const s = await Scene.open({ set, take, doll: dolls.find((d) => d.id === take.dollId) ?? null, bg, cut, depth });
-    return s && { ...s, dolls, front: 0, touched: Boolean(take.finish) };
+    return s && { ...s, dolls, touched: Boolean(take.finish) };
   }
 
   function leave() {
@@ -71,12 +70,7 @@ const ComposeView = (() => {
     for (const t of Object.keys(PICKS)) if (PICKS[t].timer) savePick(t);
     if (eraseTimer) saveErase();
     if (sharpTimer) saveSharp();
-    if (frontTimer) saveFronts();
-    cropping = painting = moving = false;
-    frontFrom = null;
-    $('#front-move').setAttribute('aria-pressed', 'false');
-    $('#front-move').textContent = '動かす';
-    $('#front-hint').hidden = true;
+    cropping = painting = false;
     grab = stroke = null;
     points = [];
     for (const p of Object.values(PICKS)) p.past.length = 0;
@@ -107,7 +101,6 @@ const ComposeView = (() => {
     $('#compose-fixed').checked = !layout.auto;
     $('#compose-flip').checked = layout.flip;
     $('#crop-ratio').value = layout.cropRatio ?? 'free';
-    fillFronts();
     $('#compose-doll').replaceChildren(...[{ id: '', name: '選んでください' }, ...dolls].map((d) => Object.assign(document.createElement('option'), { value: d.id, textContent: d.name })));
     $('#compose-doll').value = doll?.id ?? '';
     fillPart();
@@ -118,7 +111,6 @@ const ComposeView = (() => {
     $('#compose-surface').value = layout.surfaceHeight || '';
     for (const e of ['#compose-custom-error', '#compose-surface-error']) $(e).hidden = true;
     fillFinish();
-    showFolds(true);
     picked = -1;
     fillDeco();
     setZoom(false);
@@ -300,12 +292,11 @@ const ComposeView = (() => {
 
   function drawStage() {
     const canvas = $('#compose-canvas'), { dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = viewport();
-    canvas.classList.toggle('free', !painting && !cropping && !moving); // ドールを動かせるときのカーソル
+    canvas.classList.toggle('free', !painting && !cropping); // ドールを動かせるときのカーソル
     x.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y);
     // 前景や窓をブラシでなぞっている間は、なぞる前のまま描き（色の印だけを足す）、離したときに作り直す（毎回作り直すと重い）
     const { held } = now;
     now.layers.paint(x, held ? { ...now, [held.field]: held.version === null ? null : { ...now[held.field], version: held.version } } : now);
-    if (!dragging) drawLook(x, dpr * v.k, dpr * v.x, dpr * v.y); // 風合いは重い（100 万画素で 0.1 秒ほど）ので、ドラッグの間は省く
     const grid = $('#compose-grid').checked || gridTimer ? Compose.grid(now) : null;
     if (grid) {
       for (const [style, w] of [['rgba(0,0,0,.45)', 2.4], ['rgba(255,255,255,.85)', 1]]) {
@@ -320,7 +311,6 @@ const ComposeView = (() => {
     if ($('#compose-frame').checked && now.placed.frame) {
       Pad.stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
     }
-    if (moving) drawFrontFrame(x, 1.5 / v.k);
     if (PICKS[painting]) {
       // 囲む・クリックで選ぶ間は、ドールに隠れた柱や窓枠も見えるように、背景をドールの上に薄く重ねる
       if (picking()) { x.save(); x.globalAlpha = 0.65; x.drawImage(now.bg, 0, 0, now.set.width, now.set.height); x.restore(); }
@@ -330,18 +320,6 @@ const ComposeView = (() => {
     if (painting === 'erase') drawErased(x);
     if (painting === 'sharp') drawSharp(x);
     drawCrop(x, v);
-  }
-
-  // 動かしている間は、選んでいる手前のぼけを点線で囲む（ぼけていて、どれを動かすのか分かりにくいため）
-  function drawFrontFrame(x, width) {
-    const f = now.fronts[now.front];
-    if (!f) return;
-    const b = Front.box(f, f, now.set);
-    x.save();
-    x.translate(b.cx, b.cy);
-    x.rotate(b.angle);
-    Pad.stroke(x, width, () => x.rect(-b.width / 2, -b.height / 2, b.width, b.height));
-    x.restore();
   }
 
   // 背景を、前景マスクの大きさに縮めた画素
@@ -378,7 +356,6 @@ const ComposeView = (() => {
   function setPainting(tool) {
     painting = tool;
     if (tool && cropping) setCropping(false);
-    if (tool && moving) setMoving(false);
     for (const t of TOOLS) {
       const on = tool === t;
       $(`#${t}-edit`).setAttribute('aria-pressed', String(on));
@@ -681,10 +658,10 @@ const ComposeView = (() => {
   }));
   // ガラス・映り込み・明かりを変える
   function setPane(values) {
-    const before = now.window.glass;
+    const before = Pane.stateOf(now.window);
     Object.assign(now.window, values);
     savePickSoon('pane');
-    changedPane(before !== now.window.glass);
+    changedPane(before !== Pane.stateOf(now.window));
   }
   // 選んだ所や値が変わったとき。仕上げを手で変えていなければ、初めの値を窓の中に合わせて決め直す
   function changedPane(refill = true) {
@@ -695,7 +672,7 @@ const ComposeView = (() => {
     const m = Mask.painted(now.window) ? now.window : null;
     $('#pane-body').hidden = !m;
     if (!m) return;
-    $('#pane-glass').value = m.glass ? 'closed' : 'open';
+    $('#pane-glass').value = Pane.stateOf(m);
     $('#pane-sliders').hidden = $('#pane-auto').hidden = !m.glass;
     for (const [key, { input, output }] of paneSliders) {
       const v = key === 'reflect' ? now.reflect : m[key];
@@ -703,7 +680,7 @@ const ComposeView = (() => {
       output.textContent = key === 'reflect' && m.reflect === null ? `${v}（自動）` : String(v);
     }
     $('#pane-auto').disabled = m.reflect === null;
-    $('#pane-touched').hidden = !now.touched || !(now.finish.blur || now.finish.shadowSource === 'pseudo');
+    $('#pane-touched').hidden = !now.touched || !(now.finish.blur || (now.finish.shadowSource === 'pseudo' && !m.out));
   }
 
   // 切り取る範囲の外を暗くする。範囲を決めている間は、枠と四隅の印も描く
@@ -746,7 +723,6 @@ const ComposeView = (() => {
   function setCropping(on) {
     cropping = on;
     if (on && painting) setPainting(false);
-    if (on && moving) setMoving(false);
     if (on && center) setZoom(false);
     $('#crop-edit').setAttribute('aria-pressed', String(on));
     $('#crop-edit').textContent = on ? '範囲を決め終える' : '範囲を決める';
@@ -765,14 +741,6 @@ const ComposeView = (() => {
     const ox = dpr * offset(width, set.width, layout.foot.x), oy = dpr * offset(height, set.height, layout.foot.y - placed.height * 0.4);
     x.setTransform(dpr * k, 0, 0, dpr * k, ox, oy);
     now.layers.paint(x, now);
-    drawLook(x, dpr * k, ox, oy);
-  }
-
-  // 風合いを、描いた見本の切り取る範囲の中にかける（js/look.js）。Canvas の画素 = 背景の画素 × k + (ox, oy)
-  function drawLook(x, k, ox, oy) {
-    const r = Crop.fit(now.layout.crop, now.set), size = Compose.outputSize(r);
-    const photo = { x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k };
-    Scene.lookOn(x, now, photo, size.width / photo.width, Math.max(size.width, size.height));
   }
 
   // 飾りの欄の見本：書き出す画像全体を縮めて出す
@@ -783,13 +751,13 @@ const ComposeView = (() => {
     const k = Math.min(width / b.width, height / b.height) * dpr, ox = (width * dpr - b.width * k) / 2, oy = (height * dpr - b.height * k) / 2;
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.clearRect(0, 0, canvas.width, canvas.height);
-    // 置いた物を動かしている間は、その下が変わらないので、一度描いたものを使い回す（写真と風合いを描き直すと重い）
+    // 置いた物を動かしている間は、その下が変わらないので、一度描いたものを使い回す（写真を描き直すと重い）
     if (grabbed?.base && (grabbed.base.width !== canvas.width || grabbed.base.height !== canvas.height)) grabbed.base = null; // 途中で窓の大きさが変わった
     const base = grabbed?.base;
     if (base) x.drawImage(base, 0, 0);
     x.setTransform(k, 0, 0, k, ox, oy);
     if (!base) {
-      Scene.compose(x, now, now.layers, b, { k, ox, oy });
+      Scene.compose(x, now, now.layers, b);
       if (grabbed) {
         grabbed.base = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
         grabbed.base.getContext('2d').drawImage(canvas, 0, 0);
@@ -834,7 +802,6 @@ const ComposeView = (() => {
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: (e) => {
       dragging = true;
-      if (moving) { pickFront(toPhoto(e)); const f = now.fronts[now.front]; frontFrom = f ? { ...f } : null; draw(); return; } // 動かすたびに f を書き換えるので、動かし始めの値を写しておく
       if (picking()) { pressPick(painting, toPhoto(e)); return; }
       if (PICKS[painting]) { const { field } = PICKS[painting]; keepPick(painting); now.held = { field, version: now[field]?.version ?? null }; }
       if (painting) { stroke = toPhoto(e); brushes[painting](stroke, stroke); return; }
@@ -845,10 +812,6 @@ const ComposeView = (() => {
     },
     move: (e, dx, dy) => {
       const { k } = viewport();
-      if (moving) {
-        if (frontFrom) { Object.assign(now.fronts[now.front], Front.move(frontFrom, dx / k, dy / k, now.set)); draw(); }
-        return;
-      }
       if (picking()) return;
       if (painting) { const p = toPhoto(e); if (stroke) brushes[painting](stroke, p); stroke = p; return; }
       if (!cropping) { moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); return; }
@@ -859,8 +822,7 @@ const ComposeView = (() => {
     },
     end: () => {
       dragging = false;
-      draw(); // ドラッグの間は省いていた風合いをかけ直す（前景のブラシでは、手前に重ねる草も作り直す）
-      if (moving) { frontFrom = null; changedFronts(); return; }
+      draw(); // 前景のブラシでは、手前に重ねる草を作り直す
       if (picking()) return;
       if (PICKS[painting]) { stroke = null; delete now.held; savePickSoon(painting); showPick(painting); PICKS[painting].changed(); return; }
       if (painting) { stroke = null; if (painting === 'erase') { finishErase(); dispatchEvent(new Event('erasechange')); } else finishSharp(); return; }
@@ -893,93 +855,6 @@ const ComposeView = (() => {
     finishSharp();
   });
 
-  // ---- 手前のぼけ（前景レイヤー） ----
-
-  const frontSliders = new Map();
-  $('#front-sliders').append(...Front.SLIDERS.map(({ key, label, min, max }) => {
-    const input = el('input', { type: 'range', id: `front-${key}`, min, max, step: 1 }), output = el('output', {});
-    input.addEventListener('input', () => {
-      const f = now?.fronts[now.front];
-      if (!f) return;
-      Object.assign(f, Front.fromSlider(key, Number(input.value)));
-      output.textContent = input.value;
-      changedFronts();
-    });
-    frontSliders.set(key, { input, output });
-    return el('div', { className: 'slider' }, el('label', { htmlFor: input.id, textContent: label }), output, input);
-  }));
-
-  function fillFronts() {
-    const { fronts } = now, f = fronts[now.front];
-    $('#front-add').hidden = fronts.length >= Front.MAX;
-    $('#front-body').hidden = !f;
-    $('#front-list').replaceChildren(...fronts.map((_, i) => el('option', { value: i, textContent: `前景 ${i + 1}` })));
-    if (!f) { if (moving) setMoving(false); return; }
-    $('#front-list').value = now.front;
-    for (const [key, { input, output }] of frontSliders) { input.value = Front.toSlider(f, key); output.textContent = input.value; }
-    $('#front-flip').checked = Boolean(f.flip);
-  }
-
-  function changedFronts() {
-    draw();
-    clearTimeout(frontTimer);
-    frontTimer = setTimeout(saveFronts, 400);
-  }
-  function saveFronts() {
-    clearTimeout(frontTimer);
-    frontTimer = 0;
-    const { take, fronts } = now ?? {};
-    if (!take) return;
-    const value = fronts.map(({ img, ...rest }) => rest);
-    take.fronts = value;
-    Store.updateTake(take.id, { fronts: value }).then(() => { $('#front-error').hidden = true; }).catch((e) => {
-      console.error(e);
-      $('#front-error').textContent = '手前のぼけを保存できませんでした。端末の空き容量を確かめてください。';
-      $('#front-error').hidden = false;
-    });
-  }
-
-  // 押さえた所にある前景（上に重なっているものから）を選ぶ
-  function pickFront(p) {
-    for (let i = now.fronts.length - 1; i >= 0; i--) {
-      if (Front.hit(now.fronts[i], now.fronts[i], now.set, p)) { now.front = i; fillFronts(); return; }
-    }
-  }
-
-  function setMoving(on) {
-    moving = on;
-    if (on && cropping) setCropping(false);
-    if (on && painting) setPainting(false);
-    $('#front-move').setAttribute('aria-pressed', String(on));
-    $('#front-move').textContent = on ? '動かし終える' : '動かす';
-    $('#front-hint').hidden = !on;
-    draw(); // 選んでいる前景の囲みを出す・消す
-    if (on) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }
-
-  Photo.bindPicker($('#front-file'), $('#front-error'), async (file) => {
-    const id = now?.take.id;
-    if (!id) return;
-    const { img } = await Photo.read(file);
-    if (!Take.hasTransparency(await Photo.pixels(img, 64))) throw Photo.fail('透明な部分がありません。写真アプリで花や枝を切り抜いて保存した画像を選んでください。');
-    const image = await Photo.thumbnail(img, 'image/png', Front.IMAGE_EDGE), small = await Photo.decode(image);
-    if (now?.take.id !== id || now.fronts.length >= Front.MAX) return;
-    now.fronts.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, image, width: small.naturalWidth, height: small.naturalHeight, img: small, ...Front.initial(now.fronts.length) });
-    now.front = now.fronts.length - 1;
-    fillFronts();
-    try { saveFronts(); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
-    draw();
-  });
-  $('#front-list').addEventListener('change', (e) => { if (now) { now.front = Number(e.target.value); fillFronts(); draw(); } });
-  $('#front-flip').addEventListener('change', (e) => { const f = now?.fronts[now.front]; if (f) { f.flip = e.target.checked; changedFronts(); } });
-  $('#front-move').addEventListener('click', () => { if (now) setMoving(!moving); });
-  $('#front-delete').addEventListener('click', () => {
-    if (!now?.fronts[now.front]) return;
-    now.fronts.splice(now.front, 1);
-    now.front = Math.max(0, now.front - 1);
-    fillFronts();
-    changedFronts();
-  });
   for (const [t, p] of Object.entries(PICKS)) {
     const mine = () => painting === t && points.length;
     $(`#${t}-clear`).addEventListener('click', () => {
@@ -1011,7 +886,7 @@ const ComposeView = (() => {
       draw();
     });
   }
-  $('#pane-glass').addEventListener('change', (e) => { if (now?.window) setPane({ glass: e.target.value === 'closed' }); });
+  $('#pane-glass').addEventListener('change', (e) => { if (now?.window) setPane(Pane.fromState(e.target.value)); });
   $('#pane-auto').addEventListener('click', () => { if (now?.window) setPane({ reflect: null }); });
   $('#crop-reset').addEventListener('click', () => {
     if (!now) return;
@@ -1150,24 +1025,9 @@ const ComposeView = (() => {
   // ---- 仕上げ ----
 
   const sliders = new Map(); // 項目の名前 → { input, output, signed }
-  const choices = new Map(); // 選ぶ欄の項目の名前 → select
   const notes = {}; // グループの名前 → 説明の文の要素
-  const folds = {}; // 畳める組の名前 → { box（details）, head（summary）, title }
-  $('#finish-groups').append(...Finish.GROUPS.flatMap(({ id, title, fold, items }) => {
-    const body = items.map(({ key, label, signed, options }) => {
-      if (options) {
-        const select = el('select', { id: `finish-${key}` }, ...options.map(([value, text]) => el('option', { value, textContent: text })));
-        select.addEventListener('change', () => {
-          if (!now) return;
-          now.finish[key] = select.value;
-          if (key === 'fall') { if (select.value !== 'none' && !now.finish.rain) now.finish.rain = Fall.START; fillFinish(); } // 選んだら、すぐ降って見えるように
-          if (key === 'look') { Object.assign(now.finish, Look.preset(select.value)); fillFinish(); } // 風合いを選ぶと、値の組が入る
-          now.touched = true;
-          update();
-        });
-        choices.set(key, select);
-        return el('div', { className: 'field' }, el('label', { htmlFor: select.id, textContent: label }), select);
-      }
+  $('#finish-groups').append(...Finish.GROUPS.flatMap(({ id, title, items }) => {
+    const body = items.map(({ key, label, signed }) => {
       const input = el('input', { type: 'range', id: `finish-${key}`, min: signed ? -100 : 0, max: 100, step: 1 }), output = el('output', {});
       input.addEventListener('input', () => {
         if (!now) return;
@@ -1180,27 +1040,10 @@ const ComposeView = (() => {
       return el('div', { className: 'slider' }, el('label', { htmlFor: input.id, textContent: label }), output, input);
     });
     body.push(notes[id] = el('p', { className: 'finish-note', hidden: true }));
-    if (!fold) return [el('h4', { textContent: title }), ...body];
-    const head = el('summary', { textContent: title }), box = el('details', { className: 'finish-fold' }, head, ...body);
-    folds[id] = { box, head, title };
-    return [box];
+    return [el('h4', { textContent: title }), ...body];
   }));
   sliders.get('brightness').input.closest('.slider').before($('#color-choice'));
   notes.edge.after($('#depth-box')); // 奥行きの推定は背景のぼかしのためのものなので、そのすぐ下に置く
-
-  // 使っている演出の組
-  function usedFolds() {
-    const { finish } = now;
-    return { fall: Fall.active(finish), look: Look.active(finish) };
-  }
-  // 見出しに、使っているかどうかを出す。open を渡すと、使っている組だけを開く
-  function showFolds(open = false) {
-    for (const [id, used] of Object.entries(usedFolds())) {
-      const { box, head, title } = folds[id];
-      head.textContent = used ? `${title}（使用中）` : title;
-      if (open) box.open = used;
-    }
-  }
 
   function showValue(key) {
     const { output, signed } = sliders.get(key), v = now.finish[key];
@@ -1210,11 +1053,9 @@ const ComposeView = (() => {
   function fillFinish() {
     const { set, take } = now, { weather } = set, tint = Scene.tintOf(now, now.layout);
     for (const [key, { input }] of sliders) { input.value = now.finish[key]; showValue(key); }
-    for (const [key, select] of choices) select.value = now.finish[key];
     $('#finish-source').querySelector('[value="real"]').hidden = !now.plate;
     $('#finish-source').value = now.finish.shadowSource === 'real' && !now.plate ? 'pseudo' : now.finish.shadowSource;
     showSoftness();
-    showFall();
     const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。明るさと色温度は、色合わせの「見くらべて選ぶ」で合わせられます。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
     const one = (!tint || tint.guessed) && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
     const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
@@ -1262,14 +1103,6 @@ const ComposeView = (() => {
     const soft = finish.soften ? 'ドールを輪郭ごと少しぼかしています。背景を等倍で見比べながら決めてください（「拡大して見る」）。' : '';
     notes.texture.textContent = soft;
     notes.texture.hidden = !soft;
-    const what = finish.fall === 'snow' ? '雪' : '雨', splash = finish.fall === 'rain' && layout.part !== 'up' && set.template !== 'hand';
-    const fall = !Fall.active(finish) ? '' : `遠い${what}はドールの後ろに、近い${what}は前に降らせ、遠くをかすませています。${splash ? '足元にはしぶきを描いています。' : ''}顔に重なるときは「降り方」を動かします。`;
-    notes.fall.textContent = fall;
-    notes.fall.hidden = !fall;
-    showFolds();
-    const look = finish.grain ? '粒子は、縮めて見ている見本では弱く見えます。「拡大して見る」で、書き出す画像と同じ粒を確かめられます。' : '';
-    notes.look.textContent = look;
-    notes.look.hidden = !look;
     showDepth();
   }
 
@@ -1350,16 +1183,9 @@ const ComposeView = (() => {
   $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; showSoftness(); update(); });
   // 向きのない影では、影のぼかしは使わない
   function showSoftness() { sliders.get('softness').input.closest('.slider').hidden = now.finish.shadowSource === 'soft'; }
-  // 天気の演出では、選んだものに使うスライダーだけを出す
-  function showFall() {
-    const { fall } = now.finish, uses = { rain: fall !== 'none', rainAngle: fall !== 'none', flake: fall === 'snow', fallSeed: fall !== 'none' };
-    for (const [key, on] of Object.entries(uses)) sliders.get(key).input.closest('.slider').hidden = !on;
-  }
-  // 天気の演出と風合いは好みの演出なので、初めの値に戻しても変えない（変えていれば、仕上げを変えたものとして保存する）
   $('#finish-reset').addEventListener('click', () => {
-    const look = Look.pick(now.finish), fall = Fall.pick(now.finish);
-    now.finish = { ...Scene.initialFinish(now, now.layout), ...fall, ...look };
-    now.touched = fall.fall !== 'none' || Look.active(look) || look.look !== 'none';
+    now.finish = Scene.initialFinish(now, now.layout);
+    now.touched = false;
     fillFinish();
     update();
   });

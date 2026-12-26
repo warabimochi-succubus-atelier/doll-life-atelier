@@ -33,7 +33,7 @@ const CutQueue = (() => {
     }
     if (ready.length && auto() && !jobs.state().stopping) jobs.add(ready.filter((id) => !held.has(id)), first);
   }
-  // 頼まれて切り抜く（取り込んだ後と、「まとめて切り抜く」のボタン）
+  // 頼まれて切り抜く（「まとめて切り抜く」のボタン）
   function add(ids) {
     for (const id of ids) held.delete(id);
     jobs.add(ids);
@@ -112,8 +112,8 @@ const CutQueue = (() => {
     bar.value = part ?? (s.count ? (s.index - 1) / s.count : 0);
     $('#cut-queue-stop').hidden = !s.running;
     $('#cut-queue-stop').disabled = s.stopping;
-    const id = s.done.at(-1) ?? s.failed.at(-1)?.id;
-    $('#cut-queue-open').hidden = s.running || !setOf.has(id);
+    const id = s.now ?? s.done.at(-1) ?? s.failed.at(-1)?.id; // 切り抜いている間も開ける（ほかの画面へ移っても続く）
+    $('#cut-queue-open').hidden = !setOf.has(id);
     if (setOf.has(id)) $('#cut-queue-open').href = `#set/${setOf.get(id)}`;
     $('#cut-queue-reload').hidden = s.fatal?.code !== 'gpu-lost';
     $('#cut-queue-close').hidden = s.running;
@@ -130,5 +130,7 @@ const CutQueue = (() => {
   addEventListener('takeopened', (e) => { if (!e.detail.cutout) autoAdd([e.detail.id], true); });
 
   const has = (id) => { const s = jobs.state(); return s.now === id || s.waiting.includes(id); };
-  return { note, check, auto, setAuto, add, has, now: () => jobs.state().now, running: () => jobs.state().running };
+  // 撮影セットやドール写真を開くと、自動で切り抜きが始まるか
+  const onOpen = () => auto() && !missing;
+  return { check, onOpen, has, now: () => jobs.state().now, running: () => jobs.state().running };
 })();
