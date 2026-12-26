@@ -8,7 +8,7 @@
 //   factor … 計算した大きさ（または base）に掛ける倍率
 //   rotation … 自動の傾き補正に加える回転（度。プラスが時計回り）
 //   flip … 左右反転
-//   heightMode … 切り抜きの上端から足元までの高さを何とみなすか。height 身長 / full 帽子込み / custom 数値
+//   heightMode … 切り抜きの上端から足元までの高さを何とみなすか。height 身長 / custom 数値
 //   customHeight … custom のときの高さ（cm）
 //   surfaceHeight … ドールを置く面の、地面からの高さ（cm）
 //   life・lifeAuto … 見立ての身長（js/life.js）
@@ -76,9 +76,11 @@ const Compose = (() => {
   // 切り抜きの上端から足元までの、実際の高さ（cm）。決まらないときは null
   function realHeight(layout, doll) {
     if (layout.heightMode === 'custom') return layout.customHeight;
-    if (!doll) return null;
-    return layout.heightMode === 'full' ? doll.fullHeight : doll.height;
+    return doll?.height ?? null;
   }
+
+  // 0.94.0 までの「帽子込み」（full）で保存した置き方を、同じ高さの数値にして、大きさを変えない
+  const withoutHat = (layout, doll) => (layout.heightMode !== 'full' ? layout : doll?.fullHeight ? { ...layout, heightMode: 'custom', customHeight: doll.fullHeight } : { ...layout, heightMode: 'height' });
 
   const viewOf = (photo, r) => (r.f && r.pitch !== null ? { width: photo.width, height: photo.height, f: r.f, pitch: r.pitch, roll: r.roll, slope: r.slope } : null);
 
@@ -241,5 +243,5 @@ const Compose = (() => {
     return { width: Math.round(width * k), height: Math.round(height * k) };
   }
 
-  return { findMarks, findCut, initial, place, onGround, grid, upFoot, cutVisible, lookDown, homeDistance, distanceGap, outputSize, apply, MAX_EDGE, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
+  return { withoutHat, findMarks, findCut, initial, place, onGround, grid, upFoot, cutVisible, lookDown, homeDistance, distanceGap, outputSize, apply, MAX_EDGE, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
 })();

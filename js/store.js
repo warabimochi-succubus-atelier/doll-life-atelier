@@ -1,7 +1,7 @@
 // 端末内の保存（IndexedDB）。どこにも送信しない
 //
 // データベース doa.atelier
-//   dolls … ドール（keyPath: id）。{ id, name, height, fullHeight, life（最後に選んだ見立ての身長。js/life.js。なければ選んでいない）, standAs・guideWidth（撮影ガイドの初めの大きさ cm と円柱の直径 cm。iPhone で入れる。js/doll.js）, createdAt, updatedAt }
+//   dolls … ドール（keyPath: id）。{ id, name, height, life（最後に選んだ見立ての身長。js/life.js。なければ選んでいない）, standAs・guideWidth（撮影ガイドの初めの大きさ cm と円柱の直径 cm。iPhone で入れる。js/doll.js）, createdAt, updatedAt }
 //   sets … 撮影セット（keyPath: id）。
 //     { id, name, info（Exif.shooting の戻り値）, width, height, thumb（Blob）, cameraHeight, cameraChosen（高さを選んだか。前の版で作ったものにはない）, slope（地面の坂 { angle, direction }。なければ平ら）, weather, story（場面。js/story.js。前の版で作ったものにはない）, template（撮り方）, manual,
 //       spot（撮影ガイドでドールを置く位置）, guideDollId（撮影ガイドの円柱に使うドール）, guideWidth・guideLife（この背景だけの、円柱の直径 cm と撮影ガイドの見立ての身長 cm。0 は実物大。なければドールの設定）, createdAt, updatedAt }
@@ -79,7 +79,7 @@ const Store = (() => {
     try { if (localStorage.getItem(FIRST_KEY)) return; } catch { return; } // 済んだことを残せないなら、行わない（消しても戻ってしまうため）
     await run('dolls', 'readwrite', (s) => {
       const count = s.count(), now = Date.now();
-      count.onsuccess = () => { if (!count.result) Doll.PRESETS.forEach((p, i) => s.put({ ...p, fullHeight: null, createdAt: now + i, updatedAt: now + i })); };
+      count.onsuccess = () => { if (!count.result) Doll.PRESETS.forEach((p, i) => s.put({ ...p, createdAt: now + i, updatedAt: now + i })); };
       return count;
     });
     try { localStorage.setItem(FIRST_KEY, '1'); } catch (e) { console.error(e); }

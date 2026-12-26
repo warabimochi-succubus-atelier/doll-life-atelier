@@ -8,7 +8,7 @@ const { Life, Compose, Take, Guide, Camera, Choose, Exif } = load();
 const RAD = Math.PI / 180, size = { width: 3024, height: 4032 };
 const info = Exif.shooting(Exif.parse(jpeg(photo({ accel: [0, -Math.cos(10 * RAD), Math.sin(-10 * RAD)] })).buffer).tags);
 const set = { info, ...size, manual: {}, cameraHeight: 145 }, take = { info, ...size };
-const doll = { height: 26, fullHeight: 30 }, foot = { x: 1512, y: 4032 * 0.86 };
+const doll = { height: 26 }, foot = { x: 1512, y: 4032 * 0.86 };
 const box = { left: 1200, top: 1000, right: 1800, bottom: 3000 }, marks = { top: { x: 1500, y: 1000 }, foot: { x: 1500, y: 3000 } };
 const place = (changes, { s = set, d = doll } = {}) => Compose.place({ set: s, take, doll: d, box, layout: { ...Compose.initial(s), foot, marks, ...changes } });
 
@@ -22,8 +22,8 @@ test('前に保存した置き方は実物大のまま。身長を選ぶと、�
   near(place({ life: 100, factor: 1.2 }).life, 120, 1e-9);
 });
 
-test('帽子込み・座りの高さは、体の割合のまま大きくする', () => {
-  near(place({ life: 104, heightMode: 'full' }).height, place({}, { d: { height: 120 } }).height, 1e-6);
+test('座りなどの高さは、体の割合のまま大きくする', () => {
+  near(place({ life: 104, heightMode: 'custom', customHeight: 30 }).height, place({}, { d: { height: 120 } }).height, 1e-6);
   near(place({ life: 104, heightMode: 'custom', customHeight: 15 }).height, place({}, { d: { height: 60 } }).height, 1e-6);
   near(place({ life: 100, heightMode: 'custom', customHeight: 40 }, { d: null }).life, 100, 1e-9); // ドールを選んでいなければ、入れた高さを身長とみなす
 });
