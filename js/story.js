@@ -27,14 +27,8 @@ const Story = (() => {
     return `${s.doing}。${s.place === HOME && weather !== '室内' ? '家の中で撮った背景なら、天候は「室内」を選んでください。' : ''}`;
   }
 
-  // 撮影ガイドに出す、撮り方の行 [見出し, 文]。場面を選んでいなければ空
-  function guide(id) {
-    const s = find(id);
-    return s ? [['姿勢', s.pose], ['目線', s.gaze], ['カメラ', s.camera]] : [];
-  }
-
   // 一覧に出す名前：天候・場面・撮り方
   const summary = (set) => [set.weather, find(set.story)?.label, Shot.TEMPLATES.find((t) => t.id === set.template)?.label].filter(Boolean).join('・');
 
-  return { LIST, find, isHome, note, guide, summary };
+  return { LIST, find, isHome, note, summary };
 })();

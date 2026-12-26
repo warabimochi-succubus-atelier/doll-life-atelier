@@ -71,9 +71,9 @@ test('家で撮る距離と高さは、大きくする倍率で割る。見下�
   near(small.distance, real.distance / 4, 1e-9); near(small.height, 145 / 4, 1e-9);
   near(small.height / small.distance, real.height / real.distance, 1e-9);
   assert.equal(real.close, false); assert.equal(Guide.spot(set, foot, null, 10).close, true);
-  assert.equal(Life.guide(set, doll), 160); assert.equal(Life.guide({ ...set, weather: '室内' }, doll), 130); assert.equal(Life.guide({ ...set, guideLife: 0 }, doll), 0);
+  assert.equal(Life.guide(set, doll), 160); assert.equal(Life.guide({ ...set, weather: '室内' }, doll), 160); assert.equal(Life.guide({ ...set, guideLife: 0 }, doll), 0);
   assert.equal(Life.guideRatio(set, null), 1);
-  assert.equal(Life.guide({ ...set, cameraHeight: 40 }, doll), 44); assert.equal(Life.guide({ ...set, cameraHeight: 15 }, doll), 0);
+  assert.equal(Life.guide(set, { height: 170 }), 0); // 160cm より大きいドールは実物大
 });
 
 test('家と現地の比較も、大きくする倍率で割った値と比べる', () => {
@@ -95,11 +95,20 @@ test('見くらべて選ぶ：初めは実物大と決まった身長。選ぶ�
   assert.equal(Choose.pick(next, fine[3]).round, 2);
 });
 
-test('撮影ガイドの大きさ：背景ごとの値、ドールの設定、背景に合わせた値の順に使う', () => {
+test('撮影ガイドの大きさ：背景ごとの値、ドールの設定、160cm の順に使う', () => {
   const d = { ...doll, standAs: 130 };
   assert.equal(Life.guide(set, d), 130); assert.equal(Life.guide({ ...set, guideLife: null }, d), 130);
   assert.equal(Life.guide({ ...set, guideLife: 100 }, d), 100); assert.equal(Life.guide({ ...set, guideLife: 0 }, d), 0);
-  assert.equal(Life.guide({ ...set, cameraHeight: 70 }, d), 63); // 低い位置から撮った背景では、同じ割合で小さくする
+  assert.equal(Life.guide(set, { ...doll, standAs: 148.5 }), 148.5);
+  for (const cm of [26, 20]) { assert.equal(Life.guide(set, { ...doll, standAs: cm }), 0); assert.equal(Life.guide({ ...set, guideLife: cm }, d), 0); } // 身長以下なら実物大
   assert.equal(Life.guide(set, { ...doll, standAs: 0 }), 0); assert.equal(Life.guideRatio(set, { ...doll, standAs: 0 }), 1);
   assert.equal(Life.guide(set, { ...doll, standAs: null }), 160);
+  for (const s of [{ cameraHeight: 70 }, { cameraHeight: 15 }, { template: 'far' }, { template: 'hand' }, { story: 'hall' }]) assert.equal(Life.guide({ ...set, ...s }, d), 130); // カメラの高さや、前の版で選んだ場面・撮り方では変えない
+});
+
+test('PC：まだ置いていないドール写真は、背景に合わせた初めの大きさで比べる', () => {
+  const cm = (s) => Life.forTake({ ...set, ...s }, {}, doll) * doll.height;
+  near(cm({}), 160, 1e-9); near(cm({ weather: '室内' }), 130, 1e-9); near(cm({ story: 'hall' }), 130, 1e-9);
+  near(cm({ template: 'far' }), 100, 1e-9); near(cm({ template: 'hand' }), 26, 1e-9);
+  near(cm({ cameraHeight: 40 }), 44, 1e-9); near(cm({ cameraHeight: 15 }), 26, 1e-9);
 });

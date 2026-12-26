@@ -205,10 +205,7 @@ void main() {
     $('#guide-light-figure').toggleAttribute('hidden', light.direction === null);
     if (light.direction !== null) $('#guide-sun').setAttribute('transform', `rotate(${light.direction} 100 100)`);
     $('#guide-quality').textContent = light.quality ?? (item.weather ? '' : '背景の画面で天候を選ぶと、光の硬さを提案します');
-    $('#guide-story').hidden = !Story.find(item.story);
-    $('#guide-story-name').textContent = Story.find(item.story)?.label ?? '';
-    $('#guide-story-rows').replaceChildren(...Story.guide(item.story).flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: `${v}。` })]));
-    $('#guide-tips').replaceChildren(...Guide.tips(r, item.template).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+    $('#guide-tips').replaceChildren(...Guide.tips(r).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
     showMeter();
     $('#guide-body').hidden = false;
     if (useGl) {
@@ -267,11 +264,10 @@ void main() {
 
   // この背景だけの、何cmの人として立たせるか（js/life.js）と円柱の直径。決めていなければドールの設定を使う。合成では、PC で選び直せる
   function fillSize() {
-    const select = $('#guide-life'), doll = chosenDoll(), own = current.guideLife ?? null, usual = Life.guide({ ...current, guideLife: null }, doll);
-    const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
-    select.replaceChildren(option('', `ドールの設定どおり（${usual ? `${usual}cm` : '実物大'}）`), option(0, doll ? `実物大（${doll.height}cm）` : '実物大'), ...Life.OPTIONS.map((o) => option(o.cm, `${o.cm}cm（${o.label}）`)));
-    if (own !== null && ![...select.options].some((o) => o.value === String(own))) select.append(option(own, `${own}cm`)); // 前の版で選んだ、候補にない値
-    select.value = own === null ? '' : String(own);
+    const doll = chosenDoll(), own = current.guideLife ?? null, usual = Life.guide({ ...current, guideLife: null }, doll);
+    $('#guide-life').value = (own === 0 ? doll?.height : own) ?? ''; // 前の版の「実物大」は身長で出す
+    $('#guide-life').placeholder = `空欄なら ${usual || `${doll.height}（実物大）`}`;
+    $('#guide-life-error').hidden = true;
     $('#guide-width').value = current.guideWidth ?? '';
     $('#guide-width').placeholder = `空欄なら ${usualWidth()}`;
     $('#guide-width-error').hidden = true;
@@ -284,12 +280,16 @@ void main() {
     Store.updateSet(current.id, changes).catch((err) => { console.error(err); message(`${what}を保存できませんでした。`); });
   }
   $('#guide-doll').addEventListener('change', (e) => { saveSet({ guideDollId: e.target.value || null }, 'ドール'); fillSize(); });
-  $('#guide-life').addEventListener('change', (e) => saveSet({ guideLife: e.target.value === '' ? null : Number(e.target.value) }, '大きさ'));
-  $('#guide-width').addEventListener('change', (e) => {
-    const text = e.target.value.trim(), v = text ? Shot.parseNumber(text, WIDTH_RANGE) : null, bad = Boolean(text) && v === null;
-    $('#guide-width-error').hidden = !bad;
-    if (!bad) { e.target.value = v ?? ''; saveSet({ guideWidth: v }, '円柱の直径'); }
-  });
+  // 数値の欄（cm。空欄ならドールの設定に戻す）
+  function sizeField(id, key, range, what) {
+    $(id).addEventListener('change', (e) => {
+      const text = e.target.value.trim(), v = text ? Shot.parseNumber(text, range) : null, bad = Boolean(text) && v === null;
+      $(`${id}-error`).hidden = !bad;
+      if (!bad) { e.target.value = v ?? ''; saveSet({ [key]: v }, what); }
+    });
+  }
+  sizeField('#guide-life', 'guideLife', Life.RANGE, '大きさ');
+  sizeField('#guide-width', 'guideWidth', WIDTH_RANGE, '円柱の直径');
 
   // ---- 水平線、ドールを置く位置と円柱、撮る距離 ----
 
@@ -347,9 +347,11 @@ void main() {
     const doll = chosenDoll();
     if (!doll) { text.textContent = dolls.length ? 'ドールを選ぶと、その身長で円柱を立てます。' : '「ドール」でドールを登録すると、その身長で円柱を立てます。'; return; }
     const grow = Life.guideRatio(current, doll), c = Overlay.cylinder(spot, view, current.cameraHeight, doll.height * grow, width() * grow);
-    if (!c) { text.textContent = 'この位置には円柱を立てられません。'; return; }
-    const head = c.top.front[Math.floor(c.top.front.length / 2)].y;
-    text.textContent = `${doll.name}（${doll.height}cm）${grow > 1 ? `を身長 ${Life.guide(current, doll)}cm の人として立たせると` : 'は'}、写真の高さの約 ${Math.round(((spot.y - head) / current.height) * 100)}% に写ります。`;
+    const percent = c && Math.round(((spot.y - c.top.front[Math.floor(c.top.front.length / 2)].y) / current.height) * 100);
+    // カメラの高さや近さによっては、円柱を投影できないか、写真よりずっと大きくなる
+    text.textContent = !c || percent > 100 ? 'カメラに近すぎて、この大きさでは写真に収まりません。もっと奥の地面をタップするか、「この背景だけ、大きさと直径を変える」で大きさを小さくしてください。'
+      : `${doll.name}（${doll.height}cm）${grow > 1 ? `を身長 ${Life.guide(current, doll)}cm の人として立たせると` : 'は'}、写真の高さの約 ${percent}% に写ります。`;
+    if (!c) return;
     if (!prefs.cylinder) return;
     add('path', { d: `${path([...c.bottom.front, ...c.top.front.slice().reverse()])} Z` }, 'cylinder-side');
     add('path', { d: path(c.bottom.back) }, 'cylinder-back');

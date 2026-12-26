@@ -66,8 +66,8 @@ test('光の向きと硬さ', () => {
 });
 
 test('焦点距離・構図の注意と、布の色', () => {
-  assert.deepEqual(plain(Guide.tips({ focal35: 52 }, null).slice(0, 1)), ['背景と同じ 2倍 で撮ります']);
-  assert.equal(Guide.tips({ focal35: null }, 'hand').length, 1);
+  assert.deepEqual(plain(Guide.tips({ focal35: 52 }).slice(0, 1)), ['背景と同じ 2倍 で撮ります']);
+  assert.equal(Guide.tips({ focal35: null }).length, 1);
   const flat = (v) => Guide.cloth([v, v, v, 255, v, v, v, 255]).label;
   assert.deepEqual([30, 128, 230].map(flat), ['暗めのグレー', '中間のグレー', '明るめのグレー']);
 });

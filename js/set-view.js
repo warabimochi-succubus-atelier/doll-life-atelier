@@ -51,7 +51,7 @@ const SetView = (() => {
       el('a', { className: 'set', href: `#set/${s.id}` },
         el('img', { src: imageUrl('list', s.thumb), alt: '' }),
         el('span', { className: 'set-name', textContent: s.name }),
-        el('span', { className: 'set-sub', textContent: Story.summary(s) })))));
+        el('span', { className: 'set-sub', textContent: withTakes ? Story.summary(s) : s.weather ?? '' })))));
   }
 
   // ---- 詳細 ----
@@ -86,10 +86,12 @@ const SetView = (() => {
     $('#set-camera-error').hidden = true;
     $('#set-weather').value = item.weather ?? '';
     if (!item.weatherGuess) guessWeather(item, blob);
-    $('#set-story').value = Story.find(item.story)?.id ?? '';
-    $('#set-template').value = Shot.TEMPLATES.some((t) => t.id === item.template) ? item.template : '';
-    // iPhone では、天候と詳しい設定を畳んでおく。天候が決まっていないときだけ開いておく
-    if ($('#set-weather-box')) { $('#set-weather-box').open = !item.weather; $('#set-more').open = false; }
+    if (withTakes) {
+      $('#set-story').value = Story.find(item.story)?.id ?? '';
+      $('#set-template').value = Shot.TEMPLATES.some((t) => t.id === item.template) ? item.template : '';
+    }
+    // iPhone では、天候を畳んでおく。決まっていないときだけ開いておく
+    if ($('#set-weather-box')) $('#set-weather-box').open = !item.weather;
     fillManual();
     if (withTakes) $('#take-import-error').hidden = true;
     if (withTakes) showTakes(takes);
@@ -149,12 +151,12 @@ const SetView = (() => {
     $('#manual-tilt-line').textContent = r.fromLine.tilt ? `写真の線から求めた値（${Shot.pitchText(r.pitch)}）を使っています。数値を入力すると、そちらに替わります。` : '引いた線から傾きを求められません。カメラの倍率を選ぶか、線を引き直してください。';
     $('#manual-sun-line').hidden = !shadowLine;
     $('#manual-sun-line').textContent = r.fromLine.sun ? `写真の影から求めた向き（${Shot.sunText(r.sunDirection)}）を使っています。上で選ぶと、そちらに替わります。` : '引いた線から太陽の向きを求められません。カメラの倍率と傾きを補うか、線を引き直してください。';
-    const t = Shot.TEMPLATES.find((x) => x.id === current.template);
-    $('#set-template-text').textContent = t ? t.text : '';
-    $('#set-story-text').textContent = Story.note(current.story, current.weather);
-    // 畳んだままでも、今の値が分かるようにする（天候と撮り方は計算にも使うため）
+    if (withTakes) {
+      $('#set-template-text').textContent = Shot.TEMPLATES.find((x) => x.id === current.template)?.text ?? '';
+      $('#set-story-text').textContent = Story.note(current.story, current.weather);
+    }
+    // 畳んだままでも、今の天候が分かるようにする（iPhone）
     if ($('#set-weather-now')) $('#set-weather-now').textContent = current.weather ? `${current.weather}${current.weatherAuto ? '（写真から自動）' : ''}` : '選んでください';
-    if ($('#set-more-now')) $('#set-more-now').textContent = [Story.find(current.story)?.label, t?.label].filter(Boolean).join('・') || '場面・撮り方';
   }
 
   // 保存の結果を画面の下に出す。うまくいったときは少しで消し、失敗は次の操作まで残す
@@ -183,14 +185,16 @@ const SetView = (() => {
 
   const option = (value, label) => el('option', { value, textContent: label });
   $('#set-weather').append(option('', '選んでください'), ...Shot.WEATHERS.map((w) => option(w, w)));
-  $('#set-story').append(option('', '選んでください'), ...['外', '家の中'].map((place) => { const g = el('optgroup', {}, ...Story.LIST.filter((s) => s.place === place).map((s) => option(s.id, s.label))); g.label = place; return g; }));
-  $('#set-template').append(option('', 'ふつう（置いて撮る）'), ...Shot.TEMPLATES.map((t) => option(t.id, t.label)));
+  // 場面と撮り方を選ぶのは PC だけ（影・ぼかしの計算と、合成の初めの大きさに使う）
+  if (withTakes) $('#set-story').append(option('', '選んでください'), ...['外', '家の中'].map((place) => { const g = el('optgroup', {}, ...Story.LIST.filter((s) => s.place === place).map((s) => option(s.id, s.label))); g.label = place; return g; }));
+  if (withTakes) $('#set-template').append(option('', 'ふつう（置いて撮る）'), ...Shot.TEMPLATES.map((t) => option(t.id, t.label)));
   $('#manual-focal35').append(option('', '選んでください'), ...Shot.ZOOMS.map((z) => option(z.value, z.label)));
   $('#manual-region').append(option('', '選んでください'), ...Shot.REGIONS.map((r) => option(r.id, r.label)));
   $('#manual-sunDirection').append(option('', '選んでください'), ...Shot.SUN_DIRECTIONS.map((d) => option(d.value, d.label)));
   // 場面の一覧（背景を撮りに行く前にも見る）
   $('#story-list').append(...Story.LIST.map((s) => el('li', {}, el('b', { textContent: s.label }), el('span', { className: 'ease', textContent: `${s.place}・合成は${s.ease}` }),
-    el('p', { textContent: `${s.doing}。` }), el('p', { textContent: `背景：${s.back}。` }), el('p', { textContent: `ドール：${s.pose}。目線は${s.gaze}。` }))));
+    el('p', { textContent: `${s.doing}。` }), el('p', { textContent: `背景：${s.back}。` }), el('p', { textContent: `ドール：${s.pose}。目線は${s.gaze}。` }),
+    ...(withTakes ? [] : [el('p', { textContent: `カメラ：${s.camera}。` })]))));
 
   $('#set-name').addEventListener('change', (e) => {
     const name = e.target.value.trim().slice(0, 100);
@@ -227,8 +231,8 @@ const SetView = (() => {
       await Store.updateSet(item.id, { info, weatherGuess: guess });
     } catch (e) { console.error(e); }
   }
-  $('#set-story').addEventListener('change', (e) => save({ story: e.target.value || null }));
-  $('#set-template').addEventListener('change', (e) => save({ template: e.target.value || null }));
+  if (withTakes) $('#set-story').addEventListener('change', (e) => save({ story: e.target.value || null }));
+  if (withTakes) $('#set-template').addEventListener('change', (e) => save({ template: e.target.value || null }));
   $('#set-camera').addEventListener('change', (e) => {
     const custom = e.target.value === 'custom';
     $('#set-camera-custom').hidden = !custom;

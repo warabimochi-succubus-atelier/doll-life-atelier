@@ -136,19 +136,6 @@
             <button type="button" class="btn btn-small" id="set-weather-use" hidden>この天候にする</button>
           </div>
         </details>
-        <details class="card" id="set-more">
-          <summary>詳しい設定：<span id="set-more-now"></span></summary>
-          <div class="field">
-            <label for="set-story">場面（その子が何をしているところか）</label>
-            <select id="set-story" aria-describedby="set-story-text"></select>
-            <p class="hint" id="set-story-text"></p>
-          </div>
-          <div class="field">
-            <label for="set-template">撮り方</label>
-            <select id="set-template" aria-describedby="set-template-text"></select>
-            <p class="hint" id="set-template-text"></p>
-          </div>
-        </details>
 
         <div class="card">
           <h3>撮影情報から計算した値</h3>
@@ -177,10 +164,6 @@
           <button type="button" class="btn btn-primary" id="guide-start">ガイドを始める</button>
           <button type="button" class="btn" id="guide-stop" hidden>止める</button>
         </div>
-        <div class="card" id="guide-story" hidden>
-          <h3>場面：<span id="guide-story-name"></span></h3>
-          <dl class="facts" id="guide-story-rows"></dl>
-        </div>
         <div class="card guide-overlay">
           <h3>重ね方</h3>
           <div class="chips" id="guide-modes" role="group" aria-label="重ね方"></div>
@@ -208,7 +191,8 @@
             <p class="hint">ふだんの値は、「ドール」の登録で決めます。</p>
             <div class="field">
               <label for="guide-life">大きさ（何cmの人として立たせるか）</label>
-              <select id="guide-life"></select>
+              <input id="guide-life" type="text" inputmode="decimal" autocomplete="off" aria-describedby="guide-life-error">
+              <p class="error" id="guide-life-error" hidden>5〜250の数値で入力してください</p>
             </div>
             <div class="field">
               <label for="guide-width">円柱の直径（cm）</label>
@@ -354,9 +338,10 @@
         <p class="error" id="doll-fullHeight-error" hidden></p>
       </div>
       <div class="field">
-        <label for="doll-standAs">撮影ガイドでの大きさ（何cmの人として立たせるか）</label>
-        <select id="doll-standAs" name="standAs" aria-describedby="doll-standAs-hint"></select>
-        <p class="hint" id="doll-standAs-hint">自動は、外の背景では 160cm、家の中では 130cm、引きの構図では 100cm です。低い位置から撮った背景では、それに合わせて小さくします。</p>
+        <label for="doll-standAs">撮影ガイドでの大きさ（何cmの人として立たせるか・任意）</label>
+        <input id="doll-standAs" name="standAs" type="text" inputmode="decimal" aria-describedby="doll-standAs-error doll-standAs-hint">
+        <p class="error" id="doll-standAs-error" hidden></p>
+        <p class="hint" id="doll-standAs-hint">100 で小さな子ども、130 で小学生、160 で人の等身大くらいです。ドールの身長と同じ値にすると、実物大になります。</p>
       </div>
       <div class="field">
         <label for="doll-guideWidth">撮影ガイドの円柱の直径（cm・任意）</label>
