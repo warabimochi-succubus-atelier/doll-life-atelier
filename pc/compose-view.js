@@ -50,6 +50,7 @@ const ComposeView = (() => {
     history.start(placement());
     showUndo();
     checkDepthMissing();
+    checkGlassFiles();
     autoDepth(s);
   }
 
@@ -74,6 +75,7 @@ const ComposeView = (() => {
     grab = stroke = null;
     points = [];
     for (const p of Object.values(PICKS)) p.past.length = 0;
+    forgetGlass();
     for (const t of TOOLS) {
       $(`#${t}-edit`).setAttribute('aria-pressed', 'false');
       $(`#${t}-edit`).textContent = editLabel(t, false);
@@ -316,6 +318,7 @@ const ComposeView = (() => {
       if (picking()) { x.save(); x.globalAlpha = 0.65; x.drawImage(now.bg, 0, 0, now.set.width, now.set.height); x.restore(); }
       drawSelection(x);
       drawPoints(x, v.k);
+      if (boxing()) drawBoxes(x, v.k);
     }
     if (painting === 'erase') drawErased(x);
     if (painting === 'sharp') drawSharp(x);
@@ -364,6 +367,7 @@ const ComposeView = (() => {
     }
     points = [];
     for (const t of Object.keys(PICKS)) showPick(t);
+    if (tool === 'pane') startGlass();
     if (tool) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     draw();
   }
@@ -538,6 +542,7 @@ const ComposeView = (() => {
     pane: {
       field: 'window', color: [0, 150, 255], past: [], timer: 0,
       hints: {
+        box: 'ガラスを1枚ずつ、左の見本でドラッグして囲みます。ぴったりか、少し大きめに囲みます。足りない所はクリックで足し、はみ出した所は右クリックで外します。',
         corner: 'ガラスの角を、左の見本で順にクリックします。窓枠・桟・カーテンは囲みに入れません。初めの角をもう一度クリックするか、「囲みを閉じる」で決まります。',
         pick: 'ガラスをクリックします。色の近い、つながった所を選びます。景色が明るく映ったガラスは「角をつないで囲む」が向いています。',
         whole: '左の見本のガラスをなぞります。選んだ所は青で示します。',
@@ -555,7 +560,7 @@ const ComposeView = (() => {
   };
   let points = []; // 囲んでいる途中の角（背景の画素）
   const modeOf = (t) => $(`#${t}-mode`).value;
-  const brushed = (t) => !['corner', 'outside', 'pick'].includes(modeOf(t)); // なぞって選ぶ選び方か
+  const brushed = (t) => !['box', 'corner', 'outside', 'pick'].includes(modeOf(t)); // なぞって選ぶ選び方か
   const picking = () => Boolean(PICKS[painting]) && !brushed(painting); // 囲む・クリックで選んでいる途中か
 
   // 指の位置 a から b までなぞる（背景の画素）。ブラシの太さは画面の大きさで決める（拡大していれば細かく塗れる）
@@ -574,12 +579,17 @@ const ComposeView = (() => {
     $(`#${t}-close`).disabled = mine.length < 3;
     $(`#${t}-undo`).disabled = !PICKS[t].past.length && !mine.length;
     $(`#${t}-hint`).textContent = text;
+    if (t === 'pane') showGlassFiles();
   }
   // 変える前のマスクを覚える
   function keepPick(t) {
     const { field, copy, past } = PICKS[t], m = now[field];
     past.push(m ? copy(m) : null);
     if (past.length > 10) past.shift();
+    if (t !== 'pane') return;
+    glassPast.push(glass);
+    if (glassPast.length > past.length) glassPast.shift();
+    glass = Glass.EMPTY; // ほかの選び方で変えたら、枠で囲んだガラスを直す続きはできない（枠で囲んだときは、このあとで入れる）
   }
   function savePickSoon(t) { clearTimeout(PICKS[t].timer); PICKS[t].timer = setTimeout(() => savePick(t), SAVE_DELAY); }
   function addArea(t, area) {
@@ -619,6 +629,120 @@ const ComposeView = (() => {
     showPick(t);
     draw();
   }
+  // ---- ガラスを枠で囲む（機械学習。計算は js/glass.js、モデルは js/glass-model.js） ----
+
+  let glass = Glass.EMPTY, frameBox = null; // glass：枠で囲んだガラス。frameBox：囲んでいる途中の枠 { from, to }（背景の画素）
+  const glassPast = []; // PICKS.pane.past と対になる、変える前の glass
+  let glassEye = null, glassWork = Promise.resolve(); // glassEye：今の背景を調べているスレッド
+  let glassFiles = { missing: null, part: null, text: '' }; // missing：まだ取っていない大きさ（バイト。調べ終わるまで null）。part：取っている間の割合
+  const boxing = () => painting === 'pane' && modeOf('pane') === 'box';
+  const GLASS_FAILED = 'ガラスを選べませんでした。もう一度試すか、「角をつないで囲む」を使ってください。';
+
+  function forgetGlass() {
+    glassEye?.close();
+    glassEye = frameBox = null;
+    glass = Glass.EMPTY;
+    glassPast.length = 0;
+  }
+  function showGlassFiles() {
+    const { missing, part, text } = glassFiles, bar = $('#pane-files-progress');
+    $('#pane-files').hidden = modeOf('pane') !== 'box' || !(missing || part !== null);
+    $('#pane-files-text').textContent = text || `初めて使うときは、機械学習のファイル（約 ${MB(missing)} MB）をダウンロードします（写真は送りません）。`;
+    bar.hidden = part === null;
+    bar.value = part ?? 0;
+    $('#pane-files-get').hidden = part !== null;
+  }
+  async function checkGlassFiles() {
+    if (glassFiles.part !== null) return;
+    const first = glassFiles.missing === null, missing = await GlassModel.missing(), mode = $('#pane-mode');
+    glassFiles = { ...glassFiles, missing };
+    if (first && !missing && mode.value === 'corner' && !points.length) { mode.value = 'box'; showPick('pane'); } // ファイルがあれば、初めの選び方にする
+    showGlassFiles();
+    if (first) startGlass(); // 調べ終わる前に「選ぶ」を押していた
+  }
+  async function getGlassFiles() {
+    if (glassFiles.part !== null) return;
+    const say = (part, text) => { glassFiles = { ...glassFiles, part, text }; showGlassFiles(); };
+    say(0, '機械学習のファイルをダウンロードしています…');
+    try {
+      await GlassModel.download((done, total) => say(done / total, `機械学習のファイルをダウンロードしています… ${MB(done)} / ${MB(total)} MB`));
+      say(null, '');
+    } catch (e) {
+      console.error(e);
+      say(null, e.message === 'hash' ? 'ダウンロードしたファイルが、決まった中身と違いました。使わずに捨てました。「角をつないで囲む」を使ってください。'
+        : 'ダウンロードできませんでした。通信できる所で、もう一度押してください。');
+    }
+    await checkGlassFiles();
+    checkDepthMissing(); // 推論の道具は、奥行きの推定と共通
+    startGlass();
+  }
+  // 「枠で囲む」で選び始めたら、背景を調べておく（1枚に1回、数秒かかる）
+  function startGlass() {
+    if (!now || !boxing() || glassFiles.part !== null || glassFiles.missing === null) return;
+    if (glassFiles.missing) { showPick('pane', '先に、上の「ファイルをダウンロードする」を押します。'); return; }
+    if (glassEye) return;
+    const s = now, { width, height } = Mask.size(s.set), eye = (glassEye = GlassModel.open(maskPixels(), width, height));
+    showPick('pane', '写真を調べています…（数秒かかります。待たずに囲み始められます）');
+    eye.ready.then(() => { if (now === s && boxing() && !glass.panes.length && !glassAsking) showPick('pane'); }, (e) => {
+      if (glassEye !== eye) return; // 画面を離れて閉じた
+      console.error(e);
+      eye.close();
+      glassEye = null;
+      if (now === s && boxing()) showPick('pane', GLASS_FAILED);
+      checkGlassFiles(); // 保存したファイルが消えていることがある
+    });
+  }
+  let glassAsking = 0; // 答えを待っている操作の数
+  // 枠・クリックを1つ進める。step：{ box }、{ in }、{ out }（マスクの画素）。前の操作が終わるのを待って、順に行う
+  function pickGlass(step) {
+    const s = now;
+    startGlass();
+    if (!glassEye) return;
+    glassAsking++;
+    showPick('pane', '選んでいます…');
+    glassWork = glassWork.then(async () => {
+      if (now !== s || !glassEye) return;
+      const { width, height } = Mask.size(s.set), eye = glassEye, to = Glass.target(glass, step), before = glass;
+      if (!to) { showPick('pane', '枠で囲んだガラスの中を右クリックすると、そこを外します。先に囲んだ所や塗った所は「戻す（なぞる）」で消します。'); return; }
+      await eye.ready;
+      const answer = await eye.ask(Glass.prompt(to.pane));
+      if (now !== s || glass !== before) return; // 待っている間に、画面を離れたか、ほかの操作で変えた
+      const next = Glass.apply(glass, to, step, answer, width, height, s.window?.data);
+      if (!next) { showPick('pane', '選べませんでした。囲み直すか、ガラスの中をクリックしてください。'); return; }
+      keepPick('pane');
+      glass = next;
+      s.window ??= PICKS.pane.create();
+      s.window.data = Glass.compose(glass, width, height);
+      Scene.stamp(s.window);
+      savePickSoon('pane');
+      changedPane();
+      showPick('pane', '選びました。足りない所はクリック、はみ出した所は右クリックします。ほかのガラスは、続けて囲みます。違っていたら「1つ戻す」を押します。終わったら「選び終える」を押します。');
+    }).catch((e) => {
+      if (now !== s) return;
+      console.error(e);
+      showPick('pane', GLASS_FAILED);
+    }).finally(() => { glassAsking--; if (now) draw(); });
+  }
+  const onMask = (p) => { const { width, height } = Mask.size(now.set), k = width / now.set.width; return { x: clamp(p.x * k, 0, width - 1), y: clamp(p.y * k, 0, height - 1) }; };
+  const inPhoto = (p) => p.x >= 0 && p.y >= 0 && p.x < now.set.width && p.y < now.set.height;
+  // 囲んでいる途中の枠と、クリックした所
+  function drawBoxes(x, k) {
+    const s = now.set.width / Mask.size(now.set).width;
+    for (const { ins, outs } of glass.panes) {
+      for (const [list, color] of [[ins, '#1fae5a'], [outs, '#e23b3b']]) {
+        for (const p of list) { x.beginPath(); x.arc(p.x * s, p.y * s, 5 / k, 0, Math.PI * 2); x.fillStyle = color; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2 / k; x.stroke(); }
+      }
+    }
+    if (frameBox) { const b = Glass.boxOf(frameBox.from, frameBox.to); Pad.stroke(x, 2 / k, () => x.rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0)); }
+  }
+  $('#pane-files-get').addEventListener('click', getGlassFiles);
+  $('#compose-canvas').addEventListener('contextmenu', (e) => {
+    if (!now || !boxing()) return;
+    e.preventDefault();
+    const p = toPhoto(e);
+    if (!dragging && inPhoto(p)) pickGlass({ out: onMask(p) });
+  });
+
   // 囲んでいる途中の角と線
   function drawPoints(x, k) {
     if (!points.length) return;
@@ -802,6 +926,7 @@ const ComposeView = (() => {
   Pad.drag($('#compose-canvas'), () => Boolean(now), {
     start: (e) => {
       dragging = true;
+      if (boxing()) { const p = toPhoto(e); frameBox = { from: p, to: p }; return; }
       if (picking()) { pressPick(painting, toPhoto(e)); return; }
       if (PICKS[painting]) { const { field } = PICKS[painting]; keepPick(painting); now.held = { field, version: now[field]?.version ?? null }; }
       if (painting) { stroke = toPhoto(e); brushes[painting](stroke, stroke); return; }
@@ -812,6 +937,7 @@ const ComposeView = (() => {
     },
     move: (e, dx, dy) => {
       const { k } = viewport();
+      if (boxing()) { if (frameBox) { frameBox.to = toPhoto(e); draw(); } return; }
       if (picking()) return;
       if (painting) { const p = toPhoto(e); if (stroke) brushes[painting](stroke, p); stroke = p; return; }
       if (!cropping) { moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); return; }
@@ -820,8 +946,19 @@ const ComposeView = (() => {
       layout.crop = grab.corner === 'move' ? Crop.move(grab.rect, dx / k, dy / k, set) : Crop.drag(grab.rect, grab.corner, toPhoto(e), layout.cropRatio ?? 'free', set);
       update();
     },
-    end: () => {
+    end: (e, moved, cancelled) => {
       dragging = false;
+      if (boxing() && frameBox) {
+        const { from, to } = frameBox;
+        frameBox = null;
+        if (cancelled) { draw(); return; }
+        if (!moved) { if (inPhoto(from)) pickGlass({ in: onMask(from) }); return; }
+        const box = Glass.boxOf(onMask(from), onMask(to));
+        if (box.x1 - box.x0 > 4 && box.y1 - box.y0 > 4) pickGlass({ box });
+        draw();
+        return;
+      }
+      frameBox = null;
       draw(); // 前景のブラシでは、手前に重ねる草を作り直す
       if (picking()) return;
       if (PICKS[painting]) { stroke = null; delete now.held; savePickSoon(painting); showPick(painting); PICKS[painting].changed(); return; }
@@ -868,7 +1005,7 @@ const ComposeView = (() => {
       showPick(t);
       if (now) draw();
     });
-    $(`#${t}-mode`).addEventListener('change', () => { if (mine()) points = []; showPick(t); if (now) draw(); });
+    $(`#${t}-mode`).addEventListener('change', () => { if (mine()) points = []; showPick(t); if (t === 'pane') startGlass(); if (now) draw(); });
     $(`#${t}-close`).addEventListener('click', () => closeCorners(t));
     // 囲んでいる途中なら最後の角を、そうでなければ最後に選んだ所を戻す
     $(`#${t}-undo`).addEventListener('click', () => {
@@ -877,6 +1014,7 @@ const ComposeView = (() => {
       else if (p.past.length) {
         const old = now[p.field];
         now[p.field] = p.past.pop();
+        if (t === 'pane') glass = glassPast.pop();
         if (old && now[p.field]) p.revive?.(now[p.field], old);
         if (now[p.field]) Scene.stamp(now[p.field]);
         savePick(t);

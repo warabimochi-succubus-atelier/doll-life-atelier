@@ -32,9 +32,9 @@ test('オフライン用の一覧に、画面が使うファイルがすべて�
   for (const f of fs.readdirSync(path.join(ROOT, 'js'))) assert.ok(scripts(html).includes(`js/${f}`) || pcScripts.includes(`js/${f}`), `js/${f} をどの入口も読まない`);
 });
 
-// 例外：機械学習のファイル（js/ml-files.js・js/depth-model.js・js/cutout.js）だけは、版を固定した外のアドレスから取る（CLAUDE.md・SPECIFICATION.md）
+// 例外：機械学習のファイル（js/ml-files.js・js/depth-model.js・js/cutout.js・js/glass-model.js）だけは、版を固定した外のアドレスから取る（CLAUDE.md・SPECIFICATION.md）
 const ML_HOSTS = ['https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co'];
-const ML_FILES = ['js/ml-files.js', 'js/depth-model.js', 'js/cutout.js'];
+const ML_FILES = ['js/ml-files.js', 'js/depth-model.js', 'js/cutout.js', 'js/glass-model.js'];
 test('外部のファイルを読み込まない（機械学習のファイルだけは例外。iPhone のアプリは取らない）', () => {
   for (const f of ['index.html', 'css/style.css', 'sw.js', ...fs.readdirSync(path.join(ROOT, 'js')).map((x) => `js/${x}`)]) {
     if (ML_FILES.includes(f)) continue;

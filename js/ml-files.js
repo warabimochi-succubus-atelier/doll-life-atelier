@@ -1,9 +1,9 @@
-// 機械学習のファイルの取り込み・保存と、推論の道具（onnxruntime-web）の読み込み。奥行き（js/depth-model.js）と切り抜き（js/cutout-model.js）で共通に使う。
+// 機械学習のファイルの取り込み・保存と、推論の道具（onnxruntime-web）の読み込み。奥行き（js/depth-model.js）・切り抜き（js/cutout-model.js）・窓のガラス（js/glass-model.js。別のスレッド）で共通に使う。
 //
 // ファイルはリポジトリに入れず、版を固定した外のアドレスから取る（CLAUDE.md の方針の例外。SPECIFICATION.md「機械学習のファイル」）。
 //   推論の道具：jsDelivr の onnxruntime-web 1.31.1（MIT）。WebGPU（JSEP）と WebAssembly の入った ort.all（iPhone で確かめた組み合わせ。
 //   ort.webgpu は別の WebAssembly（asyncify）を使う）
-//   モデル：それぞれのファイル（js/depth-model.js、js/cutout.js）に書く
+//   モデル：それぞれのファイル（js/depth-model.js、js/cutout.js、js/glass-model.js）に書く
 // 取ったファイルは SHA-256 を確かめ、合ったものだけを端末（Cache Storage）に保存する。送るのはファイルの要求だけで、写真などは送らない。
 // 同じファイルは GitHub のリリース ml-files-1 に保管してある（外のファイルが消えたときに戻すため）
 const MlFiles = (() => {
@@ -82,7 +82,8 @@ const MlFiles = (() => {
     runtime ??= (async () => {
       const blobUrl = async (f, type) => URL.createObjectURL(new Blob([await (await read(f)).arrayBuffer()], { type }));
       const src = await blobUrl(RUNTIME.script, 'text/javascript');
-      await new Promise((resolve, reject) => {
+      if (typeof document === 'undefined') importScripts(src); // 別のスレッド（pc/glass-worker.js）
+      else await new Promise((resolve, reject) => {
         const s = Object.assign(document.createElement('script'), { src, onload: resolve, onerror: () => reject(new Error('script')) });
         document.head.append(s);
       });
