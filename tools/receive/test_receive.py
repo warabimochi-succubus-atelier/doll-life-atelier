@@ -217,6 +217,13 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.request(self.phone_server, 'DELETE', f'/outbox/{name}', headers={'X-Code': '123456'})[0], 200)
         self.assertEqual(self.local('GET', '/outbox')[1], [])
 
+    def test_refused_post_gets_answer(self):
+        # 断る POST も、中身を読み捨ててから答える（読まずに返すと、Windows では答えが届く前に接続が切れることがある）
+        body = bytes(5 * 1024 * 1024)
+        self.assertEqual(self.local('POST', '/outbox', body, origin='https://example.com')[0], 403)
+        self.assertEqual(self.local('POST', '/other', body)[0], 404)
+        self.assertEqual(self.request(self.phone_server, 'POST', '/other', body)[0], 404)
+
     def test_broken_request(self):
         # http の口へ https で来た通信（TLS の始まり）にも、落ちずに 400 を返す
         import socket
