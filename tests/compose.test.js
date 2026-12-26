@@ -12,7 +12,7 @@ const tilted = (pitch, roll = 0) => Exif.shooting(Exif.parse(jpeg(photo({
 const size = { width: 3024, height: 4032 };
 const makeSet = (pitch, roll) => ({ info: tilted(pitch, roll), ...size, manual: {}, cameraHeight: 145 });
 const makeTake = (pitch, roll) => ({ info: tilted(pitch, roll), ...size });
-const doll = { height: 60, fullHeight: 70 };
+const doll = { height: 60 };
 const marks = { top: { x: 1500, y: 1000 }, foot: { x: 1500, y: 3000 } };
 const box = { left: 1200, top: 1000, right: 1800, bottom: 3000 };
 const layoutFor = (set, changes) => ({ ...Compose.initial(set), foot: { x: 1512, y: 4032 * 0.9 }, marks, ...changes });
@@ -88,9 +88,16 @@ test('足元を地面の上に収める：地平線より上なら、真下の�
 test('高さの選び方と、置く面の高さ', () => {
   const set = makeSet(-2);
   const computed = (changes, d = doll) => Compose.place({ set, take: makeTake(0), doll: d, layout: layoutFor(set, changes), box }).computed;
-  assert.ok(computed({ heightMode: 'full' }) > computed({}));
   near(computed({ heightMode: 'custom', customHeight: 60 }, null), computed({}), 1e-9);
   assert.ok(computed({ surfaceHeight: 40 }) > computed({}));
+});
+
+test('前の版の「帽子込み」は、同じ高さの数値にして大きさを変えない', () => {
+  const at = (layout, d) => plain(Compose.withoutHat(layout, d));
+  assert.deepEqual(at({ heightMode: 'full', customHeight: null, factor: 1 }, { height: 60, fullHeight: 70 }), { heightMode: 'custom', customHeight: 70, factor: 1 });
+  assert.equal(at({ heightMode: 'full' }, doll).heightMode, 'height');
+  assert.equal(at({ heightMode: 'full' }, null).heightMode, 'height');
+  assert.deepEqual(at({ heightMode: 'height', customHeight: null }, { height: 60, fullHeight: 70 }), { heightMode: 'height', customHeight: null });
 });
 
 test('計算できないときは、理由を返し、手で決めた大きさを使う', () => {
@@ -98,7 +105,6 @@ test('計算できないときは、理由を返し、手で決めた大きさ�
   const at = (changes, { s = set, d = doll } = {}) => { const r = Compose.place({ set: s, take: makeTake(0), doll: d, layout: layoutFor(set, { base: 500, factor: 1.2, ...changes }), box }); return [r.reason, r.height]; };
   assert.deepEqual(at({ foot: { x: 1500, y: 500 } }), ['horizon', 600]);
   assert.deepEqual(at({}, { d: null }), ['doll', 600]);
-  assert.deepEqual(at({ heightMode: 'full' }, { d: { height: 60, fullHeight: null } }), ['doll', 600]);
   assert.deepEqual(at({}, { s: { ...set, info: Exif.shooting({}) } }), ['missing', 600]);
   // 連動を外したとき：計算した大きさは分かるが、使わない
   const [reason, height] = at({ auto: false });

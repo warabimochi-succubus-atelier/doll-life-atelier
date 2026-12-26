@@ -2,7 +2,7 @@
 const DollView = (() => {
   const $ = (s) => document.querySelector(s);
   const form = $('#doll-form'), dialog = $('#doll-dialog'), deleteDialog = $('#delete-dialog');
-  const FIELDS = ['name', 'height', 'fullHeight', 'standAs', 'guideWidth'].filter((f) => form.elements[f]); // standAs と guideWidth は撮影ガイドの値なので、iPhone の画面だけにある
+  const FIELDS = ['name', 'height', 'standAs', 'guideWidth'].filter((f) => form.elements[f]); // standAs と guideWidth は撮影ガイドの値なので、iPhone の画面だけにある
   if (form.elements.standAs) {
     form.elements.standAs.placeholder = `空欄なら ${Life.GUIDE_FIRST}`;
     form.elements.guideWidth.placeholder = `空欄なら ${Overlay.CYLINDER_WIDTH}`;
@@ -15,11 +15,7 @@ const DollView = (() => {
     const name = document.createElement('span'), size = document.createElement('span');
     b.type = 'button'; b.className = 'doll'; name.className = 'doll-name'; size.className = 'doll-size';
     name.textContent = d.name;
-    for (const text of [`${d.height} cm`, d.fullHeight === null ? '' : `帽子込み ${d.fullHeight} cm`].filter(Boolean)) {
-      const line = document.createElement('span');
-      line.textContent = text;
-      size.append(line);
-    }
+    size.textContent = `${d.height} cm`;
     b.append(name, size);
     b.addEventListener('click', () => openDoll(d));
     li.append(b);

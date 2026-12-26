@@ -141,8 +141,6 @@ const ComposeView = (() => {
   function fillHeight() {
     const { layout, doll } = now;
     const options = [['height', doll ? `身長（${doll.height} cm）` : '身長'], ['custom', '数値で入力（座り・手持ちなど）']];
-    if (doll?.fullHeight) options.splice(1, 0, ['full', `帽子込み（${doll.fullHeight} cm）`]);
-    else if (layout.heightMode === 'full') layout.heightMode = 'height'; // 帽子込みの高さのないドールに変えたとき
     $('#compose-height').replaceChildren(...options.map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent })));
     $('#compose-height').value = layout.heightMode;
     $('#compose-custom').hidden = layout.heightMode !== 'custom';
