@@ -75,7 +75,6 @@ body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: calc(10
 .pick-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-content: start; }
 #pick-look { display: contents; } /* 背景の隣にドール写真、その下に比べた結果 */
 #pick-look > :not(div) { grid-column: 1 / -1; margin: 0; }
-#pick-look > .btn { justify-self: start; }
 .pick-side img { display: block; max-width: 100%; max-height: 45vh; margin-top: 6px; border-radius: 10px; }
 .pick-main .pc-photos { padding: 3px; }
 .pick-dialog .dialog-foot { margin-top: 12px; }
