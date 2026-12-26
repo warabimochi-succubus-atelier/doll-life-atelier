@@ -181,7 +181,7 @@ Doll Life Atelier（2026年12月25日に決めた正式な名前。それまで�
 - 初めて使うときはボタンで取る（大きさを示し、写真を送らないことを書く）。取ったあとは自動で使う
 - 取れない・ハッシュが合わないときは、機械学習なしの動きに戻す
 - 編集を PC へ移したあとは、機械学習は PC のアプリで使う（背景の奥行き、機械学習の切り抜き、窓のガラスを枠で選ぶこと。「PC への移行」・「機械学習での切り抜き（案）」）。iPhone の PWA には機械学習のファイルを入れない（撮影ガイドには使わない）。iPhone のアプリの奥行きの推定は 7-1 で外し、iPhone に保存した機械学習のファイルは、撮影ガイドだけにした版を初めて開いたときに消す
-- 配布元から消えたときのために、同じファイルを GitHub のリリース `ml-files-1` に保管する（リリースはアプリから直接読めない。保管用。BEN2 と BiRefNet_lite は名前が重なるので `ben2-model_fp16.onnx`・`birefnet_lite-model_fp16.onnx` にした。ハッシュの一覧は `SHA256SUMS`。窓のガラスの MobileSAM はまだ保管していない）
+- 配布元から消えたときのために、同じファイルを GitHub のリリース `ml-files-1` に保管する（リリースはアプリから直接読めない。保管用。BEN2 と BiRefNet_lite は名前が重なるので `ben2-model_fp16.onnx`・`birefnet_lite-model_fp16.onnx` に、窓のガラスの MobileSAM は `mobile-sam-encoder_fp16.onnx`・`mobile-sam-decoder_fp16.onnx` にした。ハッシュの一覧は `SHA256SUMS`）
 - 読み込むファイル：jsDelivr の onnxruntime-web 1.31.1（MIT）の `ort.all.min.js`・`ort-wasm-simd-threaded.jsep.mjs`・`ort-wasm-simd-threaded.jsep.wasm`、Hugging Face の `onnx-community/depth-anything-v2-small`（Apache-2.0）の `onnx/model_fp16.onnx`、`onnx-community/BEN2-ONNX`（MIT）の `onnx/model_fp16.onnx`（219MB）、`moonbox-dev/MobileSAM-ONNX`（Apache-2.0。第三者が ONNX にしたもの）の `fp16/encoder.onnx`（14.1MB）と `fp16/decoder.onnx`（16.5MB）。Electron の外側だけで使うもの：`onnx-community/BiRefNet_lite-ONNX`（MIT）の `onnx/model_fp16.onnx`（115MB）
 - Electron の外側で切り抜くときは、モデルのファイルを外側が取る（ページがアドレス・大きさ・SHA-256 を渡す。外側は Hugging Face の版を固定したアドレスだけを受け付け、SHA-256 を確かめてから `%APPDATA%\Doll Life Atelier\models` に保存する）。推論の道具（onnxruntime-node）は外側に入っているので取らない
 - pc.html の CSP で、取る先（`cdn.jsdelivr.net`・`huggingface.co`・`*.hf.co`）と、保存したファイルから読み込むスクリプト（`blob:`・`wasm-unsafe-eval`）を許す
