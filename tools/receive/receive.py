@@ -292,7 +292,8 @@ class Base(BaseHTTPRequestHandler):
         return self.rfile.read(length)
 
     def discard_body(self):
-        """中身をためずに読み捨てる（番号がちがう通信）。大きすぎるときは読まずに、断ったあとで切る"""
+        """断る POST の中身を、ためずに読み捨てる。読まずに返すと、Windows では答えが届く前に接続が切れることがある。
+        大きすぎるときは読まずに、断ったあとで切る"""
         try:
             left = int(self.headers.get('Content-Length') or 0)
         except ValueError:
@@ -354,6 +355,7 @@ class PhoneHandler(Base):
 
     def do_POST(self):
         if self.path != '/upload':
+            self.discard_body()
             self.send_json(404, {'error': 'ありません'})
             return
         # 番号は中身を読む前に確かめる。ちがうときは中身をためない（番号を知らない相手に、PC のメモリを使わせない）。
@@ -434,6 +436,8 @@ class LocalHandler(Base):
     def refuse(self):
         if self.allowed():
             return False
+        if self.command == 'POST':
+            self.discard_body()
         self.send_json(403, {'error': 'このページからは使えません'})
         return True
 
@@ -476,6 +480,7 @@ class LocalHandler(Base):
         if self.refuse():
             return
         if self.path != '/outbox':
+            self.discard_body()
             self.send_json(404, {'error': 'ありません'})
             return
         data = self.read_body()
