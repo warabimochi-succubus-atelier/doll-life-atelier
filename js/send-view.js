@@ -1,4 +1,4 @@
-// 「送る」の画面：PC の受け取りの窓の QR コードをカメラで読み、PC の受け取りのページ（tools/receive/page.html）を枠の中に開く。
+// 「送る・受け取る」の画面：PC の受け取りの窓の QR コードをカメラで読み、PC の受け取りのページ（tools/receive/page.html）を枠の中に開く。
 // 写真を選んで送るのは枠の中のページ。このアプリは写真にも通信にも触れない（公開しているページから PC へは直接つながらないため）
 const SendView = (() => {
   const $ = (s) => document.querySelector(s);
