@@ -174,15 +174,15 @@ Doll Life Atelier（2026年12月25日に決めた正式な名前。それまで�
 
 ## 機械学習のファイル
 
-2026年12月17日に決めた。機械学習のモデルと推論の道具は大きい（背景の奥行きで計約 79MB、切り抜きの BEN2 で計約 250MB。推論の道具は共通）ので、リポジトリに入れず、使う人だけが外から取る。外部サービスを使わない方針の、ただ1つの例外。
+2026年12月17日に決めた。機械学習のモデルと推論の道具は大きい（背景の奥行きで計約 79MB、切り抜きの BEN2 で計約 250MB、窓のガラスの MobileSAM で計約 61MB。推論の道具 約 30MB は共通）ので、リポジトリに入れず、使う人だけが外から取る。外部サービスを使わない方針の、ただ1つの例外。
 
 - 取るのはファイルだけ。写真・位置情報・撮影記録は送らない。推論は端末内で行う。取るときに、時刻と IP アドレスは配布元に見える
-- 版を固定したアドレスから取る（Hugging Face はコミット、jsDelivr は npm の版）。取ったファイルの SHA-256 を確かめ、合ったものだけを端末（Cache Storage の `doa.ml-1`）に保存する。アドレスとハッシュは、推論の道具は `js/ml-files.js`、奥行きのモデルは `js/depth-model.js`、切り抜きのモデルは `js/cutout.js` の一覧に書く（テストで、版の固定とハッシュがあることを確かめる）。取り込み・保存・推論の道具の読み込みは `js/ml-files.js` で共通にし、アプリが使うファイルにないものは、前の版のものとして捨てる
+- 版を固定したアドレスから取る（Hugging Face はコミット、jsDelivr は npm の版）。取ったファイルの SHA-256 を確かめ、合ったものだけを端末（Cache Storage の `doa.ml-1`）に保存する。アドレスとハッシュは、推論の道具は `js/ml-files.js`、奥行きのモデルは `js/depth-model.js`、切り抜きのモデルは `js/cutout.js` の一覧、窓のガラスのモデルは `js/glass-model.js` に書く（テストで、版の固定とハッシュがあることを確かめる）。取り込み・保存・推論の道具の読み込みは `js/ml-files.js` で共通にし、アプリが使うファイルにないものは、前の版のものとして捨てる
 - 初めて使うときはボタンで取る（大きさを示し、写真を送らないことを書く）。取ったあとは自動で使う
 - 取れない・ハッシュが合わないときは、機械学習なしの動きに戻す
-- 編集を PC へ移したあとは、機械学習は PC のアプリで使う（背景の奥行き、機械学習の切り抜き。「PC への移行」・「機械学習での切り抜き（案）」）。iPhone の PWA には機械学習のファイルを入れない（撮影ガイドには使わない）。iPhone のアプリの奥行きの推定は 7-1 で外し、iPhone に保存した機械学習のファイルは、撮影ガイドだけにした版を初めて開いたときに消す
-- 配布元から消えたときのために、同じファイルを GitHub のリリース `ml-files-1` に保管する（リリースはアプリから直接読めない。保管用。BEN2 と BiRefNet_lite は名前が重なるので `ben2-model_fp16.onnx`・`birefnet_lite-model_fp16.onnx` にした。ハッシュの一覧は `SHA256SUMS`）
-- 読み込むファイル：jsDelivr の onnxruntime-web 1.31.1（MIT）の `ort.all.min.js`・`ort-wasm-simd-threaded.jsep.mjs`・`ort-wasm-simd-threaded.jsep.wasm`、Hugging Face の `onnx-community/depth-anything-v2-small`（Apache-2.0）の `onnx/model_fp16.onnx`、`onnx-community/BEN2-ONNX`（MIT）の `onnx/model_fp16.onnx`（219MB）。Electron の外側だけで使うもの：`onnx-community/BiRefNet_lite-ONNX`（MIT）の `onnx/model_fp16.onnx`（115MB）
+- 編集を PC へ移したあとは、機械学習は PC のアプリで使う（背景の奥行き、機械学習の切り抜き、窓のガラスを枠で選ぶこと。「PC への移行」・「機械学習での切り抜き（案）」）。iPhone の PWA には機械学習のファイルを入れない（撮影ガイドには使わない）。iPhone のアプリの奥行きの推定は 7-1 で外し、iPhone に保存した機械学習のファイルは、撮影ガイドだけにした版を初めて開いたときに消す
+- 配布元から消えたときのために、同じファイルを GitHub のリリース `ml-files-1` に保管する（リリースはアプリから直接読めない。保管用。BEN2 と BiRefNet_lite は名前が重なるので `ben2-model_fp16.onnx`・`birefnet_lite-model_fp16.onnx` にした。ハッシュの一覧は `SHA256SUMS`。窓のガラスの MobileSAM はまだ保管していない）
+- 読み込むファイル：jsDelivr の onnxruntime-web 1.31.1（MIT）の `ort.all.min.js`・`ort-wasm-simd-threaded.jsep.mjs`・`ort-wasm-simd-threaded.jsep.wasm`、Hugging Face の `onnx-community/depth-anything-v2-small`（Apache-2.0）の `onnx/model_fp16.onnx`、`onnx-community/BEN2-ONNX`（MIT）の `onnx/model_fp16.onnx`（219MB）、`moonbox-dev/MobileSAM-ONNX`（Apache-2.0。第三者が ONNX にしたもの）の `fp16/encoder.onnx`（14.1MB）と `fp16/decoder.onnx`（16.5MB）。Electron の外側だけで使うもの：`onnx-community/BiRefNet_lite-ONNX`（MIT）の `onnx/model_fp16.onnx`（115MB）
 - Electron の外側で切り抜くときは、モデルのファイルを外側が取る（ページがアドレス・大きさ・SHA-256 を渡す。外側は Hugging Face の版を固定したアドレスだけを受け付け、SHA-256 を確かめてから `%APPDATA%\Doll Life Atelier\models` に保存する）。推論の道具（onnxruntime-node）は外側に入っているので取らない
 - pc.html の CSP で、取る先（`cdn.jsdelivr.net`・`huggingface.co`・`*.hf.co`）と、保存したファイルから読み込むスクリプト（`blob:`・`wasm-unsafe-eval`）を許す
 
@@ -1764,6 +1764,13 @@ MVP を使ってみて、合成で特に気になるのは「ドールの大き�
 2026年12月26日に、上の試作をもとに合成の画面へ入れた（0.83.0。計算は `js/pane.js`、描画は `js/layers.js` の `drawInside`、画面は `pc/compose-view.js`）。
 
 - 「消す・重ねる」のタブの「窓の中に置く」。ガラスの選び方は「手前に重ねる」と共通（角をつないで囲む・クリック・なぞる・戻す・1つ戻す・すべて消す）で、初めの選択は角で囲む。選んだ所は青で示す
+- 「枠で囲む」（0.87.0。機械学習の MobileSAM。計算は `js/glass.js`、モデルは `js/glass-model.js`、推論は `pc/glass-worker.js`。比べた結果は `prototypes/glass-pick/README.md`）
+  - ガラス1枚をドラッグで囲むと、枠の中のガラスを選ぶ。クリックで足し、右クリックで外す。クリックは、枠の中か近く（枠の大きさの 15% まで）のガラスを直すものとみなす。半分より大きく重なる枠は、同じガラスの囲み直しとみなして置き換える
+  - モデルには、枠と、枠の中の上寄りと下寄りの点を渡す。足すクリックでは減らさず、外すクリックでは増やさない
+  - 長辺の 1.6%（1024 画素のマスクで 16 画素）までの細いすき間は埋める。ガラスの向こうの手すりや壁の下の線が選ばれずに残り、ドールに線が入ったため。正解のある14か所では、埋めても重なりの平均は下がらなかった（0.892 → 0.895）。細い桟も埋まることがあり、そのときは右クリックで外す
+  - ほかの選び方で足したり消したりしたあとは、先に枠で囲んだガラスを右クリックでは直せない（「戻す（なぞる）」で消す）
+  - 推論は CPU（WebAssembly）で、画面と別のスレッドで動かす。写真を調べるのに1枚に1回 約6〜9秒かかり、その間も囲み始められる。WebGPU は、Intel の内蔵 GPU で値が狂ったため使わない。画面を離れるとスレッドを閉じる
+  - ファイルは「ファイルをダウンロードする」を押したときだけ取る。取ってあれば、初めの選び方を「枠で囲む」にする
 - 選んだガラスの外には、ドールも影も描かない。枠・桟・カーテンは選ばなければ手前に残る。ドールの大きさ・足元・影・色合わせ・「手前に重ねる」は、ほかの合成と同じ機能を使う
 - 「窓の様子」（保存は `glass` と `out`）：
   - 外から見る・閉まっている（ドールは部屋の中）：下の式で、映り込みと部屋の明かりを足す。調整は3つ：映り込みの強さ、部屋の明かり、明かりの色

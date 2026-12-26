@@ -121,5 +121,5 @@ const Area = (() => {
   // 選んだ所を、前景マスクに「そのまま手前にする所」として足す
   function add(mask, area) { for (let i = 0; i < area.length; i++) if (area[i] > mask.whole[i]) mask.whole[i] = area[i]; }
 
-  return { pick, polygon, add };
+  return { morph, pick, polygon, add };
 })();

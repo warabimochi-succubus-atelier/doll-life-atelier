@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <!-- PC のアプリの入口。iPhone の PWA（index.html・sw.js のキャッシュ）には入れない。
        読み込めるのはこのサイトのファイルだけ。通信は、同じ PC の受け取りサーバーの口（127.0.0.1:8771）と、
-       機械学習のファイルを取る先（版を固定した jsDelivr と Hugging Face。js/ml-files.js・js/depth-model.js・js/cutout.js。写真は送らない）だけ -->
+       機械学習のファイルを取る先（版を固定した jsDelivr と Hugging Face。js/ml-files.js・js/depth-model.js・js/cutout.js・js/glass-model.js。写真は送らない）だけ -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob: http://127.0.0.1:8771 https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- 名前は js/app-info.js と同じにする（tests/app-files.test.js で確かめる） -->
@@ -673,11 +673,17 @@
               <div class="field">
                 <label for="pane-mode">選び方</label>
                 <select id="pane-mode">
-                  <option value="corner">角をつないで囲む</option>
+                  <option value="box">枠で囲む（機械学習）</option>
+                  <option value="corner" selected>角をつないで囲む</option>
                   <option value="pick">クリックで選ぶ（暗い・一色のガラス）</option>
                   <option value="whole">なぞる</option>
                   <option value="erase">戻す（なぞる）</option>
                 </select>
+              </div>
+              <div id="pane-files" hidden>
+                <p class="hint" id="pane-files-text"></p>
+                <progress id="pane-files-progress" max="1" value="0" hidden></progress>
+                <div class="tools"><button type="button" class="btn btn-small" id="pane-files-get">ファイルをダウンロードする</button></div>
               </div>
               <div class="field" id="pane-size-field" hidden>
                 <label for="pane-size">ブラシの太さ</label>
@@ -1150,9 +1156,11 @@
   <script src="js/deco.js"></script>
   <script src="js/finish.js"></script>
   <script src="js/pane.js"></script>
+  <script src="js/glass.js"></script>
   <script src="js/depth.js"></script>
   <script src="js/ml-files.js"></script>
   <script src="js/depth-model.js"></script>
+  <script src="js/glass-model.js"></script>
   <script src="js/cutout.js"></script>
   <script src="js/cutout-model.js"></script>
   <script src="js/cut-jobs.js"></script>
