@@ -41,11 +41,9 @@ body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: calc(10
 .pc-photo[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .pc-photo > img, .pc-noimg, .pc-loading { flex: none; width: 96px; height: 96px; border-radius: 8px; object-fit: cover; background: var(--bg); }
 .pc-noimg, .pc-loading { display: flex; align-items: center; justify-content: center; padding: 6px; color: var(--ink-2); font-size: 12px; text-align: center; }
-.pc-photo > .pc-cut { flex: none; width: 48px; height: 96px; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 0 / 12px 12px; }
 .pc-photo-box { position: relative; flex: 1; min-width: 0; }
 .pc-photo-box .pc-photo { height: 100%; }
 .pc-photo-box .pc-photo-text { padding-bottom: 40px; } /* 下の「一覧から消す」と重ねない */
-.pc-photo-box .pc-cut { align-self: flex-start; height: 64px; }
 .pc-drop { position: absolute; right: 8px; bottom: 8px; }
 .pc-photo-text { flex: 1; display: grid; gap: 2px; }
 .pc-photo-name { font-weight: 700; overflow-wrap: anywhere; }

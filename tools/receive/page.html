@@ -18,15 +18,10 @@
   .button input { display: none; }
   button:disabled { opacity: .4; }
   .card { border: 1px solid var(--soft); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
-  .pair { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; margin: 8px 0; }
-  .pair figure { margin: 0; width: 120px; font-size: .8rem; text-align: center; }
-  .pair img { width: 120px; height: 120px; object-fit: contain; background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 12px 12px; border-radius: 8px; }
   .log div { font-size: .85rem; padding: 6px 10px; border-left: 4px solid var(--soft); margin: 6px 0; }
   .good { border-color: #2a9d5a !important; }
   .bad { border-color: #d33 !important; color: #d33; }
   .out img { display: block; max-width: 100%; max-height: 360px; margin: 8px 0; border-radius: 8px; }
-  details { margin: 14px 0; }
-  summary { font-weight: 600; padding: 8px 0; cursor: pointer; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
 </style>
 </head>
@@ -46,18 +41,7 @@
 
 <h2>ドールを送る</h2>
 <label class="button">ドール写真を選んで送る<input id="dolls" type="file" accept="image/*" multiple></label>
-<p class="note">何枚でもまとめて送れます。切り抜きは、送ったあとに PC のアプリで作れます。</p>
-<details>
-<summary>写真アプリで切り抜いた画像も一緒に送る</summary>
-<p class="note">元のドール写真と、写真アプリで切り抜いた PNG を、1組ずつ送ります。切り抜きには撮影情報が残らないので、元の写真と組にしておきます。</p>
-<div class="row">
-  <label class="button sub">ドール写真を選ぶ<input id="doll" type="file" accept="image/*"></label>
-  <label class="button sub">切り抜きを選ぶ<input id="cutout" type="file" accept="image/png"></label>
-</div>
-<div class="pair" id="pair"></div>
-<button id="send-doll" disabled>この組を送る</button>
-<p class="note">切り抜きが PNG で届かないときは、フォトライブラリの「オプション」を「現在のフォーマット」にしてから選び直してください。</p>
-</details>
+<p class="note">何枚でもまとめて送れます。切り抜く前の、元の写真を送ってください。切り抜きは PC のアプリで作ります。</p>
 
 <div class="log" id="log"></div>
 
@@ -68,7 +52,7 @@
 
 <script>
   const $ = (s) => document.querySelector(s);
-  const KIND = { background: '背景', doll: 'ドール写真', cutout: '切り抜き' };
+  const KIND = { background: '背景', doll: 'ドール写真' };
   const mb = (n) => `${(n / 1048576).toFixed(1)}MB`;
   let boot = null;
 
@@ -105,29 +89,27 @@
     return true;
   }
 
-  // 1枚送る。戻り値：PC での名前（送れなければ null）
-  async function send(file, kind, pair = null) {
+  // 1枚送る。戻り値：送れたか
+  async function send(file, kind) {
     const row = line(`${KIND[kind]}を送っています…（${mb(file.size)}）`);
     try {
-      const headers = { 'X-Code': code(), 'X-Kind': kind };
-      if (pair) headers['X-Pair'] = encodeURIComponent(pair);
-      const res = await fetch('/upload', { method: 'POST', body: file, headers });
+      const res = await fetch('/upload', { method: 'POST', body: file, headers: { 'X-Code': code(), 'X-Kind': kind } });
       const body = await res.json();
       if (!res.ok) {
         row.textContent = `${KIND[kind]}：${body.error}`;
         row.className = 'bad';
         if (res.status === 403) $('#code').value = ''; // まちがった番号で、残りの写真を送り続けない（10回で止まるため）
-        return null;
+        return false;
       }
       rememberCode();
-      const info = body.exif === false && kind !== 'cutout' ? '。撮影情報がありません（「オプション」で外していないか確かめてください）' : '';
+      const info = body.exif === false ? '。撮影情報がありません（「オプション」で外していないか確かめてください）' : '';
       row.textContent = `${KIND[kind]}を送りました（${mb(file.size)}。PC での名前 ${body.name}）${info}`;
       row.className = info ? 'bad' : 'good';
-      return body.name;
+      return true;
     } catch (e) {
       row.textContent = `${KIND[kind]}を送れませんでした。PC の受け取りサーバーが動いているか、同じ Wi-Fi か確かめてください（${e.message}）`;
       row.className = 'bad';
-      return null;
+      return false;
     }
   }
 
@@ -147,38 +129,6 @@
   }
   $('#bg').addEventListener('change', (e) => sendAll(e.target, 'background'));
   $('#dolls').addEventListener('change', (e) => sendAll(e.target, 'doll'));
-
-  // ドール写真と切り抜きの組
-  const chosen = { doll: null, cutout: null };
-  function showPair() {
-    const box = $('#pair');
-    box.querySelectorAll('img').forEach((img) => URL.revokeObjectURL(img.src));
-    box.replaceChildren();
-    for (const kind of ['doll', 'cutout']) {
-      const f = chosen[kind];
-      if (!f) continue;
-      const fig = document.createElement('figure');
-      const img = document.createElement('img');
-      img.src = URL.createObjectURL(f);
-      img.alt = KIND[kind];
-      const cap = document.createElement('figcaption');
-      cap.textContent = `${KIND[kind]}（${mb(f.size)}）`;
-      fig.append(img, cap);
-      box.append(fig);
-    }
-    $('#send-doll').disabled = !chosen.doll;
-  }
-  for (const kind of ['doll', 'cutout']) {
-    $(`#${kind}`).addEventListener('change', (e) => { chosen[kind] = e.target.files[0] || null; e.target.value = ''; showPair(); });
-  }
-  $('#send-doll').addEventListener('click', async () => {
-    if (needCode()) return;
-    const button = $('#send-doll');
-    button.disabled = true;
-    const name = await send(chosen.doll, 'doll');
-    const ok = name && (!chosen.cutout || await send(chosen.cutout, 'cutout', name));
-    if (ok) { chosen.doll = chosen.cutout = null; showPair(); } else button.disabled = false;
-  });
 
   // 完成した画像
   $('#outbox').addEventListener('click', async () => {

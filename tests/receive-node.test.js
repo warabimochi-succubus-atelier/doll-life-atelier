@@ -88,7 +88,7 @@ async function withServers(fn) {
   const t = {
     store, code, port: s.port, localPort: s.localPort,
     phone: (method, p, body, headers) => request(s.port, method, p, body, headers),
-    upload: (data, kind, pair = null, c = '123456') => request(s.port, 'POST', '/upload', data, { 'X-Code': c, 'X-Kind': kind, ...(pair ? { 'X-Pair': encodeURIComponent(pair) } : {}) }),
+    upload: (data, kind, c = '123456') => request(s.port, 'POST', '/upload', data, { 'X-Code': c, 'X-Kind': kind }),
     local: (method, p, body = null, { origin = ORIGIN, headers = {} } = {}) => request(s.localPort, method, p, body, { ...(origin ? { Origin: origin } : {}), ...headers }),
   };
   try { await fn(t); } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
@@ -112,7 +112,6 @@ test('送った写真が一覧に出て、中身を読める', () => withServers
   assert.equal(list.status, 200);
   const [photo] = list.body.photos;
   assert.equal(photo.kind, 'background');
-  assert.equal(photo.pair, null);
   assert.match(photo.received, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}$/); // Python 版と同じ形
   assert.deepEqual((await t.local('GET', `/file/${photo.name}`)).body, jpeg({ exif: true }));
 }));
@@ -146,23 +145,19 @@ test('番号がちがう送信は、中身をためずに断る', () => withServ
 }));
 
 test('写真の種類', () => withServers(async (t) => {
-  assert.equal((await t.upload(png(), 'background')).status, 415); // 切り抜きを背景として送った
-  assert.equal((await t.upload(jpeg(), 'cutout', 'x.jpg')).status, 415); // 切り抜きが JPEG で届いた
-  assert.equal((await t.upload(png(), 'cutout', '20990101-000000-001.jpg')).status, 409); // 組のドール写真がない
+  assert.equal((await t.upload(png(), 'background')).status, 415); // 切り抜いた画像は受け付けない
+  assert.equal((await t.upload(png(), 'doll')).status, 415);
+  assert.equal((await t.upload(png(), 'cutout')).status, 400); // 前の版の、切り抜きを組で送る種類
   assert.equal((await t.upload(jpeg(), 'other')).status, 400);
   assert.equal((await t.upload(heic(), 'doll')).status, 200);
 }));
 
-test('組と消し方：ドール写真を消すと、組の切り抜きも消える', () => withServers(async (t) => {
+test('消し方', () => withServers(async (t) => {
   const doll = (await t.upload(jpeg({ exif: true }), 'doll')).body;
-  const cut = await t.upload(png(), 'cutout', doll.name);
-  assert.equal(cut.status, 200);
   const bg = (await t.upload(jpeg({ exif: true }), 'background')).body;
-  const photos = Object.fromEntries((await t.local('GET', '/list')).body.photos.map((p) => [p.name, p]));
-  assert.equal(photos[cut.body.name].pair, doll.name);
   const del = await t.local('DELETE', `/file/${doll.name}`);
   assert.equal(del.status, 200);
-  assert.deepEqual([...del.body.deleted].sort(), [doll.name, cut.body.name].sort());
+  assert.deepEqual(del.body.deleted, [doll.name]);
   assert.deepEqual((await t.local('GET', '/list')).body.photos.map((p) => p.name), [bg.name]);
   assert.equal((await t.local('DELETE', `/file/${doll.name}`)).status, 404);
   assert.deepEqual((await t.local('DELETE', '/all')).body.deleted, [bg.name]);

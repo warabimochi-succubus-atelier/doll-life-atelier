@@ -16,8 +16,8 @@ const LIMIT = 80 * 1024 * 1024; // 1枚の上限（48MP の HEIC・JPEG でも�
 const MAX_FAILS = 10;
 const PORT = 8770;
 const LOCAL_PORT = 8771;
-const KINDS = ['background', 'doll', 'cutout'];
-const KIND_NAMES = { background: '背景', doll: 'ドール写真', cutout: '切り抜き' };
+const KIND_NAMES = { background: '背景', doll: 'ドール写真' };
+const KINDS = Object.keys(KIND_NAMES);
 const EXT = { JPEG: '.jpg', PNG: '.png', HEIF: '.heic' };
 const TYPES = { '.jpg': 'image/jpeg', '.png': 'image/png', '.heic': 'image/heic' };
 const HEIF_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1']);
@@ -132,21 +132,14 @@ class Store {
   }
 
   // 受け取った写真を置く。戻り値：{ name, exif } か、断るときは { error, status }
-  add(data, kind, pair = null) {
+  add(data, kind) {
     const form = kindOf(data);
-    if (!KINDS.includes(kind)) return { status: 400, error: '写真の種類（背景・ドール写真・切り抜き）が分かりません' };
-    if (kind === 'cutout') {
-      if (form !== 'PNG') return { status: 415, error: '切り抜きが PNG で届きませんでした。フォトライブラリの「オプション」を「現在のフォーマット」にして、もう一度送ってください' };
-    } else if (form !== 'JPEG' && form !== 'HEIF') {
-      return { status: 415, error: `カメラで撮った写真（JPEG・HEIC）を選んでください${form === 'PNG' ? '。切り抜きの PNG は、ドール写真と組にして送ります' : ''}` };
-    }
+    if (!KINDS.includes(kind)) return { status: 400, error: '写真の種類（背景・ドール写真）が分かりません' };
+    if (form !== 'JPEG' && form !== 'HEIF') return { status: 415, error: 'カメラで撮った写真（JPEG・HEIC）を選んでください。切り抜いた画像は送れません' };
     const index = this.index();
-    if (kind === 'cutout' && (index[pair || '']?.kind !== 'doll' || !safeName(pair) || !this.isFile(path.join(this.received, pair)))) {
-      return { status: 409, error: '組にするドール写真が PC にありません。ドール写真から送り直してください' };
-    }
     const p = this.newPath(this.received, EXT[form]);
     fs.writeFileSync(p, data);
-    index[path.basename(p)] = { kind, pair: kind === 'cutout' ? pair : null, received: isoLocal() };
+    index[path.basename(p)] = { kind, received: isoLocal() };
     this.writeIndex(index);
     return { name: path.basename(p), exif: hasExif(data) };
   }
@@ -155,7 +148,7 @@ class Store {
     const index = this.index();
     return fs.readdirSync(this.received).filter((n) => path.extname(n) in TYPES && this.isFile(path.join(this.received, n))).sort().map((n) => {
       const meta = index[n] || {};
-      return { name: n, kind: meta.kind ?? null, pair: meta.pair ?? null, received: meta.received ?? null, bytes: fs.statSync(path.join(this.received, n)).size, type: TYPES[path.extname(n)] };
+      return { name: n, kind: meta.kind ?? null, received: meta.received ?? null, bytes: fs.statSync(path.join(this.received, n)).size, type: TYPES[path.extname(n)] };
     });
   }
 
@@ -164,19 +157,15 @@ class Store {
     return safeName(name) && this.isFile(p) ? p : null;
   }
 
-  // 受け取った写真を消す（ゴミ箱に入れない）。ドール写真を消すと、組の切り抜きも消す。戻り値：消した名前
+  // 受け取った写真を消す（ゴミ箱に入れない）。戻り値：消した名前
   delete(name) {
+    const p = this.file(name);
+    if (!p) return [];
+    fs.unlinkSync(p);
     const index = this.index();
-    if (!this.file(name)) return [];
-    const names = [name, ...Object.entries(index).filter(([, m]) => m.pair === name).map(([n]) => n)];
-    const gone = [];
-    for (const n of names) {
-      const p = path.join(this.received, n);
-      if (this.isFile(p)) { fs.unlinkSync(p); gone.push(n); }
-      delete index[n];
-    }
+    delete index[name];
     this.writeIndex(index);
-    return gone;
+    return [name];
   }
 
   deleteAll() {
@@ -301,12 +290,10 @@ function phoneHandler(store, code, page, log) {
       const data = await readBody(req, res);
       if (data === null) return;
       const kind = req.headers['x-kind'];
-      let pair = null;
-      try { pair = decodeURIComponent(req.headers['x-pair'] || '') || null; } catch { pair = null; }
-      const result = store.add(data, kind, pair);
+      const result = store.add(data, kind);
       if (result.error) { const { status, ...rest } = result; return sendJson(req, res, status, rest); }
       const exif = result.exif ? 'あり' : result.exif === false ? 'なし' : '不明（HEIC）';
-      log(`受け取り: ${result.name}（${KIND_NAMES[kind]}${pair ? `。${pair} と組` : ''}、${mb(data.length)}MB、撮影情報 ${exif}）`);
+      log(`受け取り: ${result.name}（${KIND_NAMES[kind]}、${mb(data.length)}MB、撮影情報 ${exif}）`);
       return sendJson(req, res, 200, result);
     }
     if (req.method === 'DELETE') {
