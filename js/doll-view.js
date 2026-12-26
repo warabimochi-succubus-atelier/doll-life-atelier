@@ -1,8 +1,13 @@
 // ドールの一覧と登録の画面（iPhone の index.html と PC の pc.html で共通）
 const DollView = (() => {
   const $ = (s) => document.querySelector(s);
-  const FIELDS = ['name', 'height', 'fullHeight'];
   const form = $('#doll-form'), dialog = $('#doll-dialog'), deleteDialog = $('#delete-dialog');
+  const FIELDS = ['name', 'height', 'fullHeight', 'standAs', 'guideWidth'].filter((f) => form.elements[f]); // standAs と guideWidth は撮影ガイドの値なので、iPhone の画面だけにある
+  if (form.elements.standAs) {
+    form.elements.standAs.append(...[['', '自動（背景に合わせる）'], ['0', '実物大'], ...Life.OPTIONS.map((o) => [String(o.cm), `${o.cm}cm（${o.label}）`])]
+      .map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent })));
+    form.elements.guideWidth.placeholder = `空欄なら ${Overlay.CYLINDER_WIDTH}`;
+  }
   let editing = null; // 編集中のドール。新しく登録するときは null
   let busy = false;
 
@@ -37,6 +42,7 @@ const DollView = (() => {
   function showErrors(errors) {
     for (const f of FIELDS) {
       const p = $(`#doll-${f}-error`);
+      if (!p) continue; // 選ぶ欄には誤りがない
       p.textContent = errors[f] || '';
       p.hidden = !errors[f];
       form.elements[f].setAttribute('aria-invalid', String(Boolean(errors[f])));

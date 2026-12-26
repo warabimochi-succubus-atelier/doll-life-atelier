@@ -44,8 +44,8 @@ const Life = (() => {
     return scale(layout.lifeAuto === 2 ? auto(cm, set, real) : layout.lifeAuto ? oldAuto(cm, set, real) : cm, real);
   }
 
-  // 撮影ガイドで使う身長（cm。0 は実物大）。背景ごとに選んだ guideLife、なければ初めの値
-  const guide = (set, doll) => set.guideLife ?? auto(first(set).cm, set, doll?.height ?? 0);
+  // 撮影ガイドで使う身長（cm。0 は実物大）。背景ごとに選んだ guideLife、なければドールの設定 standAs（立って撮った背景での値）、それもなければ初めの値
+  const guide = (set, doll) => set.guideLife ?? auto(doll?.standAs ?? first(set).cm, set, doll?.height ?? 0);
   const guideRatio = (set, doll) => scale(guide(set, doll), doll?.height);
 
   // 家でどう撮ったかを比べるときの倍率。もう置いてあればその大きさ、まだなら撮影ガイドの身長

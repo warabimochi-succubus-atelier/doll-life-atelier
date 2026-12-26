@@ -9,7 +9,6 @@ const Overlay = (() => {
   const MODES = [
     { id: 'edge', label: '輪郭の線' },
     { id: 'blend', label: '半透明' },
-    { id: 'split', label: '左右に分ける' },
   ];
   // 輪郭の線の色（RGB 0〜1）
   const EDGE_COLORS = [

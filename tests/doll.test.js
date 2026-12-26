@@ -28,3 +28,12 @@ test('初めから登録しておくドールは、そのまま登録できる�
   assert.deepEqual(plain(Doll.PRESETS.map((p) => [p.name, p.height])), [['MDD', 43.5]]);
   for (const p of Doll.PRESETS) assert.deepEqual(check(p.name, String(p.height), ''), { value: { name: p.name, height: p.height, fullHeight: null }, errors: {} });
 });
+
+test('撮影ガイドの大きさと円柱の直径：欄があるときだけ値に入れる。空なら null', () => {
+  const guide = (standAs, guideWidth) => plain(Doll.check({ name: 'a', height: '60', fullHeight: '', standAs, guideWidth }));
+  assert.equal('standAs' in check('a', '60', '').value, false); // PC の画面には欄がない。前の値を消さない
+  assert.deepEqual(guide('', ''), { value: { name: 'a', height: 60, fullHeight: null, standAs: null, guideWidth: null }, errors: {} });
+  const v = guide('0', '２５').value;
+  assert.equal(v.standAs, 0); assert.equal(v.guideWidth, 25); // 0 は実物大
+  for (const w of ['x', '0', '201']) assert.deepEqual(Object.keys(guide('130', w).errors), ['guideWidth'], w);
+});

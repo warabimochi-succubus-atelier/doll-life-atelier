@@ -11,6 +11,7 @@ const Shot = (() => {
   const cameraValue = (set, standing) => (cameraUnset(set) ? '' : cameraHeights(standing).some((h) => h.value === set.cameraHeight) ? String(set.cameraHeight) : 'custom');
   // 新しい撮影セットの高さ。設定で決めてあれば、選んだものとして扱う
   const firstCamera = (standing) => ({ cameraHeight: standing ?? CAMERA_HEIGHTS[0].value, cameraChosen: Boolean(standing) });
+  const BODY_GAP = 10; // 立って構えたカメラは、身長よりこれだけ低いとみなす（cm。設定の「あなたの身長」）
   const CAMERA_HEIGHT_RANGE = [1, 500];
   // カメラの高さをまだ選んでいないか（初めの値のまま）。選んだかどうかを残していない、前の版の撮影セットも含む
   const cameraUnset = (set) => !set.cameraChosen && set.cameraHeight === CAMERA_HEIGHTS[0].value;
@@ -101,5 +102,5 @@ const Shot = (() => {
     return v >= min && v <= max ? v : null;
   }
 
-  return { resolve, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, cameraOptions, cameraValue, firstCamera, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
+  return { resolve, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, cameraOptions, cameraValue, firstCamera, BODY_GAP, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
 })();

@@ -82,11 +82,6 @@
         <img id="set-photo" class="set-photo" alt="背景写真">
         <p class="note" id="set-cropped" hidden>縦横比が 4:3 ではありません。切り取った写真だと、ドールの大きさがずれることがあります。</p>
         <p class="saved" id="set-saved" role="status"></p>
-        <div class="field">
-          <label for="set-story">場面（その子が何をしているところか）</label>
-          <select id="set-story" aria-describedby="set-story-text"></select>
-          <p class="hint" id="set-story-text"></p>
-        </div>
         <a class="btn btn-primary btn-wide" id="set-guide">撮影ガイドを開く</a>
 
         <div class="card" id="set-manual" hidden>
@@ -121,28 +116,39 @@
         </div>
 
         <div class="card">
-          <h3>撮ったときの様子</h3>
+          <h3>カメラの高さ</h3>
           <div class="field">
-            <label for="set-camera">カメラの高さ</label>
-            <select id="set-camera"></select>
+            <select id="set-camera" aria-label="カメラの高さ"></select>
+            <p class="hint" id="set-camera-hint" hidden><a href="#settings">「設定」</a>にあなたの身長を入れておくと、これから読み込む背景では選ばなくて済みます。</p>
             <div id="set-camera-custom" class="custom" hidden>
               <label for="set-camera-cm">地面からの高さ（cm）</label>
               <input id="set-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="set-camera-error">
               <p class="error" id="set-camera-error" hidden>1〜500の数値で入力してください</p>
             </div>
           </div>
+        </div>
+        <details class="card" id="set-weather-box">
+          <summary>天候：<span id="set-weather-now"></span></summary>
           <div class="field">
             <label for="set-weather">天候</label>
             <select id="set-weather" aria-describedby="set-weather-guess"></select>
             <p class="hint" id="set-weather-guess" hidden></p>
             <button type="button" class="btn btn-small" id="set-weather-use" hidden>この天候にする</button>
           </div>
+        </details>
+        <details class="card" id="set-more">
+          <summary>詳しい設定：<span id="set-more-now"></span></summary>
+          <div class="field">
+            <label for="set-story">場面（その子が何をしているところか）</label>
+            <select id="set-story" aria-describedby="set-story-text"></select>
+            <p class="hint" id="set-story-text"></p>
+          </div>
           <div class="field">
             <label for="set-template">撮り方</label>
             <select id="set-template" aria-describedby="set-template-text"></select>
             <p class="hint" id="set-template-text"></p>
           </div>
-        </div>
+        </details>
 
         <div class="card">
           <h3>撮影情報から計算した値</h3>
@@ -185,11 +191,8 @@
           <div class="guide-panel" data-mode="blend">
             <label class="opacity">背景の濃さ <input type="range" id="guide-opacity" min="0" max="100" value="50"></label>
           </div>
-          <div class="guide-panel" data-mode="split">
-            <p class="hint">左が背景、右がカメラ映像です。写真の上を左右になぞると、分ける位置が動きます。</p>
-          </div>
           <label class="check"><input type="checkbox" id="guide-show-horizon" checked> 水平線を出す</label>
-          <p class="hint" id="guide-gl-note" hidden>この端末では、輪郭の線・左右に分ける重ね方が使えません。半透明で重ねます。</p>
+          <p class="hint" id="guide-gl-note" hidden>この端末では、輪郭の線の重ね方が使えません。半透明で重ねます。</p>
         </div>
         <div class="card">
           <h3>ドールを置く円柱</h3>
@@ -198,17 +201,21 @@
             <label for="guide-doll">ドール</label>
             <select id="guide-doll"></select>
           </div>
-          <div class="field">
-            <label for="guide-life">大きさ（何cmの人として立たせるか）</label>
-            <select id="guide-life"></select>
-          </div>
-          <div class="field">
-            <label for="guide-width">円柱の直径（cm。ドールの肩幅や裾の広がりくらい）</label>
-            <input id="guide-width" type="text" inputmode="decimal" autocomplete="off" aria-describedby="guide-width-error">
-            <p class="error" id="guide-width-error" hidden>1〜200の数値で入力してください</p>
-          </div>
-          <label class="check"><input type="checkbox" id="guide-show-cylinder" checked> 円柱を出す</label>
           <p class="hint" id="guide-cylinder-text"></p>
+          <label class="check"><input type="checkbox" id="guide-show-cylinder" checked> 円柱を出す</label>
+          <details id="guide-more">
+            <summary>この背景だけ、大きさと直径を変える</summary>
+            <p class="hint">ふだんの値は、「ドール」の登録で決めます。</p>
+            <div class="field">
+              <label for="guide-life">大きさ（何cmの人として立たせるか）</label>
+              <select id="guide-life"></select>
+            </div>
+            <div class="field">
+              <label for="guide-width">円柱の直径（cm）</label>
+              <input id="guide-width" type="text" inputmode="decimal" autocomplete="off" aria-describedby="guide-width-error">
+              <p class="error" id="guide-width-error" hidden>1〜200の数値で入力してください</p>
+            </div>
+          </details>
         </div>
         <p class="hint" id="guide-wide" hidden>0.5倍で撮った背景です。カメラ映像は1倍なので、写る範囲は背景より狭くなります。</p>
         <p class="hint">位置と傾きを確かめたら、ドールは iPhone 標準のカメラで撮ってください。線は背景の水平線の高さです。映像の写る範囲は目安です。</p>
@@ -304,11 +311,12 @@
       <div class="card">
         <h3>背景の撮影</h3>
         <div class="field">
-          <label for="standing-height">立って撮るときのカメラの高さ（cm）</label>
-          <input id="standing-height" type="text" inputmode="decimal" autocomplete="off" placeholder="例：145" aria-describedby="standing-height-error">
-          <p class="error" id="standing-height-error" hidden>50〜250の数値で入力してください</p>
+          <label for="standing-height">あなたの身長（cm）</label>
+          <input id="standing-height" type="text" inputmode="decimal" autocomplete="off" placeholder="例：155" aria-describedby="standing-height-error standing-height-now">
+          <p class="error" id="standing-height-error" hidden>60〜260の数値で入力してください</p>
+          <p class="hint" id="standing-height-now"></p>
         </div>
-        <p>立って iPhone を構えたときの、地面からレンズまでの高さです。これから読み込む背景は、この高さで撮ったものとして計算します。しゃがむなど、違う高さで撮った背景は、背景ごとに選び直してください。空欄なら、背景ごとに選びます。前に読み込んだ背景は変わりません。</p>
+        <p>立って iPhone を構えたときのカメラの高さを、身長から 10cm 引いた値とみなし、これから読み込む背景の計算に使います。しゃがむなど、違う高さで撮った背景は、背景ごとに選び直してください。空欄なら、背景ごとに選びます。前に読み込んだ背景は変わりません。</p>
       </div>
       <div class="card">
         <h3>家での撮影</h3>
@@ -344,6 +352,17 @@
         <label for="doll-fullHeight">帽子・ヘッドドレス込みの高さ（cm・任意）</label>
         <input id="doll-fullHeight" name="fullHeight" type="text" inputmode="decimal" aria-describedby="doll-fullHeight-error">
         <p class="error" id="doll-fullHeight-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="doll-standAs">撮影ガイドでの大きさ（何cmの人として立たせるか）</label>
+        <select id="doll-standAs" name="standAs" aria-describedby="doll-standAs-hint"></select>
+        <p class="hint" id="doll-standAs-hint">自動は、外の背景では 160cm、家の中では 130cm、引きの構図では 100cm です。低い位置から撮った背景では、それに合わせて小さくします。</p>
+      </div>
+      <div class="field">
+        <label for="doll-guideWidth">撮影ガイドの円柱の直径（cm・任意）</label>
+        <input id="doll-guideWidth" name="guideWidth" type="text" inputmode="decimal" aria-describedby="doll-guideWidth-error doll-guideWidth-hint">
+        <p class="error" id="doll-guideWidth-error" hidden></p>
+        <p class="hint" id="doll-guideWidth-hint">ドールの肩幅や、裾の広がりくらいにします。</p>
       </div>
       <p class="error" id="doll-save-error" role="alert" hidden></p>
       <div class="dialog-foot">

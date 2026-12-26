@@ -120,13 +120,15 @@ test('iPhone のアプリの画面は、PC のアプリにも同じ部品があ�
   const ids = (text) => [...text.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   const view = (text, name) => text.match(new RegExp(`<section class="view" data-view="${name}"[\\s\\S]*?\\n    </section>`))[0];
   const dialog = (text, id) => text.match(new RegExp(`<dialog id="${id}"[\\s\\S]*?</dialog>`))[0];
-  const ONLY_PHONE = ['offline-state', 'phone-cleared', 'phone-on-pc', 'home-distance', 'home-distance-error'];
+  const ONLY_PHONE = ['offline-state', 'phone-cleared', 'phone-on-pc', 'home-distance', 'home-distance-error',
+    'set-camera-hint', 'set-weather-box', 'set-weather-now', 'set-more', 'set-more-now', // 畳んだ欄（iPhone の背景の画面）
+    'doll-standAs', 'doll-standAs-hint', 'doll-guideWidth', 'doll-guideWidth-error', 'doll-guideWidth-hint']; // 撮影ガイドの初めの値
   for (const name of ['sets', 'set', 'dolls', 'settings']) {
     const inPc = ids(view(pc, name));
     for (const i of ids(view(html, name)).filter((x) => !ONLY_PHONE.includes(x))) assert.ok(inPc.includes(i), `${name} の ${i} が pc.html にない`);
   }
   for (const id of ['doll-dialog', 'delete-dialog', 'set-delete-dialog']) {
-    assert.deepEqual(ids(dialog(pc, id)).sort(), ids(dialog(html, id)).sort(), id);
+    assert.deepEqual(ids(dialog(pc, id)).sort(), ids(dialog(html, id)).filter((x) => !ONLY_PHONE.includes(x)).sort(), id);
   }
   // 1つのページの中で、同じ id を2回使わない
   for (const text of [pc, html]) {
