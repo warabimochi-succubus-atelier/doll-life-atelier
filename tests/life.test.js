@@ -94,3 +94,12 @@ test('見くらべて選ぶ：初めは実物大と決まった身長。選ぶ�
   assert.equal(fine[2], 160); near(fine[4], 230.4, 1e-6);
   assert.equal(Choose.pick(next, fine[3]).round, 2);
 });
+
+test('撮影ガイドの大きさ：背景ごとの値、ドールの設定、背景に合わせた値の順に使う', () => {
+  const d = { ...doll, standAs: 130 };
+  assert.equal(Life.guide(set, d), 130); assert.equal(Life.guide({ ...set, guideLife: null }, d), 130);
+  assert.equal(Life.guide({ ...set, guideLife: 100 }, d), 100); assert.equal(Life.guide({ ...set, guideLife: 0 }, d), 0);
+  assert.equal(Life.guide({ ...set, cameraHeight: 70 }, d), 63); // 低い位置から撮った背景では、同じ割合で小さくする
+  assert.equal(Life.guide(set, { ...doll, standAs: 0 }), 0); assert.equal(Life.guideRatio(set, { ...doll, standAs: 0 }), 1);
+  assert.equal(Life.guide(set, { ...doll, standAs: null }), 160);
+});

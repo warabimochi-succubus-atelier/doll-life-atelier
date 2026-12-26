@@ -81,12 +81,15 @@ const SetView = (() => {
     $('#set-camera').replaceChildren(...Shot.cameraOptions(standing).map((o) => el('option', { value: o.value, textContent: o.label, disabled: o.disabled })));
     $('#set-camera').value = camera;
     $('#set-camera-custom').hidden = camera !== 'custom';
+    if ($('#set-camera-hint')) $('#set-camera-hint').hidden = standing !== null;
     $('#set-camera-cm').value = item.cameraHeight;
     $('#set-camera-error').hidden = true;
     $('#set-weather').value = item.weather ?? '';
     if (!item.weatherGuess) guessWeather(item, blob);
     $('#set-story').value = Story.find(item.story)?.id ?? '';
     $('#set-template').value = Shot.TEMPLATES.some((t) => t.id === item.template) ? item.template : '';
+    // iPhone では、天候と詳しい設定を畳んでおく。天候が決まっていないときだけ開いておく
+    if ($('#set-weather-box')) { $('#set-weather-box').open = !item.weather; $('#set-more').open = false; }
     fillManual();
     if (withTakes) $('#take-import-error').hidden = true;
     if (withTakes) showTakes(takes);
@@ -149,6 +152,9 @@ const SetView = (() => {
     const t = Shot.TEMPLATES.find((x) => x.id === current.template);
     $('#set-template-text').textContent = t ? t.text : '';
     $('#set-story-text').textContent = Story.note(current.story, current.weather);
+    // 畳んだままでも、今の値が分かるようにする（天候と撮り方は計算にも使うため）
+    if ($('#set-weather-now')) $('#set-weather-now').textContent = current.weather ? `${current.weather}${current.weatherAuto ? '（写真から自動）' : ''}` : '選んでください';
+    if ($('#set-more-now')) $('#set-more-now').textContent = [Story.find(current.story)?.label, t?.label].filter(Boolean).join('・') || '場面・撮り方';
   }
 
   // 保存の結果を画面の下に出す。うまくいったときは少しで消し、失敗は次の操作まで残す

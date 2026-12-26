@@ -873,11 +873,12 @@
       <div class="card">
         <h3>背景の撮影</h3>
         <div class="field">
-          <label for="standing-height">立って撮るときのカメラの高さ（cm）</label>
-          <input id="standing-height" type="text" inputmode="decimal" autocomplete="off" placeholder="例：145" aria-describedby="standing-height-error">
-          <p class="error" id="standing-height-error" hidden>50〜250の数値で入力してください</p>
+          <label for="standing-height">あなたの身長（cm）</label>
+          <input id="standing-height" type="text" inputmode="decimal" autocomplete="off" placeholder="例：155" aria-describedby="standing-height-error standing-height-now">
+          <p class="error" id="standing-height-error" hidden>60〜260の数値で入力してください</p>
+          <p class="hint" id="standing-height-now"></p>
         </div>
-        <p>立って iPhone を構えたときの、地面からレンズまでの高さです。これから読み込む背景は、この高さで撮ったものとして計算します。しゃがむなど、違う高さで撮った背景は、背景ごとに選び直してください。空欄なら、背景ごとに選びます。前に読み込んだ背景は変わりません。</p>
+        <p>立って iPhone を構えたときのカメラの高さを、身長から 10cm 引いた値とみなし、これから読み込む背景の計算に使います。しゃがむなど、違う高さで撮った背景は、背景ごとに選び直してください。空欄なら、背景ごとに選びます。前に読み込んだ背景は変わりません。</p>
       </div>
       <div class="card">
         <h3>データの控え</h3>

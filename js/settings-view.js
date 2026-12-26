@@ -12,19 +12,23 @@ const SettingsView = (() => {
     $('#persist-state').textContent = kept === null ? 'この開き方では確かめられません' : kept ? '有効' : '無効（端末の空きが少ないときなどに、ブラウザがデータを消すことがあります）';
     $('#persist').hidden = kept !== false;
   }
-  // 数値を1つ入れる欄（cm。空欄なら決めない）。欄のない画面では何もしない（家で取れる距離は iPhone だけ）
-  function number(id, range, value, save) {
+  // 数値を1つ入れる欄（cm。空欄なら決めない）。gap：欄の値が、保存する値よりこれだけ大きい。shown：値を出し直すときに呼ぶ。欄のない画面では何もしない（家で取れる距離は iPhone だけ）
+  function number(id, range, value, save, gap = 0, shown = () => {}) {
     const input = $(`#${id}`);
     if (!input) return;
-    input.value = value ?? '';
+    input.value = value === null ? '' : value + gap;
+    shown(value);
     input.addEventListener('change', () => {
-      const text = input.value.trim(), v = text ? Shot.parseNumber(text, range) : null, bad = Boolean(text) && v === null;
+      const text = input.value.trim(), v = text ? Shot.parseNumber(text, range.map((r) => r + gap)) : null, bad = Boolean(text) && v === null;
       input.setAttribute('aria-invalid', bad);
       $(`#${id}-error`).hidden = !bad;
-      if (!bad) { input.value = v ?? ''; save(v); }
+      if (!bad) { const kept = v === null ? null : v - gap; input.value = v ?? ''; save(kept); shown(kept); }
     });
   }
-  number('standing-height', Store.STANDING_RANGE, Store.standingHeight(), Store.setStandingHeight);
+  // 欄は身長、保存するのはカメラの高さ（0.87.2 までは、カメラの高さをそのまま入れていた）
+  number('standing-height', Store.STANDING_RANGE, Store.standingHeight(), Store.setStandingHeight, Shot.BODY_GAP, (cm) => {
+    $('#standing-height-now').textContent = cm === null ? '入れると、背景ごとにカメラの高さを選ばなくて済みます。' : `立って撮った背景は、カメラの高さを ${cm}cm として計算します。`;
+  });
   number('home-distance', Store.HOME_RANGE, Store.homeDistance(), Store.setHomeDistance);
   $('#persist').addEventListener('click', async () => {
     const ok = await navigator.storage.persist().catch(() => false);
