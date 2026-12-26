@@ -9,7 +9,8 @@ python -m http.server と違い、すべての応答に Cache-Control: no-cache 
 ポートを doll-pigment-atelier（8765）と分けているのは、同じポートだと localhost の保存領域と
 Service Worker を2つのアプリで取り合うため。
 
-同じ Wi-Fi の端末からも開けるので、位置情報を含む写真（test-photos/）と、. で始まるファイル（.git など）は配信しない。
+同じ Wi-Fi の端末からも開けるので、位置情報を含む写真（test-photos/）と、. で始まるファイル（.git など）、
+証明書と秘密鍵（.pem。mkcert で作ったものなど）は配信しない。
 """
 import argparse
 import json
@@ -27,6 +28,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def hidden(part):
+    # 配信しない名前か。: は Windows の別の書き方（key.pem::$DATA など）で、ふつうのファイル名には使えない
+    name = part.lower()
+    return name.startswith('.') or name == 'test-photos' or name.endswith('.pem') or ':' in name
+
+
 class DevHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Cache-Control', 'no-cache')
@@ -38,7 +45,7 @@ class DevHandler(SimpleHTTPRequestHandler):
             parts = Path(self.translate_path(self.path)).resolve().relative_to(ROOT).parts
         except (ValueError, OSError):
             parts = None
-        if parts is None or any(p.startswith('.') or p.lower() == 'test-photos' for p in parts):
+        if parts is None or any(hidden(p) for p in parts):
             self.send_error(404)
             return None
         return super().send_head()

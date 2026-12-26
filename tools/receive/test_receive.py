@@ -145,6 +145,16 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertTrue(body['stopped'])
 
+    def test_wrong_code_keeps_nothing(self):
+        # 番号がちがう送信は、中身を読む前に番号を確かめ、ためずに読み捨ててから断る
+        reads = []
+        phone = self.phone_server.RequestHandlerClass
+        phone.read_body = lambda handler: reads.append(1)
+        self.assertEqual(self.upload(bytes(5 * 1024 * 1024), 'doll', code='000000')[0], 403)
+        self.assertEqual(self.code.fails, 1)
+        self.assertEqual(reads, [])
+        self.assertEqual(self.store.list(), [])
+
     def test_kinds(self):
         self.assertEqual(self.upload(png(), 'background')[0], 415)  # 切り抜きを背景として送った
         self.assertEqual(self.upload(jpeg(), 'cutout', 'x.jpg')[0], 415)  # 切り抜きが JPEG で届いた
@@ -174,6 +184,10 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.local('GET', '/list', origin='https://example.com')[0], 403)
         self.assertEqual(self.local('GET', '/list', origin=None)[0], 200)  # アドレス欄から直接
         self.assertEqual(self.local('DELETE', '/all', origin=None)[0], 403)  # 消すのは許したページからだけ
+        # ほかのサイトの <img> など（Origin は付かないが、ブラウザが Sec-Fetch-Site を付ける）
+        for site, status in (('cross-site', 403), ('same-site', 403), ('none', 200), ('same-origin', 200)):
+            self.assertEqual(self.local('GET', '/list', origin=None, headers={'Sec-Fetch-Site': site})[0], status, site)
+        self.assertEqual(self.local('GET', '/list', headers={'Sec-Fetch-Site': 'cross-site'})[0], 200)  # 許したページは使える
         self.assertEqual(self.local('GET', '/list', headers={'Host': 'evil.example:8771'})[0], 403)  # DNS の付け替え
         status, _, res = self.local('OPTIONS', '/all', headers={'Access-Control-Request-Method': 'DELETE', 'Access-Control-Request-Private-Network': 'true'})
         self.assertEqual(status, 204)

@@ -1,7 +1,7 @@
 {
   "name": "doll-life-atelier-pc",
   "productName": "Doll Life Atelier",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "private": true,
   "description": "PC のアプリの外側（画面と計算は GitHub Pages から読む）",
   "main": "main.js",

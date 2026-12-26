@@ -256,14 +256,23 @@ function readBody(req, res, extra) {
   });
 }
 
+// 中身をためずに読み捨てる（番号がちがう通信。読み切ってから断るのは readBody と同じ理由）
+function discardBody(req) {
+  return new Promise((resolve) => {
+    req.on('end', resolve);
+    req.on('error', resolve);
+    req.on('close', resolve);
+    req.resume();
+  });
+}
+
 const pathOf = (req) => req.url.split('?')[0];
 const nameIn = (p, prefix) => { try { return decodeURIComponent(p.slice(prefix.length)); } catch { return ''; } };
 const mb = (n) => (n / 1048576).toFixed(1);
 
 // iPhone 向け（同じ Wi-Fi から。https）：受け取りのページ、送る、完成画像を受け取る
 function phoneHandler(store, code, page, log) {
-  const checkCode = (req, res) => {
-    const ok = code.check(req.headers['x-code'], log);
+  const checkCode = (req, res, ok = code.check(req.headers['x-code'], log)) => {
     if (ok === null) sendJson(req, res, 403, { error: '番号のまちがいが多いため、止めました。PC のアプリを起動し直してください', stopped: true });
     else if (!ok) sendJson(req, res, 403, { error: '番号がちがいます' });
     return !!ok;
@@ -286,8 +295,11 @@ function phoneHandler(store, code, page, log) {
     }
     if (req.method === 'POST') {
       if (p !== '/upload') { req.resume(); return sendJson(req, res, 404, { error: 'ありません' }); }
+      // 番号は中身を読む前に確かめる。ちがうときは中身をためない（番号を知らない相手に、PC のメモリを使わせない）
+      const ok = code.check(req.headers['x-code'], log);
+      if (!ok) { await discardBody(req); checkCode(req, res, ok); return; }
       const data = await readBody(req, res);
-      if (data === null || !checkCode(req, res)) return;
+      if (data === null) return;
       const kind = req.headers['x-kind'];
       let pair = null;
       try { pair = decodeURIComponent(req.headers['x-pair'] || '') || null; } catch { pair = null; }
@@ -313,12 +325,14 @@ function phoneHandler(store, code, page, log) {
 // この PC の中だけの口（http://127.0.0.1）。PC のアプリが、受け取った写真を読み・消し、完成画像を置く
 function localHandler(store, log, getPort) {
   // 許可したページの場所からだけ。アドレス欄から直接開いた GET（Origin なし）は許す。
+  // ほかのサイトの <img> などの GET にも Origin が付かないので、ブラウザが付ける Sec-Fetch-Site で見分けて断る（ブラウザ以外の通信には付かない）
   // ほかの名前でこの口に届いた通信（DNS の付け替えを使ったもの）は断る
   const allowed = (req) => {
     const host = String(req.headers.host || '').toLowerCase();
     if (host !== `127.0.0.1:${getPort()}` && host !== `localhost:${getPort()}`) return false;
     const origin = req.headers.origin;
-    return ALLOWED.has(origin) || (origin === undefined && (req.method === 'GET' || req.method === 'HEAD'));
+    if (origin !== undefined) return ALLOWED.has(origin);
+    return (req.method === 'GET' || req.method === 'HEAD') && [undefined, 'none', 'same-origin'].includes(req.headers['sec-fetch-site']);
   };
   const cors = (req) => {
     const origin = req.headers.origin;
