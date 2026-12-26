@@ -23,17 +23,9 @@ const SetView = (() => {
   // ---- 背景写真の読み込み ----
 
   Photo.bindPicker($('#set-file'), $('#set-import-error'), async (file) => {
-    const item = await Imports.background(file, file.name);
+    const item = await Imports.background(file, file.name, withTakes ? Receive.source({ file }) : null);
     location.hash = `set/${item.id}`;
   });
-
-  // 撮影セットに、元のドール写真を加える（切り抜きは、次の画面で読み込む）
-  if (withTakes) {
-    Photo.bindPicker($('#take-file'), $('#take-import-error'), async (file) => {
-      const item = await Imports.take(current.id, file, true); // 元の写真も保存する（アプリの中で切り抜くのに使う）
-      location.hash = `take/${item.id}`;
-    });
-  }
 
   // ---- 一覧 ----
 
@@ -93,7 +85,6 @@ const SetView = (() => {
     // iPhone では、天候を畳んでおく。決まっていないときだけ開いておく
     if ($('#set-weather-box')) $('#set-weather-box').open = !item.weather;
     fillManual();
-    if (withTakes) $('#take-import-error').hidden = true;
     if (withTakes) showTakes(takes);
     render();
     $('#set-body').hidden = false;

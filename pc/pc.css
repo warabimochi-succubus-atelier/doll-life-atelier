@@ -22,10 +22,9 @@
 .pc-step { display: inline-block; margin-right: 8px; padding: 1px 10px; border-radius: 999px; background: var(--bg); color: var(--ink-2); font-size: 13px; vertical-align: 2px; }
 .pc-step.base { background: var(--primary); color: var(--on-primary); }
 .pc-col.waiting .pc-photos { opacity: 0.55; }
-.pc-sub { margin-top: 24px; }
 .pc-add { margin-top: 8px; }
 .pc-add-error { white-space: pre-line; overflow-wrap: anywhere; }
-.pc-col.dropping { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 12px; }
+.pc-col.dropping, .pick-dialog.dropping { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 12px; }
 .pc-col .empty { padding: 20px 0; }
 .pc-panel { position: sticky; top: 72px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .pc-panel .pc-actions { margin-top: 16px; }
@@ -67,6 +66,19 @@ body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: calc(10
 .pc-also-title { margin-top: 12px; }
 .pc-also { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; font-size: 13px; }
 .pc-also img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
+
+/* 撮影セットに加えるドール写真を選ぶ窓。左に背景と見ている写真、右に合う順の一覧。中だけをスクロールさせ、ボタンはいつも見せる */
+.pick-dialog { width: min(1100px, calc(100vw - 32px)); }
+.pick-dialog[open] { display: flex; flex-direction: column; height: calc(100vh - 32px); overflow: hidden; }
+.pick-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; flex: 1; min-height: 0; margin-top: 12px; }
+.pick-side, .pick-main { min-height: 0; overflow-y: auto; }
+.pick-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-content: start; }
+#pick-look { display: contents; } /* 背景の隣にドール写真、その下に比べた結果 */
+#pick-look > :not(div) { grid-column: 1 / -1; margin: 0; }
+#pick-look > .btn { justify-self: start; }
+.pick-side img { display: block; max-width: 100%; max-height: 45vh; margin-top: 6px; border-radius: 10px; }
+.pick-main .pc-photos { padding: 3px; }
+.pick-dialog .dialog-foot { margin-top: 12px; }
 .cut-queue { position: fixed; z-index: 15; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 4px 16px rgb(5 12 32 / .25); font-size: 14px; }
 .cut-queue[hidden] { display: none; }
 .cut-queue h2 { font-size: 15px; }
