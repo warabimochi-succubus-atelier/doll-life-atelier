@@ -273,11 +273,16 @@ const ReceiveView = (() => {
       // ドール写真は、何枚か印を付けて、まとめて取り込める
       const check = p.kind === 'doll' ? el('input', { type: 'checkbox', ariaLabel: `${when(p.info.time)} のドール写真も一緒に選ぶ` }) : null;
       check?.addEventListener('change', () => toggle(p));
-      c = { li: el('li', { className: check ? 'pc-checkable' : '' }, check ? el('label', { className: 'pc-check', title: 'まとめて取り込む写真を選ぶ' }, check) : null, button), button, extra, check };
+      // PC のファイルから加えた写真は、選ばなくてもその場で一覧から外せる
+      const drop = p.file ? el('button', { type: 'button', className: 'btn btn-small pc-drop', textContent: '一覧から外す', ariaLabel: `${p.name} を一覧から外す` }) : null;
+      drop?.addEventListener('click', () => removeFile(p));
+      const box = drop ? el('div', { className: 'pc-photo-box' }, button, drop) : button;
+      c = { li: el('li', { className: check ? 'pc-checkable' : '' }, check ? el('label', { className: 'pc-check', title: 'まとめて取り込む写真を選ぶ' }, check) : null, box), button, extra, check, drop };
       cards.set(p.key, c);
     }
     c.button.setAttribute('aria-pressed', String(pick[p.kind === 'set' ? 'background' : p.kind] === p.key));
     if (c.check) { c.check.checked = chosen(p.key); c.check.disabled = busy; }
+    if (c.drop) c.drop.disabled = busy;
     c.button.classList.toggle('also', also.has(p.key));
     c.extra.replaceChildren(...[
       group > 1 ? el('span', { className: 'pc-photo-facts', textContent: `続けて撮った ${group} 枚の1枚` }) : null,
@@ -378,9 +383,7 @@ const ReceiveView = (() => {
       parts.push(el('p', { className: 'hint', textContent: '加える撮影セットか、背景を選んでください。' }));
     }
     if (bg?.kind === 'set') actions.append(el('a', { className: 'btn', href: `#set/${bg.set.id}`, textContent: '撮影セットを開く' }));
-    for (const p of n > 1 ? [bg] : [bg, doll]) if (p && p.kind !== 'set') actions.append(p.file
-      ? button(`${p.kind === 'doll' ? 'ドール写真' : '背景'}を一覧から外す`, '', () => { dropFile(p); dropMissing(); done = null; render(); })
-      : button(`${p.kind === 'doll' ? 'ドール写真' : '背景'}を消す`, 'btn-danger', () => removeOne(p)));
+    for (const p of n > 1 ? [bg] : [bg, doll]) if (p && p.kind !== 'set' && !p.file) actions.append(button(`${p.kind === 'doll' ? 'ドール写真' : '背景'}を消す`, 'btn-danger', () => removeOne(p)));
     if (actions.childElementCount) parts.push(actions);
     $('#panel').replaceChildren(...parts);
   }
@@ -481,6 +484,17 @@ const ReceiveView = (() => {
     d.returnValue = '';
     d.showModal();
     return new Promise((resolve) => d.addEventListener('close', () => resolve(d.returnValue === 'ok'), { once: true }));
+  }
+
+  // 一覧から外す（元のファイルは残るので、確認は出さない）。続けて外せるように、次の写真のボタンへ移る
+  function removeFile(p) {
+    if (busy) return;
+    const drops = [...cards.get(p.key).li.parentElement.querySelectorAll('.pc-drop')], i = drops.indexOf(cards.get(p.key).drop);
+    dropFile(p);
+    dropMissing();
+    done = null;
+    render();
+    (drops[i + 1] ?? drops[i - 1])?.focus({ preventScroll: true });
   }
 
   async function removeOne(p) {
