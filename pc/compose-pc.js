@@ -17,7 +17,7 @@
   // ---- iPhone へ送る ----
   // 書き出した画像は、pc/compose-view.js が「ファイルに保存」のリンク（blob: の URL と名前）に入れている
   // PC に入れて使うアプリでは、受け取りをアプリが動かす（別に起動する物はない）
-  const OFFLINE = window.doaNative?.showReceive ? '写真の受け取りが動いていません。「受け取った写真」の「iPhone で開くアドレス」で理由を確かめてください。' : '受け取りサーバーにつながりません。この PC で受け取りサーバーを起動してから、もう一度押してください。';
+  const OFFLINE = window.doaNative?.showReceive ? '写真の受け取りが動いていません。「写真を取り込む」の「iPhone で開くアドレス」で理由を確かめてください。' : '受け取りサーバーにつながりません。この PC で受け取りサーバーを起動してから、もう一度押してください。';
   const state = (text) => { $('#export-send-state').textContent = text; };
   $('#export-send').addEventListener('click', async () => {
     const link = $('#export-download'), button = $('#export-send');

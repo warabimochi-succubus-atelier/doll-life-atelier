@@ -23,3 +23,13 @@ test('ドール写真のあとから届いた切り抜き', () => {
 test('種類がまだ書かれていない（受け取っている途中の）写真は待つ', () => {
   assert.deepEqual(diff([], [photo('a', null)]), { added: [], gone: [], cutouts: [] });
 });
+
+const file = (name, more = {}) => ({ name, size: 1, lastModified: 1, type: 'image/jpeg', ...more });
+test('PC のファイル：もう加えたものと、同じものの重なりは加えない。背景とドール写真は別に数える', () => {
+  const add = (have, kind, files) => plain(Receive.newFiles(have, kind, files)).map((f) => f.name + f.size);
+  assert.deepEqual(add([{ kind: 'doll', file: file('a') }], 'doll', [file('a'), file('b'), file('b'), file('a', { size: 2 })]), ['b1', 'a2']);
+  assert.deepEqual(add([{ kind: 'doll', file: file('a') }], 'background', [file('a')]), ['a1']);
+});
+test('HEIC のファイルを見分ける（Windows では種類が空のことがある）', () => {
+  assert.deepEqual([file('a.HEIC', { type: '' }), file('a', { type: 'image/heif' }), file('a.jpg')].map((f) => Receive.isHeic(f)), [true, true, false]);
+});

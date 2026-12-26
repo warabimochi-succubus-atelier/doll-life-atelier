@@ -31,6 +31,14 @@ const Receive = (() => {
     };
   }
 
+  // PC のファイルを一覧に加えるとき、まだ加えていないものだけを返す。have：加えてあるファイル [{ kind, file }]
+  const fileKey = (kind, f) => JSON.stringify([kind, f.name, f.size, f.lastModified]);
+  function newFiles(have, kind, files) {
+    const keys = new Set(have.map((p) => fileKey(p.kind, p.file)));
+    return files.filter((f) => { const k = fileKey(kind, f); if (keys.has(k)) return false; keys.add(k); return true; });
+  }
+  const isHeic = (f) => /^image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name); // Chrome・Edge では表示できない
+
   return {
     // 受け取った写真の一覧：{ photos: [{ name, kind, pair, received, bytes, type }], folder }
     list: () => call('/list'),
@@ -43,6 +51,8 @@ const Receive = (() => {
     send: (blob) => call('/outbox', { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream' } }),
     removeOutbox: (name) => call(`/outbox/${at(name)}`, { method: 'DELETE' }),
     changes,
+    newFiles,
+    isHeic,
     BASE,
   };
 })();
