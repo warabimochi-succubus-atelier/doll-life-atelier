@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, plain, near } = require('./load');
 
-const { Pane, Mask, Compose, Video, Finish } = load();
+const { Pane, Mask, Compose } = load();
 const w = 20, h = 20, bgSize = { width: 2000, height: 2000 };
 const fill = (c) => { const d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < d.length; i += 4) d.set(c, i); return d; };
 const at = (d, x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 3)];
@@ -76,12 +76,6 @@ test('仕上げの初めの値：背景をぼかさず、部屋の影を使う�
   const closed = Pane.finish({ glass: true }), open = Pane.finish({ glass: false });
   assert.deepEqual([closed.blur, closed.shadowSource, closed.brightness, closed.fall], [0, 'soft', 0, 'none']);
   assert.equal('brightness' in open, false);
-});
-
-test('窓を使った合成は、どの動きの動画も作れない', () => {
-  const window = Pane.create(bgSize);
-  window.data[0] = 255;
-  for (const kind of Object.keys(Video.KINDS)) assert.equal(Video.blocked({ window }, kind), 'window');
 });
 
 test('切り抜きの切れ目が窓枠に隠れていれば、見えていない', () => {

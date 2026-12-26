@@ -1,14 +1,7 @@
-// 「まとめて書き出す」の画面：保存してある合成に印を付け、画像か動画にして、選んだフォルダに順に保存する。計算と順の処理は js/batch.js
+// 「まとめて書き出す」の画面：保存してある合成に印を付け、画像にして、選んだフォルダに順に保存する。計算と順の処理は js/batch.js
 const BatchView = (() => {
   const $ = (s) => document.querySelector(s);
   const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
-  const option = ([value, { label }]) => el('option', { value, textContent: label });
-  $('#batch-kind').append(...Object.entries(Video.KINDS).map(option));
-  $('#batch-amount').append(...Object.entries(Video.AMOUNTS).map(option));
-  $('#batch-seconds').append(...Video.SECONDS.map((n) => option([n, { label: `${n}秒` }])));
-  $('#batch-kind').value = 'in';
-  $('#batch-amount').value = 'normal';
-  $('#batch-seconds').value = 6;
 
   const SAMPLE = 360; // 一覧の見本の長辺（画素）
   // フォルダに直接書けるか：PC に入れて使うアプリでは、外側の関数（1.5.0 から）を使う。ブラウザでは Chrome・Edge だけ。書けなければ、1つの zip にまとめて保存する
@@ -18,21 +11,16 @@ const BatchView = (() => {
   let items = []; // 一覧に出しているもの：[{ set, take, name, box（印の部品）, state（様子の部品） }]
   let opening = 0; // 画面を開くたびに変える番号。読み込みの途中で離れたときに、古い結果を捨てる
   let job = null; // 書き出している間だけ { stop }
-  let able = null; // この端末で動画を作れるか（まだ調べていなければ null）
   const samples = new Map(); // 見本：ドール写真の id → { key, url }。中身が変わるまで使い回す
 
   const chosen = () => items.filter((i) => i.box.checked);
-  const isVideo = () => $('#batch-type').value === 'video/mp4';
   const error = (text) => { $('#batch-error').textContent = text; $('#batch-error').hidden = !text; };
 
   function fill() {
-    const n = chosen().length, video = isVideo();
-    $('#batch-video').hidden = !video;
-    $('#batch-amount-field').hidden = $('#batch-turn-field').hidden = $('#batch-kind').value === 'none';
-    $('#batch-unable').hidden = !video || able !== false;
+    const n = chosen().length;
     $('#batch-count').textContent = `${items.length} 件のうち ${n} 件を選んでいます。`;
     $('#batch-run').textContent = job ? 'やめる' : n ? `${n} 件を書き出す` : '書き出す';
-    $('#batch-run').disabled = job ? job.stop : !n || (video && able === false);
+    $('#batch-run').disabled = job ? job.stop : !n;
     for (const e of document.querySelectorAll('[data-view="batch"] :is(select, input, .batch-pick)')) e.disabled = Boolean(job);
   }
 
@@ -149,8 +137,7 @@ const BatchView = (() => {
   }
 
   async function start() {
-    const list = chosen(), video = isVideo(), ticket = opening;
-    const options = { type: $('#batch-type').value, kind: $('#batch-kind').value, amount: $('#batch-amount').value, turn: $('#batch-turn').value === 'back', seconds: Number($('#batch-seconds').value) };
+    const list = chosen(), type = $('#batch-type').value, ticket = opening;
     error('');
     $('#batch-result').replaceChildren();
     let to;
@@ -161,25 +148,23 @@ const BatchView = (() => {
     for (const i of items) i.state.textContent = '';
     fill();
     bar.hidden = false;
-    const progress = (i, part) => {
-      bar.value = (i + part) / list.length;
-      $('#batch-status').textContent = `${list.length} 件のうち ${i + 1} 件目を${video ? '作っています' : '書き出しています'}…${video ? ` ${Math.round(part * 100)}%` : ''}`;
-      return !mine.stop;
+    const progress = (i) => {
+      bar.value = i / list.length;
+      $('#batch-status').textContent = `${list.length} 件のうち ${i + 1} 件目を書き出しています…`;
     };
     const r = await Batch.run(list, async (item, i) => {
-      progress(i, 0);
+      progress(i);
       item.state.textContent = '書き出しています…';
       let s = null, saved = false;
       try {
         s = await open(item.take.id);
         const [bg, cut] = await Promise.all([Store.photo(item.set.id), Store.photo(item.take.id)]);
-        const made = await Batch.make(s, { bg, cut }, options, (part) => progress(i, part));
-        if (!made) return null;
+        const made = await Batch.make(s, { bg, cut }, type);
         const name = `${base(i)}.${made.ext}`;
         try { await to.save(name, made.blob); } catch (e) { throw Object.assign(new Error('save', { cause: e }), { fatal: true }); }
         saved = true;
         item.state.textContent = `✓ ${name}`;
-        return { name, changed: made.changed };
+        return { name };
       } finally {
         if (s) Scene.close(s);
         if (!saved) item.state.textContent = mine.stop ? '' : '書き出せませんでした';
@@ -192,13 +177,11 @@ const BatchView = (() => {
     $('#batch-status').textContent = '';
     if (r.fatal) error(`「${list[r.done.length + r.failed.length].name}」を保存できなかったため、止めました。フォルダが使えるか、空き容量が足りるかを確かめてください。`);
     if (!packed) error('zip にまとめられませんでした。件数を減らして、もう一度試してください。');
-    const changed = r.done.filter((d) => d.result.changed).length, names = (inside) => r.failed.filter((f) => (f.error?.reason === 'window') === inside).map((f) => f.item.name);
+    const names = r.failed.map((f) => f.item.name);
     $('#batch-result').replaceChildren(...[
       r.stopped && 'やめました。',
       packed && r.done.length > 0 && `${r.done.length} 件を書き出しました。${to.text}`,
-      changed > 0 && `${changed} 件は、選んだ動きを使えないため「ゆっくり寄る」にしました（足元が写っているか、奥行きを推定していないなど）。`,
-      names(true).length > 0 && `動画にできなかったもの：${names(true).join('、')}。「窓の中に置く」を使った合成の動画は、まだ作れません。形式を画像にすると書き出せます。`,
-      names(false).length > 0 && `書き出せなかったもの：${names(false).join('、')}。合成の画面で開けるか確かめてください。`,
+      names.length > 0 && `書き出せなかったもの：${names.join('、')}。合成の画面で開けるか確かめてください。`,
     ].filter(Boolean).map((textContent) => el('p', { textContent })));
     fill();
     if (!$('[data-view="batch"]').hidden) drawSamples(opening);
@@ -213,9 +196,7 @@ const BatchView = (() => {
   $('#batch-run').addEventListener('click', () => { if (job) { job.stop = true; fill(); } else start(); });
   $('#batch-all').addEventListener('click', () => { for (const i of items) i.box.checked = true; fill(); });
   $('#batch-none').addEventListener('click', () => { for (const i of items) i.box.checked = false; fill(); });
-  for (const id of ['type', 'kind']) $(`#batch-${id}`).addEventListener('change', fill);
   addEventListener('beforeunload', (e) => { if (job) e.preventDefault(); }); // 書き出しの途中で閉じようとしたら、確かめる
-  Video.supported().then((v) => { able = v; fill(); });
 
   return { show, leave, running: () => Boolean(job) };
 })();

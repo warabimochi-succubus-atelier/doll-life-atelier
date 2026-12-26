@@ -11,7 +11,7 @@
 | | 使い方 | できること |
 |---|---|---|
 | iPhone | Safari で [アプリ](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/) を開き、ホーム画面に追加します（オフラインでも動きます） | 背景の読み込み、撮影ガイド、ドールの登録、PC への写真の送信 |
-| PC（おすすめ） | [リリース](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest) の zip を展開して開きます（Windows 10・11、64ビット） | 写真の受け取り、背景との照合、切り抜き、合成、仕上げ、画像と短い動画の書き出し、iPhone への送り返し |
+| PC（おすすめ） | [リリース](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest) の zip を展開して開きます（Windows 10・11、64ビット） | 写真の受け取り、背景との照合、切り抜き、合成、仕上げ、画像の書き出し、iPhone への送り返し |
 | PC（ブラウザ） | Chrome か Edge で [`pc.html`](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/pc.html) を開きます。写真の受け取りには、別に [受け取りサーバー](tools/receive/README.md) を動かします | 同じ（切り抜きのモデルは BEN2 だけ） |
 
 くわしい使い方は [USER_MANUAL.md](USER_MANUAL.md) にあります。iPhone 16 Plus と Windows 11 の PC で動作を確かめ、実際の写真で使いながら調整を続けています。
@@ -19,7 +19,7 @@
 ## 写真と位置情報の扱い
 
 - 写真も位置情報も、自分の端末（iPhone と、同じ Wi-Fi の自分の PC）の外には送りません。クラウドもアカウントも使いません
-- 書き出す画像と動画に、位置情報などの撮影情報は入りません
+- 書き出す画像に、位置情報などの撮影情報は入りません
 - 機械学習の切り抜きと、背景の奥行きの推定も、PC の中で動きます。初めて使うときに、そのファイルだけを Hugging Face と jsDelivr からダウンロードします
 
 ## Overview (English)
@@ -121,7 +121,6 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   compose-pc.js             合成の画面のタブと「iPhone へ送る」
   choice-view.js            大きさや色を見くらべて選ぶ画面
   stand-view.js             丸い台のスタンドを消す窓
-  video-view.js             動画のタブ
   batch-view.js             まとめて書き出す画面
   cutout-settings-view.js   設定の「機械学習での切り抜き」（PC に入れて使うアプリだけ）
   backup-view.js            設定の「データの控え」
@@ -181,17 +180,11 @@ js/backup.js                データの控えの形（圧縮しない zip の�
 js/qr.js                    QR コードを作る（PC のアプリで、iPhone の撮影ガイドのアドレスを出す。electron/qr.js と同じ作り）
 js/layers.js                合成の描画（背景・影・ドールを重ねる）
 js/scene.js                 合成の1枚：保存してある値と写真から、置いて、描いて、画像にする（画面にも保存場所にも依存しない）
-js/video.js                 合成から短い動画を作る：止まっている層を1回だけ描き、コマごとに置き場所と雨・雪を変えて、MP4 にする（PC のアプリ）
 js/choose.js                見くらべて選ぶときの候補の決め方（並べる値と、選んだ後に細かくする順。PC のアプリ）
-js/batch.js                 まとめて書き出す：保存してある合成を順に画像か動画にする（PC のアプリ）
+js/batch.js                 まとめて書き出す：保存してある合成を順に画像にする（PC のアプリ）
 js/cut-jobs.js              まとめて切り抜く順番待ち（PC のアプリ）
 js/update.js                新しい版の確認の計算（版の比較と、ページが読むファイルの一覧。PC のアプリ）
 js/history.js               「元に戻す」の記録（合成の置き方。PC のアプリ）
-js/video-fx.js              動画の風合い：静止画と同じ式を、コマごとに描く（WebGL2。PC のアプリ）
-js/parallax.js              動画の「奥行きのある動き」：背景の1点ごとに、奥行きに応じて横へずらす（WebGL2。PC のアプリ）
-js/camera-move.js           動画のカメラの動き（寄る・流す）と、背景だけをずらす動きの計算
-js/motion.js                動画の雨・雪・しぶきの動きの計算（終わりで元に戻る）
-js/mp4.js                   映像だけの MP4 を作る（日時や位置情報は入れない）
 js/app.js                   画面の切り替え、更新の案内、前の版で残った編集のデータの片付け（iPhone のアプリ）
 sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト

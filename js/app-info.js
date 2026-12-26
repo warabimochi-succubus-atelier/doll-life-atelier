@@ -4,5 +4,5 @@
 const APP_INFO = {
   name: 'Doll Life Atelier',
   shortName: 'Doll Life', // ホーム画面の名前
-  filePrefix: 'doll-life', // 書き出す画像と動画のファイル名の初め（英小文字・数字・ハイフン）
+  filePrefix: 'doll-life', // 書き出す画像のファイル名の初め（英小文字・数字・ハイフン）
 };
