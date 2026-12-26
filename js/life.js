@@ -12,6 +12,7 @@ const Life = (() => {
   const RANGE = [5, 250]; // 選べる範囲（cm）
   const STANDING = 145; // 立って撮ったカメラの高さ（cm）。初めの身長は、この高さで撮った背景での値
   const OLD_STANDING = 100; // 0.75.1 までの決まり：カメラがこれより低い背景は、初めは実物大（cm）
+  const GUIDE_FIRST = 160; // 撮影ガイドの大きさの初めの値（cm）
   const SAME = 1.15; // 実物大との比がこれより小さい候補は、実物大と見分けにくいので出さない
 
   // 背景の種類：引きの構図（far）・家の中（home。天候が「室内」か、家の中の場面）・外（out）
@@ -44,16 +45,20 @@ const Life = (() => {
     return scale(layout.lifeAuto === 2 ? auto(cm, set, real) : layout.lifeAuto ? oldAuto(cm, set, real) : cm, real);
   }
 
-  // 撮影ガイドで使う身長（cm。0 は実物大）。背景ごとに選んだ guideLife、なければドールの設定 standAs（立って撮った背景での値）、それもなければ初めの値
-  const guide = (set, doll) => set.guideLife ?? auto(doll?.standAs ?? first(set).cm, set, doll?.height ?? 0);
+  // 撮影ガイド（iPhone）で使う身長（cm。0 は実物大）。背景ごとに選んだ guideLife、なければドールの設定 standAs（まだなければ GUIDE_FIRST）。
+  // カメラの高さや、前の版で選んだ場面・撮り方では変えない（低い位置から撮った背景で大きく写るのは、人を撮るときと同じ。調整は PC で行う）。ドールの身長以下なら実物大
+  function guide(set, doll) {
+    const cm = set.guideLife ?? doll?.standAs ?? GUIDE_FIRST;
+    return cm <= (doll?.height ?? 0) ? 0 : cm;
+  }
   const guideRatio = (set, doll) => scale(guide(set, doll), doll?.height);
 
-  // 家でどう撮ったかを比べるときの倍率。もう置いてあればその大きさ、まだなら撮影ガイドの身長
-  const forTake = (set, take, doll) => (take.layout ? ratio({ set, layout: take.layout, doll }) : guideRatio(set, doll));
+  // 家でどう撮ったかを比べるときの倍率。もう置いてあればその大きさ、まだなら背景に合わせた初めの身長（PC）
+  const forTake = (set, take, doll) => (take.layout ? ratio({ set, layout: take.layout, doll }) : scale(auto(first(set).cm, set, doll?.height ?? 0), doll?.height));
 
   // 見くらべて選ぶときの、初めの候補（cm。小さい順）。real は実際の身長で、実物大を表す
   const choices = (real) => [real, ...OPTIONS.map((o) => o.cm).filter((cm) => cm > real * SAME)];
   const label = (cm) => OPTIONS.find((o) => o.cm === cm)?.label ?? '';
 
-  return { OPTIONS, FIRST, RANGE, first, kept, withKept, toKeep, start, body, ratio, guide, guideRatio, forTake, choices, label };
+  return { OPTIONS, FIRST, GUIDE_FIRST, RANGE, first, kept, withKept, toKeep, start, body, ratio, guide, guideRatio, forTake, choices, label };
 })();

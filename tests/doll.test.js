@@ -33,7 +33,8 @@ test('撮影ガイドの大きさと円柱の直径：欄があるときだけ�
   const guide = (standAs, guideWidth) => plain(Doll.check({ name: 'a', height: '60', fullHeight: '', standAs, guideWidth }));
   assert.equal('standAs' in check('a', '60', '').value, false); // PC の画面には欄がない。前の値を消さない
   assert.deepEqual(guide('', ''), { value: { name: 'a', height: 60, fullHeight: null, standAs: null, guideWidth: null }, errors: {} });
-  const v = guide('0', '２５').value;
-  assert.equal(v.standAs, 0); assert.equal(v.guideWidth, 25); // 0 は実物大
+  const v = guide('１４８．５cm', '２５').value;
+  assert.equal(v.standAs, 148.5); assert.equal(v.guideWidth, 25);
+  for (const s of ['x', '0', '4', '251']) assert.deepEqual(Object.keys(guide(s, '').errors), ['standAs'], s);
   for (const w of ['x', '0', '201']) assert.deepEqual(Object.keys(guide('130', w).errors), ['guideWidth'], w);
 });

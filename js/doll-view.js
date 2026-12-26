@@ -4,8 +4,7 @@ const DollView = (() => {
   const form = $('#doll-form'), dialog = $('#doll-dialog'), deleteDialog = $('#delete-dialog');
   const FIELDS = ['name', 'height', 'fullHeight', 'standAs', 'guideWidth'].filter((f) => form.elements[f]); // standAs と guideWidth は撮影ガイドの値なので、iPhone の画面だけにある
   if (form.elements.standAs) {
-    form.elements.standAs.append(...[['', '自動（背景に合わせる）'], ['0', '実物大'], ...Life.OPTIONS.map((o) => [String(o.cm), `${o.cm}cm（${o.label}）`])]
-      .map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent })));
+    form.elements.standAs.placeholder = `空欄なら ${Life.GUIDE_FIRST}`;
     form.elements.guideWidth.placeholder = `空欄なら ${Overlay.CYLINDER_WIDTH}`;
   }
   let editing = null; // 編集中のドール。新しく登録するときは null
@@ -42,7 +41,6 @@ const DollView = (() => {
   function showErrors(errors) {
     for (const f of FIELDS) {
       const p = $(`#doll-${f}-error`);
-      if (!p) continue; // 選ぶ欄には誤りがない
       p.textContent = errors[f] || '';
       p.hidden = !errors[f];
       form.elements[f].setAttribute('aria-invalid', String(Boolean(errors[f])));
@@ -58,7 +56,7 @@ const DollView = (() => {
     editing = doll;
     $('#doll-dialog-title').textContent = doll ? 'ドールを編集' : 'ドールを登録';
     $('#doll-delete').hidden = !doll;
-    for (const f of FIELDS) form.elements[f].value = doll?.[f] ?? '';
+    for (const f of FIELDS) form.elements[f].value = (f === 'standAs' && doll?.standAs === 0 ? doll.height : doll?.[f]) ?? ''; // 前の版の「実物大」は身長で出す
     showErrors({});
     showSaveError('');
     dialog.showModal();
