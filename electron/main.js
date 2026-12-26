@@ -147,7 +147,7 @@ function guardSession() {
   });
   s.setPermissionCheckHandler((contents, permission, origin, details) => PERMISSIONS.has(permission) && allowed(details?.requestingUrl || contents?.getURL() || ''));
   // 書き出し（ファイルに保存）は、保存の画面を出してから保存する
-  s.on('will-download', (e, item) => { item.setSaveDialogOptions({ title: /-backup-[\d-]+\.zip$/i.test(item.getFilename()) ? 'データの控えを保存' : /\.zip$/i.test(item.getFilename()) ? '書き出したものを保存' : /\.mp4$/i.test(item.getFilename()) ? '動画を保存' : '画像を保存' }); });
+  s.on('will-download', (e, item) => { item.setSaveDialogOptions({ title: /-backup-[\d-]+\.zip$/i.test(item.getFilename()) ? 'データの控えを保存' : /\.zip$/i.test(item.getFilename()) ? '書き出したものを保存' : '画像を保存' }); });
 }
 
 // メニュー：読み込み直す・拡大・開発者ツール（困ったときに、エラーの中身を見るため）
