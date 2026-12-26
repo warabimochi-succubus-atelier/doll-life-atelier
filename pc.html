@@ -84,7 +84,7 @@
       </div>
       <p class="hint" id="server-state"></p>
       <div class="pc-help card" id="server-help" hidden>
-        <h3>受け取りサーバーにつながりません</h3>
+        <h3>写真の受け取りにつながりません</h3>
         <div data-in="browser">
           <p>この PC で受け取りサーバーを起動してから、「読み直す」を押してください。</p>
           <pre class="pc-code">python tools/receive/receive.py</pre>
@@ -130,7 +130,7 @@
       <div class="view-head">
         <h2 id="outbox-title">iPhone へ送る</h2>
       </div>
-      <p class="hint">書き出した完成画像を、受け取りサーバーの送り出しに置きます。iPhone の受け取りのページの「完成した画像を見る」で受け取れます。撮影情報の入った画像は置けません。</p>
+      <p class="hint">書き出した完成画像を、送り出しに置きます。iPhone の撮影ガイドの「送る」で開くページの「完成した画像を見る」で受け取れます。撮影情報の入った画像は置けません。</p>
       <label class="btn btn-primary pc-file">
         <input type="file" id="outbox-file" accept="image/jpeg,image/png" multiple hidden>
         <span>完成画像を選んで送り出す</span>
@@ -151,7 +151,7 @@
           <span id="set-add-text">背景写真を読み込む</span>
         </label>
       </div>
-      <p class="hint">iPhone 標準のカメラで撮り、受け取りサーバーで送った写真を選んでください（送った写真は「受け取った写真」の画面から撮影セットにできます）。撮影情報の消えた写真では、画角や傾きを計算できません。</p>
+      <p class="hint">iPhone から送った写真は、「受け取った写真」の画面から撮影セットにします。ここでは、PC に保存してある背景写真を読み込めます。iPhone 標準のカメラで撮った、元のままの写真を選んでください。撮影情報の消えた写真では、画角や傾きを計算できません。</p>
       <p class="error" id="set-import-error" role="alert" hidden></p>
       <p><a href="#batch" class="btn btn-small">まとめて書き出す</a></p>
       <ul class="sets" id="set-list"></ul>
@@ -337,14 +337,14 @@
         <div class="card">
           <h3>背景との照合</h3>
           <p class="overall" id="take-overall" role="status"></p>
-          <p class="note" id="take-no-info" hidden>この写真には撮影情報が残っていません。標準カメラで撮った元の写真を、受け取りサーバーで送って選んでください。切り抜いた画像には撮影情報が残りません。</p>
+          <p class="note" id="take-no-info" hidden>この写真には撮影情報が残っていません。標準カメラで撮った元の写真を、iPhone から送り直してください。切り抜いた画像には撮影情報が残りません。</p>
           <ul class="matches" id="take-items"></ul>
           <label class="check"><input type="checkbox" id="take-window"> 窓からの日差しで撮った（光の向きも比べる）</label>
         </div>
 
         <div class="card">
           <h3>切り抜き</h3>
-          <p>「機械学習で切り抜く」で、このアプリの中でドールを切り抜けます。iPhone の写真アプリで切り抜いた画像（ドールを長押しして「共有」→「画像を保存」）を受け取りサーバーで送って、ここで選ぶこともできます。緑か青の布の前で撮った写真なら、「グリーンバックで切り抜く」も使えます。</p>
+          <p>「機械学習で切り抜く」で、このアプリの中でドールを切り抜けます。iPhone の写真アプリで切り抜いた画像（ドールを長押しして「共有」→「画像を保存」）を、ここで選ぶこともできます。緑か青の布の前で撮った写真なら、「グリーンバックで切り抜く」も使えます。</p>
           <div class="pick-wrap" id="cutout-wrap">
             <img id="cutout-photo" class="cutout checker" alt="切り抜いたドール" hidden>
             <span class="pick-mark" id="white-mark" hidden></span>
@@ -880,15 +880,6 @@
         <p>立って iPhone を構えたときの、地面からレンズまでの高さです。これから読み込む背景は、この高さで撮ったものとして計算します。しゃがむなど、違う高さで撮った背景は、背景ごとに選び直してください。空欄なら、背景ごとに選びます。前に読み込んだ背景は変わりません。</p>
       </div>
       <div class="card">
-        <h3>家での撮影</h3>
-        <div class="field">
-          <label for="home-distance">家で取れる距離（cm）</label>
-          <input id="home-distance" type="text" inputmode="decimal" autocomplete="off" placeholder="例：150" aria-describedby="home-distance-error">
-          <p class="error" id="home-distance-error" hidden>30〜2000の数値で入力してください</p>
-        </div>
-        <p>家でドールを撮るときに、カメラからドールまで離れられる距離です。撮影ガイドでドールを置く位置を決めたとき、これより遠ければ知らせます。空欄なら知らせません。</p>
-      </div>
-      <div class="card">
         <h3>データの控え</h3>
         <p>撮影セット（背景・ドール写真・切り抜き）・ドール・基準にする物と設定を、1つのファイル（zip）にまとめて書き出します。PC を入れ替えるときや、もしものときに、控えから戻せます。</p>
         <p>控えには写真の撮影情報（位置情報も）が入ります。人に渡したり、インターネットに置いたりしないでください。</p>
@@ -905,7 +896,7 @@
       <div class="card">
         <h3>データの保存場所</h3>
         <p>登録した内容は、この端末のブラウザの中にだけ保存します。どこにも送信しません。</p>
-        <p>保存場所は端末ごとです。iPhone のアプリで登録した撮影セットやドールは、PC には出てきません（写真は受け取りサーバーで送ります）。</p>
+        <p>保存場所は端末ごとです。iPhone のアプリで登録した撮影セットやドールは、PC には出てきません（写真は、iPhone の撮影ガイドの「送る」で送ります）。</p>
       </div>
     </section>
   </main>
@@ -969,7 +960,7 @@
       <fieldset class="field">
         <legend>使い方</legend>
         <label class="check"><input type="checkbox" name="size">大きさの基準（カメラの高さを測る）</label>
-        <label class="check"><input type="checkbox" name="color">色の基準（グレーカードや白い紙。色合わせに使うのは次の版から）</label>
+        <label class="check"><input type="checkbox" name="color">色の基準（グレーカードや白い紙。明るさと色温度を合わせる）</label>
         <p class="error" id="ref-roles-error" hidden></p>
       </fieldset>
       <p class="error" id="ref-save-error" role="alert" hidden></p>
@@ -1026,7 +1017,7 @@
     <h2 id="export-title">書き出しました</h2>
     <img id="export-image" class="export-image" alt="書き出した画像">
     <p class="hint" id="export-size"></p>
-    <p class="hint">「iPhone へ送る」で、受け取りサーバーの送り出しに置きます。iPhone の受け取りのページの「完成した画像を見る」で受け取り、写真アプリに保存できます。</p>
+    <p class="hint">「iPhone へ送る」で、送り出しに置きます。iPhone の撮影ガイドの「送る」で開くページの「完成した画像を見る」で受け取り、写真アプリに保存できます。</p>
     <p class="hint" id="export-send-state" role="status"></p>
     <p class="error" id="export-error" role="alert" hidden>書き出した画像を渡せませんでした。「ファイルに保存」を使ってください。</p>
     <div class="dialog-foot export-foot">

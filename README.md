@@ -27,7 +27,7 @@
 **Doll Life Atelier** makes photos of the world your doll lives in, without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background.
 
 - **iPhone**: a web app (PWA) for shooting guidance, also used to send photos to your PC. [Open the app](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/) in Safari and add it to the Home Screen.
-- **Windows PC**: a desktop app for cutting out the doll, compositing, finishing, and exporting images and short videos. Get the zip from [Releases](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest), or open `pc.html` in Chrome or Edge.
+- **Windows PC**: a desktop app for cutting out the doll, compositing, finishing, and exporting images. Get the zip from [Releases](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest), or open `pc.html` in Chrome or Edge.
 - **Privacy**: photos and location data never leave your own devices (your iPhone and, on the same Wi-Fi, your own PC). Machine learning runs on your PC; only the model and runtime files are downloaded.
 
 The app, the manual and the specification are in Japanese.

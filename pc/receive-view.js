@@ -75,7 +75,22 @@ const ReceiveView = (() => {
     if (part !== null) $('#received-progress').value = part;
   }
 
+  // 組の切り抜きを、ドール写真に付ける
+  async function addCutout(doll, c) {
+    const blob = await Receive.file(c.name);
+    doll.cutout = { name: c.name, blob, url: await small(blob, 'image/png', 240) };
+  }
+
+  // 受け取った写真の一覧を変える処理（読み直す・取り込む・消す）が始まるたびに増やす。その前に読んだ一覧で、消した写真を戻さないため
+  let epoch = 0, loading = false;
+
   async function load() {
+    epoch++;
+    loading = true;
+    try { await loadAll(); } finally { loading = false; }
+  }
+
+  async function loadAll() {
     urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
     cards.clear();
     bigs.clear();
@@ -91,11 +106,11 @@ const ReceiveView = (() => {
       const list = await inTurn(main, 3, readPhoto, reading);
       for (const c of photos.filter((p) => p.kind === 'cutout')) {
         const doll = list.find((p) => p.name === c.pair);
-        if (doll) { const blob = await Receive.file(c.name); doll.cutout = { name: c.name, blob, url: await small(blob, 'image/png', 240) }; }
+        if (doll) await addCutout(doll, c);
       }
       received = list;
       online = true;
-      $('#server-state').textContent = `受け取りサーバーにつながっています。置き場所：${folder}`;
+      $('#server-state').textContent = `iPhone から写真を受け取れます。届いた写真は、自動でここに並びます。置き場所：${folder}`;
     } catch (e) {
       if (!e.offline) console.error(e); // 受け取りサーバーを起動していないのは、ふつうのこと
       received = [];
@@ -106,10 +121,43 @@ const ReceiveView = (() => {
     $('#received-loading').hidden = true;
     $('#reload').disabled = false;
     $('#server-help').hidden = online;
-    // 消えた写真の選択は外す
+    dropMissing();
+    render();
+  }
+
+  // 自動で確かめる：iPhone から届いた写真だけを読んで加える。選んでいる写真と、もう読んだ写真はそのまま
+  let checking = false;
+  async function refresh() {
+    if (!loaded || loading || busy || checking || document.hidden || $('#received-title').closest('.view').hidden) return;
+    checking = true;
+    const mine = epoch, stale = () => mine !== epoch || busy;
+    try {
+      const { photos } = await Receive.list();
+      if (stale()) return;
+      if (!online) { await load(); loadOutbox(); return; } // あとから受け取りが始まった
+      loadOutbox();
+      const d = Receive.changes(received.map((p) => ({ name: p.name, cutout: p.cutout?.name ?? null })), photos);
+      if (!d.added.length && !d.gone.length && !d.cutouts.length) return;
+      const list = await inTurn(d.added, 3, readPhoto, () => {});
+      const dolls = new Map([...received, ...list].map((p) => [p.name, p])), cuts = [];
+      for (const c of photos.filter((p) => p.kind === 'cutout')) {
+        const doll = dolls.get(c.pair);
+        if (doll && doll.cutout?.name !== c.name) { const holder = {}; await addCutout(holder, c); cuts.push([doll, holder.cutout]); }
+      }
+      if (stale()) return;
+      for (const [doll, cutout] of cuts) { doll.cutout = cutout; cards.delete(doll.key); }
+      for (const name of d.gone) { cards.delete(`r:${name}`); bigs.delete(`r:${name}`); }
+      received = [...received.filter((p) => !d.gone.includes(p.name)), ...list];
+      dropMissing();
+      render();
+    } catch (e) { if (!e.offline) console.error(e); } finally { checking = false; } // 途中で消えた写真などは、次に確かめるときに直る
+  }
+
+  // 消えた写真の選択は外す
+  function dropMissing() {
     also = new Set([...also].filter(find));
     for (const k of ['background', 'doll']) if (pick[k] && !find(pick[k])) pick[k] = null;
-    render();
+    if (!pick.doll && also.size) { [pick.doll] = also; also.delete(pick.doll); }
   }
 
   // 取り込んだ撮影セット（ほかの画面で名前を変えたり消したりするので、この画面を開くたびに読み直す）
@@ -320,6 +368,7 @@ const ReceiveView = (() => {
   async function importPhotos(bg, dolls) {
     if (busy) return;
     busy = true;
+    epoch++;
     const tell = (text) => { done = { text }; render(); };
     tell('取り込んでいます…');
     const leftover = [], notes = [], failed = [], added = [];
@@ -358,7 +407,7 @@ const ReceiveView = (() => {
       const text = !dolls.length ? `撮影セット「${set.name}」を作りました。` : added.length ? `撮影セット「${set.name}」にドール写真${one ? '' : ` ${added.length} 枚`}を加えました。` : '';
       const bad = failed.length ? `${one ? '' : `${failed.length} 枚を取り込めませんでした。`}${[...new Set(failed.map((f) => f.text))].join('')}` : '';
       const cuts = CutQueue.onOpen() && uncut > 0;
-      done = { text: [text, bad, ...new Set(notes), cuts ? '開くと、機械学習での切り抜きが自動で始まります。' : '', leftover.length ? `受け取りサーバーから消せなかった写真があります（${leftover.join('、')}）。一覧から消してください。` : ''].filter(Boolean).join(''), href: one && added.length ? `#take/${added[0].id}` : `#set/${set.id}` };
+      done = { text: [text, bad, ...new Set(notes), cuts ? '開くと、機械学習での切り抜きが自動で始まります。' : '', leftover.length ? `受け取った写真から消せなかった写真があります（${leftover.join('、')}）。一覧から消してください。` : ''].filter(Boolean).join(''), href: one && added.length ? `#take/${added[0].id}` : `#set/${set.id}` };
     } catch (e) {
       console.error(e);
       done = { text: e.userMessage || '取り込めませんでした。' };
@@ -403,9 +452,16 @@ const ReceiveView = (() => {
 
   // ---- 送り出し ----
 
+  let outboxShown = null, outboxAsked = 0; // 出している一覧（同じなら作り直さない）と、確かめた回数（あとから確かめたほうを出す）
   async function loadOutbox() {
+    const mine = ++outboxAsked;
     let list = [];
     try { list = await Receive.outbox(); } catch (e) { if (!e.offline) console.error(e); }
+    if (mine !== outboxAsked) return;
+    $('#outbox-empty').hidden = list.length > 0 || !online;
+    const key = JSON.stringify(list);
+    if (key === outboxShown) return;
+    outboxShown = key;
     $('#outbox-list').replaceChildren(...list.map((o) => {
       const del = el('button', { type: 'button', className: 'btn btn-small btn-danger', textContent: '消す' });
       del.addEventListener('click', async () => {
@@ -414,7 +470,6 @@ const ReceiveView = (() => {
       });
       return el('li', {}, el('span', { className: 'grow', textContent: `${o.name}（${(o.bytes / 1048576).toFixed(1)} MB）` }), del);
     }));
-    $('#outbox-empty').hidden = list.length > 0 || !online;
   }
   function showOutboxError(e) {
     console.error(e);
@@ -432,7 +487,7 @@ const ReceiveView = (() => {
     loadOutbox();
   });
 
-  // 画面を開いたとき。初めは受け取った写真を読み、2回目からは撮影セットだけを読み直す（写真は「読み直す」で）
+  // 画面を開いたとき。初めは受け取った写真を読み、2回目からは撮影セットを読み直して、受け取った写真と送り出しの変わった所だけを足す
   let loaded = false;
   async function show() {
     CutQueue.check().then(() => { if (!$('#columns').hidden) render(); });
@@ -443,9 +498,16 @@ const ReceiveView = (() => {
       return;
     }
     await readSets();
-    for (const k of ['background', 'doll']) if (pick[k] && !find(pick[k])) pick[k] = null;
+    dropMissing();
     render();
+    refresh();
   }
+
+  // 画面を開いている間は、つながっていれば数秒おきに確かめる。つながっていなければ、窓に戻ったときだけ
+  const REFRESH_MS = 4000;
+  setInterval(() => { if (online) refresh(); }, REFRESH_MS);
+  addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', refresh);
 
   return { show };
 })();
