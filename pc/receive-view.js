@@ -11,8 +11,8 @@ const ReceiveView = (() => {
   const MATCH_TEXT = { ok: 'このままでよい', fix: '補正できる・構図によっては使える', retake: '撮り直し推奨', unknown: '比べられない' };
 
   // received：受け取った写真（背景とドール写真。切り抜きはドール写真の cutout に付ける）。sets・takes：撮影セットと、保存したドール写真（一覧には出さない。写真をどの撮影セットに取り込んだかを探す）
-  // files：PC のファイルから加えた写真。一覧に出すだけで、写しは作らない（取り込むと撮影セットに保存する）。元のファイルは変えも消しもしない
-  // 1枚の写真：{ key, kind（background / doll）, name, info, width, height, manual, blob, url, cutout（{ name, blob, url }）, set（背景を取り込んだ撮影セット。まだなら null）, inSets（ドール写真を加えた撮影セット）, received, file（PC のファイル） }
+  // files：PC のファイルから加えた写真。写しをアプリに保存する（pc/inbox.js）。元のファイルは変えも消しもしない
+  // 1枚の写真：{ key, kind（background / doll）, name, info, width, height, manual, blob, url, cutout（{ name, blob, url }）, set（背景を取り込んだ撮影セット。まだなら null）, inSets（ドール写真を加えた撮影セット）, received, file（PC のファイルの { name, size, lastModified }。iPhone から受け取った写真にはない） }
   let received = [], files = [], sets = [], takes = [], online = false, busy = false;
   let pick = { background: null, doll: null }; // 選んだ写真の key
   // 基準（doll：ドール写真から合う背景を探す / background：背景から合うドール写真を探す）。基準でないほうの一覧を合う順に並べる。
@@ -62,11 +62,24 @@ const ReceiveView = (() => {
 
   // ---- PC のファイルから加える ----
 
-  let nextFile = 1, adding = Promise.resolve();
+  const fromFile = (id, r) => ({ ...r, id, key: `f:${id}`, name: r.file.name, manual: {}, url: URL.createObjectURL(r.thumb), cutout: null });
+  // 前に加えた写真を読む（初めの1回だけ。あとは加えた・消した分だけ変える）
+  let filesRead = null;
+  const readInbox = () => {
+    filesRead ??= Inbox.list().then((list) => { files = list.map((r) => fromFile(r.id, r)); }).catch((e) => {
+      console.error(e);
+      filesRead = null;
+      showError('PC のファイルから加えた写真を読み込めませんでした。');
+    });
+    return filesRead;
+  };
+
+  let adding = Promise.resolve();
   // 続けて加えたときは、前の読み込みが終わってから読む（同じファイルを2回加えないため）
   const addFiles = (...args) => { adding = adding.then(() => readFiles(...args)).catch((e) => console.error(e)); return adding; };
   // input：ファイルを選ぶ欄。そのボタンと、`#${id}-error` に様子を出す
   async function readFiles(kind, picked, input) {
+    await readInbox();
     const list = Receive.newFiles(files, kind, picked);
     if (!list.length) return;
     const error = $(`${input}-error`), label = $(input).closest('label'), text = label.querySelector('span'), before = text.textContent;
@@ -77,8 +90,11 @@ const ReceiveView = (() => {
     const read = await inTurn(list, 3, async (file) => {
       try {
         if (Receive.isHeic(file)) throw Photo.fail('HEIC の写真は PC で開けません。JPEG にするか、iPhone の「送る・受け取る」で送ってください（JPEG に変わって届きます）。');
-        const { info, width, height, img } = await Photo.read(file);
-        return { key: `f:${nextFile++}`, kind, name: file.name, info, width, height, manual: {}, blob: file, file, url: URL.createObjectURL(await Photo.thumbnail(img)), cutout: null };
+        const { info, width, height, blob, img } = await Photo.read(file);
+        const r = { kind, file: { name: file.name, size: file.size, lastModified: file.lastModified }, blob, info, width, height, thumb: await Photo.thumbnail(img) };
+        let id;
+        try { id = await Inbox.add(r); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+        return fromFile(id, r);
       } catch (e) {
         if (!e.userMessage) console.error(e);
         failed.push(`${file.name}：${e.userMessage || '写真を読み込めませんでした。'}`);
@@ -93,13 +109,6 @@ const ReceiveView = (() => {
     linkSets();
     if (!busy) done = null;
     render();
-  }
-  // 一覧から外す。PC のファイルはそのまま残る
-  function dropFile(p) {
-    files = files.filter((x) => x !== p);
-    cards.delete(p.key);
-    bigs.delete(p.key);
-    if (p.url) URL.revokeObjectURL(p.url);
   }
   // エクスプローラーからのドラッグ。列の外に落としたときに、ブラウザが写真を開いてこの画面から離れないようにもする
   const dragged = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
@@ -152,7 +161,10 @@ const ReceiveView = (() => {
     bigs.clear();
     $('#received-error').hidden = true;
     $('#reload').disabled = true;
+    $('#delete-all').disabled = true;
+    for (const b of document.querySelectorAll('.pc-drop')) b.disabled = true;
     progress('受け取った写真を確かめています…');
+    await readInbox();
     await readSets();
     try {
       const { photos, folder } = await Receive.list();
@@ -179,6 +191,7 @@ const ReceiveView = (() => {
     $('#received-loading').hidden = true;
     $('#reload').disabled = false;
     $('#server-help').hidden = online;
+    loading = false;
     dropMissing();
     render();
   }
@@ -276,8 +289,8 @@ const ReceiveView = (() => {
     button.append(...[
       p.url ? el('img', { src: p.url, alt: '' }) : el('span', { className: 'pc-noimg', textContent: 'HEIC は PC で表示できません' }),
       el('span', { className: 'pc-photo-text' },
-        el('span', { className: 'pc-photo-name', textContent: when(p.info.time) }),
-        p.file ? el('span', { className: 'pc-photo-facts', textContent: `PC のファイル：${p.name}` }) : null,
+        el('span', { className: 'pc-photo-name' }, when(p.info.time), el('span', { className: `pc-from${p.file ? ' pc' : ''}`, textContent: p.file ? 'PC のファイル' : 'iPhone から' })),
+        p.file ? el('span', { className: 'pc-photo-facts', textContent: p.name }) : null,
         el('span', { className: 'pc-photo-facts', textContent: facts(p) }),
         p.cutout ? el('span', { className: 'pc-photo-facts', textContent: '切り抜きあり' }) : null,
         extra),
@@ -297,16 +310,16 @@ const ReceiveView = (() => {
       // ドール写真は、何枚か印を付けて、まとめて取り込める
       const check = p.kind === 'doll' ? el('input', { type: 'checkbox', ariaLabel: `${when(p.info.time)} のドール写真も一緒に選ぶ` }) : null;
       check?.addEventListener('change', () => toggle(p));
-      // PC のファイルから加えた写真は、選ばなくてもその場で一覧から外せる
-      const drop = p.file ? el('button', { type: 'button', className: 'btn btn-small pc-drop', textContent: '一覧から外す', ariaLabel: `${p.name} を一覧から外す` }) : null;
-      drop?.addEventListener('click', () => removeFile(p));
-      const box = drop ? el('div', { className: 'pc-photo-box' }, button, drop) : button;
+      // 選ばなくても、その場で一覧から消せる
+      const drop = el('button', { type: 'button', className: 'btn btn-small pc-drop', textContent: '一覧から消す', ariaLabel: `${when(p.info.time)}${p.file ? `（${p.name}）` : ''} を一覧から消す` });
+      drop.addEventListener('click', () => removeCard(p));
+      const box = el('div', { className: 'pc-photo-box' }, button, drop);
       c = { li: el('li', { className: check ? 'pc-checkable' : '' }, check ? el('label', { className: 'pc-check', title: 'まとめて取り込む写真を選ぶ' }, check) : null, box), button, extra, check, drop };
       cards.set(p.key, c);
     }
     c.button.setAttribute('aria-pressed', String(pick[p.kind] === p.key));
     if (c.check) { c.check.checked = chosen(p.key); c.check.disabled = busy; }
-    if (c.drop) c.drop.disabled = busy;
+    c.drop.disabled = busy;
     c.button.classList.toggle('also', also.has(p.key));
     c.extra.replaceChildren(...[
       p.set ? el('span', { className: 'pc-photo-facts', textContent: `撮影セット「${p.set.name}」に取り込み済み` }) : null,
@@ -345,7 +358,7 @@ const ReceiveView = (() => {
     $('#base-choice').hidden = false;
     $('#columns').dataset.base = base;
     for (const b of document.querySelectorAll('button[data-base]')) b.setAttribute('aria-pressed', String(b.dataset.base === base));
-    $('#delete-all').disabled = !online || received.length === 0 || busy;
+    $('#delete-all').disabled = photos().length === 0 || busy;
     const basePick = base === 'doll' ? doll : bg;
     const step = (id, k) => {
       const e = $(id);
@@ -407,9 +420,7 @@ const ReceiveView = (() => {
       parts.push(el('p', { className: 'hint', textContent: '合わせる背景を選んでください。' }));
     }
     if (bg?.set) actions.append(el('a', { className: 'btn', href: `#set/${bg.set.id}`, textContent: '撮影セットを開く' }));
-    if (bg && !bg.file) actions.append(button('背景を消す', 'btn-danger', () => removePhotos([bg])));
-    const gone = dolls.filter((p) => !p.file); // 受け取った写真だけ
-    if (gone.length) actions.append(button(n > 1 ? `受け取ったドール写真 ${gone.length} 枚を消す` : 'ドール写真を消す', 'btn-danger', () => removePhotos(gone)));
+    if (n > 1) actions.append(button(`選んだドール写真 ${n} 枚を一覧から消す`, 'btn-danger', () => removePhotos(dolls)));
     if (actions.childElementCount) parts.push(actions);
     $('#panel').replaceChildren(...parts);
   }
@@ -616,30 +627,46 @@ const ReceiveView = (() => {
     return new Promise((resolve) => d.addEventListener('close', () => resolve(d.returnValue === 'ok'), { once: true }));
   }
 
-  // 一覧から外す（元のファイルは残るので、確認は出さない）。続けて外せるように、次の写真のボタンへ移る
-  function removeFile(p) {
-    if (busy) return;
-    const drops = [...cards.get(p.key).li.parentElement.querySelectorAll('.pc-drop')], i = drops.indexOf(cards.get(p.key).drop);
-    dropFile(p);
+  // 一覧から消す。iPhone から受け取った写真は受け取りサーバーから、PC のファイルから加えた写真はアプリの保存から、写しを消す
+  async function removePhotos(list) {
+    if (busy || loading || !list.length) return;
+    const one = list.length === 1, phone = list.some((p) => !p.file), pc = list.some((p) => p.file);
+    const text = [
+      one ? `この${list[0].kind === 'doll' ? 'ドール写真' : '背景'}（${when(list[0].info.time)}${list[0].file ? `・${list[0].name}` : ''}）を、一覧から消します。` : `${list.length} 枚の写真を、一覧から消します。`,
+      'アプリの中の写しが消え、元に戻せません（ゴミ箱には入りません）。',
+      list.some((p) => p.cutout) ? '一緒に送った切り抜きも消えます。' : '',
+      `元の写真（${[phone ? 'iPhone の写真アプリの写真' : '', pc ? 'PC のファイル' : ''].filter(Boolean).join('と、')}）${list.some((p) => p.set || p.inSets?.length) ? 'と、撮影セットに取り込んだもの' : ''}は残ります。`,
+    ].join('');
+    if (!(await confirmDelete(text)) || busy || loading) return;
+    epoch++;
+    busy = true;
+    render();
+    const gone = new Set();
+    try {
+      for (const p of list) {
+        await (p.file ? Inbox.remove(p.id) : Receive.remove(p.name));
+        gone.add(p);
+      }
+    } catch (e) { console.error(e); showError(e.userMessage || '消せませんでした。'); } finally { busy = false; }
+    for (const p of gone) {
+      cards.delete(p.key);
+      bigs.delete(p.key);
+      if (p.file && p.url) URL.revokeObjectURL(p.url);
+    }
+    received = received.filter((p) => !gone.has(p));
+    files = files.filter((p) => !gone.has(p));
     dropMissing();
     done = null;
     render();
-    (drops[i + 1] ?? drops[i - 1])?.focus({ preventScroll: true });
+  }
+  // カードのボタンから。続けて消せるように、次の写真のボタンへ移る
+  async function removeCard(p) {
+    const drops = [...cards.get(p.key).li.parentElement.querySelectorAll('.pc-drop')], i = drops.indexOf(cards.get(p.key).drop);
+    await removePhotos([p]);
+    (find(p.key) ? drops[i] : drops[i + 1] ?? drops[i - 1])?.focus({ preventScroll: true });
   }
 
-  // 受け取った写真を消す（list は同じ種類）
-  async function removePhotos(list) {
-    const extra = [list.some((p) => p.cutout) ? '組の切り抜きも消します。' : '', list.some((p) => p.set || p.inSets?.length) ? '撮影セットに取り込んだものは残ります。' : ''].join('');
-    if (!(await confirmDelete(`受け取った${list[0].kind === 'doll' ? 'ドール写真' : '背景'}（${list.length > 1 ? `${list.length} 枚` : when(list[0].info.time)}）を消します。${extra}元に戻せません（ゴミ箱には入りません）。iPhone の写真アプリの写真は残ります。`))) return;
-    try { for (const p of list) await Receive.remove(p.name); done = null; } catch (e) { console.error(e); showError(e.userMessage || '消せませんでした。'); }
-    await load();
-  }
-
-  $('#delete-all').addEventListener('click', async () => {
-    if (!(await confirmDelete(`受け取った写真をすべて（${received.length} 枚と、組の切り抜き）消します。取り込んだ撮影セットは残ります。元に戻せません（ゴミ箱には入りません）。iPhone の写真アプリの写真は残ります。`))) return;
-    try { await Receive.removeAll(); done = null; } catch (e) { console.error(e); showError(e.userMessage || '消せませんでした。'); }
-    await load();
-  });
+  $('#delete-all').addEventListener('click', () => removePhotos(photos()));
   $('#reload').addEventListener('click', () => { load(); loadOutbox(); });
   for (const b of document.querySelectorAll('button[data-base]')) {
     b.addEventListener('click', () => {
