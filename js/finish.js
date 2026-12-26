@@ -3,7 +3,7 @@
 const Finish = (() => {
   const RAD = Math.PI / 180;
 
-  // 調整の項目。値は 0〜100（signed は −100〜100）。fold の組は好みの演出で、画面では畳んでおく
+  // 調整の項目。値は 0〜100（signed は −100〜100）
   const GROUPS = [
     { id: 'shadow', title: '影', items: [{ key: 'shadow', label: '影の濃さ' }, { key: 'softness', label: '影のぼかし' }, { key: 'contact', label: '接地影（足元の濃い影）' }] },
     { id: 'color', title: '色合わせ', items: [
@@ -13,18 +13,6 @@ const Finish = (() => {
     ] },
     { id: 'edge', title: '縁と背景', items: [{ key: 'defringe', label: '縁の色かぶりを取る' }, { key: 'blur', label: '背景のぼかし' }] },
     { id: 'texture', title: '質感', items: [{ key: 'soften', label: 'くっきり具合を背景に合わせる' }] },
-    // 天気の演出（js/fall.js）
-    { id: 'fall', fold: true, title: '天気の演出', items: [
-      { key: 'fall', label: '降るもの', options: [['none', 'なし'], ['rain', '雨'], ['snow', '雪']] },
-      { key: 'rain', label: '強さ' }, { key: 'rainAngle', label: '向き（右で右へ流れる）', signed: true },
-      { key: 'flake', label: '粒の大きさ' }, { key: 'fallSeed', label: '降り方（位置を変える）' },
-    ] },
-    // 風合い（js/look.js）。options のある項目は選ぶ欄にする。look を選ぶと、ほかの値に組が入る
-    { id: 'look', fold: true, title: '風合い', items: [
-      { key: 'look', label: '風合い', options: [['none', 'なし'], ['film', 'フィルム'], ['old', '古い写真']] },
-      { key: 'grain', label: '粒子' }, { key: 'grainSize', label: '粒の大きさ', options: [['fine', '細かい'], ['normal', 'ふつう'], ['coarse', '粗い']] },
-      { key: 'fade', label: '色あせ' }, { key: 'tone', label: '色味' }, { key: 'vignette', label: '周辺を暗く' },
-    ] },
   ];
 
   // 天候メモごとの初めの値（仮の値。実写で調整する）。夜はまだ決めていないので、色は変えない
@@ -49,7 +37,7 @@ const Finish = (() => {
   // depth が true（距離に応じてぼかせる）なら、遠くのぼかしを 50 から始める。新しく作る仕上げは blurDepth を持つ（前の版の仕上げは一様にぼかす）。
   // くっきり具合（soften）は 0 から始め、利用者が決める（前の版の仕上げに soften がなくても 0＝見た目を変えない）
   function initial({ weather, template }, tint = null, depth = false) {
-    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...Fall.NONE, ...Look.NONE, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
+    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
     return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
   }
 
@@ -140,13 +128,6 @@ const Finish = (() => {
       view.pitch = 0;
       view.pitch = Camera.lookDown(layout.foot, view) - ASSUMED.lookDown;
     }
-    return view;
-  }
-  // 背景のカメラ。ドールの置き方によらない（雨・雪のかすみに使う。ドールを動かしたときに変わらないように）。
-  // 上下の傾きが分からなければ、地平線が仮の高さにあるとみなす
-  function backdrop(set) {
-    const view = cameraOf(set);
-    if (view.pitch === null) view.pitch = -Math.atan(((0.5 - ASSUMED.horizon) * view.height) / view.f) / RAD;
     return view;
   }
   function cameraOf(set) {
@@ -451,5 +432,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, backdrop, ground, sun, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
 })();

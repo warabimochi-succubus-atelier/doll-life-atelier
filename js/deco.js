@@ -261,7 +261,7 @@ const Deco = (() => {
     });
   }
 
-  // 置いた物を描く（写真・風合いのあと、いちばん上に）
+  // 置いた物を描く（写真のあと、いちばん上に）
   function items(x, b, deco) {
     for (const item of deco.items ?? []) {
       const p = placeOf(item, b);

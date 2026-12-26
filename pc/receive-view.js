@@ -248,7 +248,7 @@ const ReceiveView = (() => {
   // group：選んだドール写真と続けて撮った写真
   function renderPanel(bg, doll, group) {
     const parts = [], dolls = dollsPicked(), n = dolls.length;
-    if (done) parts.push(el('div', { className: 'pc-done', role: 'status' }, el('p', { textContent: done.text }), done.href ? el('a', { className: 'btn btn-small', href: done.href, textContent: '開く' }) : null));
+    if (done) parts.push(el('div', { className: 'pc-done', role: 'status' }, el('p', { textContent: done.text }), done.href ? el('a', { className: 'btn btn-small', href: done.href, textContent: done.href.startsWith('#take/') ? 'ドール写真を開く' : '撮影セットを開く' }) : null));
     if (!bg && !doll) {
       parts.push(el('p', { className: 'hint', textContent: base === 'doll' ? 'まず左の列でドール写真を選んでください。真ん中の列に、傾きと倍率が合う順に背景が並びます。' : 'まず左の列で背景か撮影セットを選んでください。真ん中の列に、傾きと倍率が合う順にドール写真が並びます。' }));
     }
@@ -267,7 +267,6 @@ const ReceiveView = (() => {
     }
     const more = group.filter((p) => !chosen(p.key));
     if (doll && more.length) parts.push(button(`続けて撮った ${group.length} 枚をすべて選ぶ`, 'btn-small', () => { for (const p of more) also.add(p.key); done = null; render(); }));
-    if (bg && dolls.some((p) => !p.cutout)) parts.push(cutChoice());
     const actions = el('div', { className: 'pc-actions' });
     if (bg && doll) {
       actions.append(button(`${bg.kind === 'set' ? `撮影セット「${bg.name}」に` : '背景を撮影セットにして、'}${n > 1 ? `ドール写真 ${n} 枚を加える` : bg.kind === 'set' ? '加える' : 'ドール写真を加える'}`, 'btn-primary', () => importPhotos(bg, dolls)));
@@ -280,14 +279,6 @@ const ReceiveView = (() => {
     for (const p of n > 1 ? [bg] : [bg, doll]) if (p && p.kind !== 'set') actions.append(button(`${p.kind === 'doll' ? 'ドール写真' : '背景'}を消す`, 'btn-danger', () => removeOne(p)));
     if (actions.childElementCount) parts.push(actions);
     $('#panel').replaceChildren(...parts);
-  }
-
-  // 取り込んだら続けて切り抜くか（撮影セットの画面の「自動で切り抜く」と同じ設定）
-  function cutChoice() {
-    const check = el('input', { type: 'checkbox', checked: CutQueue.auto(), disabled: busy });
-    check.addEventListener('change', () => { CutQueue.setAuto(check.checked); render(); });
-    const note = CutQueue.note();
-    return el('div', { className: 'pc-auto' }, el('label', { className: 'check' }, check, ' 取り込んだら、続けて機械学習で切り抜く'), check.checked && note ? el('p', { className: 'hint', textContent: note }) : null);
   }
 
   // 選んだ組の大きめの画像も使い回す
@@ -363,12 +354,11 @@ const ReceiveView = (() => {
         also = new Set(keep.slice(1));
         if (base === 'doll' && !pick.doll) pick.background = null; // 基準のドール写真を取り込んだので、候補の選択も外す
       }
-      const one = dolls.length === 1, uncut = added.filter((t) => !t.cut).map((t) => t.id);
+      const one = dolls.length === 1, uncut = added.filter((t) => !t.cut).length;
       const text = !dolls.length ? `撮影セット「${set.name}」を作りました。` : added.length ? `撮影セット「${set.name}」にドール写真${one ? '' : ` ${added.length} 枚`}を加えました。` : '';
       const bad = failed.length ? `${one ? '' : `${failed.length} 枚を取り込めませんでした。`}${[...new Set(failed.map((f) => f.text))].join('')}` : '';
-      const auto = CutQueue.auto() && uncut.length > 0;
-      done = { text: [text, bad, ...new Set(notes), auto ? '続けて切り抜いています（右下に様子が出ます）。' : '', leftover.length ? `受け取りサーバーから消せなかった写真があります（${leftover.join('、')}）。一覧から消してください。` : ''].filter(Boolean).join(''), href: one && added.length ? `#take/${added[0].id}` : `#set/${set.id}` };
-      if (auto) CutQueue.add(uncut);
+      const cuts = CutQueue.onOpen() && uncut > 0;
+      done = { text: [text, bad, ...new Set(notes), cuts ? '開くと、機械学習での切り抜きが自動で始まります。' : '', leftover.length ? `受け取りサーバーから消せなかった写真があります（${leftover.join('、')}）。一覧から消してください。` : ''].filter(Boolean).join(''), href: one && added.length ? `#take/${added[0].id}` : `#set/${set.id}` };
     } catch (e) {
       console.error(e);
       done = { text: e.userMessage || '取り込めませんでした。' };

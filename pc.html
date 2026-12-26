@@ -669,7 +669,7 @@
             </div>
             <div class="card">
               <h3>窓の中に置く</h3>
-              <p>窓のガラスを選ぶと、ドールをガラスの奥に置きます。窓枠・桟・カーテンは選ばずに残すと、ドールの手前に来ます。足元まである窓や、開いた窓・戸にも使えます。</p>
+              <p>窓のガラスを選ぶと、ドールをガラスの奥に置きます。窓枠・桟・カーテンは選ばずに残すと、ドールの手前に来ます。足元まである窓や、開いた窓・戸にも使えます。部屋の中から撮った窓なら、選んだあとで「窓の様子」を「部屋の中から見る」にします。</p>
               <div class="field">
                 <label for="pane-mode">選び方</label>
                 <select id="pane-mode">
@@ -698,8 +698,9 @@
                 <div class="field">
                   <label for="pane-glass">窓の様子</label>
                   <select id="pane-glass">
-                    <option value="closed">閉まっている（ガラスの奥）</option>
-                    <option value="open">開いている（ガラスなし）</option>
+                    <option value="closed">外から見る・閉まっている（ドールは部屋の中）</option>
+                    <option value="open">外から見る・開いている（ガラスなし）</option>
+                    <option value="out">部屋の中から見る（ドールは外）</option>
                   </select>
                 </div>
                 <div id="pane-sliders"></div>
@@ -707,28 +708,6 @@
                 <p class="hint" id="pane-touched" hidden>仕上げを手で変えてあるため、背景のぼかしや影は前のままです。「仕上げ」の「初めの値に戻す」を押すと、窓の中に合う値になります。</p>
               </div>
               <p class="error" id="pane-error" role="alert" hidden>窓を保存できませんでした。端末の空き容量を確かめてください。</p>
-            </div>
-            <div class="card">
-              <h3>手前のぼけ（花・枝）</h3>
-              <p>カメラのすぐ前にある花や枝の、大きなぼけを重ねて奥行きを出します。iPhone の写真アプリで花や枝を長押しして切り抜き、受け取りサーバーで送った画像を使います。</p>
-              <label class="btn" id="front-add">
-                <input type="file" id="front-file" accept="image/*" class="visually-hidden">
-                <span>花や枝の画像を加える</span>
-              </label>
-              <p class="error" id="front-error" role="alert" hidden></p>
-              <div id="front-body" hidden>
-                <div class="field">
-                  <label for="front-list">直す前景</label>
-                  <select id="front-list"></select>
-                </div>
-                <div id="front-sliders"></div>
-                <label class="check"><input type="checkbox" id="front-flip"> 左右反転</label>
-                <div class="tools">
-                  <button type="button" class="btn btn-small" id="front-move" aria-pressed="false">動かす</button>
-                  <button type="button" class="btn btn-small" id="front-delete">この前景を消す</button>
-                </div>
-                <p class="hint" id="front-hint" hidden>左の見本をドラッグして前景を動かします。前景をクリックすると、その前景を選びます。終わったら「動かし終える」を押します。</p>
-              </div>
             </div>
           </div>
           <div class="pc-tab-panel" data-panel="crop" hidden>
@@ -1165,12 +1144,9 @@
   <script src="js/mask.js"></script>
   <script src="js/area.js"></script>
   <script src="js/stand.js"></script>
-  <script src="js/front.js"></script>
   <script src="js/plate.js"></script>
   <script src="js/tint.js"></script>
   <script src="js/texture.js"></script>
-  <script src="js/fall.js"></script>
-  <script src="js/look.js"></script>
   <script src="js/deco.js"></script>
   <script src="js/finish.js"></script>
   <script src="js/pane.js"></script>
