@@ -3,9 +3,9 @@
 const Finish = (() => {
   const RAD = Math.PI / 180;
 
-  // 調整の項目。値は 0〜100（signed は −100〜100）
+  // 調整の項目。値は 0〜100（signed は −100〜100、min と max があればその間）
   const GROUPS = [
-    { id: 'shadow', title: '影', items: [{ key: 'shadow', label: '影の濃さ' }, { key: 'softness', label: '影のぼかし' }, { key: 'contact', label: '接地影（足元の濃い影）' }] },
+    { id: 'shadow', title: '影', items: [{ key: 'shadowTo', label: '影の伸びる向き', min: -180, max: 180, step: 5 }, { key: 'shadowLong', label: '影の長さ（ドールの高さに対する割合）', min: 10, max: 300, step: 5 }, { key: 'shadow', label: '影の濃さ' }, { key: 'softness', label: '影のぼかし' }, { key: 'contact', label: '接地影（足元の濃い影）' }] },
     { id: 'color', title: '色合わせ', items: [
       { key: 'brightness', label: '明るさ', signed: true }, { key: 'contrast', label: 'コントラスト', signed: true },
       { key: 'warmth', label: '色温度（右が暖色）', signed: true }, { key: 'saturation', label: '彩度', signed: true },
@@ -154,6 +154,26 @@ const Finish = (() => {
     const e = resolved.sunElevation;
     return { direction, elevation: e === null ? ASSUMED.elevation : Math.max(MIN_ELEVATION, e), assumed: e === null };
   }
+
+  // ---- 手で決める影（shadowSource: 'manual'。照明・窓の光など、太陽でない光の影） ----
+  // shadowTo：影の伸びる向き（カメラから見て 0 が奥、90 が右、±180 が手前、−90 が左。度）、shadowLong：平らな地面での影の長さ（ドールの高さに対する %）
+
+  const LONG = { min: 10, max: 300 };
+  const turn = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180;
+  // 選んだときの初めの値：太陽の向きが分かればその影と同じに、分からなければ右手前へ短めに伸ばす
+  function manualFrom({ direction, elevation }) {
+    if (direction === null) return { shadowTo: 135, shadowLong: 60 };
+    const round = (v) => Math.round(v / 5) * 5;
+    return { shadowTo: round(turn(direction + 180)), shadowLong: clamp(round(100 / Math.tan(elevation * RAD)), LONG.min, LONG.max) };
+  }
+  // 仕上げに使う光。手で決めた影なら、その影になる光（sun と同じ形）、ほかは太陽（sunLight）
+  function lightOf(finish, sunLight) {
+    if (finish.shadowSource !== 'manual') return sunLight;
+    const { shadowTo, shadowLong } = { ...manualFrom(sunLight), ...finish };
+    return { direction: turn(shadowTo + 180), elevation: Math.atan(100 / clamp(shadowLong, LONG.min, LONG.max)) / RAD, assumed: false };
+  }
+  // 向きの言い方（8方向）
+  const towardText = (deg) => ['奥', '右奥', '右', '右手前', '手前', '左手前', '左', '左奥'][((Math.round(deg / 45) % 8) + 8) % 8];
 
   // 立っているドールの板（足元が原点。u：右、z：上。cm）→ 切り抜きの画素。matrix は Compose.place の戻り値
   function board({ g, height, matrix: [a, b, c, d], marks }) {
@@ -432,5 +452,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, manualFrom, lightOf, towardText, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
 })();

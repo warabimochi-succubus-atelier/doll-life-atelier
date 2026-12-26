@@ -33,6 +33,23 @@ function extent(r, foot = { x: 1512, y: 2800 }) {
 }
 const cast = (direction, elevation, softness = 0, s = scene()) => Finish.shadow({ ...s, sun: { direction, elevation }, softness });
 
+test('手で決める影：太陽の影と同じ値から始まり、決めた向きと長さの光になる', () => {
+  const sunny = { direction: 45, elevation: 45, assumed: false };
+  assert.deepEqual(plain(Finish.manualFrom(sunny)), { shadowTo: -135, shadowLong: 100 });
+  assert.deepEqual(plain(Finish.manualFrom({ direction: null, elevation: 45 })), { shadowTo: 135, shadowLong: 60 });
+  assert.equal(Finish.manualFrom({ direction: 0, elevation: 8 }).shadowLong, 300);
+  const manual = Finish.lightOf({ shadowSource: 'manual', shadowTo: -135, shadowLong: 100 }, { direction: null, elevation: 45 });
+  near(manual.direction, 45, 1e-9); near(manual.elevation, 45, 1e-9);
+  assert.equal(Finish.lightOf({ shadowSource: 'pseudo', shadowTo: 0, shadowLong: 10 }, sunny), sunny);
+  assert.deepEqual([0, 45, 90, 135, 180, -180, -90, -20, -45].map(Finish.towardText), ['奥', '右奥', '右', '右手前', '手前', '手前', '左', '奥', '左奥']);
+  // 描いた影が、決めた向きへ、決めた長さだけ伸びる
+  const at = (shadowTo, shadowLong) => { const l = Finish.lightOf({ shadowSource: 'manual', shadowTo, shadowLong }, sunny); return extent(cast(l.direction, l.elevation)); };
+  const right = at(90, 100), left = at(-90, 100), front = at(180, 100), back = at(0, 100), long = at(90, 200);
+  assert.ok(right.right > 300 && left.left < -300 && Math.abs(right.right + left.left) < 60);
+  assert.ok(front.down > 200 && back.up < -100 && back.down < 60);
+  assert.ok(long.right > right.right * 1.6);
+});
+
 test('初めの値：晴れは暖かくくっきり、曇り・雨は明るく青寄りでやわらかく', () => {
   const at = (weather, template = null) => plain(Finish.initial({ weather, template }));
   const sunny = at('晴れ'), cloudy = at('曇り');
@@ -51,7 +68,7 @@ test('初めの値：晴れは暖かくくっきり、曇り・雨は明るく�
   assert.deepEqual([hand.shadow, hand.contact, hand.blur > 0], [0, 0, true]);
   // どの天候でも、すべての項目に値がある
   // （選ぶ欄の項目は、選べる値のどれか）
-  const items = Finish.GROUPS.flatMap((g) => g.items);
+  const items = Finish.GROUPS.flatMap((g) => g.items).filter((i) => !['shadowTo', 'shadowLong'].includes(i.key)); // 影の向きと長さは、手で決めるときに太陽の影から作る（manualFrom）
   for (const w of ['晴れ', '曇り', '雨', '日陰', '夕方', '夜', '室内', null]) {
     for (const { key, options } of items) {
       if (options) assert.ok(options.some(([v]) => v === at(w)[key]), `${w} ${key}`);

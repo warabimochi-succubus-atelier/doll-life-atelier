@@ -362,7 +362,7 @@ const Layers = (() => {
     function paint(x, s) {
       erase = s.erase ?? null;
       x.imageSmoothingQuality = 'high';
-      drawScene(x, s, { sun: Finish.sun(Shot.resolve(s.set), s.set.weather) });
+      drawScene(x, s, { sun: Finish.lightOf(s.finish, Finish.sun(Shot.resolve(s.set), s.set.weather)) }); // 影を手で決めたときは、その光
     }
 
     // 仕上げをしたドールと、縁に回り込む背景の光
@@ -454,7 +454,7 @@ const Layers = (() => {
       if (!inside) drawShades(x, s, w);
     }
 
-    // ドールの影：実写の影・向きのない影・太陽の向きから作る影と接地影のどれか
+    // ドールの影：実写の影・向きのない影・太陽の向き（か、手で決めた向き）から作る影と接地影のどれか
     function drawShades(x, { set, layout, placed: { height, matrix }, finish, plate }, { sun }) {
       // 実写の影を使うときは、太陽の向きから作る影と接地影は付けない（二重になるため）
       const real = plate && finish.shadowSource === 'real' && layout.part !== 'up';
@@ -471,7 +471,10 @@ const Layers = (() => {
         if (finish.shadow && sun.direction !== null) {
           drawShadow(x, cached('shadow', [where, sun, finish.softness, shade], () => tinted(Finish.shadow({ ...args, sun, softness: finish.softness }), shade)), finish.shadow);
         }
-        if (contact) drawShadow(x, cached('contact', [where, shade], () => tinted(Finish.contact(args), shade)), finish.contact);
+        // 手で決めた影の接地影は、足の輪郭に沿う影（向きのない影と同じもの）にする
+        if (contact && finish.shadowSource === 'manual') {
+          drawShadow(x, cached('soft', [layout.marks, height, matrix, ev(), 0, contact, shade], () => tinted(Finish.soft({ layout, height, matrix, mask: mask(), shadow: 0, contact, edge: shadowEdge }), shade)), 100);
+        } else if (contact) drawShadow(x, cached('contact', [where, shade], () => tinted(Finish.contact(args), shade)), finish.contact);
       }
     }
 
