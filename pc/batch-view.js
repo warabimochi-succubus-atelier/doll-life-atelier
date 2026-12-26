@@ -192,12 +192,13 @@ const BatchView = (() => {
     $('#batch-status').textContent = '';
     if (r.fatal) error(`「${list[r.done.length + r.failed.length].name}」を保存できなかったため、止めました。フォルダが使えるか、空き容量が足りるかを確かめてください。`);
     if (!packed) error('zip にまとめられませんでした。件数を減らして、もう一度試してください。');
-    const changed = r.done.filter((d) => d.result.changed).length, names = r.failed.map((f) => f.item.name);
+    const changed = r.done.filter((d) => d.result.changed).length, names = (inside) => r.failed.filter((f) => (f.error?.reason === 'window') === inside).map((f) => f.item.name);
     $('#batch-result').replaceChildren(...[
       r.stopped && 'やめました。',
       packed && r.done.length > 0 && `${r.done.length} 件を書き出しました。${to.text}`,
       changed > 0 && `${changed} 件は、選んだ動きを使えないため「ゆっくり寄る」にしました（足元が写っているか、奥行きを推定していないなど）。`,
-      names.length > 0 && `書き出せなかったもの：${names.join('、')}。合成の画面で開けるか確かめてください。`,
+      names(true).length > 0 && `動画にできなかったもの：${names(true).join('、')}。「窓の中に置く」を使った合成の動画は、まだ作れません。形式を画像にすると書き出せます。`,
+      names(false).length > 0 && `書き出せなかったもの：${names(false).join('、')}。合成の画面で開けるか確かめてください。`,
     ].filter(Boolean).map((textContent) => el('p', { textContent })));
     fill();
     if (!$('[data-view="batch"]').hidden) drawSamples(opening);

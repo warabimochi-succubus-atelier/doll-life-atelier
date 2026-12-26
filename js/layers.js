@@ -1,4 +1,4 @@
-// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨・雪 → 仕上げをしたドール → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨・雪 → 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
+// 合成の描画：背景（ぼかし）→ 影（実写の影・向きのない影・太陽の向きから作る影）→ 接地影 → ドールの後ろの雨・雪 → 仕上げをしたドール（窓の中に置くときは、影とドールをガラスの範囲だけに描く） → 前景（前景マスクで選んだ背景の画素）→ ドールの前の雨・雪 → 手前のぼけ（前景レイヤー）の順に重ねる。画面の見本と書き出しで同じものを使う
 const Layers = (() => {
   const SHADOW_COLOR = [12, 14, 28]; // 真っ黒より少し青い、屋外の影の色
   const ROOM_SHADOW = [18, 13, 10]; // 室内の影の色。青空の光が入らないので、青くしない
@@ -473,6 +473,7 @@ const Layers = (() => {
     // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
     // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う。
     // depthMap：背景の奥行き（js/depth.js の pack の形と version。なければ null）。あれば、距離に応じたぼかしに使う
+    // window：窓の中に置くときのガラス（js/pane.js の形と version。なければ null）。reflect：映り込みを残す強さ、light：部屋の明かりの中心（Scene.place が決める）
     // take：雨・雪の種に使う（同じドール写真なら、いつも同じに降る）
     // part：動画のために層を分けて描くとき、'back'（背景・影・かすみ）・'doll'（ドール）・'fore'（前景）・'near'（手前のぼけ）のどれか。雨・雪は描かない。
     // その戻り値は、降るものの値 { v, seed, splash（しぶきを描くか） }（なければ null）
@@ -511,10 +512,12 @@ const Layers = (() => {
     // 背景から、ドールの前の雨・雪まで（手前のぼけより下）
     function drawScene(x, s, w, part = null) {
       const { fall, seed, ground } = w, { set, foreground } = s;
-      const splash = ground && set.template !== 'hand';
+      const pane = s.window ? cached('pane', s.window.version ?? 0, () => paneOf(s.window)) : null; // 選んだ所がなければ null
+      const splash = ground && set.template !== 'hand' && !pane;
       x.imageSmoothingQuality = 'high';
-      if (!part || part === 'back') drawBack(x, s, w, splash, !part);
-      if (!part || part === 'doll') drawDoll(x, s, w);
+      if (!part || part === 'back') drawBack(x, s, w, splash, !part, Boolean(pane));
+      if (pane) drawInside(x, s, w, pane);
+      else if (!part || part === 'doll') drawDoll(x, s, w);
       if (foreground && (!part || part === 'fore')) {
         const f = cached('front', foreground.version ?? 0, () => front(foreground));
         if (f) x.drawImage(f.canvas, f.x, f.y, f.width, f.height);
@@ -523,9 +526,54 @@ const Layers = (() => {
       return fall && { v: fall, seed, splash: fall.fall === 'rain' && splash };
     }
 
-    // ドールの後ろ：背景・影・後ろの雨や雪
-    function drawBack(x, s, { sun, fall, seed, horizon }, splash, grains) {
-      const { set, layout, placed: { height, matrix }, finish, plate, sharp, depthMap = null } = s;
+    // 窓のガラスの形（不透明さ）と、その範囲（背景の画素）
+    function paneOf(m) {
+      const b = Mask.bounds(m);
+      if (!b) return null;
+      const c = canvas(m.width, m.height), x = context(c), image = x.createImageData(m.width, m.height), k = bgSize.width / m.width;
+      for (let i = 0; i < m.data.length; i++) image.data[i * 4 + 3] = m.data[i];
+      x.putImageData(image, 0, 0);
+      return { canvas: c, x: b.x * k, y: b.y * k, width: b.width * k, height: b.height * k };
+    }
+
+    // 窓の中：影とドールを、ガラスの範囲だけに描く。x は、拡大縮小とずらしだけの変換であること
+    function drawInside(x, s, w, pane) {
+      const { a: k, e, f } = x.getTransform(), c = x.canvas;
+      const left = Math.max(0, Math.floor(pane.x * k + e) - 1), top = Math.max(0, Math.floor(pane.y * k + f) - 1);
+      const width = Math.min(c.width, Math.ceil((pane.x + pane.width) * k + e) + 1) - left, height = Math.min(c.height, Math.ceil((pane.y + pane.height) * k + f) + 1) - top;
+      if (width <= 0 || height <= 0) return;
+      // ガラスの範囲と同じ大きさの Canvas に、背景の画素を単位にして描く
+      const layer = (draw) => {
+        const t = canvas(width, height), tx = context(t);
+        tx.setTransform(k, 0, 0, k, e - left, f - top);
+        tx.imageSmoothingQuality = 'high';
+        draw(tx);
+        tx.setTransform(1, 0, 0, 1, 0, 0);
+        return { canvas: t, x: tx };
+      };
+      const cover = (tx) => tx.drawImage(pane.canvas, 0, 0, bgSize.width, bgSize.height);
+      const made = [];
+      const put = (t) => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(t.canvas, left, top); x.restore(); };
+      if (!s.window.glass) {
+        // 開いた窓や戸：ふつうに重ねて、選んだ所の形に切り取る
+        made.push(layer((tx) => { drawShades(tx, s, w); drawDoll(tx, s, w); tx.globalCompositeOperation = 'destination-in'; cover(tx); }));
+        put(made[0]);
+      } else {
+        const pixels = (t) => { made.push(t); return t.x.getImageData(0, 0, width, height); };
+        const shade = pixels(layer((tx) => drawShades(tx, s, w))).data, doll = pixels(layer((tx) => drawDoll(tx, s, w))).data, mask = pixels(layer(cover)).data;
+        const base = x.getImageData(left, top, width, height);
+        Pane.compose(base.data, doll, shade, mask, width, height, {
+          view: { x: (left - e) / k, y: (top - f) / k, k: 1 / k }, glass: pane, light: s.light, values: { ...s.window, reflect: s.reflect },
+        });
+        made[0].x.putImageData(base, 0, 0);
+        put(made[0]);
+      }
+      made.forEach(release);
+    }
+
+    // ドールの後ろ：背景・影・後ろの雨や雪。inside（窓の中に置く）なら、影はここでは描かない（drawInside）
+    function drawBack(x, s, w, splash, grains, inside) {
+      const { set, layout, placed: { height }, finish, sharp, depthMap = null } = s, { fall, seed, horizon } = w;
       // 背景：奥行きの推定があればそれで、なければ地面の式でぼかす。
       // 前の版で保存した仕上げ（blurDepth がない）と、どちらも決められないときは、全体を同じ強さでぼかす
       const byDepth = finish.blur && finish.blurDepth;
@@ -538,7 +586,12 @@ const Layers = (() => {
         const k = cached('sharp', sharp.version, () => sharpLayer(sharp));
         if (k) x.drawImage(k.canvas, k.x, k.y, k.width, k.height);
       }
+      if (!inside) drawShades(x, s, w);
+      if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, splash, grains);
+    }
 
+    // ドールの影：実写の影・向きのない影・太陽の向きから作る影と接地影のどれか
+    function drawShades(x, { set, layout, placed: { height, matrix }, finish, plate }, { sun }) {
       // 実写の影を使うときは、太陽の向きから作る影と接地影は付けない（二重になるため）
       const real = plate && finish.shadowSource === 'real' && layout.part !== 'up';
       const shade = set.weather === '室内' ? ROOM_SHADOW : SHADOW_COLOR;
@@ -556,7 +609,6 @@ const Layers = (() => {
         }
         if (contact) drawShadow(x, cached('contact', [where, shade], () => tinted(Finish.contact(args), shade)), finish.contact);
       }
-      if (fall) drawFallBack(x, { layout, height }, fall, seed, horizon, splash, grains);
     }
 
     function dispose() { for (const k of Object.keys(cache)) { release(cache[k].value); delete cache[k]; } }

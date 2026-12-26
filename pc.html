@@ -669,6 +669,47 @@
               <p class="error" id="fg-error" role="alert" hidden>前景を保存できませんでした。端末の空き容量を確かめてください。</p>
             </div>
             <div class="card">
+              <h3>窓の中に置く</h3>
+              <p>窓のガラスを選ぶと、ドールをガラスの奥に置きます。窓枠・桟・カーテンは選ばずに残すと、ドールの手前に来ます。足元まである窓や、開いた窓・戸にも使えます。</p>
+              <div class="field">
+                <label for="pane-mode">選び方</label>
+                <select id="pane-mode">
+                  <option value="corner">角をつないで囲む</option>
+                  <option value="pick">クリックで選ぶ（暗い・一色のガラス）</option>
+                  <option value="whole">なぞる</option>
+                  <option value="erase">戻す（なぞる）</option>
+                </select>
+              </div>
+              <div class="field" id="pane-size-field" hidden>
+                <label for="pane-size">ブラシの太さ</label>
+                <input type="range" id="pane-size" min="1" max="100" value="35">
+              </div>
+              <div class="field" id="pane-near-field" hidden>
+                <label for="pane-near">クリックで広がる範囲</label>
+                <input type="range" id="pane-near" min="5" max="100" value="35">
+              </div>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="pane-edit" aria-pressed="false">選ぶ</button>
+                <button type="button" class="btn btn-small" id="pane-close" hidden disabled>囲みを閉じる</button>
+                <button type="button" class="btn btn-small" id="pane-undo" disabled>1つ戻す</button>
+                <button type="button" class="btn btn-small" id="pane-clear">すべて消す</button>
+              </div>
+              <p class="hint" id="pane-hint" role="status" hidden></p>
+              <div id="pane-body" hidden>
+                <div class="field">
+                  <label for="pane-glass">窓の様子</label>
+                  <select id="pane-glass">
+                    <option value="closed">閉まっている（ガラスの奥）</option>
+                    <option value="open">開いている（ガラスなし）</option>
+                  </select>
+                </div>
+                <div id="pane-sliders"></div>
+                <div class="tools"><button type="button" class="btn btn-small" id="pane-auto">映り込みを自動に戻す</button></div>
+                <p class="hint" id="pane-touched" hidden>仕上げを手で変えてあるため、背景のぼかしや影は前のままです。「仕上げ」の「初めの値に戻す」を押すと、窓の中に合う値になります。</p>
+              </div>
+              <p class="error" id="pane-error" role="alert" hidden>窓を保存できませんでした。端末の空き容量を確かめてください。</p>
+            </div>
+            <div class="card">
               <h3>手前のぼけ（花・枝）</h3>
               <p>カメラのすぐ前にある花や枝の、大きなぼけを重ねて奥行きを出します。iPhone の写真アプリで花や枝を長押しして切り抜き、受け取りサーバーで送った画像を使います。</p>
               <label class="btn" id="front-add">
@@ -774,6 +815,7 @@
               <div class="field">
                 <label for="video-kind">動き</label>
                 <select id="video-kind"></select>
+                <p class="hint" id="video-window" hidden>「窓の中に置く」を使った合成の動画は、まだ作れません。画像の書き出しは使えます。</p>
                 <p class="hint" id="video-feet" hidden>「背景をずらす」は、足元が写っていないときに選べます（足が地面を滑って見えるため）。足元を写したまま景色を動かすなら「奥行きのある動き」を選びます。写っている範囲を「アップ」にするか、「切り取り」で足元を外してください。</p>
                 <p class="hint" id="video-deep" hidden>足元は止めたまま、遠くの景色ほど大きく動かします。細い草や枝、柵のある背景では、そのまわりがゆがんで見えることがあります。そのときは、動きの大きさを「小さめ」にしてください。</p>
                 <div id="video-depth" hidden>
@@ -1197,6 +1239,7 @@
   <script src="js/look.js"></script>
   <script src="js/deco.js"></script>
   <script src="js/finish.js"></script>
+  <script src="js/pane.js"></script>
   <script src="js/depth.js"></script>
   <script src="js/ml-files.js"></script>
   <script src="js/depth-model.js"></script>

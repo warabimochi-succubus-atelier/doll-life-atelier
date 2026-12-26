@@ -192,13 +192,15 @@ const Compose = (() => {
     return foot;
   }
 
-  // 切り抜きの切れている辺が、背景の中に見えているか。辺の両端が背景の同じ側の外にあれば、見えていない
-  function cutVisible({ set, box, cut }, matrix) {
+  // 切り抜きの切れている辺が、背景の中に見えているか。辺の両端が背景の同じ側の外にあれば、見えていない。
+  // shown(点)：その点にドールを描くか（窓の中に置くときは、ガラスの中だけ）
+  function cutVisible({ set, box, cut }, matrix, shown = null) {
     const t = Math.max(set.width, set.height) * 0.003;
     return ['bottom', 'left', 'right'].some((side) => {
       if (!cut[side]) return false;
       const ps = edge(matrix, box, side), all = (f) => ps.every(f);
-      return !(all((p) => p.x <= t) || all((p) => p.x >= set.width - t) || all((p) => p.y <= t) || all((p) => p.y >= set.height - t));
+      return !(all((p) => p.x <= t) || all((p) => p.x >= set.width - t) || all((p) => p.y <= t) || all((p) => p.y >= set.height - t))
+        && (!shown || Array.from({ length: 41 }, (_, i) => i / 40).some((k) => shown({ x: ps[0].x + (ps[1].x - ps[0].x) * k, y: ps[0].y + (ps[1].y - ps[0].y) * k })));
     });
   }
 
