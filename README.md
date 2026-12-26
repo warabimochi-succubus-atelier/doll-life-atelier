@@ -159,7 +159,7 @@ js/doll-view.js             ドールの一覧と登録の画面
 js/settings-view.js         設定の画面
 js/qr-read.js               カメラの映像から QR コードを読む（PC の受け取りの窓の QR コード）
 js/pc-link.js               PC の受け取りのページのアドレスの判定（家の中のアドレスだけを通す）
-js/send-view.js             「送る」の画面（QR コードを読み、PC の受け取りのページを枠の中に開く）
+js/send-view.js             「送る・受け取る」の画面（QR コードを読み、PC の受け取りのページを枠の中に開く）
 js/take.js                  ドール写真と切り抜きのペアの確認、背景との照合
 js/compose.js               合成の計算（切り抜きの印、ドールの大きさと置き方）
 js/finish.js                仕上げの計算（影、色合わせ、縁の色かぶり除去、ぼかし）

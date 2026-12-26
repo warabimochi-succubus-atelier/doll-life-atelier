@@ -27,7 +27,7 @@
     try {
       const blob = await (await fetch(link.href)).blob();
       await Receive.send(new File([blob], link.download, { type: blob.type }));
-      state('送り出しに置きました。iPhone の撮影ガイドの「送る」で開くページの「完成した画像を見る」で受け取れます。');
+      state('送り出しに置きました。iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。');
     } catch (e) {
       if (!e.offline) console.error(e);
       state(e.offline ? OFFLINE : e.userMessage || '送れませんでした。');
