@@ -11,14 +11,6 @@ test('書き出せるのは、切り抜きと置き方があるドール写真�
   assert.equal(Batch.ready({ cutout: null, layout: { foot: {} } }), false);
 });
 
-test('選んだ動きを使えない合成は「ゆっくり寄る」にする', () => {
-  const s = { set: { width: 3000, height: 4000 }, layout: { part: 'full', foot: { x: 1500, y: 3400 } }, finish: { fall: 'none' }, depthMap: null };
-  assert.equal(Batch.kindFor(s, 'slideRight'), 'in'); // 足元が写っている
-  assert.equal(Batch.kindFor(s, 'none'), 'in'); // 雨も雪もない
-  assert.equal(Batch.kindFor(s, 'left'), 'left');
-  assert.equal(Batch.kindFor({ ...s, layout: { ...s.layout, part: 'up' } }, 'slideRight'), 'slideRight');
-});
-
 test('ファイルの名前：同じ日時に順番の番号を付け、枚数が多いときは桁を増やす', () => {
   const d = new Date(2026, 11, 22, 9, 5, 7);
   assert.equal(Batch.name('Atelier', d, 0, 3), 'atelier-20261222-090507-01');

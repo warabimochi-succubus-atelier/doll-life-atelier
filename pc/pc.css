@@ -173,6 +173,6 @@
 .batch-name { display: flex; align-items: center; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
 .batch-name input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 .batch-state { color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
-#batch-list + .hint, #batch-video + .hint { margin-top: 12px; }
+#batch-list + .hint, .field + .hint:has(#batch-where) { margin-top: 12px; }
 #batch-progress { display: block; width: 100%; margin-top: 12px; }
 #batch-result { margin-top: 8px; font-size: 14px; }

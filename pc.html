@@ -5,7 +5,7 @@
   <!-- PC のアプリの入口。iPhone の PWA（index.html・sw.js のキャッシュ）には入れない。
        読み込めるのはこのサイトのファイルだけ。通信は、同じ PC の受け取りサーバーの口（127.0.0.1:8771）と、
        機械学習のファイルを取る先（版を固定した jsDelivr と Hugging Face。js/ml-files.js・js/depth-model.js・js/cutout.js。写真は送らない）だけ -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: http://127.0.0.1:8771 https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob: http://127.0.0.1:8771 https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- 名前は js/app-info.js と同じにする（tests/app-files.test.js で確かめる） -->
   <title>Doll Life Atelier（PC）</title>
@@ -495,7 +495,6 @@
             <button type="button" data-panel="crop" aria-pressed="false">切り取り</button>
             <button type="button" data-panel="deco" aria-pressed="false">飾り</button>
             <button type="button" data-panel="export" aria-pressed="false">書き出し</button>
-            <button type="button" data-panel="video" aria-pressed="false">動画</button>
           </div>
           <div class="pc-tab-panel" data-panel="size">
             <div class="adjust">
@@ -808,41 +807,6 @@
               <button type="button" class="btn btn-primary" id="compose-export">書き出す</button>
             </div>
           </div>
-          <div class="pc-tab-panel" data-panel="video" hidden>
-            <div class="card">
-              <h3>動画</h3>
-              <p class="hint">今の合成から、短い動画（MP4）を作ります。雨や雪を降らせているときは、動画の中で降り続けます。</p>
-              <div class="field">
-                <label for="video-kind">動き</label>
-                <select id="video-kind"></select>
-                <p class="hint" id="video-window" hidden>「窓の中に置く」を使った合成の動画は、まだ作れません。画像の書き出しは使えます。</p>
-                <p class="hint" id="video-feet" hidden>「背景をずらす」は、足元が写っていないときに選べます（足が地面を滑って見えるため）。足元を写したまま景色を動かすなら「奥行きのある動き」を選びます。写っている範囲を「アップ」にするか、「切り取り」で足元を外してください。</p>
-                <p class="hint" id="video-deep" hidden>足元は止めたまま、遠くの景色ほど大きく動かします。細い草や枝、柵のある背景では、そのまわりがゆがんで見えることがあります。そのときは、動きの大きさを「小さめ」にしてください。</p>
-                <div id="video-depth" hidden>
-                  <p class="finish-note" id="video-depth-status" role="status"></p>
-                  <progress id="video-depth-progress" max="1" value="0" hidden></progress>
-                  <div class="tools"><button type="button" class="btn btn-small" id="video-depth-run">奥行きを推定する</button></div>
-                </div>
-              </div>
-              <div class="field" id="video-amount-field">
-                <label for="video-amount">動きの大きさ</label>
-                <select id="video-amount"></select>
-              </div>
-              <div class="field" id="video-turn-field">
-                <label for="video-turn">進み方</label>
-                <select id="video-turn"><option value="once">片道</option><option value="back">行って戻る（くり返しても、つながる）</option></select>
-              </div>
-              <div class="field">
-                <label for="video-seconds">長さ</label>
-                <select id="video-seconds"></select>
-              </div>
-              <p>音は入りません。位置情報などの撮影情報は書き込みません。</p>
-              <p class="error" id="video-unable" hidden>この端末のブラウザでは動画を作れません。Chrome か Edge の新しい版で開いてください。</p>
-              <button type="button" class="btn btn-primary" id="video-make">動画を作る</button>
-              <p class="hint" id="video-state" role="status"></p>
-              <p class="error" id="video-error" role="alert" hidden></p>
-            </div>
-          </div>
         </div>
       </div>
     </section>
@@ -850,7 +814,7 @@
     <section class="view" data-view="batch" hidden>
       <p><a href="#sets" class="back">‹ 撮影セットの一覧</a></p>
       <h2>まとめて書き出す</h2>
-      <p class="hint">保存してある合成を選んで、画像か動画を一度に書き出します。合成の画面で決めた配置と仕上げを、そのまま使います。</p>
+      <p class="hint">保存してある合成を選んで、画像を一度に書き出します。合成の画面で決めた配置と仕上げを、そのまま使います。</p>
       <p class="empty" id="batch-empty" hidden>書き出せる合成がまだありません。<br>ドール写真の「合成する」で、ドールを背景に置いてください。</p>
       <div class="pc-split" id="batch-body" hidden>
         <div>
@@ -865,29 +829,9 @@
           <p id="batch-count" role="status"></p>
           <div class="field">
             <label for="batch-type">形式</label>
-            <select id="batch-type"><option value="image/jpeg">画像：JPEG（写真向き）</option><option value="image/png">画像：PNG（劣化なし・容量大）</option><option value="video/mp4">動画：MP4</option></select>
-          </div>
-          <div id="batch-video" hidden>
-            <div class="field">
-              <label for="batch-kind">動き</label>
-              <select id="batch-kind"></select>
-              <p class="hint">選んだ動きを使えない合成は、「ゆっくり寄る」にします。</p>
-            </div>
-            <div class="field" id="batch-amount-field">
-              <label for="batch-amount">動きの大きさ</label>
-              <select id="batch-amount"></select>
-            </div>
-            <div class="field" id="batch-turn-field">
-              <label for="batch-turn">進み方</label>
-              <select id="batch-turn"><option value="once">片道</option><option value="back">行って戻る（くり返しても、つながる）</option></select>
-            </div>
-            <div class="field">
-              <label for="batch-seconds">長さ</label>
-              <select id="batch-seconds"></select>
-            </div>
+            <select id="batch-type"><option value="image/jpeg">JPEG（写真向き）</option><option value="image/png">PNG（劣化なし・容量大）</option></select>
           </div>
           <p class="hint"><span id="batch-where"></span>書き出している間に、この画面を離れるとやめます。位置情報などの撮影情報は書き込みません。</p>
-          <p class="error" id="batch-unable" hidden>この端末のブラウザでは動画を作れません。Chrome か Edge の新しい版で開いてください。</p>
           <button type="button" class="btn btn-primary" id="batch-run">書き出す</button>
           <progress id="batch-progress" max="1" value="0" hidden></progress>
           <p class="hint" id="batch-status" role="status"></p>
@@ -1160,16 +1104,6 @@
     </div>
   </dialog>
 
-  <dialog id="video-dialog" class="dialog" aria-labelledby="video-title">
-    <h2 id="video-title">動画ができました</h2>
-    <video id="video-result" class="export-image" loop muted autoplay playsinline controls></video>
-    <p class="hint" id="video-size"></p>
-    <div class="dialog-foot">
-      <button type="button" class="btn" id="video-close">閉じる</button>
-      <a class="btn btn-primary" id="video-download">ファイルに保存</a>
-    </div>
-  </dialog>
-
   <dialog id="guide-qr-dialog" class="dialog" aria-labelledby="guide-qr-title">
     <h2 id="guide-qr-title">iPhone の撮影ガイドを入れる</h2>
     <img id="guide-qr" class="guide-qr" alt="iPhone の撮影ガイドのアドレスの QR コード">
@@ -1257,12 +1191,6 @@
   <script src="js/layers.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/choose.js"></script>
-  <script src="js/motion.js"></script>
-  <script src="js/camera-move.js"></script>
-  <script src="js/mp4.js"></script>
-  <script src="js/parallax.js"></script>
-  <script src="js/video-fx.js"></script>
-  <script src="js/video.js"></script>
   <script src="js/batch.js"></script>
   <script src="js/set-view.js"></script>
   <script src="pc/cut-queue.js"></script>
@@ -1278,7 +1206,6 @@
   <script src="pc/receive.js"></script>
   <script src="pc/receive-view.js"></script>
   <script src="pc/compose-pc.js"></script>
-  <script src="pc/video-view.js"></script>
   <script src="pc/choice-view.js"></script>
   <script src="pc/stand-view.js"></script>
   <script src="pc/batch-view.js"></script>

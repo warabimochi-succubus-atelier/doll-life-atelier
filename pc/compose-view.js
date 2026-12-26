@@ -203,7 +203,7 @@ const ComposeView = (() => {
   function update(save = true) {
     const { layout } = now;
     const p = Scene.place(now);
-    dispatchEvent(new Event('composechange')); // 動画のタブに知らせる
+    dispatchEvent(new Event('composechange')); // 見くらべて選ぶ・丸い台を消すの画面に知らせる
     const ratio = p.computed ? Math.round((p.height / p.computed) * 100) : null;
     const up = layout.part === 'up', open = up && Compose.cutVisible({ ...now, cut: now.sides }, p.matrix, Mask.painted(now.window) ? inPane : null);
     const where = up ? 'ドールを撮ったときと同じ距離に置いています' : `カメラの高さ ${now.set.cameraHeight}cm、${Shot.resolve(now.set).slope ? `${Shot.slopeText(now.set.slope.angle)}、` : ''}ドールまで約 ${(p.distance / 100).toFixed(1)}m`;
@@ -1283,7 +1283,6 @@ const ComposeView = (() => {
   function showDepth() {
     const s = now, box = $('#depth-box');
     if (!s) return;
-    dispatchEvent(new Event('depthchange')); // 動画のタブに知らせる
     box.hidden = !(s.finish.blurDepth && Depth.ready(s.set, s.layout.part));
     const busy = depthBusy?.setId === s.set.id ? depthBusy : null, bar = $('#depth-progress');
     $('#depth-run').hidden = Boolean(s.depthMap || depthBusy);
@@ -1294,9 +1293,6 @@ const ComposeView = (() => {
         : depthBusy ? 'ほかの背景の奥行きを推定しています。終わると、この背景を推定します。'
           : depthError || `機械学習で背景の奥行きを推定すると、ドールのすぐ後ろの草や物も距離に合わせてぼかせます。${depthMissing ? `初めての推定では、機械学習のファイル（約 ${MB(depthMissing)} MB）をダウンロードします（写真は送りません）。2回目からは、背景を開くと自動で推定します。` : ''}`;
   }
-
-  // 奥行きの様子（動画のタブに出す）。busy：この背景を推定している間の { text, part }、waiting：ほかの背景を推定しているか、failed：失敗したか、missing：まだ取っていないファイルの大きさ（MB）
-  const depthState = () => ({ busy: depthBusy && depthBusy.setId === now?.set.id ? depthBusy : null, waiting: Boolean(depthBusy), failed: Boolean(depthError), missing: MB(depthMissing) });
 
   // まだ取っていないファイルの大きさを調べ直す（推論の道具は切り抜きと共通なので、先に取り終えていることがある）
   async function checkDepthMissing() {
@@ -1583,7 +1579,7 @@ const ComposeView = (() => {
   // アプリを切り替えたときに、待っている保存を済ませる
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
-  // current：開いている合成の状態（開いていなければ null）。動画のタブ（pc/video-view.js）が使う
+  // current：開いている合成の状態（開いていなければ null）。見くらべて選ぶ（pc/choice-view.js）と丸い台を消す（pc/stand-view.js）が使う
   $('#size-real').addEventListener('click', () => { if (now) { chooseItem('factor'); setLife(0); } });
 
   // setSize：大きさを決めて、スライダーに出す（見くらべて選ぶ。pc/choice-view.js）。{ life：見立ての身長 cm } か { factor：倍率 } か、選ぶ前の値 { layout, keep：ドールが覚えていた身長 }
@@ -1601,5 +1597,5 @@ const ComposeView = (() => {
     update();
   }
 
-  return { show, leave, load, fileName, current: () => now, byLife, setSize, setColor, erased, setErased, depthState, estimateDepth };
+  return { show, leave, load, fileName, current: () => now, byLife, setSize, setColor, erased, setErased };
 })();
