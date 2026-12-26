@@ -208,6 +208,7 @@ prototypes/                 試作と検証（本体とは別）
   send-check/               ホーム画面のアプリの中から PC の受け取りページを開けるか
   overlay-check/            撮影ガイドの重ね合わせ
   window-check/             閉まった窓の奥にドールを置く（本体には入れていない）
+  glass-pick/               窓のガラスを、枠とクリックで選ぶ補助（本体には入れていない）
   height-check/             カメラの高さを 8th Wall Engine で測れるか（誤差が大きく、使わないと結論。node_modules と vendor/ はコミットしない）
   heic-depth/               HEIC に入っている奥行きを取り出せるか
   depth-check/              背景の奥行きの推定
