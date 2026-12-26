@@ -1027,8 +1027,8 @@ const ComposeView = (() => {
   const sliders = new Map(); // 項目の名前 → { input, output, signed }
   const notes = {}; // グループの名前 → 説明の文の要素
   $('#finish-groups').append(...Finish.GROUPS.flatMap(({ id, title, items }) => {
-    const body = items.map(({ key, label, signed }) => {
-      const input = el('input', { type: 'range', id: `finish-${key}`, min: signed ? -100 : 0, max: 100, step: 1 }), output = el('output', {});
+    const body = items.map(({ key, label, signed, min = signed ? -100 : 0, max = 100, step = 1 }) => {
+      const input = el('input', { type: 'range', id: `finish-${key}`, min, max, step }), output = el('output', {});
       input.addEventListener('input', () => {
         if (!now) return;
         now.finish[key] = Number(input.value);
@@ -1047,15 +1047,16 @@ const ComposeView = (() => {
 
   function showValue(key) {
     const { output, signed } = sliders.get(key), v = now.finish[key];
-    output.textContent = signed && v > 0 ? `+${v}` : String(v);
+    if (v === undefined) return; // 影を手で決めるまでは、向きと長さの値がない
+    output.textContent = key === 'shadowTo' ? `${Finish.towardText(v)}（${v}°）` : key === 'shadowLong' ? `${v}%` : signed && v > 0 ? `+${v}` : String(v);
   }
 
   function fillFinish() {
     const { set, take } = now, { weather } = set, tint = Scene.tintOf(now, now.layout);
-    for (const [key, { input }] of sliders) { input.value = now.finish[key]; showValue(key); }
+    for (const [key, { input }] of sliders) { input.value = now.finish[key] ?? 0; showValue(key); }
     $('#finish-source').querySelector('[value="real"]').hidden = !now.plate;
     $('#finish-source').value = now.finish.shadowSource === 'real' && !now.plate ? 'pseudo' : now.finish.shadowSource;
-    showSoftness();
+    showShadowSliders();
     const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。明るさと色温度は、色合わせの「見くらべて選ぶ」で合わせられます。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
     const one = (!tint || tint.guessed) && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
     const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
@@ -1068,7 +1069,7 @@ const ComposeView = (() => {
 
   // 影が付かない理由などを知らせる
   function finishNotes() {
-    const { set, layout, placed, finish } = now, sun = Finish.sun(Shot.resolve(set), set.weather);
+    const { set, layout, placed, finish } = now, sun = Finish.lightOf(finish, Finish.sun(Shot.resolve(set), set.weather));
     const note = layout.part === 'up' ? '足元が写っていないアップでは、地面の影を付けません。'
       : now.plate && finish.shadowSource === 'real' ? '実写の影を使っています（影の濃さ 100 で、撮ったときの濃さ）。影の向きは家で撮ったときのままなので、背景の太陽の向きと合っているかを確かめてください。接地影は付けません。'
       : !finish.shadow && !finish.contact ? ''
@@ -1076,6 +1077,7 @@ const ComposeView = (() => {
         : '向きのない、やわらかい影を足元に付けています（曇り・雨・日陰・室内の光）。「影の濃さ」で服の下の広い影、「接地影」で足の輪郭に沿う影の濃さを変えます。')
       : !Finish.ground({ set, layout, height: placed.height }) ? '足元が地面の上にないため、影を付けられません。'
         : !finish.shadow ? ''
+          : finish.shadowSource === 'manual' ? '影の向きと長さは、手で決めた値です。「光の当たる側を明るく」も、この影になる光の向きで付けます。'
           : sun.direction === null ? `${Guide.light(Shot.resolve(set), set.weather).text}。太陽の影は付きません。`
             : sun.assumed ? '太陽の高さが分からないため、45° とみなして影を付けています。' : '';
     notes.shadow.textContent = note;
@@ -1180,9 +1182,23 @@ const ComposeView = (() => {
   }
   $('#depth-run').addEventListener('click', estimateDepth);
 
-  $('#finish-source').addEventListener('change', (e) => { if (!now) return; now.finish.shadowSource = e.target.value; now.touched = true; showSoftness(); update(); });
-  // 向きのない影では、影のぼかしは使わない
-  function showSoftness() { sliders.get('softness').input.closest('.slider').hidden = now.finish.shadowSource === 'soft'; }
+  $('#finish-source').addEventListener('change', (e) => {
+    if (!now) return;
+    now.finish.shadowSource = e.target.value;
+    now.touched = true;
+    if (e.target.value === 'manual') {
+      // 初めて選んだときは、太陽の影と同じ向きと長さから始める。影のない仕上げ（夜など）では、濃さも付ける
+      now.finish = { ...Finish.manualFrom(Finish.sun(Shot.resolve(now.set), now.set.weather)), ...now.finish, shadow: now.finish.shadow || 40 };
+    }
+    fillFinish();
+    update();
+  });
+  // 影の作り方で使わない項目を隠す：影のぼかしは向きのない影で、向きと長さは手で決めるとき以外で使わない
+  function showShadowSliders() {
+    const source = now.finish.shadowSource, hide = (key, v) => { sliders.get(key).input.closest('.slider').hidden = v; };
+    hide('softness', source === 'soft');
+    for (const key of ['shadowTo', 'shadowLong']) hide(key, source !== 'manual');
+  }
   $('#finish-reset').addEventListener('click', () => {
     now.finish = Scene.initialFinish(now, now.layout);
     now.touched = false;
