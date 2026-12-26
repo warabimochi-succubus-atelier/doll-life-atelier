@@ -7,7 +7,7 @@ const { Story, Shot } = load();
 
 test('場面の一覧：同じ id がなく、案内の文がそろっている', () => {
   assert.equal(new Set(Story.LIST.map((s) => s.id)).size, Story.LIST.length);
-  for (const s of Story.LIST) for (const k of ['place', 'label', 'ease', 'doing', 'back', 'pose', 'gaze', 'camera']) assert.ok(s[k], `${s.id} の ${k}`);
+  for (const s of Story.LIST) for (const k of ['place', 'label', 'doing']) assert.ok(s[k], `${s.id} の ${k}`);
 });
 
 test('家の中の場面で、天候が室内でないときだけ知らせる', () => {

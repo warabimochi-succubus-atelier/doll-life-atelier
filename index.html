@@ -51,9 +51,9 @@
     <section class="view" data-view="sets" hidden>
       <div class="view-head">
         <h2>背景</h2>
-        <label class="btn btn-primary" id="set-add">
+        <label class="btn btn-primary">
           <input type="file" id="set-file" accept="image/*,.heic,.heif" class="visually-hidden">
-          <span id="set-add-text">背景写真を読み込む</span>
+          <span>背景写真を読み込む</span>
         </label>
       </div>
       <p class="hint">iPhone 標準のカメラで撮った写真を、フォトライブラリから選んでください。「写真を撮る」でその場で撮ると、撮影情報が残りません。ドール写真の照合・合成・書き出しは、PC のアプリで行います。</p>
@@ -63,12 +63,6 @@
       <ul class="sets" id="set-list"></ul>
       <p class="empty" id="set-empty" hidden>まだ背景がありません。<br>背景写真を読み込むと、画角・傾き・太陽の向きを計算し、撮影ガイドを出せます。</p>
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
-      <details class="card">
-        <summary>場面の一覧（背景を撮る前に）</summary>
-        <p>ドールを置く場所を空けて撮ります。ふつうに人を撮るつもりで、立って撮れば大丈夫です。合成では、ドールを「身長何cmの人」として立たせるかを選べます。家では、撮影ガイドに出る距離と高さで、ドールに近づいて撮ります。ドールを実物大で大きく写したいときは、置きたい場所の近くで、低い位置から撮ってください。</p>
-        <p>その子が何をしているところかを先に決めると、撮る背景が選びやすくなります。</p>
-        <ul class="templates" id="story-list"></ul>
-      </details>
     </section>
 
     <section class="view" data-view="set" hidden>

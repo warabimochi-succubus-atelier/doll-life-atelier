@@ -114,10 +114,6 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 summary { min-height: 28px; font-weight: 700; cursor: pointer; }
 .measure { margin-top: 10px; font-size: 14px; }
 .measure p { margin-top: 6px; color: var(--ink-2); }
-.templates { margin-top: 12px; padding: 0; list-style: none; }
-.templates li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
-.templates p { margin-top: 2px; }
-.ease { margin-left: 10px; color: var(--ink-2); font-size: 12px; }
 
 /* ---- ドール写真と照合 ---- */
 /* 透明な部分が分かるように、市松模様の上に出す */
