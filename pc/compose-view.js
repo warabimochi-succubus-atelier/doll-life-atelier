@@ -695,10 +695,10 @@ const ComposeView = (() => {
   function drawLook(x, k, ox, oy) {
     const r = Crop.fit(now.layout.crop, now.set), size = Compose.outputSize(r);
     const photo = { x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k };
-    Scene.lookOn(x, now, photo, photo, size.width / photo.width, Math.max(size.width, size.height));
+    Scene.lookOn(x, now, photo, size.width / photo.width, Math.max(size.width, size.height));
   }
 
-  // 飾りの欄の見本：書き出す画像全体を、枠ごと縮めて出す
+  // 飾りの欄の見本：書き出す画像全体を縮めて出す
   function drawDeco() {
     const canvas = $('#deco-canvas');
     if (!canvas.clientWidth) return; // 欄が隠れている
@@ -1345,13 +1345,11 @@ const ComposeView = (() => {
   // ---- 飾り ----
 
   const options = (id, table) => $(id).append(...Object.entries(table).map(([value, t]) => el('option', { value, textContent: t.label })));
-  options('#deco-frame', Deco.FRAMES);
-  options('#deco-color', Deco.COLORS);
   options('#deco-outline', Deco.OUTLINES);
   options('#deco-outline-color', Deco.COLORS);
   options('#deco-outline-width', Deco.WIDTHS);
   options('#deco-font', Deco.FONTS);
-  const DECO = { frame: '#deco-frame', color: '#deco-color', outline: '#deco-outline', outlineColor: '#deco-outline-color', outlineWidth: '#deco-outline-width' };
+  const DECO = { outline: '#deco-outline', outlineColor: '#deco-outline-color', outlineWidth: '#deco-outline-width' };
   let picked = -1, decoView = null; // 選んでいる置いた物の番号と、飾りの見本の変換（画面の点 = 書き出す画像の画素 × k + (ox, oy)）
 
   // 文字の幅を測る（当たり判定と、選んだ物の囲み）
@@ -1360,12 +1358,12 @@ const ComposeView = (() => {
   // 同梱の書体を読み込んでから描き直す（読み込む前は、ほかの書体で描かれる）
   Promise.all(Object.values(Deco.FONTS).map((f) => document.fonts.load(`${f.weight} 32px ${f.family}`))).then(() => { if (now) draw(); }, () => {});
 
-  // 飾りの値を変える。枠も縁取りも置いた物もなければ持たない
+  // 飾りの値を変える。縁取りも置いた物もなければ持たない
   function changeDeco(change) {
     const deco = structuredClone(Deco.of(now.layout));
     deco.items ??= [];
     change(deco);
-    if (deco.frame === 'none' && deco.outline === 'none' && !deco.items.length) delete now.layout.deco;
+    if (deco.outline === 'none' && !deco.items.length) delete now.layout.deco;
     else now.layout.deco = deco;
     fillDeco();
     update();
@@ -1375,10 +1373,7 @@ const ComposeView = (() => {
     const deco = Deco.of(now.layout), item = deco.items?.[picked];
     if (!item) picked = -1;
     for (const [key, id] of Object.entries(DECO)) $(id).value = deco[key];
-    $('#deco-color').disabled = deco.frame === 'none';
     $('#deco-outline-color').disabled = $('#deco-outline-width').disabled = deco.outline === 'none';
-    $('#deco-hint').textContent = Deco.hasMargin(deco)
-      ? '紙を足した分だけ、書き出す画像が大きくなります（長辺の上限を超えるときは、全体を縮めます）。風合いをかけているときは、紙にもかかります。' : '';
     $('#deco-item').hidden = !item;
     if (!item) return;
     const text = item.kind === 'text';

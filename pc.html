@@ -18,7 +18,8 @@
 <body class="pc">
   <header class="topbar">
     <img src="icons/face-96.png" alt="" width="32" height="32" class="brand-icon">
-    <h1 class="brand-name"><span data-app-name></span>（PC）</h1>
+    <!-- 名前は、画面のプログラムを読み込む前から出す（同じくテストで確かめる） -->
+    <h1 class="brand-name"><span data-app-name>Doll Life Atelier</span>（PC）</h1>
     <nav class="tabs" aria-label="画面の切り替え">
       <a href="#receive" data-tab="receive"><span>受け取った写真</span></a>
       <a href="#sets" data-tab="sets"><span>撮影セット</span></a>
@@ -58,6 +59,12 @@
   </aside>
 
   <main class="pc-main">
+    <!-- 起動中：画面のプログラムを読み込み終えるまで出す。片付けるのは pc/app.js（読み込めなかったときは pc/repair.js） -->
+    <div class="pc-starting" id="starting" role="status">
+      <img src="icons/face-96.png" alt="" width="96" height="96">
+      <p class="pc-starting-copy">うちの子が、生きている世界。</p>
+      <p class="pc-starting-state"><span class="pc-spinner" aria-hidden="true"></span>起動しています…</p>
+    </div>
     <section class="view" data-view="receive" hidden>
     <section aria-labelledby="received-title">
       <div class="view-head">
@@ -704,17 +711,8 @@
           <div class="pc-tab-panel" data-panel="deco" hidden>
             <div class="card">
               <h3>飾り</h3>
-              <p>書き出す画像に枠を付け、ドールの輪郭を縁取ります。</p>
+              <p>ドールの輪郭を縁取ったり、スタンプや文字を置いたりします。</p>
               <canvas id="deco-canvas" role="img" aria-label="飾りの見本"></canvas>
-              <div class="field">
-                <label for="deco-frame">枠</label>
-                <select id="deco-frame"></select>
-              </div>
-              <div class="field">
-                <label for="deco-color">枠の色</label>
-                <select id="deco-color"></select>
-              </div>
-              <p class="hint" id="deco-hint"></p>
               <h4>ドールの縁取り</h4>
               <div class="field">
                 <label for="deco-outline">縁取り</label>

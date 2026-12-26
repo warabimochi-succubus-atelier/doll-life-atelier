@@ -128,47 +128,42 @@ const Scene = (() => {
     return p;
   }
 
-  // Canvas の area（画素）に風合いをかける。photo は写真の位置（粒の位置の基準）、scale は Canvas の1画素に当たる書き出す画像の画素、
-  // long は書き出す写真の長辺。周辺の暗さは area の中心と隅で決める
-  function lookOn(x, { finish, take }, area, photo, scale, long) {
+  // Canvas に風合いをかける。photo は写真の位置（Canvas の画素。粒の位置の基準）、scale は Canvas の1画素に当たる書き出す画像の画素、
+  // long は書き出す写真の長辺。周辺の暗さは写真の中心と隅で決める
+  function lookOn(x, { finish, take }, photo, scale, long) {
     const c = x.canvas;
     if (!Look.active(finish)) return;
-    const left = Math.max(0, Math.floor(area.x)), top = Math.max(0, Math.floor(area.y)), w = Math.min(c.width, Math.ceil(area.x + area.width)) - left, h = Math.min(c.height, Math.ceil(area.y + area.height)) - top;
+    const left = Math.max(0, Math.floor(photo.x)), top = Math.max(0, Math.floor(photo.y)), w = Math.min(c.width, Math.ceil(photo.x + photo.width)) - left, h = Math.min(c.height, Math.ceil(photo.y + photo.height)) - top;
     if (w <= 0 || h <= 0) return;
     const image = x.getImageData(left, top, w, h);
     Look.apply(image.data, w, h, finish, {
       seed: Look.seed(take.id), scale, x: photo.x - left, y: photo.y - top, long,
-      frame: { x: area.x - left, y: area.y - top, width: area.width, height: area.height },
+      frame: { x: photo.x - left, y: photo.y - top, width: photo.width, height: photo.height },
     });
     x.putImageData(image, left, top);
   }
 
-  // 書き出す画像の大きさと、その中の写真の位置（飾りの枠を含める）
-  const box = (s) => Deco.box(Compose.outputSize(Crop.fit(s.layout.crop, s.set)), Deco.of(s.layout), Compose.MAX_EDGE);
+  // 書き出す画像の大きさ
+  const box = (s) => Compose.outputSize(Crop.fit(s.layout.crop, s.set));
 
-
-  // 書き出す画像のうち、スタンプと文字の下（紙・写真・風合い）を描く。このあと Deco.items を重ねる（風合いをかけず、くっきり残す）。x は、書き出す画像の画素で描けるように変換したコンテキスト。
+  // 書き出す画像のうち、スタンプと文字の下（写真・風合い）を描く。このあと Deco.items を重ねる（風合いをかけず、くっきり残す）。x は、書き出す画像の画素で描けるように変換したコンテキスト。
   // device：Canvas の1画素に当たる書き出す画像の画素と、その変換（風合いを Canvas の画素でかけるため）
   function compose(x, s, layers, b, device) {
-    const crop = Crop.fit(s.layout.crop, s.set), deco = Deco.of(s.layout), p = b.photo;
-    Deco.paper(x, b, deco);
+    const crop = Crop.fit(s.layout.crop, s.set);
     x.save();
     x.beginPath();
-    x.rect(p.x, p.y, p.width, p.height);
+    x.rect(0, 0, b.width, b.height);
     x.clip();
     // 切り取る範囲だけを描く（計算は切り取る前の写真の画素のまま）
-    x.translate(p.x, p.y);
-    x.scale(p.width / crop.width, p.height / crop.height);
+    x.scale(b.width / crop.width, b.height / crop.height);
     x.translate(-crop.x, -crop.y);
     layers.paint(x, s);
     x.restore();
-    // 風合い：紙を足す枠では紙にもかける（紙ごと古びる）
-    const { k, ox, oy } = device, at = (r) => ({ x: r.x * k + ox, y: r.y * k + oy, width: r.width * k, height: r.height * k });
-    const photo = at(p), area = Deco.hasMargin(deco) ? at({ x: 0, y: 0, width: b.width, height: b.height }) : photo;
-    lookOn(x, s, area, photo, 1 / k, Math.max(p.width, p.height));
+    const { k, ox, oy } = device;
+    lookOn(x, s, { x: ox, y: oy, width: b.width * k, height: b.height * k }, 1 / k, Math.max(b.width, b.height));
   }
 
-  // 見本：背景の area（背景の画素）の範囲を、canvas いっぱいに描く。s は状態の写し（置き方を変えたもの）でよい。飾りの枠・風合いは付けない
+  // 見本：背景の area（背景の画素）の範囲を、canvas いっぱいに描く。s は状態の写し（置き方を変えたもの）でよい。風合いとスタンプ・文字は付けない
   function sample(s, canvas, area) {
     place(s);
     const x = canvas.getContext('2d');
@@ -188,7 +183,7 @@ const Scene = (() => {
       const [bg, cut] = [await Photo.decode(bgBlob), await Photo.decode(cutBlob)];
       await Promise.all(Object.values(Deco.FONTS).map((f) => document.fonts.load(`${f.weight} 32px ${f.family}`))).catch(() => {});
       // 切り抜きは、書き出す画像の中での大きさまで縮めてから処理する
-      const [ma, mb] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(ma, mb) * (b.photo.width / crop.width) * k);
+      const [ma, mb] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(ma, mb) * (b.width / crop.width) * k);
       layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box: s.fullBox, cutScale, shadowEdge: SHADOW_EXPORT });
       if (k < 1) x.setTransform(k, 0, 0, k, 0, 0);
       compose(x, s, layers, b, { k, ox: 0, oy: 0 });

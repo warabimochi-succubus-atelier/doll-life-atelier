@@ -130,7 +130,7 @@ const WindowGlass = (() => {
   // stand は、足元まで見える窓で床に立たせるときだけ渡す：{ line, slope, shade }
   //   床と奥の壁の境目は y = line + slope × x。そこからガラスの下の端までが床。shade は足元の影（0〜255。1画素に1つ）
   //   床には、部屋の明かりに床の色を足し、影のぶん暗くする。元の写真に写った床も、影で少し暗くする
-  //   ガラスの所 ＝ 元の写真（映り込み）× 残す強さ ＋ 部屋の明かり ×（1−ドール）＋ ドール × 部屋の明るさ
+  //   ガラスの所 ＝ 元の写真（映り込み）×（ドールに重なる所だけ、残す強さ）＋ 部屋の明かり ×（1−ドール）＋ ドール × 部屋の明るさ
   // 光の量（リニア）で足すので、暗いガラスほどドールがはっきり見え、明るい映り込みの所ではドールが薄く見える
   function compose(base, doll, mask, w, h, { glass, light, values = {}, stand = null }) {
     const v = { ...NONE, ...values }, t = v.warmth / 100, keep = v.reflect / 100;
@@ -157,7 +157,7 @@ const WindowGlass = (() => {
         for (let c = 0; c < 3; c++) {
           const b = LINEAR[base[o + c]];
           const behind = (lamp[c] * room + wood[c] * near * on) * lit;
-          base[o + c] = encode(mix(b, b * keep * (0.5 + 0.5 * lit) + behind * (1 - a) + LINEAR[doll[o + c]] * gain[c] * fall * a, m));
+          base[o + c] = encode(mix(b, b * mix(1, keep, a) * (0.5 + 0.5 * lit) + behind * (1 - a) + LINEAR[doll[o + c]] * gain[c] * fall * a, m));
         }
       }
     }

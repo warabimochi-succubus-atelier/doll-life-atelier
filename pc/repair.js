@@ -40,6 +40,7 @@ const Repair = (() => {
   }
 
   function say(message, button) {
+    document.querySelector('#starting')?.remove(); // 起動中の表示を片付け、知らせだけにする
     document.querySelector('#update-text').textContent = message;
     document.querySelector('#update-now').hidden = !button;
     document.querySelector('#update-notice').hidden = false;

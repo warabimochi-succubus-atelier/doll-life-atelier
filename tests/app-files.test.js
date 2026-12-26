@@ -84,6 +84,7 @@ test('Service Worker は検証用のページ（prototypes/）と PC のアプ�
 test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れない', () => {
   const pc = read('pc.html');
   assert.equal(pc.match(/<title>(.*?)<\/title>/)[1], `${APP_INFO.name}（PC）`);
+  assert.equal(pc.match(/<span data-app-name>(.*?)<\/span>/)[1], APP_INFO.name); // 起動中（プログラムを読み込む前）から出す名前
   assert.ok(!assets.includes('pc.html'));
   assert.ok(!assets.some((a) => a.startsWith('pc/')));
   assert.doesNotMatch(pc, /manifest|serviceWorker/);
