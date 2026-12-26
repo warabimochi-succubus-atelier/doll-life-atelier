@@ -37,10 +37,15 @@ const Receive = (() => {
     const keys = new Set(have.map((p) => fileKey(p.kind, p.file)));
     return files.filter((f) => { const k = fileKey(kind, f); if (keys.has(k)) return false; keys.add(k); return true; });
   }
-  // 一覧の写真を見分ける文字。背景を取り込むとき撮影セットの source に入れて、あとでどの撮影セットにしたかを探す。
+  // 一覧の写真を見分ける文字。取り込むとき撮影セット・ドール写真の source に入れて、あとでどこに取り込んだかを探す。
   // PC のファイルは、アプリを開き直して加え直しても同じになる
   const source = (p) => (p.file ? `file:${fileKey('background', p.file)}` : `received:${p.name}`);
   const setOf = (p, sets) => sets.find((s) => s.source === source(p)) ?? null;
+  // ドール写真を加えた撮影セット（いくつもの背景に使える）。takes：保存したドール写真 [{ setId, source }]
+  const setsOf = (p, sets, takes) => {
+    const ids = new Set(takes.filter((t) => t.source === source(p)).map((t) => t.setId));
+    return sets.filter((s) => ids.has(s.id));
+  };
   const isHeic = (f) => /^image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name); // Chrome・Edge では表示できない
 
   return {
@@ -58,6 +63,7 @@ const Receive = (() => {
     newFiles,
     source,
     setOf,
+    setsOf,
     isHeic,
     BASE,
   };

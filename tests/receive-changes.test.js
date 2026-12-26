@@ -42,3 +42,9 @@ test('取り込んだ背景から、撮影セットを探す。撮影セット�
   assert.equal(Receive.setOf({ name: 'b.jpg', file: file('b.jpg', { size: 2 }) }, sets), null);
   assert.equal(Receive.setOf(a, [{ id: 1 }]), null);
 });
+test('ドール写真を加えた撮影セットを探す。いくつもの撮影セットに加えられる', () => {
+  const a = { name: 'a.jpg' }, source = Receive.source(a), sets = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const ids = (takes) => plain(Receive.setsOf(a, sets, takes)).map((s) => s.id);
+  assert.deepEqual(ids([{ setId: 1, source }, { setId: 3, source }, { setId: 3, source }, { setId: 2 }]), [1, 3]);
+  assert.deepEqual(ids([{ setId: 9, source }]), []); // 消した撮影セット
+});

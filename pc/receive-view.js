@@ -10,10 +10,10 @@ const ReceiveView = (() => {
   const LEVEL = { ok: 'よく合う', fix: '少しずれる', retake: '合わない', unknown: '比べられない' };
   const MATCH_TEXT = { ok: 'このままでよい', fix: '補正できる・構図によっては使える', retake: '撮り直し推奨', unknown: '比べられない' };
 
-  // received：受け取った写真（背景とドール写真。切り抜きはドール写真の cutout に付ける）。sets：撮影セット（一覧には出さない。背景をどの撮影セットに取り込んだかを探す）
+  // received：受け取った写真（背景とドール写真。切り抜きはドール写真の cutout に付ける）。sets・takes：撮影セットと、保存したドール写真（一覧には出さない。写真をどの撮影セットに取り込んだかを探す）
   // files：PC のファイルから加えた写真。一覧に出すだけで、写しは作らない（取り込むと撮影セットに保存する）。元のファイルは変えも消しもしない
-  // 1枚の写真：{ key, kind（background / doll）, name, info, width, height, manual, blob, url, cutout（{ name, blob, url }）, set（背景を取り込んだ撮影セット。まだなら null）, received, file（PC のファイル） }
-  let received = [], files = [], sets = [], online = false, busy = false;
+  // 1枚の写真：{ key, kind（background / doll）, name, info, width, height, manual, blob, url, cutout（{ name, blob, url }）, set（背景を取り込んだ撮影セット。まだなら null）, inSets（ドール写真を加えた撮影セット）, received, file（PC のファイル） }
+  let received = [], files = [], sets = [], takes = [], online = false, busy = false;
   let pick = { background: null, doll: null }; // 選んだ写真の key
   // 基準（doll：ドール写真から合う背景を探す / background：背景から合うドール写真を探す）。基準でないほうの一覧を合う順に並べる
   const BASE_KEY = 'doa.pc.base';
@@ -222,23 +222,31 @@ const ReceiveView = (() => {
 
   // 撮影セット（ほかの画面で名前を変えたり消したりするので、この画面を開くたびに読み直す）
   async function readSets() {
-    try { sets = await Store.sets(); } catch (e) {
+    try {
+      sets = await Store.sets();
+      takes = (await Promise.all(sets.map((s) => Store.takes(s.id)))).flat().map(({ setId, source }) => ({ setId, source })); // 縮小画像などは持たない
+    } catch (e) {
       console.error(e);
       sets = [];
+      takes = [];
       showError('撮影セットを読み込めませんでした。');
     }
     linkSets();
   }
-  // 一覧の背景に、取り込んだ撮影セットを付ける。合う度合いは、撮影セットで手で補った値も使って比べる
+  // 一覧の写真に、取り込んだ撮影セットを付ける。合う度合いは、撮影セットで手で補った値も使って比べる
   function linkSets() {
     for (const p of photos()) {
-      if (p.kind !== 'background') continue;
+      if (p.kind === 'doll') { p.inSets = Receive.setsOf(p, sets, takes); continue; }
       const set = Receive.setOf(p, sets), manual = set?.manual || {};
       if (JSON.stringify(manual) !== JSON.stringify(p.manual)) cards.delete(p.key); // 傾きなどの表示が変わる
       p.set = set;
       p.manual = manual;
     }
   }
+
+  const addedTo = (p, set) => Boolean(set && p.inSets?.some((s) => s.id === set.id));
+  // カードに出す、ドール写真を加えた撮影セット
+  const inSetsLine = (p) => (p.inSets?.length ? el('span', { className: 'pc-photo-facts', textContent: `撮影セット${p.inSets.map((s) => `「${s.name}」`).join('')}に加え済み` }) : null);
 
   const photos = () => [...received, ...files];
   const find = (key) => photos().find((p) => p.key === key) || null;
@@ -301,6 +309,7 @@ const ReceiveView = (() => {
     c.button.classList.toggle('also', also.has(p.key));
     c.extra.replaceChildren(...[
       p.set ? el('span', { className: 'pc-photo-facts', textContent: `撮影セット「${p.set.name}」に取り込み済み` }) : null,
+      inSetsLine(p),
       group > 1 ? el('span', { className: 'pc-photo-facts', textContent: `続けて撮った ${group} 枚の1枚` }) : null,
       row ? badges(row, p.kind === 'doll' ? 'doll' : 'background') : null,
     ].filter(Boolean));
@@ -371,7 +380,8 @@ const ReceiveView = (() => {
 
   // group：選んだドール写真と続けて撮った写真
   function renderPanel(bg, doll, group) {
-    const parts = [], dolls = dollsPicked(), n = dolls.length;
+    // fresh：これから加える写真（この撮影セットにもうある写真は、二重に加えない）
+    const parts = [], dolls = dollsPicked(), n = dolls.length, fresh = dolls.filter((p) => !addedTo(p, bg?.set)), m = fresh.length;
     if (done) parts.push(el('div', { className: 'pc-done', role: 'status' }, el('p', { textContent: done.text }), done.href ? el('a', { className: 'btn btn-small', href: done.href, textContent: done.href.startsWith('#take/') ? 'ドール写真を開く' : '撮影セットを開く' }) : null));
     if (!bg && !doll) {
       parts.push(el('p', { className: 'hint', textContent: base === 'doll' ? 'まず左の列でドール写真を選んでください。真ん中の列に、傾きと倍率が合う順に背景が並びます。' : 'まず左の列で背景を選んでください。真ん中の列に、傾きと倍率が合う順にドール写真が並びます。' }));
@@ -385,22 +395,25 @@ const ReceiveView = (() => {
     }
     if (n > 1) {
       const others = dolls.slice(1), off = bg ? dolls.filter((p) => Pairing.compare(bg, p).overall === 'retake').length : 0;
-      parts.push(el('p', { className: 'pc-also-title', textContent: `ほかに ${others.length} 枚を一緒に加えます` }),
+      parts.push(el('p', { className: 'pc-also-title', textContent: `ほかに ${others.length} 枚を選んでいます` }),
         el('div', { className: 'pc-also' }, ...others.map((p) => (p.url ? el('img', { src: p.url, alt: when(p.info.time), title: when(p.info.time) }) : el('span', { textContent: when(p.info.time) })))));
       if (off) parts.push(el('p', { className: 'hint', textContent: `この背景に合わない写真が ${off} 枚あります。加えてから、ドール写真の画面で合う度合いを確かめられます。` }));
     }
     const more = group.filter((p) => !chosen(p.key));
     if (doll && more.length) parts.push(button(`続けて撮った ${group.length} 枚をすべて選ぶ`, 'btn-small', () => { for (const p of more) also.add(p.key); done = null; render(); }));
     const actions = el('div', { className: 'pc-actions' });
+    if (bg && doll && m < n) parts.push(el('p', { className: 'hint', textContent: `${n > 1 ? `選んだうちの ${n - m} 枚` : 'このドール写真'}は、この撮影セットに加え済みです。` }));
     if (bg && doll) {
-      actions.append(button(`${bg.set ? `撮影セット「${bg.set.name}」に` : '背景を撮影セットにして、'}${n > 1 ? `ドール写真 ${n} 枚を加える` : 'ドール写真を加える'}`, 'btn-primary', () => importPhotos(bg, dolls)));
+      if (m) actions.append(button(`${bg.set ? `撮影セット「${bg.set.name}」に` : '背景を撮影セットにして、'}${m > 1 ? `ドール写真 ${m} 枚を加える` : 'ドール写真を加える'}`, 'btn-primary', () => importPhotos(bg, fresh)));
     } else if (bg && !bg.set) {
       actions.append(button('撮影セットとして取り込む', 'btn-primary', () => importPhotos(bg, [])));
     } else if (doll) {
       parts.push(el('p', { className: 'hint', textContent: '合わせる背景を選んでください。' }));
     }
     if (bg?.set) actions.append(el('a', { className: 'btn', href: `#set/${bg.set.id}`, textContent: '撮影セットを開く' }));
-    for (const p of n > 1 ? [bg] : [bg, doll]) if (p && !p.file) actions.append(button(`${p.kind === 'doll' ? 'ドール写真' : '背景'}を消す`, 'btn-danger', () => removeOne(p)));
+    if (bg && !bg.file) actions.append(button('背景を消す', 'btn-danger', () => removePhotos([bg])));
+    const gone = dolls.filter((p) => !p.file); // 受け取った写真だけ
+    if (gone.length) actions.append(button(n > 1 ? `受け取ったドール写真 ${gone.length} 枚を消す` : 'ドール写真を消す', 'btn-danger', () => removePhotos(gone)));
     if (actions.childElementCount) parts.push(actions);
     $('#panel').replaceChildren(...parts);
   }
@@ -439,32 +452,27 @@ const ReceiveView = (() => {
 
   // ---- 取り込みと、消すこと ----
 
-  // 撮影セットにドール写真を加える。保存できたら、受け取りサーバーと一覧から外す（PC のファイルは一覧から外すだけ。保存に失敗したら外さない）。
+  // 撮影セットにドール写真を加える。別の背景にも使えるように、一覧と受け取りサーバーには残す。
   // 1枚が失敗しても次へ進む。戻り値：{ added：[{ id, cut（切り抜きも取り込めたか） }], failed：[{ doll, text }], notes（知らせる文）}
   async function addDolls(setId, dolls, progress) {
-    const added = [], failed = [], notes = [], leftover = [];
+    const added = [], failed = [], notes = [];
     for (const [i, doll] of dolls.entries()) {
       progress(dolls.length > 1 ? `取り込んでいます…（${i + 1} / ${dolls.length}）` : '取り込んでいます…');
       try {
-        const take = await Imports.take(setId, doll.blob, true); // 元の写真も保存する（アプリの中で切り抜くのに使う）
+        const take = await Imports.take(setId, doll.blob, true, Receive.source(doll)); // 元の写真も保存する（アプリの中で切り抜くのに使う）
         let cut = false;
         if (doll.cutout) {
           try { await Imports.cutout(take.id, doll.cutout.blob); cut = true; } catch (e) { console.error(e); notes.push(`切り抜きは取り込めませんでした（${e.userMessage || e.message}）。ドール写真の画面で切り抜いてください。`); }
         }
         added.push({ id: take.id, cut });
         dispatchEvent(new CustomEvent('takesaved', { detail: take.id }));
-        if (doll.file) dropFile(doll);
-        else {
-          try { await Receive.remove(doll.name); received = received.filter((x) => x !== doll); cards.delete(doll.key); bigs.delete(doll.key); } catch (e) { console.error(e); leftover.push(doll.name); } // 組の切り抜きも一緒に消える
-        }
       } catch (e) { console.error(e); failed.push({ doll, text: e.userMessage || '取り込めませんでした。' }); }
     }
-    if (leftover.length) notes.push(`受け取った写真から消せなかった写真があります（${leftover.join('、')}）。一覧から消してください。`);
     return { added, failed, notes: [...new Set(notes)] };
   }
   const failText = (failed, one) => (failed.length ? `${one ? '' : `${failed.length} 枚を取り込めませんでした。`}${[...new Set(failed.map((f) => f.text))].join('')}` : '');
 
-  // 選んだ組を取り込む。背景は一覧に残し、次からは同じ撮影セットに加える。dolls：加えるドール写真（なければ背景だけ）。失敗した写真は選んだまま残す
+  // 選んだ組を取り込む。写真は一覧に残し、同じ背景は次からも同じ撮影セットに加える。dolls：加えるドール写真（なければ背景だけ）。失敗した写真は選んだまま残す
   async function importPhotos(bg, dolls) {
     if (busy) return;
     busy = true;
@@ -518,12 +526,17 @@ const ReceiveView = (() => {
     $('#pick-dialog').showModal();
     renderPick();
     $('#pick-list').scrollTop = 0;
-    if (!loaded) { loaded = true; await load(); loadOutbox(); } else refresh();
+    if (!loaded) { loaded = true; await load(); loadOutbox(); } else {
+      await readSets(); // ほかの画面で消したドール写真は、また選べる
+      renderPick();
+      refresh();
+    }
   });
 
   function togglePick(p) {
     if (busy) return;
-    if (!picked.delete(p.key)) picked.add(p.key);
+    if (addedTo(p, target)) picked.delete(p.key); // もうある写真は、見くらべるだけ
+    else if (!picked.delete(p.key)) picked.add(p.key);
     look = p.key;
     renderPick();
   }
@@ -541,9 +554,10 @@ const ReceiveView = (() => {
       pickCards.set(p.key, c);
     }
     c.check.checked = picked.has(p.key);
-    c.check.disabled = busy;
+    c.check.disabled = busy || addedTo(p, target);
     c.button.setAttribute('aria-pressed', String(picked.has(p.key)));
-    c.extra.replaceChildren(...[group > 1 ? el('span', { className: 'pc-photo-facts', textContent: `続けて撮った ${group} 枚の1枚` }) : null, badges(row, 'doll')].filter(Boolean));
+    c.extra.replaceChildren(...[group > 1 ? el('span', { className: 'pc-photo-facts', textContent: `続けて撮った ${group} 枚の1枚` }) : null,
+      addedTo(p, target) ? el('span', { className: 'pc-photo-facts', textContent: 'この撮影セットに加え済み' }) : inSetsLine(p), badges(row, 'doll')].filter(Boolean));
     return c.li;
   }
 
@@ -559,10 +573,10 @@ const ReceiveView = (() => {
     const row = rows.find((r) => r.photo.key === look), parts = [];
     if (!row) parts.push(el('p', { className: 'hint', textContent: '写真を選ぶと、背景と比べた結果をここに出します。' }));
     else {
-      const p = row.photo, more = groupOf.get(p.key).filter((x) => !picked.has(x.key));
+      const p = row.photo, more = groupOf.get(p.key).filter((x) => !picked.has(x.key) && !addedTo(x, target));
       parts.push(el('div', {}, el('h3', { textContent: 'ドール写真' }), p.url ? el('img', { src: p.url, alt: '' }) : null, el('p', { className: 'hint', textContent: `${when(p.info.time)}・${facts(p)}` })), matchList(row));
       if (row.turned) parts.push(el('p', { className: 'error', textContent: '持ち方（縦・横）が違います。' }));
-      if (more.length && groupOf.get(p.key).length > 1) parts.push(button(`続けて撮った ${groupOf.get(p.key).length} 枚をすべて選ぶ`, 'btn-small', () => { for (const x of more) picked.add(x.key); renderPick(); }));
+      if (more.length && groupOf.get(p.key).length > 1) parts.push(button('続けて撮った写真をすべて選ぶ', 'btn-small', () => { for (const x of more) picked.add(x.key); renderPick(); }));
     }
     $('#pick-look').replaceChildren(...parts);
     $('#pick-ok').textContent = picked.size > 1 ? `選んだ ${picked.size} 枚を加える` : '選んだ写真を加える';
@@ -579,6 +593,8 @@ const ReceiveView = (() => {
     renderPick();
     let result = { added: [], failed: [], notes: ['取り込めませんでした。'] };
     try { result = await addDolls(set.id, dolls, (text) => { $('#pick-state').textContent = text; }); } catch (e) { console.error(e); } finally { busy = false; }
+    picked = new Set(result.failed.map((f) => f.doll.key));
+    await readSets();
     const { added, failed, notes } = result, text = [failText(failed, dolls.length === 1), ...notes].filter(Boolean).join('');
     $('#pick-state').textContent = '';
     dropMissing();
@@ -617,10 +633,11 @@ const ReceiveView = (() => {
     (drops[i + 1] ?? drops[i - 1])?.focus({ preventScroll: true });
   }
 
-  async function removeOne(p) {
-    const extra = p.cutout ? '組の切り抜きも消します。' : p.set ? `撮影セット「${p.set.name}」は残ります。` : '';
-    if (!(await confirmDelete(`受け取った${p.kind === 'doll' ? 'ドール写真' : '背景'}（${when(p.info.time)}）を消します。${extra}元に戻せません（ゴミ箱には入りません）。iPhone の写真アプリの写真は残ります。`))) return;
-    try { await Receive.remove(p.name); done = null; } catch (e) { console.error(e); showError(e.userMessage || '消せませんでした。'); }
+  // 受け取った写真を消す（list は同じ種類）
+  async function removePhotos(list) {
+    const extra = [list.some((p) => p.cutout) ? '組の切り抜きも消します。' : '', list.some((p) => p.set || p.inSets?.length) ? '撮影セットに取り込んだものは残ります。' : ''].join('');
+    if (!(await confirmDelete(`受け取った${list[0].kind === 'doll' ? 'ドール写真' : '背景'}（${list.length > 1 ? `${list.length} 枚` : when(list[0].info.time)}）を消します。${extra}元に戻せません（ゴミ箱には入りません）。iPhone の写真アプリの写真は残ります。`))) return;
+    try { for (const p of list) await Receive.remove(p.name); done = null; } catch (e) { console.error(e); showError(e.userMessage || '消せませんでした。'); }
     await load();
   }
 
