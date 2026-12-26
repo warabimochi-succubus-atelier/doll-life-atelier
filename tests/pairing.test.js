@@ -59,9 +59,9 @@ test('合う順に並べる：持ち方 → 撮る順 → 段階 → 比べら�
   assert.deepEqual(Pairing.rank(doll, bgs, { role: 'doll' }).map((r) => r.photo.id), ['earlier', 'later']);
 });
 
-test('続けて撮った写真をまとまりにする（10分以内）', () => {
-  const ps = [photo('c', { minutes: 25 }), photo('a', { minutes: 0 }), photo('b', { minutes: 9 }), photo('d', { minutes: 36 }), photo('n', { time: false })];
-  assert.deepEqual(plain(Pairing.groups(ps).map((g) => g.map((p) => p.id))), [['a', 'b'], ['c'], ['d'], ['n']]);
+test('撮った順に並べる。撮影日時のない写真は後ろ', () => {
+  const ps = [photo('n', { time: false }), photo('c', { minutes: 25 }), photo('a', { minutes: 0 }), photo('m', { time: false }), photo('b', { minutes: 9 })];
+  assert.deepEqual(plain(Pairing.byTime(ps).map((p) => p.id)), ['a', 'b', 'c', 'n', 'm']);
 });
 
 test('縦長か横長か', () => {

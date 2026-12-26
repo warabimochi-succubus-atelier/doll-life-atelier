@@ -174,7 +174,7 @@ js/cutout-model.js          機械学習での切り抜きの推論（PC のア�
 js/key.js                   アプリ内での切り抜き（グリーンバック）の計算
 js/photo.js                 写真のファイルの読み込みと縮小画像
 js/imports.js               写真の取り込み（背景から撮影セットを作る、ドール写真と切り抜きを加える。iPhone と PC で共通）
-js/pairing.js               背景とドール写真の組み合わせの候補（傾き・倍率が合う順、続けて撮ったまとまり）
+js/pairing.js               背景とドール写真の組み合わせの候補（傾き・倍率が合う順、撮った順）
 js/backup.js                データの控えの形（圧縮しない zip の書き出しと読み込み、目録。PC のアプリ）
 js/qr.js                    QR コードを作る（PC のアプリで、iPhone の撮影ガイドのアドレスを出す。electron/qr.js と同じ作り）
 js/layers.js                合成の描画（背景・影・ドールを重ねる）

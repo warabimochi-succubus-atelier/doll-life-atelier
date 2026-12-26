@@ -15,9 +15,10 @@ const ReceiveView = (() => {
   // 1枚の写真：{ key, kind（background / doll）, name, info, width, height, manual, blob, url, cutout（{ name, blob, url }）, set（背景を取り込んだ撮影セット。まだなら null）, inSets（ドール写真を加えた撮影セット）, received, file（PC のファイル） }
   let received = [], files = [], sets = [], takes = [], online = false, busy = false;
   let pick = { background: null, doll: null }; // 選んだ写真の key
-  // 基準（doll：ドール写真から合う背景を探す / background：背景から合うドール写真を探す）。基準でないほうの一覧を合う順に並べる
+  // 基準（doll：ドール写真から合う背景を探す / background：背景から合うドール写真を探す）。基準でないほうの一覧を合う順に並べる。
+  // 選んでいなければ背景
   const BASE_KEY = 'doa.pc.base';
-  let base = localStorage.getItem(BASE_KEY) === 'background' ? 'background' : 'doll';
+  let base = localStorage.getItem(BASE_KEY) === 'doll' ? 'doll' : 'background';
   const other = (k) => (k === 'doll' ? 'background' : 'doll');
   let also = new Set(); // 一緒に取り込むドール写真の key（pick.doll のほか）
   let done = null; // 取り込んだ結果の知らせ：{ text, href }
@@ -288,7 +289,7 @@ const ReceiveView = (() => {
   // 写真のカードは一度作ったら使い回す（作り直すと画像を描き直すので、選ぶたびに遅くなる）。load で作り直す
   const cards = new Map(); // key → { li, button, extra }
   // row：Pairing.rank の結果（合う順に並べたとき）。role：row の photo から見た相手（background / doll）
-  function card(p, row = null, group = 0) {
+  function card(p, row = null) {
     let c = cards.get(p.key);
     if (!c) {
       const { button, extra } = photoButton(p);
@@ -310,7 +311,6 @@ const ReceiveView = (() => {
     c.extra.replaceChildren(...[
       p.set ? el('span', { className: 'pc-photo-facts', textContent: `撮影セット「${p.set.name}」に取り込み済み` }) : null,
       inSetsLine(p),
-      group > 1 ? el('span', { className: 'pc-photo-facts', textContent: `続けて撮った ${group} 枚の1枚` }) : null,
       row ? badges(row, p.kind === 'doll' ? 'doll' : 'background') : null,
     ].filter(Boolean));
     return c.li;
@@ -356,30 +356,28 @@ const ReceiveView = (() => {
     step('#bg-step', 'background');
     step('#doll-step', 'doll');
 
-    // 背景：基準がドール写真で、それを選んだら合う順に並べる
+    // 背景：基準がドール写真で、それを選んだら合う順に、選んでいなければ撮った順に並べる（撮影日時のない写真は後ろ）
     const byDoll = base === 'doll' && doll;
-    const rankBg = (list) => (byDoll ? Pairing.rank(doll, list, { role: 'doll' }).map((r) => card(r.photo, r)) : list.map((p) => card(p)));
+    const rankBg = (list) => (byDoll ? Pairing.rank(doll, list, { role: 'doll' }).map((r) => card(r.photo, r)) : Pairing.byTime(list).map((p) => card(p)));
     $('#bg-list').replaceChildren(...rankBg(bgs));
     $('#bg-empty').hidden = bgs.length > 0;
-    $('#bg-order').textContent = byDoll ? `選んだドール写真（${when(doll.info.time)}）に合う順` : base === 'doll' ? '左でドール写真を選ぶと、合う順に並べます' : '';
+    $('#bg-order').textContent = byDoll ? `選んだドール写真（${when(doll.info.time)}）に合う順` : base === 'doll' ? '左でドール写真を選ぶと、合う順に並べます' : bgs.length ? '撮った順' : '';
 
-    // ドール写真：背景を選んだら合う順に、選んでいなければ続けて撮ったまとまりごとに並べる
-    const groups = Pairing.groups(dolls), groupOf = new Map(groups.flatMap((g) => g.map((p) => [p.key, g.length])));
+    // ドール写真：背景を選んだら合う順に、選んでいなければ撮った順に並べる
     const byBg = base === 'background' && bg;
     $('#pc-doll-list').replaceChildren(...(byBg
-      ? Pairing.rank(bg, dolls, { role: 'background' }).map((r) => card(r.photo, r, groupOf.get(r.photo.key)))
-      : groups.flatMap((g) => g.map((p) => card(p, null, g.length)))));
+      ? Pairing.rank(bg, dolls, { role: 'background' }).map((r) => card(r.photo, r))
+      : Pairing.byTime(dolls).map((p) => card(p))));
     $('#pc-doll-empty').hidden = dolls.length > 0;
-    $('#doll-order').textContent = byBg ? `選んだ背景（${when(bg.info.time)}）に合う順` : base === 'background' ? '左で背景を選ぶと、合う順に並べます' : dolls.length ? '撮った順（続けて撮った写真をまとめています）' : '';
+    $('#doll-order').textContent = byBg ? `選んだ背景（${when(bg.info.time)}）に合う順` : base === 'background' ? '左で背景を選ぶと、合う順に並べます' : dolls.length ? '撮った順' : '';
 
-    renderPanel(bg, doll, groups.find((g) => g.some((p) => p.key === pick.doll)) ?? []);
+    renderPanel(bg, doll);
     renderPick();
   }
 
   const matchList = (c) => el('ul', { className: 'pc-match' }, ...c.items.map((x) => el('li', { className: x.level }, el('span', { className: `pc-badge ${x.level}`, textContent: MATCH_TEXT[x.level] }), ` ${x.message}`)));
 
-  // group：選んだドール写真と続けて撮った写真
-  function renderPanel(bg, doll, group) {
+  function renderPanel(bg, doll) {
     // fresh：これから加える写真（この撮影セットにもうある写真は、二重に加えない）
     const parts = [], dolls = dollsPicked(), n = dolls.length, fresh = dolls.filter((p) => !addedTo(p, bg?.set)), m = fresh.length;
     if (done) parts.push(el('div', { className: 'pc-done', role: 'status' }, el('p', { textContent: done.text }), done.href ? el('a', { className: 'btn btn-small', href: done.href, textContent: done.href.startsWith('#take/') ? 'ドール写真を開く' : '撮影セットを開く' }) : null));
@@ -399,8 +397,6 @@ const ReceiveView = (() => {
         el('div', { className: 'pc-also' }, ...others.map((p) => (p.url ? el('img', { src: p.url, alt: when(p.info.time), title: when(p.info.time) }) : el('span', { textContent: when(p.info.time) })))));
       if (off) parts.push(el('p', { className: 'hint', textContent: `この背景に合わない写真が ${off} 枚あります。加えてから、ドール写真の画面で合う度合いを確かめられます。` }));
     }
-    const more = group.filter((p) => !chosen(p.key));
-    if (doll && more.length) parts.push(button(`続けて撮った ${group.length} 枚をすべて選ぶ`, 'btn-small', () => { for (const p of more) also.add(p.key); done = null; render(); }));
     const actions = el('div', { className: 'pc-actions' });
     if (bg && doll && m < n) parts.push(el('p', { className: 'hint', textContent: `${n > 1 ? `選んだうちの ${n - m} 枚` : 'このドール写真'}は、この撮影セットに加え済みです。` }));
     if (bg && doll) {
@@ -542,7 +538,7 @@ const ReceiveView = (() => {
   }
 
   const pickCards = new Map(); // key → { photo, li, button, extra, check }
-  function pickCard(row, group) {
+  function pickCard(row) {
     const p = row.photo;
     let c = pickCards.get(p.key);
     if (c?.photo !== p || c.cutout !== p.cutout) {
@@ -556,27 +552,25 @@ const ReceiveView = (() => {
     c.check.checked = picked.has(p.key);
     c.check.disabled = busy || addedTo(p, target);
     c.button.setAttribute('aria-pressed', String(picked.has(p.key)));
-    c.extra.replaceChildren(...[group > 1 ? el('span', { className: 'pc-photo-facts', textContent: `続けて撮った ${group} 枚の1枚` }) : null,
-      addedTo(p, target) ? el('span', { className: 'pc-photo-facts', textContent: 'この撮影セットに加え済み' }) : inSetsLine(p), badges(row, 'doll')].filter(Boolean));
+    c.extra.replaceChildren(...[addedTo(p, target) ? el('span', { className: 'pc-photo-facts', textContent: 'この撮影セットに加え済み' }) : inSetsLine(p), badges(row, 'doll')].filter(Boolean));
     return c.li;
   }
 
   function renderPick() {
     if (!$('#pick-dialog').open || !target) return;
-    const dolls = pickDolls(), groups = Pairing.groups(dolls), groupOf = new Map(groups.flatMap((g) => g.map((p) => [p.key, g])));
+    const dolls = pickDolls();
     const rows = Pairing.rank(target, dolls, { role: 'background' });
-    for (const k of pickCards.keys()) if (!groupOf.has(k)) pickCards.delete(k);
+    for (const k of pickCards.keys()) if (!dolls.some((p) => p.key === k)) pickCards.delete(k);
     // 選ぶたびに並べ直すと、一覧の位置と押した所が動くので、並びが変わったときだけ置き直す
-    const items = rows.map((r) => pickCard(r, groupOf.get(r.photo.key).length)), list = $('#pick-list');
+    const items = rows.map(pickCard), list = $('#pick-list');
     if (items.length !== list.children.length || items.some((li, i) => li !== list.children[i])) list.replaceChildren(...items);
     $('#pick-empty').hidden = dolls.length > 0 || loading;
     const row = rows.find((r) => r.photo.key === look), parts = [];
     if (!row) parts.push(el('p', { className: 'hint', textContent: '写真を選ぶと、背景と比べた結果をここに出します。' }));
     else {
-      const p = row.photo, more = groupOf.get(p.key).filter((x) => !picked.has(x.key) && !addedTo(x, target));
+      const p = row.photo;
       parts.push(el('div', {}, el('h3', { textContent: 'ドール写真' }), p.url ? el('img', { src: p.url, alt: '' }) : null, el('p', { className: 'hint', textContent: `${when(p.info.time)}・${facts(p)}` })), matchList(row));
       if (row.turned) parts.push(el('p', { className: 'error', textContent: '持ち方（縦・横）が違います。' }));
-      if (more.length && groupOf.get(p.key).length > 1) parts.push(button('続けて撮った写真をすべて選ぶ', 'btn-small', () => { for (const x of more) picked.add(x.key); renderPick(); }));
     }
     $('#pick-look').replaceChildren(...parts);
     $('#pick-ok').textContent = picked.size > 1 ? `選んだ ${picked.size} 枚を加える` : '選んだ写真を加える';

@@ -5,7 +5,6 @@
 const Pairing = (() => {
   // ずれの合計で割る値。照合の「このままでよい」の境目（js/match.js の LIMITS）。仮の決め方で、実写で調整する
   const SCALE = { pitch: Match.LIMITS.pitch[0], roll: Match.LIMITS.roll[0], focal: Match.LIMITS.focal[0] - 1 };
-  const GROUP_MS = 10 * 60 * 1000; // 続けて撮ったとみなす間（仮の値）
   const LEVELS = ['ok', 'fix', 'retake', 'unknown']; // 並べる順
 
   // 縦長か（true）横長か（false）。分からなければ null
@@ -49,18 +48,8 @@ const Pairing = (() => {
     });
   }
 
-  // 撮影日時が近い（前の写真から GROUP_MS 以内）写真を、続けて撮ったまとまりにする。
-  // 戻り値：まとまりの配列（撮った順）。撮影日時がない写真は、1枚ずつのまとまりにして後ろに置く
-  function groups(photos) {
-    const timed = photos.filter((p) => time(p) !== null).sort((a, b) => time(a) - time(b));
-    const out = [];
-    for (const p of timed) {
-      const last = out.at(-1);
-      if (last && time(p) - time(last.at(-1)) <= GROUP_MS) last.push(p);
-      else out.push([p]);
-    }
-    return [...out, ...photos.filter((p) => time(p) === null).map((p) => [p])];
-  }
+  // 撮った順に並べる。撮影日時がない写真は後ろに置く
+  const byTime = (photos) => [...photos].sort((a, b) => (time(a) ?? Infinity) - (time(b) ?? Infinity) || 0);
 
-  return { compare, rank, groups, portrait, GROUP_MS };
+  return { compare, rank, byTime, portrait };
 })();
