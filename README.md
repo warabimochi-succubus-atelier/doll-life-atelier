@@ -188,9 +188,10 @@ js/history.js               「元に戻す」の記録（合成の置き方。P
 js/app.js                   画面の切り替え、更新の案内、前の版で残った編集のデータの片付け（iPhone のアプリ）
 sw.js                       Service Worker（オフライン用）
 manifest.webmanifest        PWA マニフェスト
-icons/                      アイコン（icons/source/icon.png から作る。favicon と、画面の左上の face-96 は顔に寄せて切り出す）
+icons/                      アイコン（icons/source/icon.png から作る。favicon と、画面の左上の face-96 は顔に寄せて切り出す。app.ico は exe のアイコン）
 tests/                      テスト（fixtures.js が合成データを組み立てる）
 tools/dev-server.py         開発用のサーバー（--https で自己署名証明書を使う。--cert / --key で mkcert の証明書も使える）
+tools/make-ico.ps1          exe のアイコン（icons/app.ico）を icons/icon-512.png から作る（Windows の PowerShell）
 tools/exif-test/index.html  撮影情報（EXIF）の確認ページ（js/ のモジュールを使う）
 electron/                   PC に入れて使うアプリの外側（Electron）
   main.js                   窓、守り、メニュー、起動
