@@ -57,6 +57,7 @@ python tools/receive/receive.py
 | `DELETE /outbox/名前` | 「保存した」：送り出しから消す（番号が要る） |
 
 - 背景とドール写真は JPEG か HEIC、切り抜きは PNG だけを受け付ける。切り抜きは、組にするドール写真が PC にあるときだけ
+- 番号は中身を読む前に確かめる。ちがうときは、中身をためずに読み捨ててから断る
 - ファイル名は PC で付ける（受け取った日時と通し番号）
 - 送った写真に撮影情報（EXIF）があるかを返す。背景とドール写真で撮影情報がないときは、iPhone のページが注意を出す
 
@@ -71,7 +72,7 @@ python tools/receive/receive.py
 | `POST /outbox` | 完成画像を送り出しに置く。JPEG か PNG で、撮影情報（EXIF・XMP）が入っていないものだけ |
 | `GET /outbox`・`DELETE /outbox/名前` | 送り出しの一覧と、消す |
 
-- 使えるのは、公開しているアプリ（`https://warabimochi-succubus-atelier.github.io`）と開発用サーバー（`localhost:8766`・`8767`）のページだけ（CORS）。アドレス欄から直接開く GET は許す
+- 使えるのは、公開しているアプリ（`https://warabimochi-succubus-atelier.github.io`）と開発用サーバー（`localhost:8766`・`8767`）のページだけ（CORS）。アドレス欄から直接開く GET は許す。ほかのサイトの `<img>` などの GET（Origin が付かない）は、ブラウザが付ける `Sec-Fetch-Site` で見分けて断る
 - ほかの名前（`Host`）で届いた通信は断る（DNS の付け替えでこの口を使われないように）
 - 公開のページから PC の中を読むときの、Chrome の確認（Private Network Access）に許可を返す。ブラウザは初めに1回、「このデバイス上の他のアプリとサービスにアクセスする」をたずねる
 - PC のアプリ（Electron）は、同じ口・同じ置き場所の受け取りを Node.js で中に持つ（`electron/receive.js`。テストは `tests/receive-node.test.js`）。決まりを変えるときは、両方を直す。両方を同時には動かせない（口が同じため。あとから起動したほうが、口が使われていると知らせる）

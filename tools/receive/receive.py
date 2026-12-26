@@ -291,6 +291,21 @@ class Base(BaseHTTPRequestHandler):
             return None
         return self.rfile.read(length)
 
+    def discard_body(self):
+        """中身をためずに読み捨てる（番号がちがう通信）。大きすぎるときは読まずに、断ったあとで切る"""
+        try:
+            left = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            left = 0
+        if not 0 <= left <= LIMIT:
+            self.close_connection = True
+            return
+        while left > 0:
+            data = self.rfile.read(min(left, 65536))
+            if not data:
+                break
+            left -= len(data)
+
     def name_in_path(self, prefix):
         return unquote(self.path[len(prefix):])
 
@@ -304,7 +319,9 @@ class PhoneHandler(Base):
     page = b''
 
     def check_code(self):
-        ok = self.code.check(self.headers.get('X-Code'))
+        return self.answer_code(self.code.check(self.headers.get('X-Code')))
+
+    def answer_code(self, ok):
         if ok is None:
             self.send_json(403, {'error': '番号のまちがいが多いため、止めました。PC で受け取りサーバーを起動し直してください', 'stopped': True})
         elif not ok:
@@ -339,8 +356,15 @@ class PhoneHandler(Base):
         if self.path != '/upload':
             self.send_json(404, {'error': 'ありません'})
             return
-        data = self.read_body()  # 断るときも先に読み切る（途中で切ると、端末には通信の失敗としか見えない）
-        if data is None or not self.check_code():
+        # 番号は中身を読む前に確かめる。ちがうときは中身をためない（番号を知らない相手に、PC のメモリを使わせない）。
+        # 断るときも先に読み切る（途中で切ると、端末には通信の失敗としか見えない）
+        ok = self.code.check(self.headers.get('X-Code'))
+        if not ok:
+            self.discard_body()
+            self.answer_code(ok)
+            return
+        data = self.read_body()
+        if data is None:
             return
         kind = self.headers.get('X-Kind')
         pair = unquote(self.headers.get('X-Pair') or '') or None
@@ -373,12 +397,15 @@ class LocalHandler(Base):
 
     def allowed(self):
         """許可したページの場所からだけ。アドレス欄から直接開いた GET（Origin なし）は許す。
+        ほかのサイトの <img> などの GET にも Origin が付かないので、ブラウザが付ける Sec-Fetch-Site で見分けて断る（ブラウザ以外の通信には付かない）。
         ほかの名前でこの口に届いた通信（DNS の付け替えを使ったもの）は断る"""
         host = (self.headers.get('Host') or '').lower()
         if host not in (f'127.0.0.1:{self.port}', f'localhost:{self.port}'):
             return False
         origin = self.headers.get('Origin')
-        return origin in ALLOWED or (origin is None and self.command == 'GET')
+        if origin is not None:
+            return origin in ALLOWED
+        return self.command == 'GET' and self.headers.get('Sec-Fetch-Site') in (None, 'none', 'same-origin')
 
     def send_response(self, code, message=None):
         super().send_response(code, message)

@@ -124,6 +124,27 @@ test('番号を10回まちがえたら止まる', () => withServers(async (t) =>
   assert.equal(r.body.stopped, true);
 }));
 
+test('番号がちがう送信は、中身をためずに断る', () => withServers(async (t) => {
+  const size = 40 * 1048576, chunk = Buffer.alloc(1048576), held = () => process.memoryUsage().arrayBuffers, before = held();
+  require('node:v8').setFlagsFromString('--expose-gc');
+  const gc = require('node:vm').runInNewContext('gc'); // 使い終わった分を数えないように、片付けさせてから測る
+  let most = 0;
+  const status = await new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: t.port, method: 'POST', path: '/upload', headers: { 'Content-Length': size, 'X-Code': '000000', 'X-Kind': 'doll' } }, (res) => { res.resume(); resolve(res.statusCode); });
+    req.on('error', reject);
+    (async () => {
+      for (let i = 0; i < 40; i++) {
+        if (i === 39) { assert.equal(t.code.fails, 1); gc(); most = held() - before; } // 読み切る前に、番号を確かめ終えている
+        if (!req.write(chunk)) await new Promise((r) => req.once('drain', r));
+      }
+      req.end();
+    })().catch(reject);
+  });
+  assert.equal(status, 403); // 読み切ってから断る（端末に理由が届く）
+  assert.ok(most < 20 * 1048576, `${most}`);
+  assert.deepEqual(t.store.list(), []);
+}));
+
 test('写真の種類', () => withServers(async (t) => {
   assert.equal((await t.upload(png(), 'background')).status, 415); // 切り抜きを背景として送った
   assert.equal((await t.upload(jpeg(), 'cutout', 'x.jpg')).status, 415); // 切り抜きが JPEG で届いた
@@ -155,6 +176,11 @@ test('PC の中の口は、許したページからだけ', () => withServers(as
   assert.equal((await t.local('GET', '/list', null, { origin: 'https://example.com' })).status, 403);
   assert.equal((await t.local('GET', '/list', null, { origin: null })).status, 200); // アドレス欄から直接
   assert.equal((await t.local('DELETE', '/all', null, { origin: null })).status, 403); // 消すのは許したページからだけ
+  // ほかのサイトの <img> など（Origin は付かないが、ブラウザが Sec-Fetch-Site を付ける）
+  for (const [site, status] of [['cross-site', 403], ['same-site', 403], ['none', 200], ['same-origin', 200]]) {
+    assert.equal((await t.local('GET', '/list', null, { origin: null, headers: { 'Sec-Fetch-Site': site } })).status, status, site);
+  }
+  assert.equal((await t.local('GET', '/list', null, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 200); // 許したページは cross-site でも使える
   assert.equal((await t.local('GET', '/list', null, { headers: { Host: 'evil.example:8771' } })).status, 403); // DNS の付け替え
   const pre = await t.local('OPTIONS', '/all', null, { headers: { 'Access-Control-Request-Method': 'DELETE', 'Access-Control-Request-Private-Network': 'true' } });
   assert.equal(pre.status, 204);

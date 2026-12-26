@@ -31,6 +31,6 @@
 - MVP の機能は実装済み（ドール登録、撮影セット、写真の線での補助、撮影ガイド、照合、合成、書き出し）。GitHub Pages で main をそのまま公開している（push すると反映される）。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。iPhone のアプリの入口は `index.html`、PC のアプリの入口は `pc.html`（画面は `pc/`、Electron の外側は `electron/`）。PC への移行は終わっていて、段階の記録は「開発ロードマップ」の「PC への移行」。
 - `js/` のファイルは通常のスクリプト（ES モジュールではない）。1ファイルに1つの定数（`Exif`・`Camera` など）を作る。計算のファイルは画面（DOM）に依存させない。
 - 起動: `python tools/dev-server.py` → http://localhost:8766/（iPhone でカメラやセンサーを使うときは `--https`）
-- テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。受け取りサーバー（`tools/receive/`）を変えたら `python -m unittest discover -s tools/receive` も実行する。
+- テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。受け取りサーバー（`tools/receive/`）を変えたら `python -m unittest discover -s tools/receive` も、開発用サーバー（`tools/dev-server.py`）を変えたら `python -m unittest discover -s tools` も実行する。
 - アプリ名は Doll Life Atelier（2026年12月25日に決めた。それまでの仮称は Doll Outing Atelier）。名前は `js/app-info.js` の `APP_INFO` から取り、ほかのファイルに直接書かない（定数を参照できない `index.html` の `<title>` などと `manifest.webmanifest` は、一致をテストで確かめる）。
 - アプリのファイル（HTML / CSS / JS / アイコンなど）を変えたら、`js/version.js` の `APP_VERSION` を上げる。ファイルを増やしたら `sw.js` の `ASSETS` にも加える（テストで確かめる）。PC のアプリの入口 `pc.html` と画面のファイル `pc/` は `ASSETS` に入れず、Service Worker にも扱わせない（iPhone の PWA のキャッシュに PC 用のファイルを入れない）。localhost では毎回サーバーから取るので、公開と同じ動きは http://127.0.0.1:8766/ で確かめる。
