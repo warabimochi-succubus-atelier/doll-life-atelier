@@ -23,6 +23,9 @@
 .pc-step.base { background: var(--primary); color: var(--on-primary); }
 .pc-col.waiting .pc-photos { opacity: 0.55; }
 .pc-sub { margin-top: 24px; }
+.pc-add { margin-top: 8px; }
+.pc-add-error { white-space: pre-line; overflow-wrap: anywhere; }
+.pc-col.dropping { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 12px; }
 .pc-col .empty { padding: 20px 0; }
 .pc-panel { position: sticky; top: 72px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .pc-panel .pc-actions { margin-top: 16px; }

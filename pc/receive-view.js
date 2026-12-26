@@ -1,4 +1,4 @@
-// PC のアプリの「受け取った写真」の画面：受け取った写真の一覧、組み合わせの候補、撮影セットへの取り込み、完成画像の送り出し
+// PC のアプリの「写真を取り込む」の画面：受け取った写真と、PC のファイルから加えた写真の一覧、組み合わせの候補、撮影セットへの取り込み、完成画像の送り出し
 const ReceiveView = (() => {
   const $ = (s) => document.querySelector(s);
   const el = (tag, props = {}, ...children) => {
@@ -11,8 +11,9 @@ const ReceiveView = (() => {
   const MATCH_TEXT = { ok: 'このままでよい', fix: '補正できる・構図によっては使える', retake: '撮り直し推奨', unknown: '比べられない' };
 
   // received：受け取った写真（背景とドール写真。切り抜きはドール写真の cutout に付ける）。sets：取り込んだ撮影セット
-  // 1枚の写真：{ key, kind（background / doll / set）, name, info, width, height, manual, blob, url, cutout（{ name, blob, url }）, set, received }
-  let received = [], sets = [], online = false, busy = false;
+  // files：PC のファイルから加えた写真。一覧に出すだけで、写しは作らない（取り込むと撮影セットに保存する）。元のファイルは変えも消しもしない
+  // 1枚の写真：{ key, kind（background / doll / set）, name, info, width, height, manual, blob, url, cutout（{ name, blob, url }）, set, received, file（PC のファイル） }
+  let received = [], files = [], sets = [], online = false, busy = false;
   let pick = { background: null, doll: null }; // 選んだ写真の key
   // 基準（doll：ドール写真から合う背景を探す / background：背景から合うドール写真を探す）。基準でないほうの一覧を合う順に並べる
   const BASE_KEY = 'doa.pc.base';
@@ -57,6 +58,57 @@ const ReceiveView = (() => {
     }));
     return out;
   }
+
+  // ---- PC のファイルから加える ----
+
+  let nextFile = 1, adding = Promise.resolve();
+  // 続けて加えたときは、前の読み込みが終わってから読む（同じファイルを2回加えないため）
+  const addFiles = (kind, picked) => { adding = adding.then(() => readFiles(kind, picked)).catch((e) => console.error(e)); return adding; };
+  async function readFiles(kind, picked) {
+    const list = Receive.newFiles(files, kind, picked);
+    if (!list.length) return;
+    const error = $(`#${kind === 'doll' ? 'doll' : 'bg'}-file-error`), label = $(`#${kind === 'doll' ? 'doll' : 'bg'}-file`).closest('label'), text = label.querySelector('span'), before = text.textContent;
+    const failed = [];
+    error.hidden = true;
+    label.classList.add('busy');
+    text.textContent = '読み込み中…';
+    const read = await inTurn(list, 3, async (file) => {
+      try {
+        if (Receive.isHeic(file)) throw Photo.fail('HEIC の写真は PC で開けません。JPEG にするか、iPhone の「送る・受け取る」で送ってください（JPEG に変わって届きます）。');
+        const { info, width, height, img } = await Photo.read(file);
+        return { key: `f:${nextFile++}`, kind, name: file.name, info, width, height, manual: {}, blob: file, file, url: URL.createObjectURL(await Photo.thumbnail(img)), cutout: null };
+      } catch (e) {
+        if (!e.userMessage) console.error(e);
+        failed.push(`${file.name}：${e.userMessage || '写真を読み込めませんでした。'}`);
+        return null;
+      }
+    }, () => {});
+    label.classList.remove('busy');
+    text.textContent = before;
+    error.textContent = failed.join('\n');
+    error.hidden = !failed.length;
+    files.push(...read.filter(Boolean));
+    if (!busy) done = null;
+    render();
+  }
+  // 一覧から外す。PC のファイルはそのまま残る
+  function dropFile(p) {
+    files = files.filter((x) => x !== p);
+    cards.delete(p.key);
+    bigs.delete(p.key);
+    if (p.url) URL.revokeObjectURL(p.url);
+  }
+  // エクスプローラーからのドラッグ。列の外に落としたときに、ブラウザが写真を開いてこの画面から離れないようにもする
+  const dragged = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+  for (const [kind, id, col] of [['background', '#bg-file', '.pc-col-bg'], ['doll', '#doll-file', '.pc-col-doll']]) {
+    $(id).addEventListener('change', (e) => { const list = [...e.target.files]; e.target.value = ''; addFiles(kind, list); });
+    const box = $(col);
+    box.addEventListener('dragover', (e) => { if (dragged(e)) { e.preventDefault(); box.classList.add('dropping'); } });
+    box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove('dropping'); });
+    box.addEventListener('drop', (e) => { box.classList.remove('dropping'); if (dragged(e)) { e.preventDefault(); addFiles(kind, [...e.dataTransfer.files]); } });
+  }
+  addEventListener('dragover', (e) => { if (dragged(e) && !e.defaultPrevented && !e.target.closest?.('input[type=file]')) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } });
+  addEventListener('drop', (e) => { if (dragged(e) && !e.target.closest?.('input[type=file]')) e.preventDefault(); });
 
   // PC のアプリ（Electron）では、受け取りをアプリが動かす。アドレスと番号は、アプリの受け取りの窓に出す
   if (window.doaNative?.showReceive) {
@@ -179,7 +231,8 @@ const ReceiveView = (() => {
     }
   }
 
-  const find = (key) => [...received, ...sets].find((p) => p.key === key) || null;
+  const photos = () => [...received, ...files];
+  const find = (key) => [...photos(), ...sets].find((p) => p.key === key) || null;
   function showError(text) {
     $('#received-error').textContent = text;
     $('#received-error').hidden = false;
@@ -210,6 +263,7 @@ const ReceiveView = (() => {
         p.url ? el('img', { src: p.url, alt: '' }) : el('span', { className: 'pc-noimg', textContent: 'HEIC は PC で表示できません' }),
         el('span', { className: 'pc-photo-text' },
           el('span', { className: 'pc-photo-name', textContent: p.kind === 'set' ? p.name : when(p.info.time) }),
+          p.file ? el('span', { className: 'pc-photo-facts', textContent: `PC のファイル：${p.name}` }) : null,
           el('span', { className: 'pc-photo-facts', textContent: facts(p) }),
           p.cutout ? el('span', { className: 'pc-photo-facts', textContent: '切り抜きあり' }) : null,
           extra),
@@ -234,7 +288,7 @@ const ReceiveView = (() => {
 
   // 選んだドール写真（印を付けたもの）。初めの1枚（pick.doll）で、合う順と合う度合いを出す
   const chosen = (key) => pick.doll === key || also.has(key);
-  const dollsPicked = () => received.filter((p) => p.kind === 'doll' && chosen(p.key)).sort((a, b) => (b.key === pick.doll) - (a.key === pick.doll));
+  const dollsPicked = () => photos().filter((p) => p.kind === 'doll' && chosen(p.key)).sort((a, b) => (b.key === pick.doll) - (a.key === pick.doll));
   function toggle(p) {
     if (pick.doll === p.key) {
       [pick.doll = null] = also;
@@ -255,7 +309,7 @@ const ReceiveView = (() => {
   }
 
   function render() {
-    const bgs = received.filter((p) => p.kind === 'background'), dolls = received.filter((p) => p.kind === 'doll');
+    const bgs = photos().filter((p) => p.kind === 'background'), dolls = photos().filter((p) => p.kind === 'doll');
     const bg = find(pick.background), doll = find(pick.doll);
     $('#columns').hidden = false;
     $('#base-choice').hidden = false;
@@ -277,7 +331,7 @@ const ReceiveView = (() => {
     const rankBg = (list) => (byDoll ? Pairing.rank(doll, list, { role: 'doll' }).map((r) => card(r.photo, r)) : list.map((p) => card(p)));
     $('#bg-list').replaceChildren(...rankBg(bgs));
     $('#pc-set-list').replaceChildren(...rankBg(sets));
-    $('#bg-empty').hidden = bgs.length > 0 || !online;
+    $('#bg-empty').hidden = bgs.length > 0;
     $('#pc-set-empty').hidden = sets.length > 0;
     $('#bg-order').textContent = byDoll ? `選んだドール写真（${when(doll.info.time)}）に合う順` : base === 'doll' ? '左でドール写真を選ぶと、合う順に並べます' : '';
 
@@ -287,7 +341,7 @@ const ReceiveView = (() => {
     $('#pc-doll-list').replaceChildren(...(byBg
       ? Pairing.rank(bg, dolls, { role: 'background' }).map((r) => card(r.photo, r, groupOf.get(r.photo.key)))
       : groups.flatMap((g) => g.map((p) => card(p, null, g.length)))));
-    $('#pc-doll-empty').hidden = dolls.length > 0 || !online;
+    $('#pc-doll-empty').hidden = dolls.length > 0;
     $('#doll-order').textContent = byBg ? `選んだ背景（${bg.kind === 'set' ? bg.name : when(bg.info.time)}）に合う順` : base === 'background' ? '左で背景か撮影セットを選ぶと、合う順に並べます' : dolls.length ? '撮った順（続けて撮った写真をまとめています）' : '';
 
     renderPanel(bg, doll, groups.find((g) => g.some((p) => p.key === pick.doll)) ?? []);
@@ -324,7 +378,9 @@ const ReceiveView = (() => {
       parts.push(el('p', { className: 'hint', textContent: '加える撮影セットか、背景を選んでください。' }));
     }
     if (bg?.kind === 'set') actions.append(el('a', { className: 'btn', href: `#set/${bg.set.id}`, textContent: '撮影セットを開く' }));
-    for (const p of n > 1 ? [bg] : [bg, doll]) if (p && p.kind !== 'set') actions.append(button(`${p.kind === 'doll' ? 'ドール写真' : '背景'}を消す`, 'btn-danger', () => removeOne(p)));
+    for (const p of n > 1 ? [bg] : [bg, doll]) if (p && p.kind !== 'set') actions.append(p.file
+      ? button(`${p.kind === 'doll' ? 'ドール写真' : '背景'}を一覧から外す`, '', () => { dropFile(p); dropMissing(); done = null; render(); })
+      : button(`${p.kind === 'doll' ? 'ドール写真' : '背景'}を消す`, 'btn-danger', () => removeOne(p)));
     if (actions.childElementCount) parts.push(actions);
     $('#panel').replaceChildren(...parts);
   }
@@ -372,8 +428,9 @@ const ReceiveView = (() => {
     const tell = (text) => { done = { text }; render(); };
     tell('取り込んでいます…');
     const leftover = [], notes = [], failed = [], added = [];
-    // 取り込んだ写真を、受け取りサーバーと一覧から外す
+    // 取り込んだ写真を、受け取りサーバーと一覧から外す（PC のファイルは一覧から外すだけ）
     const forget = async (p) => {
+      if (p.file) { dropFile(p); return; }
       try { await Receive.remove(p.name); received = received.filter((x) => x !== p); cards.delete(p.key); bigs.delete(p.key); } catch (e) { console.error(e); leftover.push(p.name); }
     };
     try {

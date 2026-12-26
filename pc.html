@@ -21,7 +21,7 @@
     <!-- 名前は、画面のプログラムを読み込む前から出す（同じくテストで確かめる） -->
     <h1 class="brand-name"><span data-app-name>Doll Life Atelier</span>（PC）</h1>
     <nav class="tabs" aria-label="画面の切り替え">
-      <a href="#receive" data-tab="receive"><span>受け取った写真</span></a>
+      <a href="#receive" data-tab="receive"><span>写真を取り込む</span></a>
       <a href="#sets" data-tab="sets"><span>撮影セット</span></a>
       <a href="#dolls" data-tab="dolls"><span>ドール</span></a>
       <a href="#settings" data-tab="settings"><span>設定</span></a>
@@ -68,14 +68,15 @@
     <section class="view" data-view="receive" hidden>
     <section aria-labelledby="received-title">
       <div class="view-head">
-        <h2 id="received-title">受け取った写真</h2>
+        <h2 id="received-title">写真を取り込む</h2>
         <div class="pc-actions">
           <button type="button" class="btn btn-small" id="show-receive" hidden>iPhone で開くアドレス</button>
           <button type="button" class="btn btn-small" data-guide-qr>iPhone の撮影ガイドを入れる</button>
           <button type="button" class="btn btn-small" id="reload">読み直す</button>
-          <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>すべて消す</button>
+          <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>受け取った写真をすべて消す</button>
         </div>
       </div>
+      <p class="hint">iPhone から受け取った写真と、この PC にある写真（エクスプローラーなど）を並べて、撮影セットに取り込みます。</p>
       <!-- 開いてすぐの読み込み中。一覧が出るまでのあいだ、動いていることが分かるように出す -->
       <div class="pc-reading card" id="received-loading" role="status">
         <span class="pc-spinner" aria-hidden="true"></span>
@@ -85,6 +86,7 @@
       <p class="hint" id="server-state"></p>
       <div class="pc-help card" id="server-help" hidden>
         <h3>写真の受け取りにつながりません</h3>
+        <p>この PC にある写真は、下の「ファイルから加える」で、このまま取り込めます。iPhone から受け取るときは、次のようにします。</p>
         <div data-in="browser">
           <p>この PC で受け取りサーバーを起動してから、「読み直す」を押してください。</p>
           <pre class="pc-code">python tools/receive/receive.py</pre>
@@ -106,18 +108,28 @@
       <div class="pc-columns" id="columns" data-base="doll" hidden>
         <section class="pc-col pc-col-bg" aria-labelledby="bg-title">
           <h3 id="bg-title"><span class="pc-step" id="bg-step"></span>背景</h3>
+          <label class="btn btn-small pc-add">
+            <input type="file" id="bg-file" accept="image/*,.heic,.heif" multiple class="visually-hidden">
+            <span>背景をファイルから加える</span>
+          </label>
+          <p class="error pc-add-error" id="bg-file-error" role="alert" hidden></p>
           <p class="hint" id="bg-order"></p>
           <ul class="pc-photos" id="bg-list"></ul>
-          <p class="empty" id="bg-empty" hidden>受け取った背景はありません</p>
+          <p class="empty" id="bg-empty" hidden>背景はまだありません。iPhone から送るか、ファイルをここにドラッグしてください。</p>
           <h3 class="pc-sub">取り込んだ撮影セット</h3>
           <ul class="pc-photos" id="pc-set-list"></ul>
           <p class="empty" id="pc-set-empty" hidden>まだ撮影セットがありません</p>
         </section>
         <section class="pc-col pc-col-doll" aria-labelledby="doll-title">
           <h3 id="doll-title"><span class="pc-step" id="doll-step"></span>ドール写真</h3>
+          <label class="btn btn-small pc-add">
+            <input type="file" id="doll-file" accept="image/*,.heic,.heif" multiple class="visually-hidden">
+            <span>ドール写真をファイルから加える</span>
+          </label>
+          <p class="error pc-add-error" id="doll-file-error" role="alert" hidden></p>
           <p class="hint" id="doll-order"></p>
           <ul class="pc-photos" id="pc-doll-list"></ul>
-          <p class="empty" id="pc-doll-empty" hidden>受け取ったドール写真はありません</p>
+          <p class="empty" id="pc-doll-empty" hidden>ドール写真はまだありません。iPhone から送るか、ファイルをここにドラッグしてください。切り抜く前の、元の写真を使います。</p>
         </section>
         <aside class="pc-col pc-panel" aria-labelledby="panel-title">
           <h3 id="panel-title">選んだ組</h3>
@@ -151,7 +163,7 @@
           <span id="set-add-text">背景写真を読み込む</span>
         </label>
       </div>
-      <p class="hint">iPhone から送った写真は、「受け取った写真」の画面から撮影セットにします。ここでは、PC に保存してある背景写真を読み込めます。iPhone 標準のカメラで撮った、元のままの写真を選んでください。撮影情報の消えた写真では、画角や傾きを計算できません。</p>
+      <p class="hint">背景とドール写真を合わせて取り込むときや、何枚もあるときは、「写真を取り込む」の画面を使います。ここでは、PC にある背景写真を1枚読み込めます。iPhone 標準のカメラで撮った、元のままの写真を選んでください。撮影情報の消えた写真では、画角や傾きを計算できません。</p>
       <p class="error" id="set-import-error" role="alert" hidden></p>
       <p><a href="#batch" class="btn btn-small">まとめて書き出す</a></p>
       <ul class="sets" id="set-list"></ul>
