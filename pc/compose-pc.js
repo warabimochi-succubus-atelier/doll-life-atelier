@@ -16,6 +16,8 @@
 
   // ---- iPhone へ送る ----
   // 書き出した画像は、pc/compose-view.js が「ファイルに保存」のリンク（blob: の URL と名前）に入れている
+  // PC に入れて使うアプリでは、受け取りをアプリが動かす（別に起動する物はない）
+  const OFFLINE = window.doaNative?.showReceive ? '写真の受け取りが動いていません。「受け取った写真」の「iPhone で開くアドレス」で理由を確かめてください。' : '受け取りサーバーにつながりません。この PC で受け取りサーバーを起動してから、もう一度押してください。';
   const state = (text) => { $('#export-send-state').textContent = text; };
   $('#export-send').addEventListener('click', async () => {
     const link = $('#export-download'), button = $('#export-send');
@@ -25,10 +27,10 @@
     try {
       const blob = await (await fetch(link.href)).blob();
       await Receive.send(new File([blob], link.download, { type: blob.type }));
-      state('送り出しに置きました。iPhone の受け取りのページの「完成した画像を見る」で受け取れます。');
+      state('送り出しに置きました。iPhone の撮影ガイドの「送る」で開くページの「完成した画像を見る」で受け取れます。');
     } catch (e) {
       if (!e.offline) console.error(e);
-      state(e.offline ? '受け取りサーバーにつながりません。この PC で受け取りサーバーを起動してから、もう一度押してください。' : e.userMessage || '送れませんでした。');
+      state(e.offline ? OFFLINE : e.userMessage || '送れませんでした。');
     } finally {
       button.disabled = false;
     }

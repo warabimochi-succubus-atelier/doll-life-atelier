@@ -12,9 +12,10 @@ const SettingsView = (() => {
     $('#persist-state').textContent = kept === null ? 'この開き方では確かめられません' : kept ? '有効' : '無効（端末の空きが少ないときなどに、ブラウザがデータを消すことがあります）';
     $('#persist').hidden = kept !== false;
   }
-  // 数値を1つ入れる欄（cm。空欄なら決めない）
+  // 数値を1つ入れる欄（cm。空欄なら決めない）。欄のない画面では何もしない（家で取れる距離は iPhone だけ）
   function number(id, range, value, save) {
     const input = $(`#${id}`);
+    if (!input) return;
     input.value = value ?? '';
     input.addEventListener('change', () => {
       const text = input.value.trim(), v = text ? Shot.parseNumber(text, range) : null, bad = Boolean(text) && v === null;

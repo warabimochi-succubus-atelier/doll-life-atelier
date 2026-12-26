@@ -8,15 +8,28 @@ const Receive = (() => {
 
   async function call(path, init) {
     let res;
-    try { res = await fetch(BASE + path, init); } catch (e) { throw fail('受け取りサーバーにつながりません。', { offline: true, cause: e }); }
+    try { res = await fetch(BASE + path, init); } catch (e) { throw fail('写真の受け取りにつながりません。', { offline: true, cause: e }); }
     const json = res.headers.get('Content-Type')?.includes('json');
     if (!res.ok) {
       const body = json ? await res.json().catch(() => ({})) : {};
-      throw fail(body.error ? `${body.error}。` : `受け取りサーバーが断りました（${res.status}）。`);
+      throw fail(body.error ? `${body.error}。` : `写真の受け取りに断られました（${res.status}）。`);
     }
     return json ? res.json() : res.blob();
   }
   const at = (name) => encodeURIComponent(name);
+
+  // 画面に出している写真 shown（[{ name, cutout（組の切り抜きの名前。なければ null） }]）と、今の一覧 photos の差。
+  // 種類がまだ書かれていない写真（受け取っている途中）は、次に確かめるときまで待つ。
+  // 戻り値：{ added：増えた写真, gone：なくなった写真の名前, cutouts：あとから届いた切り抜き }
+  function changes(shown, photos) {
+    const main = photos.filter((p) => p.kind === 'background' || p.kind === 'doll'), names = new Set(photos.map((p) => p.name));
+    const old = new Map(shown.map((p) => [p.name, p]));
+    return {
+      added: main.filter((p) => !old.has(p.name)),
+      gone: shown.filter((p) => !names.has(p.name)).map((p) => p.name),
+      cutouts: photos.filter((p) => p.kind === 'cutout' && old.has(p.pair) && old.get(p.pair).cutout !== p.name),
+    };
+  }
 
   return {
     // 受け取った写真の一覧：{ photos: [{ name, kind, pair, received, bytes, type }], folder }
@@ -29,6 +42,7 @@ const Receive = (() => {
     // 送り出しに置く。撮影情報の入った画像は、受け取りサーバーが断る
     send: (blob) => call('/outbox', { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream' } }),
     removeOutbox: (name) => call(`/outbox/${at(name)}`, { method: 'DELETE' }),
+    changes,
     BASE,
   };
 })();
