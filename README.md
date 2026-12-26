@@ -110,7 +110,7 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   app.js                    画面の切り替え
   update-view.js            新しい版の知らせ
   repair.js                 新旧のファイルが混ざって止まったときの開き直し
-  receive-view.js           写真を取り込む画面（受け取った写真と PC のファイル、組み合わせの候補、送り出し）
+  receive-view.js           写真を取り込む画面（受け取った写真と PC のファイル、組み合わせの候補、撮影セットでドール写真を選ぶ窓、送り出し）
   receive.js                受け取りサーバーとのやり取り
   guide-qr-view.js          iPhone の撮影ガイドを入れる QR コード
   line-view.js              写真に線を引く画面
