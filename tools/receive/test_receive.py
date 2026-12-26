@@ -12,7 +12,6 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from urllib.parse import quote
 
 _spec = importlib.util.spec_from_file_location('receive', Path(__file__).with_name('receive.py'))
 receive = importlib.util.module_from_spec(_spec)
@@ -103,10 +102,8 @@ class ServerTest(unittest.TestCase):
         ctype = res.getheader('Content-Type') or ''
         return res.status, (json.loads(data) if 'json' in ctype else data), res
 
-    def upload(self, data, kind, pair=None, code='123456'):
+    def upload(self, data, kind, code='123456'):
         h = {'X-Code': code, 'X-Kind': kind}
-        if pair:
-            h['X-Pair'] = quote(pair)
         return self.request(self.phone_server, 'POST', '/upload', data, h)
 
     def local(self, method, path, body=None, origin=ORIGIN, headers=None):
@@ -133,7 +130,6 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 200)
         [photo] = body['photos']
         self.assertEqual(photo['kind'], 'background')
-        self.assertIsNone(photo['pair'])
         self.assertTrue(photo['received'])
         status, data, _ = self.local('GET', f'/file/{photo["name"]}')
         self.assertEqual(data, jpeg(exif=True))
@@ -156,23 +152,18 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.store.list(), [])
 
     def test_kinds(self):
-        self.assertEqual(self.upload(png(), 'background')[0], 415)  # 切り抜きを背景として送った
-        self.assertEqual(self.upload(jpeg(), 'cutout', 'x.jpg')[0], 415)  # 切り抜きが JPEG で届いた
-        self.assertEqual(self.upload(png(), 'cutout', '20990101-000000-001.jpg')[0], 409)  # 組のドール写真がない
+        self.assertEqual(self.upload(png(), 'background')[0], 415)  # 切り抜いた画像は受け付けない
+        self.assertEqual(self.upload(png(), 'doll')[0], 415)
+        self.assertEqual(self.upload(png(), 'cutout')[0], 400)  # 前の版の、切り抜きを組で送る種類
         self.assertEqual(self.upload(jpeg(), 'other')[0], 400)
         self.assertEqual(self.upload(heic(), 'doll')[0], 200)
 
-    def test_pair_and_delete(self):
+    def test_delete(self):
         _, doll, _ = self.upload(jpeg(exif=True), 'doll')
-        status, cut, _ = self.upload(png(), 'cutout', doll['name'])
-        self.assertEqual(status, 200)
         _, bg, _ = self.upload(jpeg(exif=True), 'background')
-        photos = {p['name']: p for p in self.local('GET', '/list')[1]['photos']}
-        self.assertEqual(photos[cut['name']]['pair'], doll['name'])
-        # ドール写真を消すと、組の切り抜きも消える
         status, body, _ = self.local('DELETE', f'/file/{doll["name"]}')
         self.assertEqual(status, 200)
-        self.assertCountEqual(body['deleted'], [doll['name'], cut['name']])
+        self.assertEqual(body['deleted'], [doll['name']])
         self.assertEqual([p['name'] for p in self.local('GET', '/list')[1]['photos']], [bg['name']])
         self.assertEqual(self.local('DELETE', f'/file/{doll["name"]}')[0], 404)
         status, body, _ = self.local('DELETE', '/all')

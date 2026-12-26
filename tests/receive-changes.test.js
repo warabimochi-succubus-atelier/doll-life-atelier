@@ -8,20 +8,17 @@ const { plain } = require('./load');
 const ctx = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'pc/receive.js'), 'utf8'), ctx);
 const Receive = vm.runInContext('Receive', ctx);
-const photo = (name, kind, pair = null) => ({ name, kind, pair });
-const diff = (shown, photos) => { const d = plain(Receive.changes(shown, photos)); return { added: d.added.map((p) => p.name), gone: d.gone, cutouts: d.cutouts.map((p) => p.name) }; };
+const photo = (name, kind) => ({ name, kind });
+const diff = (shown, photos) => { const d = plain(Receive.changes(shown, photos)); return { added: d.added.map((p) => p.name), gone: d.gone }; };
 
 test('同じ一覧なら、差はない', () => {
-  assert.deepEqual(diff([{ name: 'a', cutout: 'c' }], [photo('a', 'doll'), photo('c', 'cutout', 'a')]), { added: [], gone: [], cutouts: [] });
+  assert.deepEqual(diff([{ name: 'a' }], [photo('a', 'doll')]), { added: [], gone: [] });
 });
 test('届いた写真と、なくなった写真', () => {
-  assert.deepEqual(diff([{ name: 'a', cutout: null }], [photo('b', 'background')]), { added: ['b'], gone: ['a'], cutouts: [] });
-});
-test('ドール写真のあとから届いた切り抜き', () => {
-  assert.deepEqual(diff([{ name: 'a', cutout: null }], [photo('a', 'doll'), photo('c', 'cutout', 'a')]), { added: [], gone: [], cutouts: ['c'] });
+  assert.deepEqual(diff([{ name: 'a' }], [photo('b', 'background')]), { added: ['b'], gone: ['a'] });
 });
 test('種類がまだ書かれていない（受け取っている途中の）写真は待つ', () => {
-  assert.deepEqual(diff([], [photo('a', null)]), { added: [], gone: [], cutouts: [] });
+  assert.deepEqual(diff([], [photo('a', null)]), { added: [], gone: [] });
 });
 
 const file = (name, more = {}) => ({ name, size: 1, lastModified: 1, type: 'image/jpeg', ...more });

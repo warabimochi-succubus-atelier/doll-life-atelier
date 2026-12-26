@@ -1,4 +1,4 @@
-// 写真の取り込み：背景写真から撮影セットを作る、撮影セットにドール写真と切り抜きを加える。
+// 写真の取り込み：背景写真から撮影セットを作る、撮影セットにドール写真を加える、切り抜きの画像を読む。
 // iPhone のアプリ（ファイルを選ぶ）と PC のアプリ（受け取りサーバーから読む）で共通。失敗は Photo.fail の形で投げる
 const Imports = (() => {
   // 背景写真から撮影セットを作って保存する。file：File か Blob。name：名前が撮影情報から決まらないときに使う。
@@ -34,11 +34,5 @@ const Imports = (() => {
     return { cutout: { width, height, thumb: await Photo.thumbnail(img, 'image/png') }, blob };
   }
 
-  // 加えたばかりのドール写真（まだ置いていない）に、切り抜きを付ける
-  async function cutout(takeId, file) {
-    const r = await readCutout(file);
-    try { return await Store.updateTake(takeId, { cutout: r.cutout }, r.blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
-  }
-
-  return { background, take, readCutout, cutout };
+  return { background, take, readCutout };
 })();

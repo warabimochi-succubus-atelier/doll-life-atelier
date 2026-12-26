@@ -4,10 +4,10 @@
 
 仕様書の「5. 写真の行き来」と「自分の PC への写真の送信」。Python の標準ライブラリだけで動く（証明書を作るのに openssl を使う）。
 
-- iPhone から：同じ Wi-Fi の https://<PC の IP>:8770/ で受け取りのページを開き、背景・ドール写真・切り抜きを送る。
+- iPhone から：同じ Wi-Fi の https://<PC の IP>:8770/ で受け取りのページを開き、背景・ドール写真を送る。
   完成画像を受け取って、共有の画面から写真アプリに保存する
 - PC のアプリから：この PC の中だけの口 http://127.0.0.1:8771/ で、受け取った写真の一覧・中身を読み、
-  取り込んだら消す。完成画像を送り出しに置く。読めるのは、公開しているアプリと開発用サーバーの場所だけ
+  要らなくなったら消す。完成画像を送り出しに置く。読めるのは、公開しているアプリと開発用サーバーの場所だけ
 - 起動するたびに6桁の番号を作る。iPhone からの通信は番号が合うものだけを受け付ける。10回まちがえたら止まる
 - 置き場所は、ふだんはユーザーのフォルダの「Doll Life Atelier」（リポジトリの外。OneDrive で同期されることが
   ある「ドキュメント」は避ける）。受け取った写真は received/、送り出しは outbox/、証明書は cert/
@@ -33,8 +33,8 @@ from urllib.parse import unquote
 HERE = Path(__file__).resolve().parent
 LIMIT = 80 * 1024 * 1024  # 1枚の上限（48MP の HEIC・JPEG でも足りる大きさ）
 MAX_FAILS = 10
-KINDS = ('background', 'doll', 'cutout')
-KIND_NAMES = {'background': '背景', 'doll': 'ドール写真', 'cutout': '切り抜き'}
+KIND_NAMES = {'background': '背景', 'doll': 'ドール写真'}
+KINDS = tuple(KIND_NAMES)
 EXT = {'JPEG': '.jpg', 'PNG': '.png', 'HEIF': '.heic'}
 TYPES = {'.jpg': 'image/jpeg', '.png': 'image/png', '.heic': 'image/heic'}
 HEIF_BRANDS = {b'heic', b'heix', b'heim', b'heis', b'hevc', b'hevx', b'mif1', b'msf1'}
@@ -150,23 +150,18 @@ class Store:
             if not path.exists():
                 return path
 
-    def add(self, data, kind, pair=None):
+    def add(self, data, kind):
         """受け取った写真を置く。戻り値：{ name } か、断るときは { error, status }"""
         form = kind_of(data)
         if kind not in KINDS:
-            return {'status': 400, 'error': '写真の種類（背景・ドール写真・切り抜き）が分かりません'}
-        if kind == 'cutout':
-            if form != 'PNG':
-                return {'status': 415, 'error': '切り抜きが PNG で届きませんでした。フォトライブラリの「オプション」を「現在のフォーマット」にして、もう一度送ってください'}
-        elif form not in ('JPEG', 'HEIF'):
-            return {'status': 415, 'error': 'カメラで撮った写真（JPEG・HEIC）を選んでください' + ('。切り抜きの PNG は、ドール写真と組にして送ります' if form == 'PNG' else '')}
+            return {'status': 400, 'error': '写真の種類（背景・ドール写真）が分かりません'}
+        if form not in ('JPEG', 'HEIF'):
+            return {'status': 415, 'error': 'カメラで撮った写真（JPEG・HEIC）を選んでください。切り抜いた画像は送れません'}
         with self.lock:
             index = self._index()
-            if kind == 'cutout' and (index.get(pair or '', {}).get('kind') != 'doll' or not (self.received / pair).is_file()):
-                return {'status': 409, 'error': '組にするドール写真が PC にありません。ドール写真から送り直してください'}
             path = self._new_path(self.received, EXT[form])
             path.write_bytes(data)
-            index[path.name] = {'kind': kind, 'pair': pair if kind == 'cutout' else None, 'received': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+            index[path.name] = {'kind': kind, 'received': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
             self._write_index(index)
         return {'name': path.name, 'exif': has_exif(data)}
 
@@ -177,7 +172,7 @@ class Store:
         out = []
         for p in files:
             meta = index.get(p.name, {})
-            out.append({'name': p.name, 'kind': meta.get('kind'), 'pair': meta.get('pair'), 'received': meta.get('received'),
+            out.append({'name': p.name, 'kind': meta.get('kind'), 'received': meta.get('received'),
                         'bytes': p.stat().st_size, 'type': TYPES[p.suffix]})
         return out
 
@@ -187,21 +182,16 @@ class Store:
         return path if safe_name(name) and path.is_file() else None
 
     def delete(self, name):
-        """受け取った写真を消す（ゴミ箱に入れない）。ドール写真を消すと、組の切り抜きも消す。戻り値：消した名前"""
+        """受け取った写真を消す（ゴミ箱に入れない）。戻り値：消した名前"""
         with self.lock:
-            index = self._index()
-            if not (safe_name(name) and (self.received / name).is_file()):
+            path = self.file(name)
+            if not path:
                 return []
-            names = [name] + [n for n, m in index.items() if m.get('pair') == name]
-            gone = []
-            for n in names:
-                path = self.received / n
-                if path.is_file():
-                    path.unlink()
-                    gone.append(n)
-                index.pop(n, None)
+            path.unlink()
+            index = self._index()
+            index.pop(name, None)
             self._write_index(index)
-        return gone
+        return [name]
 
     def delete_all(self):
         with self.lock:
@@ -369,12 +359,11 @@ class PhoneHandler(Base):
         if data is None:
             return
         kind = self.headers.get('X-Kind')
-        pair = unquote(self.headers.get('X-Pair') or '') or None
-        result = self.store.add(data, kind, pair)
+        result = self.store.add(data, kind)
         if 'error' in result:
             self.send_json(result.pop('status'), result)
             return
-        print(f'受け取り: {result["name"]}（{KIND_NAMES[kind]}{f"。{pair} と組" if pair else ""}、{len(data) / 1048576:.1f}MB、撮影情報 {"あり" if result["exif"] else "なし" if result["exif"] is False else "不明（HEIC）"}）')
+        print(f'受け取り: {result["name"]}（{KIND_NAMES[kind]}、{len(data) / 1048576:.1f}MB、撮影情報 {"あり" if result["exif"] else "なし" if result["exif"] is False else "不明（HEIC）"}）')
         self.send_json(200, result)
 
     def do_DELETE(self):
