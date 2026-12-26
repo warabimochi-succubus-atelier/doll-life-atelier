@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>窓のガラスを選ぶ補助の試作</title>
+<style>
+  body { font: 15px/1.7 system-ui, sans-serif; margin: 16px; background: #edf5fd; color: #12325a; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  p { margin: 4px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid #9cc4e8; border-radius: 10px; background: #fff; color: inherit; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  canvas { display: block; max-width: 100%; max-height: 74vh; border-radius: 10px; cursor: crosshair; touch-action: none; background: #cfdfee; }
+</style>
+</head>
+<body>
+<h1>窓のガラスを選ぶ補助の試作</h1>
+<p>ガラス1枚を、角から角へドラッグして囲みます。足りない所はクリックで足し、はみ出した所は右クリックで外します。次のガラスは「決めて次のガラスへ」のあとに囲みます。</p>
+<div class="row">
+  <input type="file" id="file" accept="image/jpeg,image/png,image/webp">
+  <button id="undo" disabled>1つ戻す</button>
+  <button id="next" disabled>決めて次のガラスへ</button>
+  <button id="clear" disabled>すべて消す</button>
+  <label><input type="checkbox" id="show" checked> 選んだ範囲に色を付ける</label>
+</div>
+<p id="state" role="status">モデルを読み込んでいます…</p>
+<canvas id="view" width="600" height="400"></canvas>
+<script src="../ml-cutout/node_modules/onnxruntime-web/dist/ort.wasm.min.js"></script>
+<script src="glass.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
