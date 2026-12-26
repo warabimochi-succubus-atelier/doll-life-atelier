@@ -66,6 +66,13 @@
 .pc-reading[hidden] { display: none; }
 .pc-reading p { margin: 0; }
 .pc-reading progress { width: 100%; }
+/* 起動中（画面のプログラムを読み込み終えるまで） */
+.pc-starting { display: grid; justify-items: center; gap: 12px; padding-top: 18vh; text-align: center; }
+.pc-starting[hidden] { display: none; }
+.pc-starting img { border-radius: 20px; }
+.pc-starting p { margin: 0; }
+.pc-starting-copy { font-size: 20px; font-weight: 700; }
+.pc-starting-state { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
 /* 写真をひらく間も止まって見えないよう、transform だけで回す */
 .pc-spinner { width: 28px; height: 28px; border: 4px solid var(--line); border-top-color: var(--accent, #5aa9e6); border-radius: 50%; animation: pc-spin 1s linear infinite; }
 @keyframes pc-spin { to { transform: rotate(360deg); } }

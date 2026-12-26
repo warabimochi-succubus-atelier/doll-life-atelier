@@ -1,14 +1,8 @@
-// 飾り（写真の枠、ドールの縁取り、手書き風のスタンプと文字）。書き出す画像の大きさ、枠の描き方、縁取りの形の計算、置いた物の描き方。
+// 飾り（ドールの縁取り、手書き風のスタンプと文字）。縁取りの形の計算、置いた物の描き方。
 // 描くのは渡された Canvas の 2D コンテキストにだけで、画面（DOM）には依存しない。
-// 写真の画素の位置は動かさない（SPECIFICATION.md「飾り（枠・縁取り・文字・スタンプ）」）
+// 写真の画素の位置は動かさない（SPECIFICATION.md「飾り（縁取り・文字・スタンプ）」）
 const Deco = (() => {
-  // 写真の枠。margin：写真の外に足す紙の幅（写真の短辺に対する割合。上・右・下・左）
-  const FRAMES = {
-    none: { label: 'なし' },
-    border: { label: 'ふち', margin: [0.045, 0.045, 0.045, 0.045] },
-    instant: { label: 'インスタント写真風', margin: [0.06, 0.06, 0.26, 0.06] },
-  };
-  // 色（枠の紙と、縁取りの色）
+  // 色（縁取りとスタンプ）
   const COLORS = {
     white: { label: '白', fill: '#fffdf8' },
     cream: { label: 'クリーム', fill: '#f4ead3' },
@@ -28,33 +22,12 @@ const Deco = (() => {
   };
   // 縁取りの太さ（ドールの高さに対する割合）
   const WIDTHS = { thin: { label: '細い', ratio: 0.008 }, normal: { label: 'ふつう', ratio: 0.015 }, thick: { label: '太い', ratio: 0.025 } };
-  const NONE = { frame: 'none', color: 'white', outline: 'none', outlineColor: 'white', outlineWidth: 'normal' };
+  const NONE = { outline: 'none', outlineColor: 'white', outlineWidth: 'normal' };
 
-  // 飾りの値（撮影の layout.deco。前の版の撮影にはない）
+  // 飾りの値（撮影の layout.deco。飾りがなければ持たない。0.81.0 までの撮影には、取り除いた写真の枠の frame・color が残っていることがあり、使わない）
   const of = (layout) => ({ ...NONE, ...(layout?.deco ?? {}) });
-  const frameOf = (deco) => FRAMES[deco.frame] ?? FRAMES.none;
   const fill = (key) => (COLORS[key] ?? COLORS.white).fill;
-  // 写真の外に紙を足す枠か（足すなら、風合いは紙にもかける）
-  const hasMargin = (deco) => Boolean(frameOf(deco).margin);
   const hasOutline = (deco) => deco.outline !== 'none' && Boolean(OUTLINES[deco.outline]);
-
-  // 書き出す画像の大きさと、その中の写真の位置。photo は写真だけを書き出すときの大きさ。
-  // 紙を足して長辺が maxEdge を超えるときは、全体を縮める（写真も同じ割合で小さくなる）
-  function box(photo, deco, maxEdge = Infinity) {
-    const m = frameOf(deco).margin ?? [0, 0, 0, 0], s = Math.min(photo.width, photo.height);
-    const [top, right, bottom, left] = m.map((v) => v * s);
-    const width = photo.width + left + right, height = photo.height + top + bottom;
-    const k = Math.min(1, maxEdge / Math.max(width, height));
-    const pw = Math.round(photo.width * k), ph = Math.round(photo.height * k), px = Math.round(left * k), py = Math.round(top * k);
-    return { width: px + pw + Math.round(right * k), height: py + ph + Math.round(bottom * k), photo: { x: px, y: py, width: pw, height: ph } };
-  }
-
-  // 写真の外の紙を塗る（紙を足す枠だけ）。写真を描く前に呼ぶ
-  function paper(x, b, deco) {
-    if (!hasMargin(deco)) return;
-    x.fillStyle = fill(deco.color);
-    x.fillRect(0, 0, b.width, b.height);
-  }
 
   // 1 次元の距離の 2 乗の変換（Felzenszwalb と Huttenlocher）。f の値を、いちばん近い点までの距離の 2 乗にする（点のない所は FAR）
   const FAR = 1e20;
@@ -116,7 +89,7 @@ const Deco = (() => {
 
   // ---- スタンプと文字（写真の上に置く飾り） ----
   // 置いた物は layout.deco.items に、置いた順（下から上）に持つ。
-  // 位置 x・y は書き出す画像全体（紙を含む）に対する割合（中心）、size は書き出す画像の短辺に対する割合（スタンプの高さ・文字の高さ）、angle は度
+  // 位置 x・y は書き出す画像に対する割合（中心）、size は書き出す画像の短辺に対する割合（スタンプの高さ・文字の高さ）、angle は度
   const INK = '#3b2b2e'; // 手書き風の線の色
   const STAMPS = {
     star: { label: '星', color: 'yellow' },
@@ -288,7 +261,7 @@ const Deco = (() => {
     });
   }
 
-  // 置いた物を描く（写真・紙・風合いのあと、いちばん上に）
+  // 置いた物を描く（写真・風合いのあと、いちばん上に）
   function items(x, b, deco) {
     for (const item of deco.items ?? []) {
       const p = placeOf(item, b);
@@ -330,7 +303,7 @@ const Deco = (() => {
   const clampSize = (v) => Math.min(SIZE.max, Math.max(SIZE.min, v));
 
   return {
-    FRAMES, COLORS, OUTLINES, WIDTHS, NONE, STAMPS, FONTS, TEXT_COLORS, STAMP_COLORS, SIZE,
-    of, hasMargin, hasOutline, box, paper, distance, outline, shapeOf, stampShape, items, extent, hit, newItem, clampSize,
+    COLORS, OUTLINES, WIDTHS, NONE, STAMPS, FONTS, TEXT_COLORS, STAMP_COLORS, SIZE,
+    of, hasOutline, distance, outline, shapeOf, stampShape, items, extent, hit, newItem, clampSize,
   };
 })();

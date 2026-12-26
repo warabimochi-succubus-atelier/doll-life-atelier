@@ -59,6 +59,14 @@ test('ドールも明かりもなく、映り込みを残せば、元の写真�
   for (let i = 0; i < r.base.length; i++) assert.ok(Math.abs(r.base[i] - r.before[i]) <= 1);
 });
 
+test('映り込みを弱めても、ドールのない所は変えない。0 なら、開いた窓のようにドールだけが見える', () => {
+  const r = run({ reflect: 0, room: 0 }, 0);
+  for (let i = 0; i < r.base.length; i++) assert.ok(Math.abs(r.base[i] - r.before[i]) <= 1);
+  const open = run({ reflect: 0, room: 0 }, 255), dark = run({ reflect: 0, room: 100 }, 255);
+  assert.equal(open.at(62, 52), open.at(75, 52), '奥の物は透けない');
+  assert.equal(open.at(62, 52), dark.at(62, 52));
+});
+
 test('映り込みの初めの値は、暗いガラスでは写真のまま、明るいガラスでは弱める', () => {
   const flat = (v) => W.reflection(new Uint8ClampedArray(16).fill(v), new Uint8Array(4).fill(255));
   assert.equal(flat(40), 100);

@@ -1,30 +1,15 @@
-// 飾り（写真の枠と、ドールの縁取り。js/deco.js）
+// 飾り（ドールの縁取り・スタンプ・文字。js/deco.js）
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, near } = require('./load');
 
-const { Deco, Compose } = load();
+const { Deco } = load();
 
-test('枠なし：書き出す大きさは写真のまま。前の版の撮影（deco がない）はなし', () => {
-  const b = Deco.box({ width: 3024, height: 4032 }, { frame: 'none' }, Compose.MAX_EDGE);
-  assert.deepEqual([b.width, b.height, b.photo.x, b.photo.y, b.photo.width, b.photo.height], [3024, 4032, 0, 0, 3024, 4032]);
+test('飾りのない撮影と、取り除いた写真の枠だけが残っている撮影は、飾りなしとして扱う', () => {
   assert.deepEqual({ ...Deco.of({}) }, { ...Deco.NONE });
-  assert.equal(Deco.hasOutline(Deco.of({})), false);
-});
-
-test('ふち：四方に同じ紙を足し、長辺の上限を超えれば全体を縮める', () => {
-  const b = Deco.box({ width: 1000, height: 2000 }, { frame: 'border' });
-  assert.deepEqual([b.photo.x, b.photo.y, b.width - b.photo.width - b.photo.x, b.height - b.photo.height - b.photo.y], [45, 45, 45, 45]);
-  const big = Deco.box({ width: 3024, height: 4032 }, { frame: 'border' }, Compose.MAX_EDGE);
-  assert.ok(big.height <= Compose.MAX_EDGE && big.height >= Compose.MAX_EDGE - 2);
-  near(big.photo.width / big.photo.height, 3024 / 4032, 0.002);
-  near(big.photo.x, big.width - big.photo.width - big.photo.x, 1);
-});
-
-test('インスタント写真風：下の紙が広い', () => {
-  const b = Deco.box({ width: 1000, height: 1000 }, { frame: 'instant' });
-  assert.ok(b.height - b.photo.height - b.photo.y > b.photo.y * 3);
-  assert.equal(b.photo.x, b.width - b.photo.width - b.photo.x);
+  const old = Deco.of({ deco: { frame: 'instant', color: 'pink' } });
+  assert.equal(Deco.hasOutline(old), false);
+  assert.equal(old.items, undefined);
 });
 
 test('距離：ドールの形からのユークリッド距離', () => {

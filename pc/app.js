@@ -50,5 +50,6 @@
     document.querySelector('#shell-releases').addEventListener('click', () => window.doaNative.openReleases());
   }
 
+  document.querySelector('#starting')?.remove(); // 起動中の表示を片付ける
   showView();
 })();

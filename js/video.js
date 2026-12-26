@@ -33,20 +33,10 @@ const Video = (() => {
     return { width, height, f, x: (width - crop.width * f) / 2, y: (height - crop.height * f) / 2 };
   }
 
-  // 動画の中の、写真と飾りの置き方。戻り値：{ width, height, photo（写真の位置。動画の画素）, size（写真の中の倍率とずらす量。sizeOf と同じ形）,
-  // box（書き出す画像での大きさ。js/deco.js の box）, k, ox, oy（書き出す画像の画素 p は、動画の p * k + (ox, oy) に写る） }。
-  // 紙を足す枠では、紙ごと 16 の倍数の大きさに収める（枠が切れないように。端数の分は紙が広くなる）
+  // 動画の中の、写真と飾りの置き方。戻り値：{ size（sizeOf の値）, box（書き出す画像の大きさ）, k, ox, oy（書き出す画像の画素 p は、動画の p * k + (ox, oy) に写る） }
   function frameOf({ set, layout }) {
-    const deco = Deco.of(layout), crop = Crop.fit(layout.crop, set), box = Deco.box(Compose.outputSize(crop), deco, Compose.MAX_EDGE), u = box.photo.width / crop.width; // u：背景の画素 → 書き出す画像の画素
-    if (!Deco.hasMargin(deco)) {
-      const size = sizeOf(crop);
-      return { width: size.width, height: size.height, photo: { x: 0, y: 0, width: size.width, height: size.height }, size, box, k: size.f / u, ox: size.x, oy: size.y };
-    }
-    const { width, height } = sizeOf({ width: box.width / u, height: box.height / u }), k = Math.min(width / box.width, height / box.height);
-    const ox = (width - box.width * k) / 2, oy = (height - box.height * k) / 2, p = box.photo;
-    const photo = { x: Math.round(p.x * k + ox), y: Math.round(p.y * k + oy), width: Math.round(p.width * k), height: Math.round(p.height * k) };
-    const f = Math.max(photo.width / crop.width, photo.height / crop.height);
-    return { width, height, photo, size: { width: photo.width, height: photo.height, f, x: (photo.width - crop.width * f) / 2, y: (photo.height - crop.height * f) / 2 }, box, k, ox, oy };
+    const crop = Crop.fit(layout.crop, set), box = Compose.outputSize(crop), size = sizeOf(crop);
+    return { size, box, k: (size.f * crop.width) / box.width, ox: size.x, oy: size.y };
   }
 
   // 手前のぼけを、遠くの景色と逆へずらす量（片側。動画の画素）。b：前景の置き場所（Front.box を動画の画素にしたもの）、width：写真の幅、shift：景色のずれ。
@@ -138,7 +128,7 @@ const Video = (() => {
     const { set } = s, layout = structuredClone(s.layout), finish = { ...s.finish }, still = { ...s, layout, finish, fronts: [] }, fronts = (s.fronts ?? []).map((v) => ({ ...v }));
     const { slide, deep } = KINDS[kind], { zoom } = AMOUNTS[amount], shift = slide || deep ? AMOUNTS[amount][slide ? 'slide' : 'deep'] : 0, [ma, mb, mc, md, me, mf] = s.placed.matrix;
     const [bg, cut] = [await Photo.decode(bgBlob), await Photo.decode(cutBlob)];
-    const crop = Crop.fit(layout.crop, set), frame = frameOf({ set, layout }), { size, photo: spot } = frame, deco = Deco.of(layout), { f } = size, to = { x: size.x - crop.x * f, y: size.y - crop.y * f }; // 背景の画素 p は、動画の p * f + to に写る
+    const crop = Crop.fit(layout.crop, set), frame = frameOf({ set, layout }), { size } = frame, deco = Deco.of(layout), { f } = size, to = { x: size.x - crop.x * f, y: size.y - crop.y * f }; // 背景の画素 p は、動画の p * f + to に写る
     // wide：ずらしても写真の端の外が写らないように広げる倍率。slide では背景だけ、deep では（足が地面からずれないように）全体を広げる
     const wide = shift ? widen(crop, set, shift) : 1, spare = shift ? Math.ceil(size.width * shift) + 2 : 0; // spare：ずらす分、背景の左右に余分に描く（動画の画素）
     const near = deep ? wide : slide || kind === 'none' ? 1 : zoom, fine = Math.min(kind === 'none' ? 1 : near * FINE, LAYER / Math.max(size.width, size.height));
@@ -165,29 +155,26 @@ const Video = (() => {
         return { image: layer('near', spare, 1, { ...still, fronts: list }), by: shift ? nearShift({ cx: b.cx * f + to.x, width: b.width * f, height: b.height * f, angle: b.angle }, size.width, size.width * shift) / (size.width * shift) : 0 };
       });
       if (Look.active(finish)) {
-        const p = frame.box.photo, k = frame.k, whole = Deco.hasMargin(deco) ? { x: 0, y: 0, width: frame.box.width, height: frame.box.height } : p; // 紙を足す枠では、紙にもかける
+        const { box, k, ox, oy } = frame;
         film = VideoFx.look({
-          width: frame.width, height: frame.height, v: Look.pick(finish), scale: 1 / k, x: p.x * k + frame.ox, y: p.y * k + frame.oy, long: Math.max(p.width, p.height),
-          frame: { x: whole.x * k + frame.ox, y: whole.y * k + frame.oy, width: whole.width * k, height: whole.height * k },
+          width: size.width, height: size.height, v: Look.pick(finish), scale: 1 / k, x: ox, y: oy, long: Math.max(box.width, box.height),
+          frame: { x: ox, y: oy, width: box.width * k, height: box.height * k },
         });
       }
       layers.dispose();
-      // 飾り：枠の紙と、スタンプ・文字。動画の中では動かない
+      // 飾り：スタンプと文字。動画の中では動かない
       const paint = async (on, draw) => {
         if (!on) return null;
-        const c = canvas(frame.width, frame.height);
+        const c = canvas(size.width, size.height);
         made.push(c);
         await draw(c.getContext('2d'));
         return c;
       };
-      const paper = await paint(Deco.hasMargin(deco), (x) => { x.scale(frame.width / frame.box.width, frame.height / frame.box.height); Deco.paper(x, frame.box, deco); });
       const items = await paint(deco.items?.length, async (x) => {
         await Promise.all(Object.values(Deco.FONTS).map((v) => document.fonts.load(`${v.weight} 32px ${v.family}`))).catch(() => {});
         x.setTransform(frame.k, 0, 0, frame.k, frame.ox, frame.oy);
         Deco.items(x, frame.box, deco);
       });
-      const inner = paper && canvas(size.width, size.height); // 枠の中の写真。描いてから紙の上に置く
-      if (inner) made.push(inner);
       const { top, foot } = layout.marks, face = { x: top.x + (foot.x - top.x) * FACE, y: top.y + (foot.y - top.y) * FACE };
       const focus = { x: (ma * face.x + mc * face.y + me) * f + to.x, y: (mb * face.x + md * face.y + mf) * f + to.y };
       const hold = { z: wide, x: (size.width / 2) * (1 - wide), y: Math.min(size.height, Math.max(0, focus.y)) * (1 - wide) };
@@ -220,12 +207,11 @@ const Video = (() => {
         x.setTransform(1, 0, 0, 1, 0, 0);
       }
       function draw(x, t) {
-        scene(inner ? inner.getContext('2d') : x, t);
-        if (inner) { x.drawImage(paper, 0, 0); x.drawImage(inner, spot.x, spot.y); }
+        scene(x, t);
         if (film) x.drawImage(film.draw(x.canvas, id + Math.floor(t * GRAIN + 1e-6) * 7919), 0, 0); // 最初のコマの粒は静止画と同じ
         if (items) x.drawImage(items, 0, 0);
       }
-      return { width: frame.width, height: frame.height, seconds, draw, dispose: free };
+      return { width: size.width, height: size.height, seconds, draw, dispose: free };
     } catch (e) { free(); throw e; }
   }
 
