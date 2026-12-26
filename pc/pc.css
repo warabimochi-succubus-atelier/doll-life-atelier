@@ -44,10 +44,13 @@ body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: calc(10
 .pc-photo > .pc-cut { flex: none; width: 48px; height: 96px; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 0 / 12px 12px; }
 .pc-photo-box { position: relative; flex: 1; min-width: 0; }
 .pc-photo-box .pc-photo { height: 100%; }
-.pc-photo-box .pc-photo-text { padding-bottom: 40px; } /* 下の「一覧から外す」と重ねない */
+.pc-photo-box .pc-photo-text { padding-bottom: 40px; } /* 下の「一覧から消す」と重ねない */
+.pc-photo-box .pc-cut { align-self: flex-start; height: 64px; }
 .pc-drop { position: absolute; right: 8px; bottom: 8px; }
 .pc-photo-text { flex: 1; display: grid; gap: 2px; }
 .pc-photo-name { font-weight: 700; overflow-wrap: anywhere; }
+.pc-from { display: inline-block; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink-2); font-size: 12px; font-weight: 400; vertical-align: 1px; white-space: nowrap; }
+.pc-from.pc { background: var(--primary); color: var(--on-primary); }
 .pc-photo-facts { color: var(--ink-2); font-size: 13px; }
 .pc-photo-extra { display: grid; gap: 2px; }
 .pc-photo-extra:empty { display: none; }
