@@ -20,10 +20,10 @@ const SetView = (() => {
     return u;
   }
 
-  // ---- 背景写真の読み込み ----
+  // ---- 背景写真の読み込み（iPhone だけ。PC では「写真を取り込む」の画面で行う） ----
 
-  Photo.bindPicker($('#set-file'), $('#set-import-error'), async (file) => {
-    const item = await Imports.background(file, file.name, withTakes ? Receive.source({ file }) : null);
+  if (!withTakes) Photo.bindPicker($('#set-file'), $('#set-import-error'), async (file) => {
+    const item = await Imports.background(file, file.name);
     location.hash = `set/${item.id}`;
   });
 
@@ -182,11 +182,6 @@ const SetView = (() => {
   $('#manual-focal35').append(option('', '選んでください'), ...Shot.ZOOMS.map((z) => option(z.value, z.label)));
   $('#manual-region').append(option('', '選んでください'), ...Shot.REGIONS.map((r) => option(r.id, r.label)));
   $('#manual-sunDirection').append(option('', '選んでください'), ...Shot.SUN_DIRECTIONS.map((d) => option(d.value, d.label)));
-  // 場面の一覧（背景を撮りに行く前にも見る）
-  $('#story-list').append(...Story.LIST.map((s) => el('li', {}, el('b', { textContent: s.label }), el('span', { className: 'ease', textContent: `${s.place}・合成は${s.ease}` }),
-    el('p', { textContent: `${s.doing}。` }), el('p', { textContent: `背景：${s.back}。` }), el('p', { textContent: `ドール：${s.pose}。目線は${s.gaze}。` }),
-    ...(withTakes ? [] : [el('p', { textContent: `カメラ：${s.camera}。` })]))));
-
   $('#set-name').addEventListener('change', (e) => {
     const name = e.target.value.trim().slice(0, 100);
     if (name) save({ name });
