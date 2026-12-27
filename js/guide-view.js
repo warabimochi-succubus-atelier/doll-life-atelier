@@ -364,7 +364,6 @@ void main() {
       el.dataset.level = 'unknown';
     } else {
       el.textContent = `ドールの足元から約 ${r.distance < 100 ? `${Math.round(r.distance)}cm` : `${(r.distance / 100).toFixed(1)}m`} 離れ、高さ約 ${Math.round(r.height)}cm で撮ります。`
-        + (grow > 1 ? `身長 ${Life.guide(doll)}cm の人として立たせる大きさに合わせた、ドールとの距離です。` : '')
         + (r.close ? 'ピントが合わないほど近いときは、合う所まで離れて撮ってください（離れても、不自然にはなりにくいです）。' : '')
         + (Shot.cameraUnset(current) ? 'カメラの高さを選んでいないため、立って撮った高さで仮に計算しています。' : '')
         + (r.far ? `家で取れる距離（${limit}cm）より遠い位置です。近くから撮ると、遠近感が合わないことがあります。${grow > 1 ? '' : '次に背景を撮るときは、低い位置から、ドールを置く場所の近くで撮るか、「設定」のドールの大きさを人の身長にすると合わせやすくなります。'}` : '');
@@ -382,7 +381,7 @@ void main() {
     const percent = c && Math.round(((spot.y - c.top.front[Math.floor(c.top.front.length / 2)].y) / current.height) * 100);
     // カメラの高さや近さによっては、円柱を投影できないか、写真よりずっと大きくなる
     text.textContent = !c || percent > 100 ? 'カメラに近すぎて、この大きさでは写真に収まりません。もっと奥の地面をタップするか、「設定」のドールの登録で大きさを小さくしてください。'
-      : `${doll.name}（${doll.height}cm）${grow > 1 ? `を身長 ${Life.guide(doll)}cm の人として立たせると` : 'は'}、写真の高さの約 ${percent}% に写ります。`;
+      : `${doll.name}（${doll.height}cm）は、写真の高さの約 ${percent}% に写ります。`;
     if (!c) return;
     const lit = prefs.light && light?.direction !== null ? Overlay.sunlight(spot, view, current.cameraHeight, doll.height * grow, width() * grow, light.direction, light.elevation) : null;
     if (lit) drawLight(lit, c);
