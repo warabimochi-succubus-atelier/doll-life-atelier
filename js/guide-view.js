@@ -123,11 +123,22 @@ void main() {
   }
 
   // 背景写真と、その輪郭をテクスチャにする
-  async function loadTextures(blob, ticket) {
+  async function loadTextures(blob, thumb, ticket) {
+    // iPhone では元の写真を読むのに数秒かかるので、先に一覧用の小さい写真を出す
+    if (thumb) {
+      try {
+        const first = await Photo.decode(thumb);
+        if (ticket !== opening) return;
+        upload('bg', first);
+        introSeen();
+        redraw();
+      } catch (e) { console.error(e); }
+    }
     const img = await Photo.decode(blob);
     if (ticket !== opening) return;
     const big = Photo.reduce(img, BG_MAX);
     upload('bg', big);
+    introSeen();
     big.width = big.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     const small = Photo.reduce(img, Overlay.EDGE_MAX), w = small.width, h = small.height;
     const e = Overlay.edges(small.getContext('2d').getImageData(0, 0, w, h).data, w, h), out = new ImageData(w, h);
@@ -167,12 +178,23 @@ void main() {
   }
   // ---- 初めに背景写真を見せる ----
   // 一覧から開いてすぐカメラを始めるとき、どの背景かが分かるように、背景写真を少し見せてから映像に替える
-  let intro = null; // { until（見せ終わる時刻）, timer }
-  const introAmount = (now) => (intro ? Math.min(1, Math.max(0, (intro.until - now) / INTRO.fade)) : 0);
+  // 時間は写真が見えてから数え、重ねる準備（loadTextures）が終わるまでは映像に替えない
+  let intro = null; // { from（見せ始めた時刻）, until（見せ終わる時刻。決まるまで null）, timer }
+  let seenAt = null, ready = false; // 背景写真が見えた時刻と、重ねる準備が終わったか
+  const introAmount = (now) => (!intro ? 0 : intro.until === null ? 1 : Math.min(1, Math.max(0, (intro.until - now) / INTRO.fade)));
+  function introSeen() { seenAt ??= performance.now(); }
+  function introReady() {
+    ready = true;
+    introSeen();
+    if (!intro || intro.until !== null) return;
+    const now = performance.now();
+    intro.until = Math.max(now, Math.max(intro.from, seenAt) + INTRO.hold) + INTRO.fade;
+    intro.timer = setTimeout(endIntro, intro.until - now);
+  }
   function startIntro() {
     endIntro();
-    const length = INTRO.hold + INTRO.fade;
-    intro = { until: performance.now() + length, timer: setTimeout(endIntro, length) };
+    intro = { from: performance.now(), until: null, timer: null };
+    if (ready) introReady();
     $('#guide-intro').textContent = `「${current.name}」に合わせます`;
     $('#guide-intro').hidden = false;
     $('#guide-stage').classList.add('intro');
@@ -235,8 +257,12 @@ void main() {
       clearTextures();
       sizeCanvas();
       redraw();
-      loadTextures(blob, ticket).catch((e) => { console.error(e); message('背景写真を重ねる準備ができませんでした。'); });
     }
+    seenAt = null;
+    ready = false;
+    (useGl ? loadTextures(blob, item.thumb, ticket) : $('#guide-photo').decode())
+      .catch((e) => { console.error(e); if (useGl && ticket === opening) message('背景写真を重ねる準備ができませんでした。'); })
+      .then(() => { if (ticket === opening) introReady(); });
     // 一覧などから開き、足元を決めてあれば、そのままカメラを始める
     if (primed?.id === id && item.spot) start(primed.sensor, true);
     primed = null;
@@ -381,7 +407,7 @@ void main() {
     if (hard) add('path', { d: `${path(lit.shadow)} Z` }, 'light-shadow');
     if (prefs.cylinder) lit.sides.forEach((v, i) => {
       const quad = [c.bottom.front[i], c.bottom.front[i + 1], c.top.front[i + 1], c.top.front[i]];
-      add('path', { d: `${path(quad)} Z`, 'fill-opacity': (0.06 + 0.3 * Math.abs(v)).toFixed(2) }, v > 0 ? 'light-lit' : 'light-dark');
+      add('path', { d: `${path(quad)} Z`, 'fill-opacity': (0.03 + 0.55 * Math.abs(v)).toFixed(2) }, v > 0 ? 'light-lit' : 'light-dark');
     });
     if (lit.arrow) drawArrow(lit.arrow);
     $('#guide-light-hint').textContent = `${prefs.cylinder ? '円柱の黄色い側がドールの明るい側、青い側が暗い側です。' : ''}${lit.arrow ? '矢印の向きに光が当たる' : '同じ側から光が当たる'}ように、ライトか窓に対してドールを置きます。${hard ? '影は、地面の黒い形の向きに伸びます。' : ''}`;
