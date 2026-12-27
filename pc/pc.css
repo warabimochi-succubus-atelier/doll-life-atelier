@@ -127,6 +127,8 @@ body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: calc(10
 /* 撮影セット・ドール・設定の一覧は、読みやすい幅に収める */
 .pc [data-view="dolls"], .pc [data-view="settings"] { max-width: 760px; }
 .pc .sets { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+/* 撮影セットのドール写真の一覧の、背景と合う度合い */
+.set-match { padding: 8px 12px 0; line-height: 1.6; }
 .pc-right .sets { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 
 /* 合成：見本を左に固定し、右の操作はまとまりのタブで切り替える */

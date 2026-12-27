@@ -90,5 +90,7 @@ const Match = (() => {
     return { overall, items };
   }
 
-  return { pitch, lookDown, roll, focal, light, compare, zoomLabel, LIMITS };
+  const LEVELS = { ok: 'よく合う', fix: '少しずれる', retake: '合わない', unknown: '比べられない' }; // 一覧に出す、全体の合う度合い
+
+  return { pitch, lookDown, roll, focal, light, compare, zoomLabel, LIMITS, LEVELS };
 })();

@@ -45,6 +45,7 @@ test('情報が足りない項目は unknown。全体は、比べられた項目
   assert.deepEqual(plain(r.items.map((x) => x.level)), ['fix', 'unknown', 'unknown']);
   assert.equal(r.overall, 'fix');
   assert.equal(Match.compare({}, {}).overall, 'unknown');
+  assert.deepEqual(['ok', 'fix', 'retake', 'unknown'].map((l) => Match.LEVELS[l]), ['よく合う', '少しずれる', '合わない', '比べられない']);
 });
 
 test('アプリの名前と版', () => {

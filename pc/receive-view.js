@@ -7,7 +7,6 @@ const ReceiveView = (() => {
     return e;
   };
 
-  const LEVEL = { ok: 'よく合う', fix: '少しずれる', retake: '合わない', unknown: '比べられない' };
   const MATCH_TEXT = { ok: 'このままでよい', fix: '補正できる・構図によっては使える', retake: '撮り直し推奨', unknown: '比べられない' };
 
   // received：受け取った写真（背景とドール写真）。sets・takes：撮影セットと、保存したドール写真（一覧には出さない。写真をどの撮影セットに取り込んだかを探す）
@@ -326,7 +325,7 @@ const ReceiveView = (() => {
   }
 
   function badges(row, kind) {
-    const out = el('span', { className: 'pc-badges' }, el('span', { className: `pc-badge ${row.overall}`, textContent: LEVEL[row.overall] }));
+    const out = el('span', { className: 'pc-badges' }, el('span', { className: `pc-badge ${row.overall}`, textContent: Match.LEVELS[row.overall] }));
     if (row.turned) out.append(el('span', { className: 'pc-badge retake', textContent: '持ち方が違う' }));
     if (row.early) out.append(el('span', { className: 'pc-badge fix', textContent: kind === 'doll' ? '背景より前に撮った' : 'ドールより後に撮った' }));
     if (row.missing && row.overall !== 'unknown') out.append(el('span', { className: 'pc-badge unknown', textContent: '一部比べられない' }));

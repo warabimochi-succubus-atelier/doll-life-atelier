@@ -91,12 +91,24 @@ const SetView = (() => {
   }
 
   // ドール写真の一覧（PC）。まとめての切り抜き（pc/cut-queue.js）にも知らせる
+  let badges = []; // 一覧のドール写真と、合う度合いの印 { take, badge }
   function showTakes(takes) {
-    $('#take-list').replaceChildren(...takes.map((t) => el('li', {},
+    badges = takes.map((take) => ({ take, badge: el('span', { className: 'badge' }) }));
+    $('#take-list').replaceChildren(...badges.map(({ take: t, badge }) => el('li', {},
       el('a', { className: 'set', href: `#take/${t.id}` },
         el('img', { src: imageUrl('detail', t.cutout ? t.cutout.thumb : t.thumb), alt: 'ドール写真', className: t.cutout ? 'checker' : '' }),
+        el('span', { className: 'set-match' }, badge),
         el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })))));
+    showMatches();
     dispatchEvent(new CustomEvent('takesshown', { detail: takes }));
+  }
+  // 背景と合う度合い。ドール写真の画面の「背景との照合」と同じ計算。背景の値（補った傾きなど）を変えたときも出し直す
+  function showMatches() {
+    for (const { take, badge } of badges) {
+      const { overall } = Take.match(current, take);
+      badge.textContent = Match.LEVELS[overall];
+      badge.dataset.level = overall;
+    }
   }
   // 開いている間に、まとめての取り込み・切り抜きで、ドール写真が増えたり変わったりしたとき
   if (withTakes) addEventListener('takesaved', async () => {
@@ -109,6 +121,7 @@ const SetView = (() => {
   function leave() {
     opening++;
     current = null;
+    badges = [];
     release('detail');
     $('#set-photo').removeAttribute('src');
   }
@@ -145,6 +158,7 @@ const SetView = (() => {
     if (withTakes) {
       $('#set-template-text').textContent = Shot.TEMPLATES.find((x) => x.id === current.template)?.text ?? '';
       $('#set-story-text').textContent = Story.note(current.story, current.weather);
+      showMatches();
     }
     // 畳んだままでも、今の天候が分かるようにする（iPhone）
     if ($('#set-weather-now')) $('#set-weather-now').textContent = current.weather ? `${current.weather}${current.weatherAuto ? '（写真から自動）' : ''}` : '選んでください';
