@@ -115,6 +115,20 @@ test('js/scene.js・js/batch.js・js/cut-jobs.js は、画面の部品と保存�
 // 背景（撮影セット）・ドール・設定の画面は、PC と iPhone で同じ画面のファイル（js/*-view.js）を使う。HTML は2か所にあるので、
 // iPhone の部品（id）が PC にもあることを確かめる。iPhone にだけある部品（オフライン動作の行と、iPhone の案内）は除く。
 // PC だけの画面（線を引く・ドール写真・合成）のファイルは pc/ にあり、iPhone のアプリは読まない
+test('画面の HTML は、開いたタグと閉じたタグが対になっている', () => {
+  const ALONE = new Set(['meta', 'link', 'input', 'img', 'br', 'hr', 'source', 'wbr']); // 閉じないタグ
+  for (const file of ['index.html', 'pc.html']) {
+    const text = read(file).replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' ')), open = [];
+    for (const m of text.matchAll(/<(\/?)([a-z][a-z0-9-]*)(?:"[^"]*"|[^">])*?(\/?)>/gi)) {
+      const name = m[2].toLowerCase(), line = text.slice(0, m.index).split('\n').length;
+      if (ALONE.has(name) || m[3]) continue;
+      if (!m[1]) open.push(name);
+      else assert.equal(open.pop(), name, `${file} の ${line} 行目`);
+    }
+    assert.deepEqual(open, [], file);
+  }
+});
+
 test('iPhone のアプリの画面は、PC のアプリにも同じ部品がある', () => {
   const pc = read('pc.html');
   const ids = (text) => [...text.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
