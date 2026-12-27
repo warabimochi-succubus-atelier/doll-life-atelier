@@ -194,6 +194,16 @@ a.btn-primary { color: var(--on-primary); }
 .cylinder-line { stroke: #ffd166; stroke-width: 2px; }
 .cylinder-edge { stroke: rgb(0 0 0 / .55); stroke-width: 4px; }
 .cylinder-back { stroke: #ffd166; stroke-width: 1.5px; stroke-dasharray: 6 5; }
+.light-shadow { fill: rgb(0 0 0 / .42); stroke: rgb(255 255 255 / .7); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.light-lit { fill: #ffc400; shape-rendering: crispEdges; }
+.light-dark { fill: #16307a; shape-rendering: crispEdges; }
+.light-ray { stroke: #ffb703; stroke-width: 5px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.light-edge { stroke: rgb(0 0 0 / .55); stroke-width: 8px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.light-head { fill: #ffb703; stroke: rgb(0 0 0 / .55); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.guide-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.guide-tags { position: absolute; left: 10px; top: 10px; display: grid; justify-items: start; gap: 6px; max-width: calc(100% - 118px); pointer-events: none; }
+.guide-tags span { padding: 2px 10px; border-radius: 12px; background: rgb(5 12 32 / .75); color: #fff; font-size: 13px; font-weight: 700; }
+.guide-tags span:empty { display: none; }
 .guide-overlay .chips { flex-wrap: wrap; }
 .guide-panel { margin-top: 6px; }
 .line-main, .line-edge { stroke: #fff; stroke-width: 2px; stroke-dasharray: 10 6; vector-effect: non-scaling-stroke; }
@@ -216,14 +226,6 @@ a.btn-primary { color: var(--on-primary); }
 .guide-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 8px 0 12px; }
 .opacity { display: flex; flex: 1 1 200px; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; white-space: nowrap; }
 .opacity input { flex: 1; accent-color: var(--accent); }
-.light { display: block; width: 200px; margin: 8px auto 0; }
-.light text { fill: var(--ink-2); font-size: 13px; text-anchor: middle; }
-.light .start { text-anchor: start; }
-.light .ring { fill: none; stroke: var(--line); stroke-width: 2; }
-.light .sun { fill: #ffb703; }
-.light .ray { fill: none; stroke: #ffb703; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.light .doll-mark { fill: var(--accent); }
-.light .cam { fill: var(--ink); }
 .tips { margin-top: 8px; padding-left: 1.3em; font-size: 14px; }
 .cloth { display: inline-block; width: 20px; height: 20px; margin: 0 6px 0 2px; border: 1px solid var(--line); border-radius: 5px; vertical-align: -5px; }
 

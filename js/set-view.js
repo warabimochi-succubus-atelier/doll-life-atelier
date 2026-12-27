@@ -24,7 +24,7 @@ const SetView = (() => {
 
   if (!withTakes) Photo.bindPicker($('#set-file'), $('#set-import-error'), async (file) => {
     const item = await Imports.background(file, file.name);
-    location.hash = `set/${item.id}`;
+    location.hash = Guide.ready(item) && !Shot.maybeCropped(item.width, item.height) ? `guide/${item.id}` : `set/${item.id}`; // 補うものがなければ、すぐ撮影ガイドを開く
   });
 
   // ---- 一覧 ----
@@ -40,7 +40,7 @@ const SetView = (() => {
     release('list');
     $('#set-empty').hidden = list.length > 0;
     $('#set-list').replaceChildren(...list.map((s) => el('li', {},
-      el('a', { className: 'set', href: `#set/${s.id}` },
+      el('a', { className: 'set', href: !withTakes && Guide.ready(s) ? `#guide/${s.id}` : `#set/${s.id}` },
         el('img', { src: imageUrl('list', s.thumb), alt: '' }),
         el('span', { className: 'set-name', textContent: s.name }),
         el('span', { className: 'set-sub', textContent: withTakes ? Story.summary(s) : s.weather ?? '' })))));

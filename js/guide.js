@@ -27,15 +27,15 @@ const Guide = (() => {
   LIGHTS.雨 = LIGHTS.日陰 = LIGHTS.曇り;
 
   // 光の向き。resolved は Shot.resolve の戻り値。
-  // direction：カメラから見た向き（矢印用。出せないときは null）、text：向きの説明、quality：光の硬さの提案
+  // direction：カメラから見た向き（矢印用。出せないときは null）、elevation：高さ（direction があるときだけ。分からなければ null）、text：向きの説明、short：映像の上に出す短い説明（なければ出さない）、quality：光の硬さの提案
   function light(resolved, weather) {
     const { sunDirection: d, sunElevation: e } = resolved;
     const quality = LIGHTS[weather] ?? null;
-    if (weather === '室内') return { direction: null, text: '室内の背景です。太陽の向きは使いません', quality };
+    if (weather === '室内') return { direction: null, text: '室内の背景です。太陽の向きは使いません', short: '背景の窓や照明の側から', quality };
     if (weather === '夜' || (e !== null && e < 0)) return { direction: null, text: '太陽の光がない時間の背景です', quality };
-    if (d === null) return { direction: null, text: '太陽の向きが分かりません。背景の画面で足りない情報を補ってください', quality };
+    if (d === null) return { direction: null, text: '太陽の向きが分かりません。背景の足りない情報を補ってください', quality };
     const side = Math.abs(d) < 75 ? 'ドールの後ろ側から当たる光' : Math.abs(d) <= 105 ? 'ドールの真横から当たる光' : 'ドールの手前側から当たる光';
-    return { direction: d, text: `カメラから見て${Sun.describe(d).replace(/（.*）/, '')}${e === null ? '' : `、高さ ${Math.round(e)}°`}（${side}）`, quality };
+    return { direction: d, elevation: e, short: `${Sun.describe(d).replace(/（.*）/, '')}から${e === null ? '' : `・高さ ${Math.round(e)}°`}`, text: `カメラから見て${Sun.describe(d).replace(/（.*）/, '')}${e === null ? '' : `、高さ ${Math.round(e)}°`}（${side}）`, quality };
   }
 
   // 焦点距離と余白の注意
@@ -75,5 +75,8 @@ const Guide = (() => {
     return { ok: true, distance, height: set.cameraHeight / grow, close: distance < CLOSE, far: limit > 0 && distance > limit };
   }
 
-  return { aim, light, tips, cloth, spot, view: viewOf, AIM };
+  // 撮影ガイドに要る値（倍率・傾き・カメラの高さ）がそろっているか。そろっていなければ、先に背景の設定で補ってもらう
+  const ready = (set) => Boolean(viewOf(set)) && !Shot.cameraUnset(set);
+
+  return { aim, light, tips, cloth, spot, ready, view: viewOf, AIM };
 })();
