@@ -223,15 +223,15 @@
     <section class="view" data-view="send" hidden>
       <div id="send-start">
         <div class="view-head"><h2>写真を送る・受け取る</h2></div>
-        <p>背景とドール写真を PC へ送ります。PC で仕上げた画像も、ここで受け取ります。</p>
+        <p>背景とドール写真の合成は、PC のアプリで仕上げます。そのための写真をここから PC へ送り、仕上がった画像もここで受け取ります。</p>
         <ol class="tips">
           <li>iPhone と PC を、家の同じ Wi-Fi につなぎます（公共の Wi-Fi では使わないでください）</li>
-          <li>PC のアプリを開き、F2 キーを押して QR コードを出します</li>
+          <li>PC のアプリの「写真を取り込む」で、「iPhone 用の QR コードを出す」を押します</li>
           <li>下のボタンを押して、その QR コードを読みます</li>
+          <li>開いたページで、背景とドール写真を選んで送ります</li>
         </ol>
         <button type="button" class="btn btn-primary btn-wide" id="send-read">PC の QR コードを読む</button>
         <p class="error" id="send-error" role="alert" hidden></p>
-        <p class="hint">「写真の受け取り」のページが開きます。写真を送るのも、仕上げた画像を受け取るのも、そのページで行います。</p>
         <div class="card" id="send-last" hidden>
           <h3>前回の PC につなぐ</h3>
           <p><span id="send-last-host"></span><br>PC のアプリを開いたままなら、QR コードを読まずにつなげます。</p>
