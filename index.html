@@ -24,11 +24,7 @@
     <nav class="tabs" aria-label="画面の切り替え">
       <a href="#sets" data-tab="sets">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 17l5-5 4 4 3-3 5 4.5"/><circle cx="15.5" cy="9.5" r="1.4"/></svg>
-        <span>背景</span>
-      </a>
-      <a href="#dolls" data-tab="dolls">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M12 11l-5 10h10z"/></svg>
-        <span>ドール</span>
+        <span>ドール撮影ガイド</span>
       </a>
       <a href="#send" data-tab="send">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/></svg>
@@ -50,18 +46,19 @@
   <main>
     <section class="view" data-view="sets" hidden>
       <div class="view-head">
-        <h2>背景</h2>
-        <label class="btn btn-primary">
-          <input type="file" id="set-file" accept="image/*,.heic,.heif" class="visually-hidden">
-          <span>背景写真を読み込む</span>
-        </label>
+        <h2>背景に合わせてドールを撮る</h2>
       </div>
-      <p class="hint">iPhone 標準のカメラで撮った写真を、フォトライブラリから選んでください。「写真を撮る」でその場で撮ると、撮影情報が残りません。ドール写真の照合・合成・書き出しは、PC のアプリで行います。</p>
+      <p class="hint">背景写真を選ぶと、それに合うドール写真の撮り方（iPhone の位置・傾き・ライトの向き）を案内します。</p>
+      <label class="btn btn-primary btn-wide">
+        <input type="file" id="set-file" accept="image/*,.heic,.heif" class="visually-hidden">
+        <span>背景写真を読み込む</span>
+      </label>
+      <p class="hint">背景写真は、iPhone 標準のカメラで撮ったものをフォトライブラリから選びます。「写真を撮る」でその場で撮ると、撮影情報が残りません。合成は PC のアプリで行います。</p>
       <p class="note" id="phone-cleared" role="status" hidden>このアプリは撮影ガイドだけになりました。ドール写真・切り抜き・合成の設定・基準にする物・機械学習のファイルは、この iPhone から消しました（写真アプリの写真は残っています）。続きは、「送る・受け取る」で写真を PC へ送って、PC のアプリで行います。</p>
       <p class="note" id="phone-on-pc" hidden>これは iPhone の撮影ガイドです。PC では <a href="pc.html">PC のアプリ</a>を開いてください。</p>
       <p class="error" id="set-import-error" role="alert" hidden></p>
       <ul class="sets" id="set-list"></ul>
-      <p class="empty" id="set-empty" hidden>まだ背景がありません。<br>背景写真を読み込むと、画角・傾き・太陽の向きを計算し、撮影ガイドを出せます。</p>
+      <p class="empty" id="set-empty" hidden>まだ背景がありません。<br>「背景写真を読み込む」で、背景を1枚選んでください。</p>
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
     </section>
 
@@ -182,7 +179,7 @@
           <label class="check"><input type="checkbox" id="guide-show-cylinder" checked> 円柱を出す</label>
           <details id="guide-more">
             <summary>この背景だけ、大きさと直径を変える</summary>
-            <p class="hint">ふだんの値は、「ドール」の登録で決めます。</p>
+            <p class="hint">ふだんの値は、「設定」のドールの登録で決めます。</p>
             <div class="field">
               <label for="guide-life">大きさ（何cmの人として立たせるか）</label>
               <input id="guide-life" type="text" inputmode="decimal" autocomplete="off" aria-describedby="guide-life-error">
@@ -221,19 +218,6 @@
           <a class="btn btn-primary btn-wide" href="#send">PC へ送る</a>
         </div>
       </div>
-    </section>
-
-    <section class="view" data-view="dolls" hidden>
-      <div class="view-head">
-        <h2>ドール</h2>
-        <button type="button" class="btn btn-primary" id="doll-add">ドールを登録</button>
-      </div>
-      <p class="hint">登録した身長で、撮影ガイドに円柱を立てます。ドールを押すと、直したり消したりできます。1つだけなら、背景ごとに選ばなくて済みます。</p>
-      <p class="hint">ここでの登録は、PC には送られません。合成に使うドールは、PC のアプリでも登録してください。</p>
-      <ul class="dolls" id="doll-list"></ul>
-      <p class="empty" id="doll-empty" hidden>まだドールが登録されていません。「ドールを登録」で、名前と身長を入れてください。</p>
-      <p class="error" id="doll-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
-
     </section>
 
     <section class="view" data-view="send" hidden>
@@ -291,14 +275,16 @@
 
     <section class="view" data-view="settings" hidden>
       <div class="view-head"><h2>設定</h2></div>
-      <div class="card">
-        <h3>この端末での状態</h3>
-        <dl class="facts">
-          <dt>版</dt><dd data-app-version></dd>
-          <dt>オフライン動作</dt><dd id="offline-state">確認中</dd>
-          <dt>データの保護</dt><dd id="persist-state">確認中</dd>
-        </dl>
-        <button type="button" class="btn" id="persist" hidden>データを消えにくくする</button>
+      <div class="card" id="doll-card">
+        <div class="view-head">
+          <h3>ドール</h3>
+          <button type="button" class="btn" id="doll-add">ドールを登録</button>
+        </div>
+        <p class="hint">登録した身長で、撮影ガイドに円柱を立てます。ドールを押すと、直したり消したりできます。1つだけなら、背景ごとに選ばなくて済みます。</p>
+        <ul class="dolls" id="doll-list"></ul>
+        <p class="empty" id="doll-empty" hidden>まだドールが登録されていません。「ドールを登録」で、名前と身長を入れてください。</p>
+        <p class="error" id="doll-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
+        <p class="hint">ここでの登録は、PC には送られません。合成に使うドールは、PC のアプリでも登録してください。</p>
       </div>
       <div class="card">
         <h3>背景の撮影</h3>
@@ -318,6 +304,15 @@
           <p class="error" id="home-distance-error" hidden>30〜2000の数値で入力してください</p>
         </div>
         <p>家でドールを撮るときに、カメラからドールまで離れられる距離です。撮影ガイドでドールを置く位置を決めたとき、これより遠ければ知らせます。空欄なら知らせません。</p>
+      </div>
+      <div class="card">
+        <h3>この端末での状態</h3>
+        <dl class="facts">
+          <dt>版</dt><dd data-app-version></dd>
+          <dt>オフライン動作</dt><dd id="offline-state">確認中</dd>
+          <dt>データの保護</dt><dd id="persist-state">確認中</dd>
+        </dl>
+        <button type="button" class="btn" id="persist" hidden>データを消えにくくする</button>
       </div>
       <div class="card">
         <h3>データの保存場所</h3>

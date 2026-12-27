@@ -123,10 +123,10 @@ test('iPhone のアプリの画面は、PC のアプリにも同じ部品があ�
   const ONLY_PHONE = ['offline-state', 'phone-cleared', 'phone-on-pc', 'home-distance', 'home-distance-error',
     'set-file', 'set-import-error', // 背景写真の読み込み（PC では「写真を取り込む」の画面で行う）
     'set-camera-hint', 'set-weather-box', 'set-weather-now', // 畳んだ欄（iPhone の背景の画面）
-    'doll-height-hint', // 身長の入れ方の説明（iPhone の画面だけに書く）
+    'doll-card', 'doll-height-hint', // 身長の入れ方の説明（iPhone の画面だけに書く）
     'doll-standAs', 'doll-standAs-error', 'doll-standAs-hint', 'doll-guideWidth', 'doll-guideWidth-error', 'doll-guideWidth-hint']; // 撮影ガイドの初めの値
-  for (const name of ['sets', 'set', 'dolls', 'settings']) {
-    const inPc = ids(view(pc, name));
+  for (const name of ['sets', 'set', 'settings']) {
+    const inPc = ids(view(pc, name) + (name === 'settings' ? view(pc, 'dolls') : '')); // ドールの登録は、iPhone では設定の中、PC では独立した画面
     for (const i of ids(view(html, name)).filter((x) => !ONLY_PHONE.includes(x))) assert.ok(inPc.includes(i), `${name} の ${i} が pc.html にない`);
   }
   for (const id of ['doll-dialog', 'delete-dialog', 'set-delete-dialog']) {
