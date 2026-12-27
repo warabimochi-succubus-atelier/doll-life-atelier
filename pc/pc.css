@@ -21,7 +21,6 @@
 .pc-panel { order: 3; }
 .pc-step { display: inline-block; margin-right: 8px; padding: 1px 10px; border-radius: 999px; background: var(--bg); color: var(--ink-2); font-size: 13px; vertical-align: 2px; }
 .pc-step.base { background: var(--primary); color: var(--on-primary); }
-.pc-col.waiting .pc-photos { opacity: 0.55; }
 .pc-add { margin-top: 8px; }
 .pc-add-error { white-space: pre-line; overflow-wrap: anywhere; }
 .pc-col.dropping, .pick-dialog.dropping { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 12px; }
@@ -119,7 +118,7 @@ body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: calc(10
 .pc-left .set-photo { max-height: calc(100vh - 120px); margin-top: 0; }
 .pc-left .stage { width: min(100%, calc((100vh - 110px) * var(--ratio))); margin-top: 0; }
 .pc-left .compare { grid-template-columns: 1fr; margin-top: 0; }
-.pc-left .compare img { height: calc((100vh - 170px) / 2); }
+.pc-left .compare img { height: calc((100vh - 268px) / 2); } /* 下の「合成する」まで画面に収める */
 .pc-right > :first-child { margin-top: 0; }
 @media (max-width: 1000px) {
   .pc-split:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
