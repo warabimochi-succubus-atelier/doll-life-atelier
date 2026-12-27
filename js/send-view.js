@@ -4,7 +4,7 @@ const SendView = (() => {
   const $ = (s) => document.querySelector(s);
   const KEY = 'doa.atelier.pcLink'; // 最後に開いた PC（アドレスと番号）。この端末にだけ置く
   const READ_EVERY_MS = 120, READ_SIZE = 640, SLOW_MS = 6000;
-  const CAMERA_ERRORS = { NotAllowedError: 'カメラの使用が許可されていません。iPhone の「設定」で許可してから、もう一度押してください。', NotFoundError: 'カメラが見つかりません。', NotReadableError: 'カメラをほかのアプリが使っています。' };
+  const CAMERA_ERRORS = { NotAllowedError: 'カメラの使用が許可されていません。iPhone の「設定」で許可してから、もう一度押してください。', NotFoundError: 'カメラが見つかりません。下の「アドレスを入れて開く」を使ってください。', NotReadableError: 'ほかのアプリがカメラを使っています。閉じてから、もう一度押してください。' };
 
   let stream = null, timer = 0, ticket = 0; // ticket：カメラの準備を待つ間にやめたか
   let link = null, ready = false, slow = 0, permitting = false;
@@ -35,7 +35,7 @@ const SendView = (() => {
 
   async function scan() {
     error();
-    if (!navigator.mediaDevices?.getUserMedia) return error('カメラ映像が使えません。下の「アドレスを入れて開く」を使ってください。');
+    if (!navigator.mediaDevices?.getUserMedia) return error('カメラを使えません。下の「アドレスを入れて開く」を使ってください。');
     stopCamera();
     const mine = ticket, button = $('#send-read');
     button.disabled = true;
@@ -44,7 +44,7 @@ const SendView = (() => {
       if (mine !== ticket) { s.getTracks().forEach((t) => t.stop()); return; }
       stream = s;
       s.getVideoTracks()[0].addEventListener('ended', () => { if (stream === s) { stopCamera(); render(); } });
-      $('#send-found').textContent = 'QR コードを枠に入れてください';
+      $('#send-found').textContent = 'PC に出ている QR コード全体を、枠に入れてください';
       render();
       const video = $('#send-video');
       video.srcObject = s;
@@ -60,7 +60,7 @@ const SendView = (() => {
           const text = QrRead.read(g.getImageData(0, 0, READ_SIZE, READ_SIZE).data, READ_SIZE, READ_SIZE);
           const found = text && PcLink.parse(text);
           if (found) return open(found);
-          if (text) $('#send-found').textContent = 'これは PC の受け取りの窓の QR コードではありません';
+          if (text) $('#send-found').textContent = '違う QR コードです。PC のアプリで F2 キーを押すと出る QR コードを読んでください';
         }
         timer = setTimeout(look, READ_EVERY_MS);
       };
@@ -70,7 +70,7 @@ const SendView = (() => {
       console.error(e);
       stopCamera();
       render();
-      error(CAMERA_ERRORS[e.name] || 'カメラ映像を始められませんでした。');
+      error(CAMERA_ERRORS[e.name] || 'カメラを始められませんでした。もう一度押すか、下の「アドレスを入れて開く」を使ってください。');
     } finally { button.disabled = false; }
   }
 

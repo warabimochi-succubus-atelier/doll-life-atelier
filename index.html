@@ -238,30 +238,32 @@
     <section class="view" data-view="send" hidden>
       <div id="send-start">
         <div class="view-head"><h2>PC と送る・受け取る</h2></div>
-        <p>PC の QR コードを読むと、受け取りのページが開きます。そのページで、次の2つができます。</p>
-        <ul class="tips">
-          <li><b>PC へ送る</b>：背景とドール写真を送ります</li>
-          <li><b>PC から受け取る</b>：PC で仕上げて「iPhone へ送る」を押した画像を、「完成した画像を見る」で受け取り、写真アプリに保存します</li>
-        </ul>
-        <p class="hint">iPhone と PC を同じ Wi-Fi につなぎ、PC のアプリで受け取りの窓（F2）を出して、その QR コードを読んでください。公共の Wi-Fi では使わないでください。</p>
+        <p>背景とドール写真を PC へ送ります。PC で仕上げた画像も、ここで受け取ります。</p>
+        <ol class="tips">
+          <li>iPhone と PC を、家の同じ Wi-Fi につなぎます（公共の Wi-Fi では使わないでください）</li>
+          <li>PC のアプリを開き、F2 キーを押して QR コードを出します</li>
+          <li>下のボタンを押して、その QR コードを読みます</li>
+        </ol>
         <button type="button" class="btn btn-primary btn-wide" id="send-read">PC の QR コードを読む</button>
         <p class="error" id="send-error" role="alert" hidden></p>
+        <p class="hint">「写真の受け取り」のページが開きます。写真を送るのも、仕上げた画像を受け取るのも、そのページで行います。</p>
         <div class="card" id="send-last" hidden>
           <h3>前に開いた PC</h3>
-          <p><span id="send-last-host"></span><br>PC のアプリを起動し直していなければ、QR コードを読まずに開けます。</p>
+          <p><span id="send-last-host"></span><br>PC のアプリを開いたままなら、QR コードを読まずに開けます。開き直したときは番号が変わるので、QR コードを読み直してください。</p>
           <button type="button" class="btn" id="send-again">この PC を開く</button>
         </div>
         <details class="card">
           <summary>アドレスを入れて開く</summary>
+          <p>QR コードを読めないときに使います。</p>
           <form id="send-form" novalidate>
             <div class="field">
-              <label for="send-address">受け取りの窓のアドレス</label>
+              <label for="send-address">PC に出ているアドレス</label>
               <input id="send-address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例：192.168.1.10" aria-describedby="send-address-error">
-              <p class="error" id="send-address-error" hidden>家の中のアドレス（192.168.… など）を入れてください</p>
+              <p class="error" id="send-address-error" hidden>PC に出ているアドレス（192.168.… など）を、そのまま入れてください</p>
             </div>
             <button type="submit" class="btn">開く</button>
           </form>
-          <p>番号は、開いたページで入れます。</p>
+          <p>ページが開いたら、PC に出ている6桁の番号を入れます。</p>
         </details>
       </div>
       <div id="send-scan" hidden>
@@ -272,8 +274,14 @@
       <div id="send-open" hidden>
         <div class="view-head"><p class="hint">PC：<span id="send-host"></span></p><button type="button" class="btn" id="send-close">閉じる</button></div>
         <div class="note" id="send-slow" role="status" hidden>
-          <p>下に「写真の受け取り」が出ていれば、そのまま使えます。出ないときは、PC のアプリが開いているか、同じ Wi-Fi かを確かめて、「接続を許可する」を押してください。</p>
-          <p>「接続はプライベートではありません」と出たら、アドレスが PC の表示と同じことを確かめ、「詳細を表示」→「このWebサイトを閲覧」で進みます。ページが出たら、閉じてここに戻ります。</p>
+          <p>下に「写真の受け取り」のページが出ていれば、そのまま使えます。</p>
+          <p>出ないときは、PC のアプリが開いているか、同じ Wi-Fi につながっているかを確かめます。初めて使う PC では、次のように接続を許可します。</p>
+          <ol class="tips">
+            <li>「接続を許可する」を押します</li>
+            <li>「接続はプライベートではありません」と出たら、アドレスが PC の表示と同じか確かめます</li>
+            <li>同じなら、「詳細を表示」→「このWebサイトを閲覧」と進みます</li>
+            <li>ページが出たら、閉じてここに戻ります</li>
+          </ol>
           <a class="btn" id="send-permit" target="_blank" rel="noopener noreferrer">接続を許可する</a>
         </div>
         <div id="send-frame" class="send-frame"></div>
