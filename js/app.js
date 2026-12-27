@@ -8,6 +8,7 @@
 
   // ---- 画面の切り替え（URL の # で決める） ----
   const VIEWS = $$('.view').map((v) => v.dataset.view);
+  let last = ''; // 1つ前の画面（# の後ろ）
   function showView() {
     const [hash, id] = location.hash.slice(1).split('/'); // 例：#sets、#set/背景の id、#guide/背景の id
     // 前の版の画面（線を引く・ドール写真・合成）の場所は、背景の一覧にする
@@ -19,7 +20,13 @@
       if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
-    // 背景の詳細とガイドでは、上の帯をアプリ名から「‹ 背景の一覧」のボタンに替える
+    // 背景の詳細とガイドでは、上の帯をアプリ名から戻るボタンに替える。
+    // 撮影ガイドから開いた背景の詳細は、撮影ガイドへ戻す（読み込んだ後などに開いたときは一覧へ戻し、「撮影ガイドを開く」で進む）
+    const toGuide = name === 'set' && last === `guide/${id}`;
+    last = location.hash.slice(1);
+    $('#topbar-back').href = toGuide ? `#guide/${id}` : '#sets';
+    $('#topbar-back span').textContent = toGuide ? '撮影ガイド' : '背景の一覧';
+    $('#set-guide').hidden = toGuide;
     const inner = name !== tab;
     $('#topbar-back').hidden = !inner;
     for (const e of $$('.brand-icon, .brand-name')) e.hidden = inner;
