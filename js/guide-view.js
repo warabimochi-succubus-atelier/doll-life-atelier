@@ -253,11 +253,11 @@ void main() {
     $('#guide-canvas').hidden = !useGl;
     $('#guide-gl-note').hidden = useGl;
 
-    set.textContent = `背景の設定（高さ ${Math.round(item.cameraHeight)}cm${item.weather ? `・${item.weather}` : ''}）`;
     light = Guide.light(r, item.weather);
     $('#guide-tag-zoom').textContent = r.focal35 ? `${Match.zoomLabel(r.focal35)}で撮る` : '';
 
     fillDolls();
+    fillPlace();
     showPrefs();
     marks = true;
     drawLines();
@@ -311,7 +311,6 @@ void main() {
 
   function fillDolls() {
     const select = $('#guide-doll'), doll = chosenDoll();
-    const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
     select.replaceChildren(...(dolls.length ? [option('', '選んでください'), ...dolls.map((d) => option(d.id, `${d.name}（${d.height}cm）`))] : [option('', '登録したドールがありません')]));
     select.disabled = !dolls.length;
     select.value = doll?.id ?? '';
@@ -326,6 +325,46 @@ void main() {
     Store.updateSet(current.id, changes).catch((err) => { console.error(err); message(`${what}を保存できませんでした。`); });
   }
   $('#guide-doll').addEventListener('change', (e) => { saveSet({ guideDollId: e.target.value || null }, 'ドール'); });
+
+  // ---- 背景を撮ったときのカメラの高さと天候。変えると、円柱・距離・影にすぐ反映する ----
+
+  const option = (value, textContent, disabled = false) => Object.assign(document.createElement('option'), { value, textContent, disabled });
+  $('#guide-weather').append(option('', '選んでください'), ...Shot.WEATHERS.map((w) => option(w, w)));
+
+  function fillPlace() {
+    const standing = Store.standingHeight(), camera = Shot.cameraValue(current, standing);
+    $('#guide-camera').replaceChildren(...Shot.cameraOptions(standing).map((o) => option(o.value, o.label, o.disabled)));
+    $('#guide-camera').value = camera;
+    $('#guide-camera-custom').hidden = camera !== 'custom';
+    $('#guide-camera-cm').value = current.cameraHeight;
+    $('#guide-camera-error').hidden = true;
+    $('#guide-weather').value = current.weather ?? '';
+    $('#guide-place').open = Shot.cameraUnset(current) || !current.weather; // 決まっていないときだけ開いておく
+    showPlace();
+  }
+  // 畳んだままでも、今の値が分かるようにする
+  function showPlace() {
+    $('#guide-place-now').textContent = `カメラの高さ ${Math.round(current.cameraHeight)}cm・天候 ${current.weather ?? '（選んでください）'}`;
+  }
+  function savePlace(changes, what) {
+    const next = { ...current, ...changes };
+    light = Guide.light(Shot.resolve(next), next.weather);
+    saveSet(changes, what);
+    showPlace();
+  }
+  $('#guide-camera').addEventListener('change', (e) => {
+    const custom = e.target.value === 'custom';
+    $('#guide-camera-custom').hidden = !custom;
+    $('#guide-camera-error').hidden = true;
+    if (custom) { $('#guide-camera-cm').value = current.cameraHeight; $('#guide-camera-cm').focus(); } else savePlace({ cameraHeight: Number(e.target.value), cameraChosen: true }, 'カメラの高さ');
+  });
+  $('#guide-camera-cm').addEventListener('change', (e) => {
+    if (!current) return; // 入力の途中でほかの画面へ移ったとき
+    const v = Shot.parseNumber(e.target.value, Shot.CAMERA_HEIGHT_RANGE);
+    $('#guide-camera-error').hidden = v !== null;
+    if (v !== null) { e.target.value = v; savePlace({ cameraHeight: v, cameraChosen: true }, 'カメラの高さ'); }
+  });
+  $('#guide-weather').addEventListener('change', (e) => savePlace({ weather: e.target.value || null, weatherAuto: false }, '天候'));
 
   // ---- 水平線、ドールを置く位置と円柱、撮る距離 ----
 

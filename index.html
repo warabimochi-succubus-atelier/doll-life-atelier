@@ -110,7 +110,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" data-in-guide>
           <h3>カメラの高さ</h3>
           <div class="field">
             <select id="set-camera" aria-label="カメラの高さ"></select>
@@ -122,7 +122,7 @@
             </div>
           </div>
         </div>
-        <details class="card" id="set-weather-box">
+        <details class="card" id="set-weather-box" data-in-guide>
           <summary>天候：<span id="set-weather-now"></span></summary>
           <div class="field">
             <label for="set-weather">天候</label>
@@ -159,6 +159,23 @@
           <button type="button" class="btn btn-primary" id="guide-start">ガイドを始める</button>
           <button type="button" class="btn" id="guide-stop" hidden>ガイドを止める</button>
         </div>
+        <details class="card" id="guide-place">
+          <summary id="guide-place-now"></summary>
+          <p class="hint">この背景を撮ったときの高さと天候です。変えると、円柱・撮る距離・影がすぐ変わります。</p>
+          <div class="field">
+            <label for="guide-camera">カメラの高さ</label>
+            <select id="guide-camera"></select>
+            <div id="guide-camera-custom" class="custom" hidden>
+              <label for="guide-camera-cm">地面からの高さ（cm）</label>
+              <input id="guide-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="guide-camera-error">
+              <p class="error" id="guide-camera-error" hidden>1〜500の数値で入力してください</p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="guide-weather">天候</label>
+            <select id="guide-weather"></select>
+          </div>
+        </details>
         <div class="card guide-overlay">
           <h3>映像に重ねるもの</h3>
           <div class="chips" id="guide-modes" role="group" aria-label="重ね方"></div>
