@@ -147,6 +147,7 @@
           <canvas id="guide-canvas" aria-label="カメラ映像と背景写真の重ね合わせ" hidden></canvas>
           <svg id="guide-lines" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="meter" id="guide-meter" aria-hidden="true"><i id="guide-dot" hidden></i></div>
+          <p class="guide-intro" id="guide-intro" role="status" hidden></p>
           <p class="guide-tags"><span id="guide-tag-zoom"></span><span id="guide-tag-light"></span></p>
           <p class="aim" id="guide-aim"></p>
         </div>
@@ -180,32 +181,10 @@
           </div>
           <p class="hint" id="guide-cylinder-text"></p>
           <label class="check"><input type="checkbox" id="guide-show-cylinder" checked> 円柱を出す</label>
-          <details id="guide-more">
-            <summary>この背景だけ、大きさと直径を変える</summary>
-            <p class="hint">ふだんの値は、「設定」のドールの登録で決めます。</p>
-            <div class="field">
-              <label for="guide-life">大きさ（何cmの人として立たせるか）</label>
-              <input id="guide-life" type="text" inputmode="decimal" autocomplete="off" aria-describedby="guide-life-error">
-              <p class="error" id="guide-life-error" hidden>5〜250の数値で入力してください</p>
-            </div>
-            <div class="field">
-              <label for="guide-width">円柱の直径（cm）</label>
-              <input id="guide-width" type="text" inputmode="decimal" autocomplete="off" aria-describedby="guide-width-error">
-              <p class="error" id="guide-width-error" hidden>1〜200の数値で入力してください</p>
-            </div>
-          </details>
         </div>
         <p class="hint" id="guide-wide" hidden>0.5倍で撮った背景です。カメラ映像は1倍なので、写る範囲は背景より狭くなります。</p>
         <p class="hint">位置と傾きを確かめたら、ドールは iPhone 標準のカメラで撮ってください。線は背景の水平線の高さです。映像の写る範囲は目安です。</p>
 
-        <details class="card">
-          <summary>ライトと布のめやす</summary>
-          <p id="guide-light-text"></p>
-          <p id="guide-quality"></p>
-          <ul class="tips" id="guide-tips"></ul>
-          <p>切り抜き用の布：<span class="cloth" id="guide-cloth-color"></span><b id="guide-cloth-name"></b></p>
-          <p class="hint">背景の明るさに近い色です。ドールの髪や服と同じ色は、輪郭が欠けやすいので避けてください。PC のアプリの「グリーンバックで切り抜く」を使うときは、緑の布（髪・服・アイに緑があれば青の布）をドールの後ろと足の下に敷き、ドールを後ろの布から 30cm ほど離して、画面の外まで布が続くように撮ります。</p>
-        </details>
       </div>
     </section>
 
