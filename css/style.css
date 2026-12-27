@@ -43,6 +43,10 @@ a, button, label, summary { -webkit-tap-highlight-color: transparent; }
 }
 .brand-icon { border-radius: 8px; flex: none; }
 .brand-name { flex: 1; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 背景の詳細とガイドで、アプリ名の代わりに出す戻るボタン（iPhone のアプリの並びに合わせる） */
+.topbar-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: -6px auto -6px -8px; padding-right: 16px; color: var(--accent); font-size: 17px; font-weight: 700; text-decoration: none; }
+.topbar-back .ic { width: 28px; height: 28px; stroke-width: 2.4; }
+.topbar-back:active { opacity: .5; }
 .tabs { display: flex; gap: 4px; }
 .tabs a { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; color: var(--ink-2); text-decoration: none; }
 .tabs a[aria-current] { color: var(--ink); background: var(--surface); font-weight: 700; }
@@ -106,6 +110,9 @@ label.btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; 
 .set img { width: 100%; aspect-ratio: 1; object-fit: cover; }
 .set-name { padding: 8px 12px 0; font-size: 14px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 .set-sub { min-height: 30px; padding: 2px 12px 8px; color: var(--ink-2); font-size: 12px; }
+.sets li { position: relative; }
+.set-remove { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.set-remove .ic { box-sizing: content-box; width: 20px; height: 20px; padding: 7px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); }
 .set-photo { display: block; max-width: 100%; max-height: 60vh; margin: 16px auto 0; border-radius: 12px; }
 .back { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; }
 .note { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--notice); font-size: 14px; }
@@ -200,7 +207,7 @@ a.btn-primary { color: var(--on-primary); }
 .light-ray { stroke: #ffb703; stroke-width: 5px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .light-edge { stroke: rgb(0 0 0 / .55); stroke-width: 8px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .light-head { fill: #ffb703; stroke: rgb(0 0 0 / .55); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
-.guide-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.guide-head { display: flex; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 8px; }
 .guide-tags { position: absolute; left: 10px; top: 10px; display: grid; justify-items: start; gap: 6px; max-width: calc(100% - 118px); pointer-events: none; }
 .guide-tags span { padding: 2px 10px; border-radius: 12px; background: rgb(5 12 32 / .75); color: #fff; font-size: 13px; font-weight: 700; }
 .guide-tags span:empty { display: none; }
