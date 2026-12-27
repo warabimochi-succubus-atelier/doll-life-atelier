@@ -263,7 +263,7 @@ const mb = (n) => (n / 1048576).toFixed(1);
 function phoneHandler(store, code, page, log) {
   const checkCode = (req, res, ok = code.check(req.headers['x-code'], log)) => {
     if (ok === null) sendJson(req, res, 403, { error: '番号のまちがいが多いため、止めました。PC のアプリを起動し直してください', stopped: true });
-    else if (!ok) sendJson(req, res, 403, { error: '番号がちがいます' });
+    else if (!ok) sendJson(req, res, 403, { error: '番号がちがいます。PC に出ている番号を入れ直してください' });
     return !!ok;
   };
   return async (req, res) => {
@@ -297,7 +297,7 @@ function phoneHandler(store, code, page, log) {
       return sendJson(req, res, 200, result);
     }
     if (req.method === 'DELETE') {
-      // iPhone で「保存した」を押したら、送り出しから消す
+      // iPhone で「PC から消す」を押したら、送り出しから消す
       if (!p.startsWith('/outbox/')) return sendJson(req, res, 404, { error: 'ありません' });
       if (!checkCode(req, res)) return;
       const name = nameIn(p, '/outbox/');

@@ -27,26 +27,26 @@
 </head>
 <body>
 <h1>写真の受け取り</h1>
-<p class="note">同じ Wi-Fi の自分の PC へ写真を送ります。写真は PC の中にだけ置き、ほかへは送りません。公共の Wi-Fi では使わないでください。</p>
+<p class="note">同じ Wi-Fi にある自分の PC と、写真を送ったり受け取ったりします。インターネットには送りません。公共の Wi-Fi では使わないでください。</p>
 
 <div class="code">
-  <label for="code">PC の画面の番号</label>
+  <label for="code">番号（6桁）</label>
   <input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="6">
 </div>
-<p class="note">フォトライブラリで写真を選ぶとき、「オプション」の位置情報は外さないでください（太陽の向きの計算に使います）。形式は「自動」のままで送れます。</p>
+<p class="note">QR コードで開いたときは、自動で入ります。空いているときは、PC に出ている番号を入れてください。</p>
 
 <h2>背景を送る</h2>
 <label class="button">背景写真を選んで送る<input id="bg" type="file" accept="image/*" multiple></label>
-<p class="note">何枚でもまとめて送れます。</p>
+<p class="note">何枚でもまとめて選べます。写真を選ぶ画面の「オプション」は、変えずにそのまま使ってください。位置情報を外すと、太陽の向きを計算できません。</p>
 
 <h2>ドールを送る</h2>
 <label class="button">ドール写真を選んで送る<input id="dolls" type="file" accept="image/*" multiple></label>
-<p class="note">何枚でもまとめて送れます。切り抜く前の、元の写真を送ってください。切り抜きは PC のアプリで作ります。</p>
+<p class="note">何枚でもまとめて選べます。切り抜く前の、元の写真を選んでください（切り抜きは PC のアプリで行います）。</p>
 
 <div class="log" id="log"></div>
 
 <h2>完成した画像を受け取る</h2>
-<p class="note">PC で仕上げて送り出した画像を受け取ります。「写真に保存」で共有の画面が開くので、「画像を保存」を選びます。保存したら「保存した」を押すと、PC の送り出しから消します。</p>
+<p class="note">PC で「iPhone へ送る」を押した画像を、写真アプリに保存します。</p>
 <button id="outbox" class="sub">完成した画像を見る</button>
 <div id="outs"></div>
 
@@ -84,7 +84,7 @@
   }
   function needCode() {
     if (/^\d{6}$/.test(code())) return false;
-    line('PC の画面に出ている6桁の番号を入れてください', 'bad');
+    line('先に、PC に出ている6桁の番号を入れてください', 'bad');
     $('#code').focus();
     return true;
   }
@@ -102,12 +102,12 @@
         return false;
       }
       rememberCode();
-      const info = body.exif === false ? '。撮影情報がありません（「オプション」で外していないか確かめてください）' : '';
-      row.textContent = `${KIND[kind]}を送りました（${mb(file.size)}。PC での名前 ${body.name}）${info}`;
+      const info = body.exif === false ? '。ただし、撮影情報が入っていません。標準カメラで撮った元の写真か、写真を選ぶ画面の「オプション」で外していないかを確かめてください' : '';
+      row.textContent = `${KIND[kind]}を送りました（${mb(file.size)}）${info || '。PC の「写真を取り込む」に出ます'}`;
       row.className = info ? 'bad' : 'good';
       return true;
     } catch (e) {
-      row.textContent = `${KIND[kind]}を送れませんでした。PC の受け取りサーバーが動いているか、同じ Wi-Fi か確かめてください（${e.message}）`;
+      row.textContent = `${KIND[kind]}を送れませんでした。PC のアプリが開いているか、同じ Wi-Fi につながっているかを確かめてください（${e.message}）`;
       row.className = 'bad';
       return false;
     }
@@ -140,10 +140,10 @@
       const list = await res.json();
       if (!res.ok) throw new Error(list.error);
       rememberCode();
-      if (!list.length) { outs.textContent = 'まだ完成した画像がありません'; return; }
+      if (!list.length) { outs.textContent = 'まだありません。PC のアプリで仕上げた画像の「iPhone へ送る」を押すと、受け取れます'; return; }
       for (const entry of list) outs.append(await outCard(entry));
     } catch (e) {
-      line(`完成した画像を読めませんでした：${e.message}`, 'bad');
+      line(`完成した画像を読み込めませんでした。PC のアプリが開いているか、同じ Wi-Fi につながっているかを確かめてください（${e.message}）`, 'bad');
     }
   });
 
@@ -152,7 +152,7 @@
     box.className = 'card out';
     // 共有の画面は、押したときにすぐ開く必要がある。先に中身を読んでおく
     const r = await fetch(`/outbox/${encodeURIComponent(entry.name)}`, { headers: { 'X-Code': code() } });
-    if (!r.ok) { box.textContent = `${entry.name}：読めませんでした`; return box; }
+    if (!r.ok) { box.textContent = `${entry.name}：読み込めませんでした。「完成した画像を見る」をもう一度押してください`; return box; }
     const blob = await r.blob();
     const file = new File([blob], entry.name, { type: blob.type });
     const img = document.createElement('img');
@@ -160,8 +160,9 @@
     img.alt = '完成した画像';
     const result = document.createElement('div');
     result.className = 'note';
+    result.textContent = '「写真に保存」を押し、開いた画面で「画像を保存」を選びます';
     const save = Object.assign(document.createElement('button'), { textContent: '写真に保存' });
-    const done = Object.assign(document.createElement('button'), { textContent: '保存した', className: 'sub' });
+    const done = Object.assign(document.createElement('button'), { textContent: 'PC から消す', className: 'sub' });
     save.addEventListener('click', async () => {
       if (!(navigator.canShare && navigator.canShare({ files: [file] }))) {
         result.textContent = '共有の画面を開けません。画像を長押しして「"写真"に追加」で保存してください';
@@ -169,7 +170,7 @@
       }
       try {
         await navigator.share({ files: [file] });
-        result.textContent = '写真アプリに入ったら「保存した」を押してください';
+        result.textContent = '写真アプリに保存できたら、「PC から消す」で片付けます';
       } catch (e) {
         if (e.name !== 'AbortError') result.textContent = `共有の画面を開けませんでした（${e.message}）`;
       }
@@ -178,13 +179,13 @@
       // アプリの枠の中では確認の窓（confirm）が出ないので、2回押して消す
       if (!done.dataset.sure) {
         done.dataset.sure = '1';
-        done.textContent = 'PC から消す';
-        result.textContent = 'PC の送り出しから、この画像を消します。写真アプリに保存してあれば、もう一度押してください';
+        done.textContent = 'もう一度押して消す';
+        result.textContent = '写真アプリに保存できたことを確かめてから、もう一度押してください。消えるのは送り出した画像だけで、PC のアプリの合成は残ります';
         return;
       }
       const d = await fetch(`/outbox/${encodeURIComponent(entry.name)}`, { method: 'DELETE', headers: { 'X-Code': code() } });
-      if (d.ok) { URL.revokeObjectURL(img.src); box.remove(); line('完成した画像を、PC の送り出しから消しました', 'good'); }
-      else result.textContent = '消せませんでした';
+      if (d.ok) { URL.revokeObjectURL(img.src); box.remove(); line('送り出した画像を、PC から消しました', 'good'); }
+      else result.textContent = '消せませんでした。PC のアプリが開いているか、同じ Wi-Fi につながっているかを確かめてください';
     });
     const row = document.createElement('div');
     row.className = 'row';

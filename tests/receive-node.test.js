@@ -192,7 +192,7 @@ test('置き場所の外を指す名前は断る', () => withServers(async (t) =
   assert.equal((await t.local('GET', '/file/%E0%A4%A')).status, 404); // 壊れた % の並び
 }));
 
-test('送り出し：撮影情報の入った画像は置けない。iPhone は番号で受け取り、「保存した」で消す', () => withServers(async (t) => {
+test('送り出し：撮影情報の入った画像は置けない。iPhone は番号で受け取り、「PC から消す」で消す', () => withServers(async (t) => {
   assert.equal((await t.local('POST', '/outbox', jpeg({ exif: true }))).status, 422);
   assert.equal((await t.local('POST', '/outbox', heic())).status, 415);
   assert.equal((await t.local('POST', '/outbox', jpeg(), { origin: null })).status, 403);

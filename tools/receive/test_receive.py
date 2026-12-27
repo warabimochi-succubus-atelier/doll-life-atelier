@@ -204,7 +204,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual([o['name'] for o in listed], [name])
         _, data, _ = self.request(self.phone_server, 'GET', f'/outbox/{name}', headers={'X-Code': '123456'})
         self.assertEqual(data, jpeg())
-        # 「保存した」で消す
+        # 「PC から消す」で消す
         self.assertEqual(self.request(self.phone_server, 'DELETE', f'/outbox/{name}', headers={'X-Code': '123456'})[0], 200)
         self.assertEqual(self.local('GET', '/outbox')[1], [])
 

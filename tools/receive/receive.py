@@ -316,7 +316,7 @@ class PhoneHandler(Base):
         if ok is None:
             self.send_json(403, {'error': '番号のまちがいが多いため、止めました。PC で受け取りサーバーを起動し直してください', 'stopped': True})
         elif not ok:
-            self.send_json(403, {'error': '番号がちがいます'})
+            self.send_json(403, {'error': '番号がちがいます。PC に出ている番号を入れ直してください'})
         return bool(ok)
 
     def do_GET(self):
@@ -367,7 +367,7 @@ class PhoneHandler(Base):
         self.send_json(200, result)
 
     def do_DELETE(self):
-        # iPhone で「保存した」を押したら、送り出しから消す
+        # iPhone で「PC から消す」を押したら、送り出しから消す
         if not self.path.startswith('/outbox/'):
             self.send_json(404, {'error': 'ありません'})
             return
