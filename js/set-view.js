@@ -41,13 +41,30 @@ const SetView = (() => {
     $('#set-empty').hidden = list.length > 0;
     $('#set-list').replaceChildren(...list.map((s) => el('li', {},
       el('a', { className: 'set', href: !withTakes && Guide.ready(s) ? `#guide/${s.id}` : `#set/${s.id}` },
-        el('img', { src: imageUrl('list', s.thumb), alt: '' }),
+        thumbImage(s),
         el('span', { className: 'set-name', textContent: s.name }),
         el('span', { className: 'set-sub', textContent: withTakes ? Story.summary(s) : s.weather ?? '' })),
       ...(withTakes ? [] : [deleteButton(s)]))));
   }
 
-  // 一覧の写真の右上の、削除のボタン（iPhone だけ。一覧からは撮影ガイドが直接開き、詳細の「この背景を削除」が遠いため）
+  // 一覧の画像。iPhone の Safari では、名前などを保存した直後に読んだ画像が表示できないことがあるので、少し待って読み直す
+  const RETRY_MS = [200, 600, 1500];
+  function thumbImage(item) {
+    const img = el('img', { src: imageUrl('list', item.thumb), alt: '' });
+    let tries = 0;
+    img.addEventListener('error', () => {
+      if (tries >= RETRY_MS.length) return;
+      setTimeout(async () => {
+        try {
+          const again = img.isConnected && await Store.set(item.id);
+          if (again && img.isConnected) img.src = imageUrl('list', again.thumb); // 待つ間に一覧を作り直していたら、何もしない
+        } catch (e) { console.error(e); }
+      }, RETRY_MS[tries++]);
+    });
+    return img;
+  }
+
+  // 一覧の写真の右上の、削除のボタン（iPhone だけ。PC では撮影セットの詳細から消す）
   function deleteButton(item) {
     const button = el('button', { type: 'button', className: 'set-remove', onclick: () => askDelete(item) });
     button.setAttribute('aria-label', `「${item.name}」を削除`);
@@ -285,14 +302,14 @@ const SetView = (() => {
   $('#manual-pitch').addEventListener('change', changePitch);
   $('#manual-pitch-side').addEventListener('change', changePitch);
 
-  // 削除（詳細と、iPhone の一覧から）
+  // 削除（PC は詳細から、iPhone は一覧から）
   let removing = null; // 消すかを確かめている撮影セット
   function askDelete(item) {
     removing = item;
-    $('#set-delete-text').textContent = `「${item.name}」と、読み込んだ背景写真${withTakes ? '・ドール写真' : ''}を消します。元に戻せません（写真アプリの写真は消えません）。`;
+    $('#set-delete-text').textContent = `「${item.name}」${withTakes ? 'と、読み込んだ背景写真・ドール写真' : ''}を消します。元に戻せません（写真アプリの写真は消えません）。`;
     $('#set-delete-dialog').showModal();
   }
-  $('#set-delete').addEventListener('click', () => askDelete(current));
+  $('#set-delete')?.addEventListener('click', () => askDelete(current));
   $('#set-delete-cancel').addEventListener('click', () => $('#set-delete-dialog').close());
   $('#set-delete-ok').addEventListener('click', async () => {
     const id = removing?.id, inList = !current;
