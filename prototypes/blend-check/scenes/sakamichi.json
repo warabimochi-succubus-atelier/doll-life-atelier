@@ -1,0 +1,10 @@
+{
+ "background": "bg_sakamichi.jpg",
+ "doll": "doll.json",
+ "foot": [
+  0.61594,
+  0.9472
+ ],
+ "height": 0.74963,
+ "horizon": 0.47672
+}

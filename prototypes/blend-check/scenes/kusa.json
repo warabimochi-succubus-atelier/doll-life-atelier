@@ -1,0 +1,11 @@
+{
+ "background": "bg_kusa.jpg",
+ "doll": "doll.json",
+ "foot": [
+  0.57866,
+  0.96067
+ ],
+ "height": 0.49584,
+ "horizon": 0.31646,
+ "near_grass_min": 0.30741
+}
