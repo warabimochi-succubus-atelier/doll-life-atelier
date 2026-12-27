@@ -341,12 +341,10 @@ const ReceiveView = (() => {
     $('#columns').dataset.base = base;
     for (const b of document.querySelectorAll('button[data-base]')) b.setAttribute('aria-pressed', String(b.dataset.base === base));
     $('#delete-all').disabled = photos().length === 0 || busy;
-    const basePick = base === 'doll' ? doll : bg;
     const step = (id, k) => {
       const e = $(id);
       e.textContent = k === base ? '1 基準を選ぶ' : '2 合う順の候補から選ぶ';
       e.classList.toggle('base', k === base);
-      e.closest('.pc-col').classList.toggle('waiting', k !== base && !basePick);
     };
     step('#bg-step', 'background');
     step('#doll-step', 'doll');
