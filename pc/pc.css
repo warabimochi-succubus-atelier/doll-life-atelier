@@ -111,6 +111,8 @@ body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: calc(10
 .pc-file { margin-top: 12px; }
 .pc-outbox { display: grid; gap: 8px; max-width: 720px; margin-top: 12px; padding: 0; list-style: none; }
 .pc-outbox li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 14px; }
+.pc-outbox img, .pc-outbox-none { flex: none; width: 120px; height: 120px; border-radius: 8px; object-fit: contain; background: var(--bg); } /* 縦長・横長の全体を見せる */
+.pc-outbox-none { display: grid; place-items: center; color: var(--ink-2); font-size: 12px; }
 
 /* 撮影セット・線を引く・ドール写真の画面：左に画像（スクロールしても残す）、右に操作。狭い窓では縦に並べる */
 .pc-split:not([hidden]) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: 24px; align-items: start; margin-top: 8px; }

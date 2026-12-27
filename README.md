@@ -119,6 +119,7 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   take-view.js              ドール写真の画面
   cut-queue.js              ドール写真をまとめて切り抜く
   compose-view.js           合成の画面（配置、仕上げ、書き出し）
+  outbox.js                 完成画像の送り出しと、一覧に出す小さな写し（IndexedDB）
   compose-pc.js             合成の画面のタブと「iPhone へ送る」
   choice-view.js            大きさや色を見くらべて選ぶ画面
   stand-view.js             丸い台のスタンドを消す窓
