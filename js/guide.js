@@ -49,5 +49,10 @@ const Guide = (() => {
   // 撮影ガイドに要る値（倍率・傾き・カメラの高さ）がそろっているか。そろっていなければ、先に背景の情報で補ってもらう
   const ready = (set) => Boolean(viewOf(set)) && !Shot.cameraUnset(set);
 
-  return { aim, light, spot, ready, view: viewOf, AIM };
+  // カメラや傾きのセンサーを断ったときの直し方。app：ホーム画面のアイコンから開いているか（アドレスバーがない）
+  const denied = (what, app) => `${what}が許可されていません。` + (app
+    ? 'アプリを一度閉じて開き直すと、もう一度許可を聞かれます。聞かれないときは、iPhone の「設定」→「アプリ」→「Safari」→「カメラ」を確かめてください。'
+    : 'Safari のアドレスバーの左のボタン →「Webサイトの設定」で、カメラを許可してください。');
+
+  return { aim, light, spot, ready, denied, view: viewOf, AIM };
 })();
