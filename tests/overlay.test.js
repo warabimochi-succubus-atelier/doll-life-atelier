@@ -68,6 +68,36 @@ test('ドールを置く円柱：足元の地面に立ち、上の円はドー�
   assert.equal(Overlay.cylinder({ x: 1512, y: 0 }, view, above, height, width), null);
 });
 
+test('円柱への光：光の来る側が明るく、影は反対へ伸び、矢印は光の来る方から差す', () => {
+  const view = { width: 3024, height: 4032, f: 3000, pitch: -15, roll: 0 };
+  const above = 70, height = 45, width = 18;
+  const foot = Camera.project({ right: 0, forward: 150, down: above }, view);
+  const c = Overlay.cylinder(foot, view, above, height, width);
+  const at = (d, e = 40) => Overlay.sunlight(foot, view, above, height, width, d, e);
+  const mean = (pts) => ({ x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length });
+  const rightEnd = (sides) => (c.bottom.front[0].x > c.bottom.front[24].x ? sides[0] : sides[23]);
+  // 右から：右の面が明るく、左の面が陰。影は左へ、矢印は右から左下へ
+  const right = at(90);
+  assert.equal(right.sides.length, 24);
+  assert.ok(rightEnd(right.sides) > 0.9);
+  assert.ok(Math.min(...right.sides) < -0.9);
+  assert.ok(mean(right.shadow).x < foot.x);
+  assert.ok(right.arrow.from.x > right.arrow.to.x && right.arrow.from.y < right.arrow.to.y);
+  // 奥から（逆光）：手前の面はどれも陰。影は手前（写真の下）へ伸びる
+  const back = at(0);
+  assert.ok(back.sides.every((v) => v < 0));
+  assert.ok(mean(back.shadow).y > foot.y);
+  // カメラの側から（順光）：手前の面はどれも明るい。影は奥へ伸びる
+  const front = at(180);
+  assert.ok(front.sides.every((v) => v > 0));
+  assert.ok(mean(front.shadow).y < foot.y);
+  // 太陽が低いほど影は長い。高さが分からなくても描ける
+  const span = (l) => Math.max(...l.shadow.map((p) => p.x)) - Math.min(...l.shadow.map((p) => p.x));
+  assert.ok(span(at(90, 35)) > span(at(90, 65)));
+  assert.ok(at(90, null).shadow && at(90, null).arrow);
+  assert.equal(Overlay.sunlight({ x: 1512, y: 0 }, view, above, height, width, 90, 40), null);
+});
+
 test('背景から view を作る。倍率か上下の傾きが分からなければ null', () => {
   const { Shot, Exif } = load();
   const { jpeg, photo } = require('./fixtures');

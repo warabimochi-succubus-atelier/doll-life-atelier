@@ -16,12 +16,15 @@ const GuideView = (() => {
   let target = null; // 背景の { pitch, roll }
   let current = null; // 開いている背景（保存の形は撮影セット）
   let view = null; // 背景の Camera の view（倍率か傾きが分からなければ null）
+  let light = null; // 背景の光（Guide.light の戻り値）
+  let primed = null; // 一覧などで押したときに始めた、センサーの許可 { id, sensor }
+  let failed = false; // カメラを始められなかった（足元をタップするたびに、やり直さない）
   let dolls = [];
   let photoUrl = null, stream = null, accel = null, frame = 0, sensorTimer = null;
 
   // ---- 重ね方の選び方 ----
 
-  const DEFAULTS = { mode: 'edge', edge: 45, color: 'pink', opacity: 50, horizon: true, cylinder: true };
+  const DEFAULTS = { mode: 'edge', edge: 45, color: 'pink', opacity: 50, horizon: true, cylinder: true, light: true };
   let prefs = { ...DEFAULTS };
   try { prefs = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch (e) { console.error(e); }
   if (!Overlay.MODES.some((m) => m.id === prefs.mode)) prefs.mode = DEFAULTS.mode;
@@ -173,7 +176,9 @@ void main() {
     let item, blob;
     try { [item, blob, dolls] = await Promise.all([Store.set(id), Store.photo(id), Store.dolls()]); } catch (e) { console.error(e); }
     if (ticket !== opening) return;
-    $('#guide-back').href = item ? `#set/${id}` : '#sets';
+    const set = $('#guide-set');
+    set.hidden = !item;
+    set.href = `#set/${id}`;
     if (!item || !blob) { $('#guide-missing').hidden = false; return; }
 
     const r = Shot.resolve(item);
@@ -195,16 +200,17 @@ void main() {
     $('#guide-canvas').hidden = !useGl;
     $('#guide-gl-note').hidden = useGl;
 
+    set.textContent = `背景の設定（高さ ${Math.round(item.cameraHeight)}cm${item.weather ? `・${item.weather}` : ''}）`;
+    light = Guide.light(r, item.weather);
+    $('#guide-tag-zoom').textContent = r.focal35 ? `${Match.zoomLabel(r.focal35)}で撮る` : '';
+
     fillDolls();
     $('#guide-more').open = (item.guideLife ?? null) !== null || (item.guideWidth ?? null) !== null; // この背景だけの値があれば、気づけるように開いておく
     showPrefs();
     drawLines();
 
-    const light = Guide.light(r, item.weather);
     $('#guide-light-text').textContent = light.text;
-    $('#guide-light-figure').toggleAttribute('hidden', light.direction === null);
-    if (light.direction !== null) $('#guide-sun').setAttribute('transform', `rotate(${light.direction} 100 100)`);
-    $('#guide-quality').textContent = light.quality ?? (item.weather ? '' : '背景の画面で天候を選ぶと、光の硬さを提案します');
+    $('#guide-quality').textContent = light.quality ?? (item.weather ? '' : '背景の設定で天候を選ぶと、光の硬さを提案します');
     $('#guide-tips').replaceChildren(...Guide.tips(r).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
     showMeter();
     $('#guide-body').hidden = false;
@@ -215,6 +221,9 @@ void main() {
       loadTextures(blob, ticket).catch((e) => { console.error(e); message('背景写真を重ねる準備ができませんでした。'); });
     }
     showCloth(item.thumb, ticket);
+    // 一覧などから開き、足元を決めてあれば、そのままカメラを始める
+    if (primed?.id === id && item.spot) start(primed.sensor);
+    primed = null;
   }
 
   // 重ね方の選び方を画面に出す。WebGL が使えないときは半透明だけ
@@ -230,6 +239,7 @@ void main() {
     $('#guide-opacity').value = prefs.opacity;
     $('#guide-show-horizon').checked = prefs.horizon;
     $('#guide-show-cylinder').checked = prefs.cylinder;
+    $('#guide-show-light').checked = prefs.light;
     $('#guide-photo').style.opacity = prefs.opacity / 100; // WebGL が使えないときの表示
   }
 
@@ -245,6 +255,7 @@ void main() {
   $('#guide-opacity').addEventListener('input', (e) => savePrefs({ opacity: +e.target.value }));
   $('#guide-show-horizon').addEventListener('change', (e) => savePrefs({ horizon: e.target.checked }));
   $('#guide-show-cylinder').addEventListener('change', (e) => savePrefs({ cylinder: e.target.checked }));
+  $('#guide-show-light').addEventListener('change', (e) => savePrefs({ light: e.target.checked }));
 
   // ---- ドールを置く円柱 ----
 
@@ -294,7 +305,7 @@ void main() {
   // ---- 水平線、ドールを置く位置と円柱、撮る距離 ----
 
   const SPOT_REASONS = {
-    missing: '背景の倍率か傾きが分からないため、距離を計算できません。背景の画面で補ってください。',
+    missing: '背景の倍率か傾きが分からないため、距離を計算できません。上の「背景の設定」で補ってください。',
     horizon: '地面より上の位置です。ドールの足元を置く地面をタップしてください。',
   };
 
@@ -313,6 +324,8 @@ void main() {
     svg.setAttribute('viewBox', `0 0 ${current.width} ${current.height}`);
     const line = prefs.horizon && view ? Camera.horizon(view) : null;
     // 明るい写真でも暗い写真でも見えるように、縁を付けて2回描く
+    $('#guide-tag-light').textContent = prefs.light && light?.short ? `光：${light.short}` : '';
+    $('#guide-light-hint').hidden = true;
     if (line) for (const c of ['line-edge', 'line-main']) add('line', { x1: line[0].x, y1: line[0].y, x2: line[1].x, y2: line[1].y }, c);
     showSpot();
   }
@@ -322,7 +335,7 @@ void main() {
     const spot = current?.spot;
     text.textContent = '';
     if (!spot) {
-      el.textContent = '背景の上で、ドールを置きたい位置をタップすると、撮る距離と高さを示します。';
+      el.textContent = stream ? 'ドールの足元を置く地面をタップしてください。撮る距離と高さを示します。' : 'ドールの足元を置く地面をタップしてください。カメラが始まり、撮る距離と高さを示します。';
       el.dataset.level = 'unknown';
       return;
     }
@@ -352,8 +365,10 @@ void main() {
     text.textContent = !c || percent > 100 ? 'カメラに近すぎて、この大きさでは写真に収まりません。もっと奥の地面をタップするか、「この背景だけ、大きさと直径を変える」で大きさを小さくしてください。'
       : `${doll.name}（${doll.height}cm）${grow > 1 ? `を身長 ${Life.guide(current, doll)}cm の人として立たせると` : 'は'}、写真の高さの約 ${percent}% に写ります。`;
     if (!c) return;
+    const lit = prefs.light && light?.direction !== null ? Overlay.sunlight(spot, view, current.cameraHeight, doll.height * grow, width() * grow, light.direction, light.elevation) : null;
+    if (lit) drawLight(lit, c);
     if (!prefs.cylinder) return;
-    add('path', { d: `${path([...c.bottom.front, ...c.top.front.slice().reverse()])} Z` }, 'cylinder-side');
+    if (!lit) add('path', { d: `${path([...c.bottom.front, ...c.top.front.slice().reverse()])} Z` }, 'cylinder-side');
     add('path', { d: path(c.bottom.back) }, 'cylinder-back');
     for (const p of [c.top.back, c.top.front, c.bottom.front]) {
       add('path', { d: path(p) }, 'cylinder-edge');
@@ -364,6 +379,30 @@ void main() {
       add('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, 'cylinder-edge');
       add('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, 'cylinder-line');
     }
+  }
+
+  // 光：地面に伸びる影、円柱の明るい側と暗い側、光の来る向きの矢印。ドールの見え方と比べて、ライトを置く
+  const HARD = [null, '晴れ', '夕方']; // くっきりした影の出る天候。ほかは影を出さない
+  function drawLight(lit, c) {
+    const hard = HARD.includes(current.weather ?? null) && lit.shadow;
+    if (hard) add('path', { d: `${path(lit.shadow)} Z` }, 'light-shadow');
+    if (prefs.cylinder) lit.sides.forEach((v, i) => {
+      const quad = [c.bottom.front[i], c.bottom.front[i + 1], c.top.front[i + 1], c.top.front[i]];
+      add('path', { d: `${path(quad)} Z`, 'fill-opacity': (0.06 + 0.3 * Math.abs(v)).toFixed(2) }, v > 0 ? 'light-lit' : 'light-dark');
+    });
+    if (lit.arrow) drawArrow(lit.arrow);
+    $('#guide-light-hint').textContent = `${prefs.cylinder ? '円柱の黄色い側がドールの明るい側、青い側が暗い側です。' : ''}${lit.arrow ? '矢印の向きに光が当たる' : '同じ側から光が当たる'}ように、ライトか窓に対してドールを置きます。${hard ? '影は、地面の黒い形の向きに伸びます。' : ''}`;
+    $('#guide-light-hint').hidden = false;
+  }
+  function drawArrow({ from, to }) {
+    const size = Math.max(current.width, current.height), dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy), head = size * 0.03;
+    if (len > head * 1.5) { // 光がほぼ正面や背中から来ると、矢印はほとんど点になる
+      const u = { x: dx / len, y: dy / len }, neck = { x: to.x - u.x * head, y: to.y - u.y * head };
+      const tip = [to, { x: neck.x - u.y * head * 0.6, y: neck.y + u.x * head * 0.6 }, { x: neck.x + u.y * head * 0.6, y: neck.y - u.x * head * 0.6 }];
+      for (const cls of ['light-edge', 'light-ray']) add('line', { x1: from.x, y1: from.y, x2: neck.x, y2: neck.y }, cls);
+      add('path', { d: `${path(tip)} Z` }, 'light-head');
+    }
+    add('circle', { cx: from.x, cy: from.y, r: size * 0.018 }, 'light-head');
   }
 
   // タップで足元を置く。なぞったとき（画面を動かすとき）は置かない
@@ -389,6 +428,18 @@ void main() {
     current = { ...current, spot };
     drawLines();
     Store.updateSet(current.id, { spot }).catch((err) => { console.error(err); message('ドールを置く位置を保存できませんでした。'); });
+    placed = true;
+  });
+  // 足元を置いたら、カメラも始める（iPhone は、センサーの許可を click の中でだけ求められる）
+  let placed = false;
+  $('#guide-stage').addEventListener('click', () => {
+    if (placed && !stream && !failed && !$('#guide-start').disabled && Guide.spot(current, current.spot).ok) start();
+    placed = false;
+  });
+  // 一覧や背景の設定から撮影ガイドを開くとき。押した処理の中で、センサーの許可を求めておく
+  addEventListener('click', (e) => {
+    const id = e.target.closest?.('a[href^="#guide/"]')?.hash.split('/')[1];
+    if (id) primed = { id, sensor: startSensor() };
   });
   $('#guide-stage').addEventListener('pointercancel', () => { press = null; });
 
@@ -466,12 +517,13 @@ void main() {
     }
   }
 
-  async function start() {
+  // asked：先に求めておいたセンサーの許可
+  async function start(asked = null) {
     const ticket = opening, button = $('#guide-start');
     button.disabled = true;
     message();
     // センサーの許可は、ボタンを押した処理の中で先に求める（後にすると iPhone が断る）
-    const sensor = startSensor();
+    const sensor = asked ?? startSensor();
     const [sensorError, camera] = await Promise.all([sensor, sensor.then(startCamera)]);
     button.disabled = false;
     if (ticket !== opening) { camera.stream?.getTracks().forEach((t) => t.stop()); return; }
@@ -490,7 +542,9 @@ void main() {
       $('#guide-stage').scrollIntoView({ block: 'center' });
       cancelAnimationFrame(frame);
       if (gl) frame = requestAnimationFrame(draw);
+      drawLines(); // 案内の文を、始めた後のものにする
     }
+    failed = !stream;
     button.hidden = Boolean(stream);
     $('#guide-stop').hidden = !stream;
     message(camera.error, sensorError);
@@ -522,6 +576,8 @@ void main() {
     target = null;
     current = null;
     view = null;
+    light = null;
+    failed = false;
     press = null;
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = null;
@@ -529,7 +585,7 @@ void main() {
     $('#guide-lines').replaceChildren();
   }
 
-  $('#guide-start').addEventListener('click', start);
+  $('#guide-start').addEventListener('click', () => start());
   $('#guide-stop').addEventListener('click', () => stop());
   // 標準カメラに切り替えたときなどは、カメラを手放す（戻ったら、もう一度始めてもらう）
   document.addEventListener('visibilitychange', () => {

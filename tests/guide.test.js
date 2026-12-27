@@ -55,6 +55,9 @@ test('光の向きと硬さ', () => {
   assert.equal(l.direction, -29);
   assert.equal(l.text, 'カメラから見て左前方、高さ 22°（ドールの後ろ側から当たる光）');
   assert.match(l.quality, /レフ板/);
+  assert.equal(l.elevation, 21.5);
+  assert.equal(l.short, '左前方から・高さ 22°');
+  assert.equal(Guide.light({ sunDirection: 0, sunElevation: 30 }, '夜').short, undefined); // 光がなければ、映像の上には出さない
   assert.match(Guide.light({ sunDirection: 135, sunElevation: null }, null).text, /右後ろ（ドールの手前側/);
   assert.equal(Guide.light({ sunDirection: 0, sunElevation: -3 }, '夕方').direction, null);
   assert.equal(Guide.light({ sunDirection: 0, sunElevation: 30 }, '夜').direction, null);
@@ -90,4 +93,8 @@ test('ドールを置く位置から、撮る距離と高さ。家で取れる�
   assert.equal(Guide.spot(set, point).far, false);
   assert.equal(Guide.spot(set, { x: 1512, y: 0 }).reason, 'horizon');
   assert.equal(Guide.spot({ ...set, info: {} }, point).reason, 'missing');
+  // 倍率・傾き・カメラの高さがそろった背景だけ、すぐ撮影ガイドを開く
+  assert.equal(Guide.ready({ ...set, cameraHeight: 145, cameraChosen: true }), true);
+  assert.equal(Guide.ready({ ...set, cameraHeight: 145, cameraChosen: false }), false);
+  assert.equal(Guide.ready({ ...set, info: {}, cameraChosen: true }), false);
 });
