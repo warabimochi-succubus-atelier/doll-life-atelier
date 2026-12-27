@@ -60,7 +60,7 @@ const SendView = (() => {
           const text = QrRead.read(g.getImageData(0, 0, READ_SIZE, READ_SIZE).data, READ_SIZE, READ_SIZE);
           const found = text && PcLink.parse(text);
           if (found) return open(found);
-          if (text) $('#send-found').textContent = '違う QR コードです。PC のアプリで F2 キーを押すと出る QR コードを読んでください';
+          if (text) $('#send-found').textContent = '違う QR コードです。PC のアプリの「iPhone 用の QR コードを出す」で出る QR コードを読んでください';
         }
         timer = setTimeout(look, READ_EVERY_MS);
       };

@@ -155,7 +155,7 @@ function setMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {
       label: '受け取り',
-      submenu: [{ label: 'iPhone で開くアドレスと番号', accelerator: 'F2', click: showReceive }],
+      submenu: [{ label: 'iPhone 用の QR コードを出す', accelerator: 'F2', click: showReceive }],
     },
     {
       label: '表示',
