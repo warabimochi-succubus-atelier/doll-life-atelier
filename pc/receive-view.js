@@ -326,7 +326,6 @@ const ReceiveView = (() => {
 
   function badges(row, kind) {
     const out = el('span', { className: 'pc-badges' }, el('span', { className: `pc-badge ${row.overall}`, textContent: Match.LEVELS[row.overall] }));
-    if (row.turned) out.append(el('span', { className: 'pc-badge retake', textContent: '持ち方が違う' }));
     if (row.early) out.append(el('span', { className: 'pc-badge fix', textContent: kind === 'doll' ? '背景より前に撮った' : 'ドールより後に撮った' }));
     if (row.missing && row.overall !== 'unknown') out.append(el('span', { className: 'pc-badge unknown', textContent: '一部比べられない' }));
     return out;
@@ -379,9 +378,7 @@ const ReceiveView = (() => {
     const order = base === 'doll' ? [['ドール写真', doll, 'doll'], ['背景', bg, 'background']] : [['背景', bg, 'background'], ['ドール写真', doll, 'doll']];
     for (const [title, p, k] of order) if (p) parts.push(summary(title, p, k === base));
     if (bg && doll) {
-      const c = Pairing.compare(bg, doll);
-      parts.push(matchList(c));
-      if (c.turned) parts.push(el('p', { className: 'error', textContent: '持ち方（縦・横）が違います。' }));
+      parts.push(matchList(Pairing.compare(bg, doll)));
     }
     if (n > 1) {
       const others = dolls.slice(1), off = bg ? dolls.filter((p) => Pairing.compare(bg, p).overall === 'retake').length : 0;
@@ -556,7 +553,6 @@ const ReceiveView = (() => {
     else {
       const p = row.photo;
       parts.push(el('div', {}, el('h3', { textContent: 'ドール写真' }), p.url ? el('img', { src: p.url, alt: '' }) : null, el('p', { className: 'hint', textContent: `${when(p.info.time)}・${facts(p)}` })), matchList(row));
-      if (row.turned) parts.push(el('p', { className: 'error', textContent: '持ち方（縦・横）が違います。' }));
     }
     $('#pick-look').replaceChildren(...parts);
     $('#pick-ok').textContent = picked.size > 1 ? `選んだ ${picked.size} 枚を加える` : '選んだ写真を加える';

@@ -25,7 +25,6 @@ test('1組を比べる：上下・左右の傾きと焦点距離。光の向き�
   assert.deepEqual(plain(r.items.map((x) => x.key)), ['pitch', 'roll', 'focal']);
   assert.ok(Math.abs(r.score - (2 / 5 + 1 / 3)) < 0.01, r.score);
   assert.equal(r.missing, false);
-  assert.equal(r.turned, false);
   assert.equal(Pairing.compare(photo('bg'), photo('d', { focal35: 52 })).overall, 'retake');
   assert.equal(Pairing.compare(photo('bg'), photo('d', { pitch: -12 })).overall, 'fix');
 });
@@ -40,19 +39,19 @@ test('撮影情報が足りないときは、比べられた項目だけで決�
   assert.equal(Pairing.compare(photo('bg'), none).overall, 'unknown');
 });
 
-test('合う順に並べる：持ち方 → 撮る順 → 段階 → 比べられない項目 → ずれの合計', () => {
+test('合う順に並べる：撮る順 → 段階 → 比べられない項目 → ずれの合計', () => {
   const bg = photo('bg', { minutes: 0 });
   const dolls = [
     photo('retake', { pitch: -20, minutes: 30 }),
     photo('fix', { pitch: -12, minutes: 30 }),
     photo('ok-far', { pitch: -8, minutes: 30 }),
     photo('ok-near', { pitch: -5.5, minutes: 30 }),
-    photo('turned', { landscape: true, minutes: 30 }),
+    photo('landscape', { pitch: -6, landscape: true, minutes: 30 }),
     photo('early', { minutes: -60 }),
     Object.assign(photo('missing', { minutes: 30 }), { info: { ...photo('m').info, accel: null, time: T0 + 1800000 } }),
   ];
   const order = Pairing.rank(bg, dolls, { role: 'background' }).map((r) => r.photo.id);
-  assert.deepEqual(order, ['ok-near', 'ok-far', 'missing', 'fix', 'retake', 'early', 'turned']);
+  assert.deepEqual(order, ['ok-near', 'landscape', 'ok-far', 'missing', 'fix', 'retake', 'early']);
   // ドール写真から背景を選ぶとき：背景より前に撮ったドール写真なので、あとで撮った背景を後ろに回す
   const doll = photo('d', { minutes: 30 });
   const bgs = [photo('later', { minutes: 60 }), photo('earlier', { pitch: -9, minutes: 0 })];

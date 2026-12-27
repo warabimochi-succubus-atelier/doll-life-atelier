@@ -140,7 +140,6 @@
       <p class="guide-head"><a class="back" href="#sets">‹ 背景の一覧</a><a class="back" id="guide-set" hidden>背景の設定</a></p>
       <p class="empty" id="guide-missing" hidden>この背景は見つかりませんでした。</p>
       <div id="guide-body" hidden>
-        <p class="hint" id="guide-hold"></p>
         <div class="stage" id="guide-stage">
           <video id="guide-video" muted playsinline aria-label="カメラ映像"></video>
           <img id="guide-photo" alt="背景写真">
@@ -153,7 +152,7 @@
         </div>
         <p class="compose-look" id="guide-spot"></p>
         <p class="hint" id="guide-light-hint" hidden></p>
-        <p>位置と傾きを確かめたら、ドールは <strong>iPhone 標準のカメラ</strong>で撮ってください。この画面の映像は確認用で、写真は残りません。</p>
+        <p>合ったら、<strong>iPhone 標準のカメラ</strong>で撮ります。</p>
         <p class="error" id="guide-error" role="alert" hidden></p>
         <div class="guide-controls">
           <button type="button" class="btn btn-primary" id="guide-start">ガイドを始める</button>
@@ -176,7 +175,7 @@
         </div>
         <div class="card">
           <h3>ドールを置く円柱</h3>
-          <p>背景の上でドールの足元を置く地面をタップすると、ドールを包む円柱を立てます。円柱の中にドールが収まるように、iPhone の位置と向きを合わせます。</p>
+          <p>地面をタップすると円柱が立ちます。ドールが円柱の中に収まるように合わせます。</p>
           <div class="field">
             <label for="guide-doll">ドール</label>
             <select id="guide-doll"></select>
@@ -264,13 +263,6 @@
         </div>
         <p>立って iPhone を構えたときのカメラの高さを、身長から 10cm 引いた値とみなし、これから読み込む背景の計算に使います。しゃがむなど、違う高さで撮った背景は、背景ごとに選び直してください。空欄なら、背景ごとに選びます。前に読み込んだ背景は変わりません。</p>
       </div>
-      <div class="card">
-        <h3>家での撮影</h3>
-        <div class="field">
-          <label for="home-distance">家で取れる距離（cm）</label>
-          <input id="home-distance" type="text" inputmode="decimal" autocomplete="off" placeholder="例：150" aria-describedby="home-distance-error">
-          <p class="error" id="home-distance-error" hidden>30〜2000の数値で入力してください</p>
-        </div>
         <p>家でドールを撮るときに、カメラからドールまで離れられる距離です。撮影ガイドでドールを置く位置を決めたとき、これより遠ければ知らせます。空欄なら知らせません。</p>
       </div>
       <div class="card">

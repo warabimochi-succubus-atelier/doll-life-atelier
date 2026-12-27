@@ -67,10 +67,10 @@ test('0.75.1 までに置いて、大きさを選んでいない合成は変わ�
 });
 
 test('家で撮る距離と高さは、大きくする倍率で割る。見下ろす角度は変わらない', () => {
-  const real = Guide.spot(set, foot), small = Guide.spot(set, foot, null, 4);
+  const real = Guide.spot(set, foot), small = Guide.spot(set, foot, 4);
   near(small.distance, real.distance / 4, 1e-9); near(small.height, 145 / 4, 1e-9);
   near(small.height / small.distance, real.height / real.distance, 1e-9);
-  assert.equal(real.close, false); assert.equal(Guide.spot(set, foot, null, 10).close, true);
+  assert.equal(real.close, false); assert.equal(Guide.spot(set, foot, 10).close, true);
   assert.equal(Life.guide(doll), 160);
   assert.equal(Life.guideRatio(null), 1);
   assert.equal(Life.guide({ height: 170 }), 0); // 160cm より大きいドールは実物大

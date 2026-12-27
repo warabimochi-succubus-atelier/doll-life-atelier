@@ -199,17 +199,16 @@ const Store = (() => {
     return { result: true };
   });
 
-  // ---- 設定：家で取れる距離と、立って撮るときのカメラの高さ（cm。決めていなければ null。画面では身長で入れる。js/settings-view.js）。1つの数値だけなので localStorage に置く ----
+  // ---- 設定：立って撮るときのカメラの高さ（cm。決めていなければ null。画面では身長で入れる。js/settings-view.js）。1つの数値だけなので localStorage に置く ----
 
-  const HOME_KEY = 'doa.atelier.homeDistance', STANDING_KEY = 'doa.atelier.standingHeight';
+  const STANDING_KEY = 'doa.atelier.standingHeight';
   function number(key) {
     try { const v = Number(localStorage.getItem(key)); return v > 0 ? v : null; } catch { return null; }
   }
   function setNumber(key, v) {
     try { if (v) localStorage.setItem(key, String(v)); else localStorage.removeItem(key); } catch (e) { console.error(e); }
   }
-  const homeDistance = () => number(HOME_KEY), setHomeDistance = (v) => setNumber(HOME_KEY, v);
   const standingHeight = () => number(STANDING_KEY), setStandingHeight = (v) => setNumber(STANDING_KEY, v);
 
-  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, original, saveOriginal, homeDistance, setHomeDistance, standingHeight, setStandingHeight, clearEditing, dump, replaceAll, DB_VERSION, HOME_RANGE: [30, 2000], STANDING_RANGE: [50, 250], set onLost(f) { onLost = f; } };
+  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, original, saveOriginal, standingHeight, setStandingHeight, clearEditing, dump, replaceAll, DB_VERSION, STANDING_RANGE: [50, 250], set onLost(f) { onLost = f; } };
 })();
