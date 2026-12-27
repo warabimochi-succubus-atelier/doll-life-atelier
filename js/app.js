@@ -19,6 +19,10 @@
       if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
+    // 背景の詳細とガイドでは、上の帯をアプリ名から「‹ 背景の一覧」のボタンに替える
+    const inner = name !== tab;
+    $('#topbar-back').hidden = !inner;
+    for (const e of $$('.brand-icon, .brand-name')) e.hidden = inner;
     scrollTo(0, 0);
     if (name === 'settings') SettingsView.render();
     if (name === 'set') SetView.showDetail(id);

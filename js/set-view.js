@@ -43,7 +43,16 @@ const SetView = (() => {
       el('a', { className: 'set', href: !withTakes && Guide.ready(s) ? `#guide/${s.id}` : `#set/${s.id}` },
         el('img', { src: imageUrl('list', s.thumb), alt: '' }),
         el('span', { className: 'set-name', textContent: s.name }),
-        el('span', { className: 'set-sub', textContent: withTakes ? Story.summary(s) : s.weather ?? '' })))));
+        el('span', { className: 'set-sub', textContent: withTakes ? Story.summary(s) : s.weather ?? '' })),
+      ...(withTakes ? [] : [deleteButton(s)]))));
+  }
+
+  // 一覧の写真の右上の、削除のボタン（iPhone だけ。一覧からは撮影ガイドが直接開き、詳細の「この背景を削除」が遠いため）
+  function deleteButton(item) {
+    const button = el('button', { type: 'button', className: 'set-remove', onclick: () => askDelete(item) });
+    button.setAttribute('aria-label', `「${item.name}」を削除`);
+    button.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.5 11v5M13.5 11v5"/></svg>';
+    return button;
   }
 
   // ---- 詳細 ----
@@ -276,22 +285,30 @@ const SetView = (() => {
   $('#manual-pitch').addEventListener('change', changePitch);
   $('#manual-pitch-side').addEventListener('change', changePitch);
 
-  // 削除
-  $('#set-delete').addEventListener('click', () => {
-    $('#set-delete-text').textContent = `「${current.name}」と、読み込んだ背景写真${withTakes ? '・ドール写真' : ''}を消します。元に戻せません（写真アプリの写真は消えません）。`;
+  // 削除（詳細と、iPhone の一覧から）
+  let removing = null; // 消すかを確かめている撮影セット
+  function askDelete(item) {
+    removing = item;
+    $('#set-delete-text').textContent = `「${item.name}」と、読み込んだ背景写真${withTakes ? '・ドール写真' : ''}を消します。元に戻せません（写真アプリの写真は消えません）。`;
     $('#set-delete-dialog').showModal();
-  });
+  }
+  $('#set-delete').addEventListener('click', () => askDelete(current));
   $('#set-delete-cancel').addEventListener('click', () => $('#set-delete-dialog').close());
   $('#set-delete-ok').addEventListener('click', async () => {
-    const id = current?.id;
+    const id = removing?.id, inList = !current;
+    removing = null; // 続けて押しても、重ねて行わない
     $('#set-delete-dialog').close();
     if (!id) return;
+    if (inList) $('#set-import-error').hidden = true;
     try {
       await Store.deleteSet(id);
-      location.hash = 'sets';
+      if (inList) await showList();
+      else location.hash = 'sets';
     } catch (e) {
       console.error(e);
-      showStatus('削除できませんでした。もう一度試してください。', true);
+      const text = '削除できませんでした。もう一度試してください。';
+      if (inList) { $('#set-import-error').textContent = text; $('#set-import-error').hidden = false; }
+      else showStatus(text, true);
     }
   });
 
