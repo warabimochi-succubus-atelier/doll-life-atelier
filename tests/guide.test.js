@@ -63,6 +63,10 @@ test('光の向きと硬さ', () => {
   assert.equal(room.direction, null);
   assert.match(room.text, /室内/);
   assert.match(room.quality, /窓/);
+  // やわらかい光で撮る背景では、直射日光を避けるよう伝える。晴れ・夕方では伝えない
+  const quality = (w) => Guide.light({ sunDirection: null, sunElevation: null }, w).quality;
+  for (const w of ['曇り', '雨', '日陰', '室内']) assert.match(quality(w), /直射日光/, w);
+  for (const w of ['晴れ', '夕方']) assert.doesNotMatch(quality(w), /直射日光/, w);
 });
 
 test('焦点距離・構図の注意と、布の色', () => {
