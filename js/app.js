@@ -27,6 +27,7 @@
     $('#topbar-back').href = toGuide ? `#guide/${id}` : '#sets';
     $('#topbar-back span').textContent = toGuide ? '撮影ガイド' : '背景の一覧';
     $('#set-guide').hidden = toGuide;
+    for (const e of $$('[data-in-guide]')) e.hidden = toGuide; // カメラの高さと天候は撮影ガイドにもあるので、重ねて出さない
     const inner = name !== tab;
     $('#topbar-back').hidden = !inner;
     for (const e of $$('.brand-icon, .brand-name')) e.hidden = inner;
