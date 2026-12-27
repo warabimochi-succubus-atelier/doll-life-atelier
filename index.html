@@ -154,7 +154,7 @@
         <p class="error" id="guide-error" role="alert" hidden></p>
         <div class="guide-controls">
           <button type="button" class="btn btn-primary" id="guide-start">ガイドを始める</button>
-          <button type="button" class="btn" id="guide-stop" hidden>止める</button>
+          <button type="button" class="btn" id="guide-stop" hidden>ガイドを止める</button>
         </div>
         <div class="card guide-overlay">
           <h3>映像に重ねるもの</h3>
@@ -166,13 +166,12 @@
           <div class="guide-panel" data-mode="blend">
             <label class="opacity">背景の濃さ <input type="range" id="guide-opacity" min="0" max="100" value="50"></label>
           </div>
-          <label class="check"><input type="checkbox" id="guide-show-horizon" checked> 水平線を出す</label>
-          <label class="check"><input type="checkbox" id="guide-show-light" checked> 光の向きを出す</label>
+          <label class="check"><input type="checkbox" id="guide-show-marks" checked> 円柱・水平線・光の向きを出す</label>
           <p class="hint" id="guide-gl-note" hidden>この端末では、輪郭の線の重ね方が使えません。半透明で重ねます。</p>
         </div>
         <div class="card">
           <h3>ドールを置く円柱</h3>
-          <p>地面をタップすると円柱が立ちます。ドールが円柱の中に収まるように合わせます。</p>
+          <p>地面をタップすると円柱が立ちます。</p>
           <div class="field">
             <label for="guide-doll">ドール</label>
             <select id="guide-doll"></select>
