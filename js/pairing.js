@@ -15,7 +15,8 @@ const Pairing = (() => {
   }
 
   // 背景とドール写真を1組比べる。足元の位置はまだ決まっていないので、見下ろす角度ではなくカメラの上下の傾きで比べる。光の向きは比べない。
-  // 戻り値：{ overall（いちばん悪い段階。比べられる項目がなければ unknown）, score（ずれの合計）, items（Match の結果）, missing（比べられない項目があるか）, turned（持ち方が違うか） }
+  // 戻り値：{ overall（いちばん悪い段階。比べられる項目がなければ unknown）, score（ずれの合計）, items（Match の結果）, missing（比べられない項目があるか） }。
+  // 写真の縦横は比べない（傾きは持ち方ごとの基準角で読み、大きさは焦点距離から決まるので、違っていても合成できる）
   function compare(bg, doll) {
     const b = Shot.resolve({ manual: {}, ...bg }), d = Shot.resolve({ manual: {}, ...doll });
     const items = [Match.pitch(b.pitch, d.pitch), Match.roll(b.roll, d.roll), Match.focal(b.focal35, d.focal35)];
@@ -23,16 +24,15 @@ const Pairing = (() => {
     const overall = ['retake', 'fix', 'ok'].find((l) => known.some((x) => x.level === l)) || 'unknown';
     const part = { pitch: (x) => Math.abs(x.diff) / SCALE.pitch, roll: (x) => Math.abs(x.diff) / SCALE.roll, focal: (x) => (x.diff - 1) / SCALE.focal };
     const score = known.reduce((s, x) => s + part[x.key](x), 0);
-    const pb = portrait(bg), pd = portrait(doll);
-    return { overall, score, items, missing: known.length < items.length, turned: pb !== null && pd !== null && pb !== pd };
+    return { overall, score, items, missing: known.length < items.length };
   }
 
   const time = (p) => (Number.isFinite(p.info?.time) ? p.info.time : null);
 
   // target に合う順に others を並べる。role：target が 'background'（others はドール写真）か 'doll'（others は背景）か。
-  // 並べ方（前のものほど優先）：持ち方が同じ → 撮る順（背景 → ドール）に合う（背景より前に撮ったドール写真は後ろ）
+  // 並べ方（前のものほど優先）：撮る順（背景 → ドール）に合う（背景より前に撮ったドール写真は後ろ）
   //   → 段階（このままでよい・補正できる・撮り直し推奨・比べられない） → 比べられない項目がない → ずれの合計が小さい
-  // 戻り値：[{ photo, overall, score, items, missing, turned, early（撮る順に合わない） }]
+  // 戻り値：[{ photo, overall, score, items, missing, early（撮る順に合わない） }]
   function rank(target, others, { role }) {
     const rows = others.map((photo) => {
       const [bg, doll] = role === 'background' ? [target, photo] : [photo, target];
@@ -40,7 +40,7 @@ const Pairing = (() => {
       const early = tb !== null && td !== null && td < tb;
       return { photo, ...compare(bg, doll), early };
     });
-    const key = (r) => [r.turned ? 1 : 0, r.early ? 1 : 0, LEVELS.indexOf(r.overall), r.missing ? 1 : 0, r.score];
+    const key = (r) => [r.early ? 1 : 0, LEVELS.indexOf(r.overall), r.missing ? 1 : 0, r.score];
     return rows.sort((a, b) => {
       const ka = key(a), kb = key(b);
       for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];

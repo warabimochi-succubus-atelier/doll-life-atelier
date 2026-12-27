@@ -12,7 +12,7 @@ const SettingsView = (() => {
     $('#persist-state').textContent = kept === null ? 'この開き方では確かめられません' : kept ? '有効' : '無効（端末の空きが少ないときなどに、ブラウザがデータを消すことがあります）';
     $('#persist').hidden = kept !== false;
   }
-  // 数値を1つ入れる欄（cm。空欄なら決めない）。gap：欄の値が、保存する値よりこれだけ大きい。shown：値を出し直すときに呼ぶ。欄のない画面では何もしない（家で取れる距離は iPhone だけ）
+  // 数値を1つ入れる欄（cm。空欄なら決めない）。gap：欄の値が、保存する値よりこれだけ大きい。shown：値を出し直すときに呼ぶ。欄のない画面では何もしない
   function number(id, range, value, save, gap = 0, shown = () => {}) {
     const input = $(`#${id}`);
     if (!input) return;
@@ -29,7 +29,6 @@ const SettingsView = (() => {
   number('standing-height', Store.STANDING_RANGE, Store.standingHeight(), Store.setStandingHeight, Shot.BODY_GAP, (cm) => {
     $('#standing-height-now').textContent = cm === null ? '入れると、背景ごとにカメラの高さを選ばなくて済みます。' : `立って撮った背景は、カメラの高さを ${cm}cm として計算します。`;
   });
-  number('home-distance', Store.HOME_RANGE, Store.homeDistance(), Store.setHomeDistance);
   $('#persist').addEventListener('click', async () => {
     const ok = await navigator.storage.persist().catch(() => false);
     await render();

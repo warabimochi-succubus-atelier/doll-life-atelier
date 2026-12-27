@@ -49,11 +49,16 @@ const Overlay = (() => {
   // 「線の量」（0〜100）から、線にする輪郭の強さの境目（0〜1）。多いほど弱い輪郭も線にする
   const edgeThreshold = (amount) => 0.05 + (1 - amount / 100) * 0.6;
 
-  // カメラ映像を、背景の枠いっぱいに広げる（はみ出す分は切る）ときの、映像の読み取りの縮め方 [横, 縦]。
+  // カメラ映像を、背景と同じ大きさで写るように重ねるときの、映像の読み取りの縮め方 [横, 縦]。
+  // 持ち方（縦・横）が背景と同じなら、枠いっぱいに広げる（はみ出す分は切る）。違うなら、1 を超える向きには映像が足りず、枠が余る。
   // 1倍より望遠の背景では、映像を拡大して写る範囲を近づける（0.5倍の背景には広げられない）。
   // bg：{ width, height, focal35 }、vw・vh：映像の大きさ、mainLens：1倍のレンズ（35mm 換算）
   function videoScale(bg, vw, vh, mainLens) {
     if (!vw || !vh) return [1, 1];
+    if ((bg.width > bg.height) !== (vw > vh)) { // 映像を背景と同じ向きに持ち替えたときの範囲から求める
+      const [x, y] = videoScale(bg, vh, vw, mainLens);
+      return [(x * vh) / vw, (y * vw) / vh];
+    }
     const a = bg.width / bg.height, v = vw / vh;
     const zoom = Math.max(1, bg.focal35 ? bg.focal35 / mainLens : 1);
     return v > a ? [a / v / zoom, 1 / zoom] : [1 / zoom, v / a / zoom];

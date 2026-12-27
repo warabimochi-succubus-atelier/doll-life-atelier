@@ -53,7 +53,9 @@ uniform vec2 uVScale;
 uniform vec3 uEdgeColor;
 void main() {
   vec3 b = texture2D(uBg, vUv).rgb;
-  vec3 v = texture2D(uVideo, (vUv - 0.5) * uVScale + 0.5).rgb;
+  vec2 p = (vUv - 0.5) * uVScale + 0.5;
+  bool inside = p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0;
+  vec3 v = inside ? texture2D(uVideo, p).rgb : b * 0.35; // 持ち方が背景と違うと枠が余るので、暗くした背景で埋める
   vec3 c;
   if (uHasVideo < 0.5) { c = b; } // カメラを始める前は背景だけ
   else if (uMode < 0.5) { // 輪郭の線
@@ -157,6 +159,14 @@ void main() {
   }
   new ResizeObserver(() => { if (gl && current) { sizeCanvas(); redraw(); } }).observe($('#guide-stage'));
 
+  const videoScale = (video) => Overlay.videoScale({ width: current.width, height: current.height, focal35: Shot.resolve(current).focal35 }, video.videoWidth, video.videoHeight, MAIN_LENS);
+  // WebGL が使えないときの表示：枠いっぱいに広げた映像（object-fit: cover）を、同じ大きさになるように拡大・縮小する
+  $('#guide-video').addEventListener('resize', (e) => {
+    const video = e.target;
+    if (!current || !video.videoWidth) return;
+    video.style.transform = `scale(${Math.min(1, (current.width / current.height) / (video.videoWidth / video.videoHeight)) / videoScale(video)[0]})`;
+  });
+
   function draw(now) {
     frame = 0;
     if (!gl || !current) return;
@@ -171,7 +181,7 @@ void main() {
     gl.uniform1f(uni.uOpacity, opacity);
     gl.uniform1f(uni.uIntro, introAmount(now));
     gl.uniform1f(uni.uEdgeTh, Overlay.edgeThreshold(prefs.edge));
-    gl.uniform2fv(uni.uVScale, Overlay.videoScale({ width: current.width, height: current.height, focal35: Shot.resolve(current).focal35 }, video.videoWidth, video.videoHeight, MAIN_LENS));
+    gl.uniform2fv(uni.uVScale, videoScale(video));
     gl.uniform3fv(uni.uEdgeColor, (Overlay.EDGE_COLORS.find((c) => c.id === prefs.color) ?? Overlay.EDGE_COLORS[0]).rgb);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (stream) frame = requestAnimationFrame(draw);
@@ -232,10 +242,8 @@ void main() {
     $('#guide-photo').src = photoUrl;
     const stage = $('#guide-stage');
     stage.style.setProperty('--ratio', item.width / item.height);
-    $('#guide-hold').textContent = item.width > item.height ? '背景は横長です。iPhone を横に持って合わせてください。' : '';
     // 2倍などで撮った背景には、映像を拡大して合わせる（0.5倍の背景には広げられない）
     const zoom = r.focal35 ? r.focal35 / MAIN_LENS : 1;
-    $('#guide-video').style.transform = `scale(${Math.max(1, zoom)})`; // WebGL が使えないときの表示
     $('#guide-wide').hidden = zoom >= 0.9;
 
     const useGl = initGl();
@@ -354,20 +362,19 @@ void main() {
     const spot = current?.spot;
     text.textContent = '';
     if (!spot) {
-      el.textContent = stream ? 'ドールの足元を置く地面をタップしてください。撮る距離と高さを示します。' : 'ドールの足元を置く地面をタップしてください。カメラが始まり、撮る距離と高さを示します。';
+      el.textContent = stream ? 'ドールの足元を置く地面をタップしてください。' : 'ドールの足元を置く地面をタップすると、カメラが始まります。';
       el.dataset.level = 'unknown';
       return;
     }
-    const limit = Store.homeDistance(), doll = chosenDoll(), grow = Life.guideRatio(doll), r = Guide.spot(current, spot, limit, grow);
+    const doll = chosenDoll(), grow = Life.guideRatio(doll), r = Guide.spot(current, spot, grow);
     if (!r.ok) {
       el.textContent = SPOT_REASONS[r.reason];
       el.dataset.level = 'unknown';
     } else {
-      el.textContent = `ドールの足元から約 ${r.distance < 100 ? `${Math.round(r.distance)}cm` : `${(r.distance / 100).toFixed(1)}m`} 離れ、高さ約 ${Math.round(r.height)}cm で撮ります。`
-        + (r.close ? 'ピントが合わないほど近いときは、合う所まで離れて撮ってください（離れても、不自然にはなりにくいです）。' : '')
-        + (Shot.cameraUnset(current) ? 'カメラの高さを選んでいないため、立って撮った高さで仮に計算しています。' : '')
-        + (r.far ? `家で取れる距離（${limit}cm）より遠い位置です。近くから撮ると、遠近感が合わないことがあります。${grow > 1 ? '' : '次に背景を撮るときは、低い位置から、ドールを置く場所の近くで撮るか、「設定」のドールの大きさを人の身長にすると合わせやすくなります。'}` : '');
-      el.dataset.level = r.far ? 'fix' : 'ok';
+      el.textContent = `足元から約 ${r.distance < 100 ? `${Math.round(r.distance)}cm` : `${(r.distance / 100).toFixed(1)}m`}、高さ約 ${Math.round(r.height)}cm から撮ります。`
+        + (r.close ? 'ピントが合わなければ、合う所まで離れます。' : '')
+        + (Shot.cameraUnset(current) ? 'カメラの高さが未設定なので、仮の値です。' : '');
+      el.dataset.level = 'ok';
       drawCylinder(spot, text);
     }
     add('circle', { cx: spot.x, cy: spot.y, r: Math.max(current.width, current.height) * 0.012 }, 'spot-mark');
@@ -380,7 +387,7 @@ void main() {
     const grow = Life.guideRatio(doll), c = Overlay.cylinder(spot, view, current.cameraHeight, doll.height * grow, width() * grow);
     const percent = c && Math.round(((spot.y - c.top.front[Math.floor(c.top.front.length / 2)].y) / current.height) * 100);
     // カメラの高さや近さによっては、円柱を投影できないか、写真よりずっと大きくなる
-    text.textContent = !c || percent > 100 ? 'カメラに近すぎて、この大きさでは写真に収まりません。もっと奥の地面をタップするか、「設定」のドールの登録で大きさを小さくしてください。'
+    text.textContent = !c || percent > 100 ? '近すぎて写真に収まりません。もっと奥の地面をタップしてください。'
       : `${doll.name}（${doll.height}cm）は、写真の高さの約 ${percent}% に写ります。`;
     if (!c) return;
     const lit = prefs.light && light?.direction !== null ? Overlay.sunlight(spot, view, current.cameraHeight, doll.height * grow, width() * grow, light.direction, light.elevation) : null;
@@ -409,8 +416,8 @@ void main() {
       add('path', { d: `${path(quad)} Z`, 'fill-opacity': (0.03 + 0.55 * Math.abs(v)).toFixed(2) }, v > 0 ? 'light-lit' : 'light-dark');
     });
     if (lit.arrow) drawArrow(lit.arrow);
-    $('#guide-light-hint').textContent = `${prefs.cylinder ? '円柱の黄色い側がドールの明るい側、青い側が暗い側です。' : ''}${lit.arrow ? '矢印の向きに光が当たる' : '同じ側から光が当たる'}ように、ライトか窓に対してドールを置きます。${hard ? '影は、地面の黒い形の向きに伸びます。' : ''}`;
-    $('#guide-light-hint').hidden = false;
+    $('#guide-light-hint').textContent = prefs.cylinder ? '円柱の黄色い側に光を当てます。' : '矢印の向きに光を当てます。';
+    $('#guide-light-hint').hidden = !prefs.cylinder && !lit.arrow;
   }
   function drawArrow({ from, to }) {
     const size = Math.max(current.width, current.height), dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy), head = size * 0.03;

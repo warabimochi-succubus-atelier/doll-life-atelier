@@ -27,14 +27,17 @@ test('線の量：多いほど、弱い輪郭も線にする', () => {
   near(Overlay.edgeThreshold(100), 0.05, 1e-9);
 });
 
-test('映像の広げ方：背景の縦横に合わせて切り、望遠の背景では拡大する', () => {
+test('映像の重ね方：背景と同じ大きさで写る。持ち方が違えば枠が余り、望遠の背景では拡大する', () => {
   const bg = { width: 3024, height: 4032, focal35: 26 };
   assert.deepEqual(plain(Overlay.videoScale(bg, 0, 0, 26)), [1, 1]); // 映像がまだない
   // 縦長の映像（3:4）と縦長の背景（3:4）：そのまま
   plain(Overlay.videoScale(bg, 1440, 1920, 26)).forEach((v) => near(v, 1, 1e-9));
-  // 横長の映像（4:3）に縦長の背景：横を切る
-  const [sx, sy] = Overlay.videoScale(bg, 1920, 1440, 26);
-  near(sx, (3 / 4) / (4 / 3), 1e-9); near(sy, 1, 1e-9);
+  // 横長の映像（16:9）に横長の背景（4:3）：横を切る
+  const wide = { ...bg, width: 4032, height: 3024 }, cut = Overlay.videoScale(wide, 1920, 1080, 26);
+  near(cut[0], (4 / 3) / (16 / 9), 1e-9); near(cut[1], 1, 1e-9);
+  // 持ち方が違う：画角の広い辺どうしが同じ大きさになる。背景の長い辺には映像が足りず（1 を超える）、短い辺は切れる
+  const held = Overlay.videoScale(wide, 1440, 1920, 26), other = Overlay.videoScale(bg, 1920, 1440, 26);
+  near(held[0], 4 / 3, 1e-9); near(held[1], 3 / 4, 1e-9); near(other[0], 3 / 4, 1e-9); near(other[1], 4 / 3, 1e-9);
   // 2倍の背景：半分の範囲を読む。0.5倍の背景は広げられない
   plain(Overlay.videoScale({ ...bg, focal35: 52 }, 1440, 1920, 26)).forEach((v) => near(v, 0.5, 1e-9));
   plain(Overlay.videoScale({ ...bg, focal35: 13 }, 1440, 1920, 26)).forEach((v) => near(v, 1, 1e-9));
