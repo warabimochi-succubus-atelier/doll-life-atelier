@@ -4,7 +4,7 @@ const SendView = (() => {
   const $ = (s) => document.querySelector(s);
   const KEY = 'doa.atelier.pcLink'; // 最後に開いた PC（アドレスと番号）。この端末にだけ置く
   const READ_EVERY_MS = 120, READ_SIZE = 640, SLOW_MS = 6000;
-  const CAMERA_ERRORS = { NotAllowedError: 'カメラの使用が許可されていません。iPhone の「設定」で許可してから、もう一度押してください。', NotFoundError: 'カメラが見つかりません。下の「アドレスを入れて開く」を使ってください。', NotReadableError: 'ほかのアプリがカメラを使っています。閉じてから、もう一度押してください。' };
+  const CAMERA_ERRORS = { NotAllowedError: 'カメラの使用が許可されていません。iPhone の「設定」で許可してから、もう一度押してください。', NotFoundError: 'カメラが見つかりません。下の「QR コードが読めないとき」を使ってください。', NotReadableError: 'ほかのアプリがカメラを使っています。閉じてから、もう一度押してください。' };
 
   let stream = null, timer = 0, ticket = 0; // ticket：カメラの準備を待つ間にやめたか
   let link = null, ready = false, slow = 0, permitting = false;
@@ -35,7 +35,7 @@ const SendView = (() => {
 
   async function scan() {
     error();
-    if (!navigator.mediaDevices?.getUserMedia) return error('カメラを使えません。下の「アドレスを入れて開く」を使ってください。');
+    if (!navigator.mediaDevices?.getUserMedia) return error('カメラを使えません。下の「QR コードが読めないとき」を使ってください。');
     stopCamera();
     const mine = ticket, button = $('#send-read');
     button.disabled = true;
@@ -70,7 +70,7 @@ const SendView = (() => {
       console.error(e);
       stopCamera();
       render();
-      error(CAMERA_ERRORS[e.name] || 'カメラを始められませんでした。もう一度押すか、下の「アドレスを入れて開く」を使ってください。');
+      error(CAMERA_ERRORS[e.name] || 'カメラを始められませんでした。もう一度押すか、下の「QR コードが読めないとき」を使ってください。');
     } finally { button.disabled = false; }
   }
 
