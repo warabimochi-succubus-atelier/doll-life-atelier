@@ -67,7 +67,7 @@
     </section>
 
     <section class="view" data-view="set" hidden>
-      <div class="view-head"><h2>背景の設定</h2></div>
+      <div class="view-head"><h2>背景の情報</h2></div>
       <p class="empty" id="set-missing" hidden>この背景は見つかりませんでした。</p>
       <div id="set-body" hidden>
         <div class="field">
@@ -140,7 +140,6 @@
     </section>
 
     <section class="view" data-view="guide" hidden>
-      <p class="guide-head"><a class="btn btn-small" id="guide-set" hidden>背景の設定</a></p>
       <p class="empty" id="guide-missing" hidden>この背景は見つかりませんでした。</p>
       <div id="guide-body" hidden>
         <div class="stage" id="guide-stage">
@@ -158,6 +157,7 @@
         <div class="guide-controls">
           <button type="button" class="btn btn-primary" id="guide-start">ガイドを始める</button>
           <button type="button" class="btn" id="guide-stop" hidden>ガイドを止める</button>
+          <button type="button" class="guide-info" id="guide-info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>背景の情報</button>
         </div>
         <details class="card" id="guide-place">
           <summary id="guide-place-now"></summary>
@@ -340,6 +340,20 @@
       <span class="grow"></span>
       <button type="button" class="btn" id="delete-cancel">キャンセル</button>
       <button type="button" class="btn btn-danger" id="delete-ok">削除する</button>
+    </div>
+  </dialog>
+
+  <dialog id="info-dialog" class="dialog" aria-labelledby="info-title">
+    <h2 id="info-title">背景の情報</h2>
+    <div class="field">
+      <label for="info-name">名前</label>
+      <input id="info-name" type="text" autocomplete="off">
+    </div>
+    <dl class="facts" id="info-facts"></dl>
+    <p id="info-missing" hidden>撮影情報の一部が残っていません。<br><a class="btn btn-small" id="info-fill">足りない情報を補う</a></p>
+    <div class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn" id="info-close" autofocus>閉じる</button>
     </div>
   </dialog>
 
