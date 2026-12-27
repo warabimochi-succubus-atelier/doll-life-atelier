@@ -204,6 +204,10 @@ a.btn-primary { color: var(--on-primary); }
 .guide-tags { position: absolute; left: 10px; top: 10px; display: grid; justify-items: start; gap: 6px; max-width: calc(100% - 118px); pointer-events: none; }
 .guide-tags span { padding: 2px 10px; border-radius: 12px; background: rgb(5 12 32 / .75); color: #fff; font-size: 13px; font-weight: 700; }
 .guide-tags span:empty { display: none; }
+/* 足元を置いた後に「ガイドを始める」を知らせる。動きを減らす設定では、光らせずに枠を付ける */
+.btn.nudge { animation: nudge 1s ease-in-out 3; }
+@keyframes nudge { 50% { background: var(--accent); color: var(--surface); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .btn.nudge { animation: none; box-shadow: 0 0 0 4px var(--accent); } }
 .guide-intro { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); padding: 4px 14px; border-radius: 16px; background: rgb(5 12 32 / .75); color: #fff; font-weight: 700; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
 .stage.intro > .aim { visibility: hidden; }
 .stage.intro > img { opacity: 1 !important; }
