@@ -228,9 +228,10 @@
         <h2>ドール</h2>
         <button type="button" class="btn btn-primary" id="doll-add">ドールを登録</button>
       </div>
-      <p class="hint">身長は、背景のどこに立たせても正しい大きさになるように計算するために使います。登録したドールを押すと、名前や身長を直せます。ドールが1つだけなら、写真ごとに選ばなくて済みます。</p>
+      <p class="hint">登録した身長で、撮影ガイドに円柱を立てます。ドールを押すと、直したり消したりできます。1つだけなら、背景ごとに選ばなくて済みます。</p>
+      <p class="hint">ここでの登録は、PC には送られません。合成に使うドールは、PC のアプリでも登録してください。</p>
       <ul class="dolls" id="doll-list"></ul>
-      <p class="empty" id="doll-empty" hidden>まだドールが登録されていません。</p>
+      <p class="empty" id="doll-empty" hidden>まだドールが登録されていません。「ドールを登録」で、名前と身長を入れてください。</p>
       <p class="error" id="doll-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
 
     </section>
@@ -336,20 +337,23 @@
       </div>
       <div class="field">
         <label for="doll-height">身長（cm）</label>
-        <input id="doll-height" name="height" type="text" inputmode="decimal" placeholder="例：58.5" aria-describedby="doll-height-error">
+        <input id="doll-height" name="height" type="text" inputmode="decimal" placeholder="例：58.5" aria-describedby="doll-height-error doll-height-hint">
         <p class="error" id="doll-height-error" hidden></p>
+        <p class="hint" id="doll-height-hint">帽子は含めません。靴やウィッグで高さが変わるときは、測った値を入れます。</p>
       </div>
+      <h3>撮影ガイドで使う値</h3>
+      <p class="hint">空欄のままでも使えます。</p>
       <div class="field">
-        <label for="doll-standAs">撮影ガイドでの大きさ（何cmの人として立たせるか・任意）</label>
+        <label for="doll-standAs">大きさ（何cmの人として立たせるか）</label>
         <input id="doll-standAs" name="standAs" type="text" inputmode="decimal" aria-describedby="doll-standAs-error doll-standAs-hint">
         <p class="error" id="doll-standAs-error" hidden></p>
-        <p class="hint" id="doll-standAs-hint">100 で小さな子ども、130 で小学生、160 で人の等身大くらいです。ドールの身長と同じ値にすると、実物大になります。</p>
+        <p class="hint" id="doll-standAs-hint">100 で小さな子ども、130 で小学生、160 で大人くらいに見えます。ドールの身長と同じ値なら、実物大です。</p>
       </div>
       <div class="field">
-        <label for="doll-guideWidth">撮影ガイドの円柱の直径（cm・任意）</label>
+        <label for="doll-guideWidth">円柱の直径（cm）</label>
         <input id="doll-guideWidth" name="guideWidth" type="text" inputmode="decimal" aria-describedby="doll-guideWidth-error doll-guideWidth-hint">
         <p class="error" id="doll-guideWidth-error" hidden></p>
-        <p class="hint" id="doll-guideWidth-hint">ドールの肩幅や、裾の広がりくらいにします。</p>
+        <p class="hint" id="doll-guideWidth-hint">ドールを囲む円柱の太さです。肩幅や、裾の広がりに合わせます。</p>
       </div>
       <p class="error" id="doll-save-error" role="alert" hidden></p>
       <div class="dialog-foot">

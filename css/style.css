@@ -25,6 +25,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 "Hira
 h1, h2, h3, p, dl, dd, ul { margin: 0; }
 h2 { font-size: 20px; line-height: 1.3; }
 h3 { font-size: 16px; }
+#doll-form h3 { margin-top: 24px; }
+[data-view=dolls] .hint + .hint { margin-top: 8px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a, button, label, summary { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
