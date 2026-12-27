@@ -9,7 +9,6 @@ const SetView = (() => {
     e.append(...children);
     return e;
   };
-  const { degrees } = Shot;
 
   // 画面に出している画像の URL。表示を切り替えるときに解放する（解放しないと写真がメモリに残り続ける）
   const urls = { list: [], detail: [] };
@@ -152,27 +151,14 @@ const SetView = (() => {
     $('#set-photo').removeAttribute('src');
   }
 
+  // 撮影情報と計算した値の一覧（dt と dd）。撮影ガイドの「背景の情報」でも使う
+  const factList = (item) => Shot.facts(item).flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v ?? '不明', className: v === null ? 'unknown' : '' })]);
+
   // 計算した値の一覧と、補う入力欄の表示
   function render() {
     showGuess();
-    const r = Shot.resolve(current), info = current.info;
-    const none = '不明';
-    const sun = [
-      r.sunDirection === null ? null : Shot.sunText(r.sunDirection),
-      r.sunElevation === null ? null : r.sunElevation < 0 ? '太陽は沈んでいます' : `高さ ${degrees(r.sunElevation)}`,
-    ].filter(Boolean).join('、');
-    const rows = [
-      ['撮影日時', info.dateTime ? info.dateTime.replace(/^(\d+):(\d+):(\d+)/, '$1/$2/$3') : null],
-      ['機種', info.model],
-      ['焦点距離', r.focal35 ? `${Match.zoomLabel(r.focal35)}（35mm換算 ${Math.round(r.focal35)}mm）` : null],
-      ['画角', r.fieldOfView ? `横 ${degrees(r.fieldOfView.horizontal)}・縦 ${degrees(r.fieldOfView.vertical)}` : null],
-      ['上下の傾き', r.pitch === null ? null : Shot.pitchText(r.pitch)],
-      ['左右の傾き', r.roll === null ? null : Shot.rollText(r.roll)],
-      ['地面の坂', r.slope ? Shot.slopeText(r.slope.angle) : '平ら（とみなす）'],
-      ['太陽の光', sun || null],
-      ['位置情報', info.lat === null ? 'なし' : 'あり（太陽の計算だけに使います）'],
-    ];
-    $('#set-facts').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v ?? none, className: v === null ? 'unknown' : '' })]));
+    const r = Shot.resolve(current);
+    $('#set-facts').replaceChildren(...factList(current));
     for (const f of document.querySelectorAll('[data-missing]')) f.hidden = !r.missing.includes(f.dataset.missing);
     $('#set-manual').hidden = r.missing.length === 0;
     // 引いた線から求めた値を使っているとき
@@ -329,5 +315,5 @@ const SetView = (() => {
     }
   });
 
-  return { showList, showDetail, leave };
+  return { showList, showDetail, leave, factList };
 })();

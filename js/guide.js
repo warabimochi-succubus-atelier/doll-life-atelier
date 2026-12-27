@@ -21,7 +21,7 @@ const Guide = (() => {
     const { sunDirection: d, sunElevation: e } = resolved;
     if (weather === '室内') return { direction: null, text: '室内の背景です。太陽の向きは使いません', short: '背景の窓や照明の側から' };
     if (weather === '夜' || (e !== null && e < 0)) return { direction: null, text: '太陽の光がない時間の背景です' };
-    if (d === null) return { direction: null, text: '太陽の向きが分かりません。背景の足りない情報を補ってください', short: '向きが分かりません（背景の設定で補えます）' };
+    if (d === null) return { direction: null, text: '太陽の向きが分かりません。背景の足りない情報を補ってください', short: '向きが分かりません（背景の情報で補えます）' };
     const side = Math.abs(d) < 75 ? 'ドールの後ろ側から当たる光' : Math.abs(d) <= 105 ? 'ドールの真横から当たる光' : 'ドールの手前側から当たる光';
     return { direction: d, elevation: e, short: `${Sun.describe(d).replace(/（.*）/, '')}から${e === null ? '' : `・高さ ${Math.round(e)}°`}`, text: `カメラから見て${Sun.describe(d).replace(/（.*）/, '')}${e === null ? '' : `、高さ ${Math.round(e)}°`}（${side}）` };
   }
@@ -46,7 +46,7 @@ const Guide = (() => {
     return { ok: true, distance, height: set.cameraHeight / grow, close: distance < CLOSE };
   }
 
-  // 撮影ガイドに要る値（倍率・傾き・カメラの高さ）がそろっているか。そろっていなければ、先に背景の設定で補ってもらう
+  // 撮影ガイドに要る値（倍率・傾き・カメラの高さ）がそろっているか。そろっていなければ、先に背景の情報で補ってもらう
   const ready = (set) => Boolean(viewOf(set)) && !Shot.cameraUnset(set);
 
   return { aim, light, spot, ready, view: viewOf, AIM };

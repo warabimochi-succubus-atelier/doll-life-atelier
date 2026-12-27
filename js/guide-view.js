@@ -231,9 +231,6 @@ void main() {
     let item, blob;
     try { [item, blob, dolls] = await Promise.all([Store.set(id), Store.photo(id), Store.dolls()]); } catch (e) { console.error(e); }
     if (ticket !== opening) return;
-    const set = $('#guide-set');
-    set.hidden = !item;
-    set.href = `#set/${id}`;
     if (!item || !blob) { $('#guide-missing').hidden = false; return; }
 
     const r = Shot.resolve(item);
@@ -366,10 +363,30 @@ void main() {
   });
   $('#guide-weather').addEventListener('change', (e) => savePlace({ weather: e.target.value || null, weatherAuto: false }, '天候'));
 
+  // ---- 背景の情報（名前と撮影情報）。カメラを止めずに見られるよう、ダイアログで出す ----
+
+  const infoDialog = $('#info-dialog');
+  $('#guide-info').addEventListener('click', () => {
+    $('#info-name').value = current.name;
+    $('#info-facts').replaceChildren(...SetView.factList(current));
+    $('#info-missing').hidden = !Shot.resolve(current).missing.length;
+    $('#info-fill').href = `#set/${current.id}`;
+    infoDialog.showModal();
+  });
+  function saveName() {
+    if (!current) return; // ほかの画面へ移ったとき
+    const name = $('#info-name').value.trim().slice(0, 100);
+    if (!name) $('#info-name').value = current.name;
+    else if (name !== current.name) saveSet({ name }, '名前');
+  }
+  $('#info-name').addEventListener('change', saveName);
+  infoDialog.addEventListener('close', saveName);
+  $('#info-close').addEventListener('click', () => infoDialog.close());
+
   // ---- 水平線、ドールを置く位置と円柱、撮る距離 ----
 
   const SPOT_REASONS = {
-    missing: '背景の倍率か傾きが分からないため、距離を計算できません。上の「背景の設定」で補ってください。',
+    missing: '背景の倍率か傾きが分からないため、距離を計算できません。下の「背景の情報」で補ってください。',
     horizon: '地面より上の位置です。ドールの足元を置く地面をタップしてください。',
   };
 
@@ -503,7 +520,7 @@ void main() {
     void button.offsetWidth; // 動きを初めからやり直す
     button.classList.add('nudge');
   }
-  // 一覧や背景の設定から撮影ガイドを開くとき。押した処理の中で、センサーの許可を求めておく
+  // 一覧や背景の情報から撮影ガイドを開くとき。押した処理の中で、センサーの許可を求めておく
   addEventListener('click', (e) => {
     const id = e.target.closest?.('a[href^="#guide/"]')?.hash.split('/')[1];
     if (id) primed = { id, sensor: startSensor() };

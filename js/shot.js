@@ -102,5 +102,25 @@ const Shot = (() => {
     return v >= min && v <= max ? v : null;
   }
 
-  return { resolve, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, cameraOptions, cameraValue, firstCamera, BODY_GAP, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
+  // 画面に出す、撮影情報と計算した値の一覧 [名前, 文]。分からないものは null
+  function facts(set) {
+    const r = resolve(set), info = set.info;
+    const sun = [
+      r.sunDirection === null ? null : sunText(r.sunDirection),
+      r.sunElevation === null ? null : r.sunElevation < 0 ? '太陽は沈んでいます' : `高さ ${degrees(r.sunElevation)}`,
+    ].filter(Boolean).join('、');
+    return [
+      ['撮影日時', info.dateTime ? info.dateTime.replace(/^(\d+):(\d+):(\d+)/, '$1/$2/$3') : null],
+      ['機種', info.model],
+      ['焦点距離', r.focal35 ? `${Match.zoomLabel(r.focal35)}（35mm換算 ${Math.round(r.focal35)}mm）` : null],
+      ['画角', r.fieldOfView ? `横 ${degrees(r.fieldOfView.horizontal)}・縦 ${degrees(r.fieldOfView.vertical)}` : null],
+      ['上下の傾き', r.pitch === null ? null : pitchText(r.pitch)],
+      ['左右の傾き', r.roll === null ? null : rollText(r.roll)],
+      ['地面の坂', r.slope ? slopeText(r.slope.angle) : '平ら（とみなす）'],
+      ['太陽の光', sun || null],
+      ['位置情報', info.lat === null ? 'なし' : 'あり（太陽の計算だけに使います）'],
+    ];
+  }
+
+  return { resolve, facts, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, cameraOptions, cameraValue, firstCamera, BODY_GAP, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
 })();
