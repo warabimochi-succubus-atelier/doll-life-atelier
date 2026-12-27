@@ -345,7 +345,7 @@ void main() {
   // 側面を薄く塗り、上下の円の奥の半分は点線、手前は実線で描く
   function drawCylinder(spot, text) {
     const doll = chosenDoll();
-    if (!doll) { text.textContent = dolls.length ? 'ドールを選ぶと、その身長で円柱を立てます。' : '「ドール」でドールを登録すると、その身長で円柱を立てます。'; return; }
+    if (!doll) { text.textContent = dolls.length ? 'ドールを選ぶと、その身長で円柱を立てます。' : '「設定」でドールを登録すると、その身長で円柱を立てます。'; return; }
     const grow = Life.guideRatio(current, doll), c = Overlay.cylinder(spot, view, current.cameraHeight, doll.height * grow, width() * grow);
     const percent = c && Math.round(((spot.y - c.top.front[Math.floor(c.top.front.length / 2)].y) / current.height) * 100);
     // カメラの高さや近さによっては、円柱を投影できないか、写真よりずっと大きくなる

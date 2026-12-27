@@ -11,8 +11,8 @@
   function showView() {
     const [hash, id] = location.hash.slice(1).split('/'); // 例：#sets、#set/背景の id、#guide/背景の id
     // 前の版の画面（線を引く・ドール写真・合成）の場所は、背景の一覧にする
-    const name = VIEWS.includes(hash) ? hash : VIEWS[0];
-    const tab = ['set', 'guide'].includes(name) ? 'sets' : name; // 背景の詳細と撮影ガイドも、背景のタブの中
+    const name = hash === 'dolls' ? 'settings' : VIEWS.includes(hash) ? hash : VIEWS[0]; // ドールの登録は、0.97.5 で設定の画面へ移した
+    const tab = ['set', 'guide'].includes(name) ? 'sets' : name; // 背景の詳細とガイドも、「ドール撮影ガイド」のタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {

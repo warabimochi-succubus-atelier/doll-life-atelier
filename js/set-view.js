@@ -1,5 +1,5 @@
 // 撮影セットの画面：背景写真の読み込み、一覧、詳細（撮影情報の表示と、手で補う入力）。
-// PC（pc.html）と iPhone（index.html。「背景」と呼ぶ）で使う。iPhone の画面には、ドール写真の一覧と線を引く画面への入口がない
+// PC（pc.html）と iPhone（index.html。「背景」と呼び、メニュー名は「ドール撮影ガイド」）で使う。iPhone の画面には、ドール写真の一覧と線を引く画面への入口がない
 const SetView = (() => {
   const $ = (s) => document.querySelector(s);
   const withTakes = Boolean($('#take-list')); // ドール写真を扱う画面（PC）か
