@@ -39,12 +39,15 @@ const SetView = (() => {
     release('list');
     $('#set-empty').hidden = list.length > 0;
     $('#set-list').replaceChildren(...list.map((s) => el('li', {},
-      el('a', { className: 'set', href: !withTakes && Guide.ready(s) ? `#guide/${s.id}` : `#set/${s.id}` },
+      starts(s, el('a', { className: 'set', href: !withTakes && Guide.ready(s) ? `#guide/${s.id}` : `#set/${s.id}` },
         thumbImage(s),
         el('span', { className: 'set-name', textContent: s.name }),
-        el('span', { className: 'set-sub', textContent: withTakes ? Story.summary(s) : s.weather ?? '' })),
+        el('span', { className: 'set-sub', textContent: withTakes ? Story.summary(s) : s.weather ?? '' }))),
       ...(withTakes ? [] : [deleteButton(s)]))));
   }
+
+  // 撮影ガイドへのリンクに、開くとすぐカメラが始まるか（足元を決めてあるか）を付ける。始まるときだけ、押したときにセンサーの許可を求める（js/guide-view.js）
+  const starts = (item, a) => { a.toggleAttribute('data-starts', Boolean(item.spot)); return a; };
 
   // 一覧の画像。iPhone の Safari では、名前などを保存した直後に読んだ画像が表示できないことがあるので、少し待って読み直す
   const RETRY_MS = [200, 600, 1500];
@@ -90,6 +93,7 @@ const SetView = (() => {
     current = item;
     $('#set-photo').src = imageUrl('detail', blob);
     $('#set-guide').href = `#guide/${id}`;
+    starts(item, $('#set-guide'));
     for (const mode of ['tilt', 'sun', 'height', 'slope', 'marker']) { const a = $(`#line-${mode}`); if (a) a.href = `#line/${id}/${mode}`; }
     $('#set-name').value = item.name;
     showStatus('');

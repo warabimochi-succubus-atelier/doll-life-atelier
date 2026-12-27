@@ -304,12 +304,12 @@ void main() {
 
   // ---- ドールを置く円柱 ----
 
-  // 背景で選んだドール。まだなら、1つだけのドールか、最後に使ったドール（端末ごとに覚える）
-  const chosenDoll = () => dolls.find((d) => d.id === current?.guideDollId) ?? (dolls.length === 1 ? dolls[0] : dolls.find((d) => d.id === prefs.doll) ?? null);
+  // 背景で選んだドール。まだなら、最後に使ったドール（端末ごとに覚える）、それもなければ初めに登録したドール
+  const chosenDoll = () => dolls.find((d) => d.id === current?.guideDollId) ?? dolls.find((d) => d.id === prefs.doll) ?? dolls[0] ?? null;
 
   function fillDolls() {
     const select = $('#guide-doll'), doll = chosenDoll();
-    select.replaceChildren(...(dolls.length ? [option('', '選んでください', true), ...dolls.map((d) => option(d.id, `${d.name}（${d.height}cm）`))] : [option('', '登録したドールがありません')]));
+    select.replaceChildren(...(dolls.length ? dolls.map((d) => option(d.id, `${d.name}（${d.height}cm）`)) : [option('', '登録したドールがありません')]));
     select.disabled = !dolls.length;
     select.value = doll?.id ?? '';
   }
@@ -409,6 +409,7 @@ void main() {
     const line = view ? Camera.horizon(view) : null;
     // 明るい写真でも暗い写真でも見えるように、縁を付けて2回描く
     $('#guide-tag-light').textContent = marks && light?.short ? `光：${light.short}` : '';
+    $('#guide-tag-doll').textContent = marks && dolls.length > 1 ? `ドール：${chosenDoll().name}` : ''; // どのドールの円柱か
     if (line) for (const c of ['line-edge', 'line-main']) add('line', { x1: line[0].x, y1: line[0].y, x2: line[1].x, y2: line[1].y }, c);
     showSpot();
   }
@@ -425,7 +426,7 @@ void main() {
       el.textContent = SPOT_REASONS[r.reason];
       el.dataset.level = 'unknown';
     } else if (!doll) { // ドールの大きさに縮める前の距離を出すと、間違った案内になる
-      el.textContent = dolls.length ? '下の「ドールを置く円柱」でドールを選ぶと、円柱と撮る距離が出ます。' : '「設定」でドールを登録すると、円柱と撮る距離が出ます。';
+      el.textContent = '「設定」でドールを登録すると、円柱と撮る距離が出ます。';
       el.dataset.level = 'unknown';
     } else {
       const { lit, tooNear } = drawCylinder(spot);
@@ -520,8 +521,8 @@ void main() {
   }
   // 一覧や背景の情報から撮影ガイドを開くとき。押した処理の中で、センサーの許可を求めておく
   addEventListener('click', (e) => {
-    const id = e.target.closest?.('a[href^="#guide/"]')?.hash.split('/')[1];
-    if (id) primed = { id, sensor: startSensor() };
+    const a = e.target.closest?.('a[href^="#guide/"]'), id = a?.hash.split('/')[1];
+    if (id && (sensorAllowed || a.hasAttribute('data-starts'))) primed = { id, sensor: startSensor() };
   });
   $('#guide-stage').addEventListener('pointercancel', () => { press = null; });
 
@@ -612,7 +613,7 @@ void main() {
     }
     if (camera.stream) {
       stream = camera.stream;
-      stream.getVideoTracks()[0].addEventListener('ended', () => { stop('カメラ映像が止まりました。もう一度始めてください。'); resume = true; });
+      stream.getVideoTracks()[0].addEventListener('ended', () => { stop('カメラ映像が止まりました。もう一度始めてください。'); resume = true; }); // 離れている間に止まったら、戻ったときに始め直す
       const video = $('#guide-video');
       video.srcObject = stream;
       video.play().catch((e) => console.error(e));
@@ -683,10 +684,29 @@ void main() {
 
   $('#guide-start').addEventListener('click', () => start());
   $('#guide-stop').addEventListener('click', () => stop());
-  // 標準カメラに切り替えたときなどは、カメラを手放し、戻ったら始め直す
+  // 標準カメラに切り替えたときなど。離れる間の映像は iPhone が止める。こちらからカメラを手放すと、戻って取り直すときに
+  // また許可を聞かれるので、手放さずにおき、戻って映像が動けばそのまま使う。動かなければ始め直す
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { if (stream) { stop(); resume = true; } } else if (resume && current) restart();
+    if (document.hidden) { if (stream) resume = true; } else if (resume && current) back();
   });
+  const BACK = { every: 100, wait: 2000 }; // 戻ってから、映像が動くのを待つ長さ（ミリ秒）
+  let trip = 0; // 待つ間にまた離れたときに、前の待ちをやめるための番号
+  async function back() {
+    const mine = ++trip, ticket = opening, kept = stream, video = $('#guide-video');
+    if (kept) {
+      const from = video.currentTime, track = kept.getVideoTracks()[0];
+      keepAwake();
+      video.play().catch((e) => console.error(e));
+      for (let t = 0; t < BACK.wait && stream === kept; t += BACK.every) {
+        await new Promise((r) => setTimeout(r, BACK.every));
+        if (mine !== trip || ticket !== opening || document.hidden) return;
+        if (stream === kept && track.readyState === 'live' && !track.muted && video.currentTime > from) { resume = false; return; }
+      }
+      if (!resume || (stream && stream !== kept)) return; // 待つ間に「ガイドを止める」を押したか、始め直したとき
+      if (stream) stop();
+    }
+    restart();
+  }
   async function restart() {
     const ticket = opening;
     await start();
