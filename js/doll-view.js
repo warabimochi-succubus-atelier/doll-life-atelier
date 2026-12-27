@@ -1,4 +1,4 @@
-// ドールの一覧と登録の画面（iPhone の index.html と PC の pc.html で共通。iPhone では設定の画面の中に置く）
+// ドールの一覧と登録の画面（iPhone の index.html と PC の pc.html で共通。設定の画面の中に置く）
 const DollView = (() => {
   const $ = (s) => document.querySelector(s);
   const form = $('#doll-form'), dialog = $('#doll-dialog'), deleteDialog = $('#delete-dialog');

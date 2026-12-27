@@ -23,7 +23,6 @@
     <nav class="tabs" aria-label="画面の切り替え">
       <a href="#receive" data-tab="receive"><span>写真を取り込む</span></a>
       <a href="#sets" data-tab="sets"><span>撮影セット</span></a>
-      <a href="#dolls" data-tab="dolls"><span>ドール</span></a>
       <a href="#settings" data-tab="settings"><span>設定</span></a>
     </nav>
   </header>
@@ -236,7 +235,6 @@
               <input id="set-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="set-camera-error">
               <p class="error" id="set-camera-error" hidden>1〜500の数値で入力してください</p>
             </div>
-            <a class="btn btn-small" id="line-marker">登録した物（箱・お札など）の角から求める</a>
             <a class="btn btn-small" id="line-height">側溝のふたや足跡の大きさから求める</a>
             <a class="btn btn-small" id="line-slope">坂道なら、道の線から坂を求める</a>
           </div>
@@ -295,17 +293,7 @@
             <p>千円札や A4 の紙を地面に平らに置いて撮っても測れます。背景に写したくないときは、同じ高さと向きのまま、置いてもう1枚撮ります。その写真を別の撮影セットとして読み込んで測り、出た高さを背景のほうに入力します。</p>
           </details>
         </div>
-        <div class="field" id="line-ref-field">
-          <label for="line-ref">基準にする物</label>
-          <select id="line-ref"></select>
-          <p class="empty" id="line-no-ref" hidden>大きさの基準にする箱や長方形の物が、まだ登録されていません。<a href="#dolls">ドールのタブで登録する</a></p>
-        </div>
-        <div class="field" id="line-pose-field">
-          <label for="line-pose">置き方</label>
-          <select id="line-pose"></select>
-        </div>
         <p class="hint" id="line-text"></p>
-        <button type="button" class="btn btn-small" id="line-zoom" hidden>物の周りを拡大する</button>
         <p class="compose-info" id="line-result" role="status"></p>
         <p class="error" id="line-error" role="alert" hidden>保存できませんでした。もう一度試してください。</p>
         <div class="tools">
@@ -427,6 +415,11 @@
           <img id="plate-photo" class="cutout checker" alt="取り出した影" hidden>
           <p class="hint" id="plate-text" hidden></p>
           <p class="error" id="plate-error" role="alert" hidden></p>
+          <p class="error" id="take-preview-error" role="alert" hidden></p>
+          <label class="btn" id="take-preview-pick" hidden>
+            <input type="file" id="take-preview-file" accept="image/*,.heic,.heif" class="visually-hidden">
+            <span>元の写真を選び直す</span>
+          </label>
           <label class="btn" id="plate-pick">
             <input type="file" id="plate-file" accept="image/*" class="visually-hidden">
             <span id="plate-label">ドールのいない写真を読み込む</span>
@@ -435,25 +428,12 @@
         </div>
 
         <div class="card">
-          <h3>基準にする物で比べる</h3>
-          <p>現地で背景に写した物を、家でもドールの横（同じ奥行き）に置いて撮ると、カメラの高さとドールまでの距離を、現地と数値で比べられます。色の基準（グレーカードなど）も写すと、合成で明るさと色温度を合わせる初めの値に使えます。物は切り抜きで消えます。</p>
-          <p class="compose-look" id="take-ref-result" role="status"></p>
-          <p class="note" id="take-tint-result" hidden></p>
-          <p class="error" id="take-preview-error" role="alert" hidden></p>
-          <a class="btn" id="take-ref-measure" hidden>元の写真で物の角を合わせる</a>
-          <label class="btn" id="take-preview-pick" hidden>
-            <input type="file" id="take-preview-file" accept="image/*,.heic,.heif" class="visually-hidden">
-            <span>元の写真を選び直す</span>
-          </label>
-        </div>
-
-        <div class="card">
           <h3>ドール</h3>
           <div class="field">
             <label for="take-doll">写っているドール</label>
             <select id="take-doll"></select>
           </div>
-          <p id="take-no-doll" hidden>まだドールが登録されていません。<a href="#dolls">ドールを登録する</a></p>
+          <p id="take-no-doll" hidden>まだドールが登録されていません。<a href="#settings">「設定」でドールを登録する</a></p>
         </div>
         <p class="delete-row"><button type="button" class="btn btn-danger" id="take-delete">このドール写真を削除</button></p>
         </div>
@@ -821,27 +801,18 @@
       </div>
     </section>
 
-    <section class="view" data-view="dolls" hidden>
-      <div class="view-head">
-        <h2>ドール</h2>
-        <button type="button" class="btn btn-primary" id="doll-add">ドールを登録</button>
-      </div>
-      <p class="hint">身長は、背景のどこに立たせても正しい大きさになるように計算するために使います。登録したドールを押すと、名前や身長を直せます。ドールが1つだけなら、写真ごとに選ばなくて済みます。</p>
-      <ul class="dolls" id="doll-list"></ul>
-      <p class="empty" id="doll-empty" hidden>まだドールが登録されていません。</p>
-      <p class="error" id="doll-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
-
-      <div class="view-head view-sub">
-        <h2>基準にする物</h2>
-        <button type="button" class="btn" id="ref-add">物を登録</button>
-      </div>
-      <p class="hint">背景とドール写真の両方に写して、大きさや色の基準にする身近な物です。お菓子の箱、千円札、グレーカードなど。角がはっきりしていて、形の崩れない物を選んでください。</p>
-      <ul class="dolls" id="ref-list"></ul>
-      <p class="empty" id="ref-empty" hidden>まだ登録されていません。</p>
-    </section>
-
     <section class="view" data-view="settings" hidden>
       <div class="view-head"><h2>設定</h2></div>
+      <div class="card" id="doll-card">
+        <div class="view-head">
+          <h3>ドール</h3>
+          <button type="button" class="btn" id="doll-add">ドールを登録</button>
+        </div>
+        <p class="hint">身長は、背景のどこに立たせても正しい大きさになるように計算するために使います。登録したドールを押すと、名前や身長を直せます。ドールが1つだけなら、写真ごとに選ばなくて済みます。</p>
+        <ul class="dolls" id="doll-list"></ul>
+        <p class="empty" id="doll-empty" hidden>まだドールが登録されていません。</p>
+        <p class="error" id="doll-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
+      </div>
       <div class="card">
         <h3>iPhone の撮影ガイド</h3>
         <p>撮影ガイドは iPhone の Safari で動くアプリです。QR コードを iPhone のカメラで読んで開き、ホーム画面に追加します。</p>
@@ -877,7 +848,7 @@
       </div>
       <div class="card">
         <h3>データの控え</h3>
-        <p>撮影セット（背景・ドール写真・切り抜き）・ドール・基準にする物と設定を、1つのファイル（zip）にまとめて書き出します。PC を入れ替えるときや、もしものときに、控えから戻せます。</p>
+        <p>撮影セット（背景・ドール写真・切り抜き）・ドールと設定を、1つのファイル（zip）にまとめて書き出します。PC を入れ替えるときや、もしものときに、控えから戻せます。</p>
         <p>控えには写真の撮影情報（位置情報も）が入ります。人に渡したり、インターネットに置いたりしないでください。</p>
         <div class="dialog-foot">
           <button type="button" class="btn" id="backup-export">控えを書き出す</button>
@@ -918,60 +889,6 @@
         <button type="submit" class="btn btn-primary">保存</button>
       </div>
     </form>
-  </dialog>
-
-  <dialog id="ref-dialog" class="dialog" aria-labelledby="ref-dialog-title">
-    <form id="ref-form" novalidate autocomplete="off">
-      <h2 id="ref-dialog-title"></h2>
-      <div class="field">
-        <label for="ref-name">名前</label>
-        <input id="ref-name" name="name" type="text" placeholder="例：チョコの箱" aria-describedby="ref-name-error">
-        <p class="error" id="ref-name-error" hidden></p>
-      </div>
-      <div class="field">
-        <label for="ref-shape">形</label>
-        <select id="ref-shape" name="shape"></select>
-      </div>
-      <p class="hint" id="ref-shape-hint"></p>
-      <div class="field" id="ref-a-field">
-        <label for="ref-a" id="ref-a-label"></label>
-        <input id="ref-a" name="a" type="text" inputmode="decimal" aria-describedby="ref-a-error">
-        <p class="error" id="ref-a-error" hidden></p>
-      </div>
-      <div class="field" id="ref-b-field">
-        <label for="ref-b" id="ref-b-label"></label>
-        <input id="ref-b" name="b" type="text" inputmode="decimal" aria-describedby="ref-b-error">
-        <p class="error" id="ref-b-error" hidden></p>
-      </div>
-      <div class="field" id="ref-c-field">
-        <label for="ref-c" id="ref-c-label"></label>
-        <input id="ref-c" name="c" type="text" inputmode="decimal" aria-describedby="ref-c-error">
-        <p class="error" id="ref-c-error" hidden></p>
-      </div>
-      <fieldset class="field">
-        <legend>使い方</legend>
-        <label class="check"><input type="checkbox" name="size">大きさの基準（カメラの高さを測る）</label>
-        <label class="check"><input type="checkbox" name="color">色の基準（グレーカードや白い紙。明るさと色温度を合わせる）</label>
-        <p class="error" id="ref-roles-error" hidden></p>
-      </fieldset>
-      <p class="error" id="ref-save-error" role="alert" hidden></p>
-      <div class="dialog-foot">
-        <button type="button" class="btn btn-danger" id="ref-delete">削除</button>
-        <span class="grow"></span>
-        <button type="button" class="btn" id="ref-cancel">キャンセル</button>
-        <button type="submit" class="btn btn-primary">保存</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="ref-delete-dialog" class="dialog" aria-labelledby="ref-delete-title">
-    <h2 id="ref-delete-title">登録した物を削除しますか？</h2>
-    <p id="ref-delete-text"></p>
-    <div class="dialog-foot">
-      <span class="grow"></span>
-      <button type="button" class="btn" id="ref-delete-cancel">キャンセル</button>
-      <button type="button" class="btn btn-danger" id="ref-delete-ok">削除する</button>
-    </div>
   </dialog>
 
   <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-title">
@@ -1159,7 +1076,6 @@
   <script src="js/weather.js"></script>
   <script src="js/store.js"></script>
   <script src="js/guide.js"></script>
-  <script src="js/marker.js"></script>
   <script src="js/take.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/crop.js"></script>
@@ -1199,7 +1115,6 @@
   <script src="pc/cutout-settings-view.js"></script>
   <script src="pc/backup-view.js"></script>
   <script src="pc/guide-qr-view.js"></script>
-  <script src="pc/ref-view.js"></script>
   <script src="js/doll-view.js"></script>
   <script src="js/settings-view.js"></script>
   <script src="pc/compose-view.js"></script>

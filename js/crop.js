@@ -59,7 +59,7 @@ const Crop = (() => {
 
   const isFull = (rect, size) => !rect || (rect.x <= 0.5 && rect.y <= 0.5 && rect.width >= size.width - 1 && rect.height >= size.height - 1);
   const inside = (rect, p) => p.x >= rect.x && p.x <= rect.x + rect.width && p.y >= rect.y && p.y <= rect.y + rect.height;
-  // 点のうち、範囲に入っているものの数（基準の物の角が残っていないかを確かめる）
+  // 点のうち、範囲に入っているものの数
   const countInside = (rect, points) => points.filter((p) => inside(rect, p)).length;
   // 点が1つでも範囲の外にあるか（ドールの枠が切れていないかを確かめる）
   const cutsOff = (rect, points) => points.some((p) => !inside(rect, p));

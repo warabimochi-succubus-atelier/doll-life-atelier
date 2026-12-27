@@ -33,7 +33,7 @@ const Finish = (() => {
   };
 
   // 仕上げの初めの値。手で持つ構図は地面に接していないので影を付けず、背景を少しぼかす。
-  // tint（Tint.suggest の戻り値）があれば、明るさと色温度は天候メモの代わりにそれを使う。
+  // tint（Scene.tintOf の戻り値）があれば、明るさと色温度は天候メモの代わりにそれを使う。
   // depth が true（距離に応じてぼかせる）なら、遠くのぼかしを 50 から始める。新しく作る仕上げは blurDepth を持つ（前の版の仕上げは一様にぼかす）。
   // くっきり具合（soften）は 0 から始め、利用者が決める（前の版の仕上げに soften がなくても 0＝見た目を変えない）
   function initial({ weather, template }, tint = null, depth = false) {
