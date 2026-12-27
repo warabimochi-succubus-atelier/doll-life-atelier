@@ -304,11 +304,12 @@ void main() {
 
   // ---- ドールを置く円柱 ----
 
-  const chosenDoll = () => dolls.find((d) => d.id === current?.guideDollId) ?? (dolls.length === 1 ? dolls[0] : null);
+  // 背景で選んだドール。まだなら、1つだけのドールか、最後に使ったドール（端末ごとに覚える）
+  const chosenDoll = () => dolls.find((d) => d.id === current?.guideDollId) ?? (dolls.length === 1 ? dolls[0] : dolls.find((d) => d.id === prefs.doll) ?? null);
 
   function fillDolls() {
     const select = $('#guide-doll'), doll = chosenDoll();
-    select.replaceChildren(...(dolls.length ? [option('', '選んでください'), ...dolls.map((d) => option(d.id, `${d.name}（${d.height}cm）`))] : [option('', '登録したドールがありません')]));
+    select.replaceChildren(...(dolls.length ? [option('', '選んでください', true), ...dolls.map((d) => option(d.id, `${d.name}（${d.height}cm）`))] : [option('', '登録したドールがありません')]));
     select.disabled = !dolls.length;
     select.value = doll?.id ?? '';
   }
@@ -321,7 +322,7 @@ void main() {
     drawLines();
     Store.updateSet(current.id, changes).catch((err) => { console.error(err); message(`${what}を保存できませんでした。`); });
   }
-  $('#guide-doll').addEventListener('change', (e) => { saveSet({ guideDollId: e.target.value || null }, 'ドール'); });
+  $('#guide-doll').addEventListener('change', (e) => { savePrefs({ doll: e.target.value }); saveSet({ guideDollId: e.target.value }, 'ドール'); });
 
   // ---- 背景を撮ったときのカメラの高さと天候。変えると、円柱・距離・影にすぐ反映する ----
 
@@ -341,7 +342,7 @@ void main() {
   }
   // 畳んだままでも、今の値が分かるようにする
   function showPlace() {
-    $('#guide-place-now').textContent = `カメラの高さ ${Math.round(current.cameraHeight)}cm・天候 ${current.weather ?? '（選んでください）'}`;
+    $('#guide-place-now').textContent = `カメラの高さ ${Math.round(current.cameraHeight)}cm・天候 ${current.weather ? `${current.weather}${current.weatherAuto ? '（自動）' : ''}` : '（選んでください）'}`;
   }
   function savePlace(changes, what) {
     const next = { ...current, ...changes };
@@ -414,7 +415,6 @@ void main() {
 
   function showSpot() {
     const el = $('#guide-spot'), spot = current?.spot;
-    $('#guide-cylinder-text').hidden = true;
     if (!spot) {
       el.textContent = 'ドールの足元を置く地面をタップしてください。';
       el.dataset.level = 'unknown';
@@ -423,6 +423,9 @@ void main() {
     const doll = chosenDoll(), grow = Life.guideRatio(doll), r = Guide.spot(current, spot, grow);
     if (!r.ok) {
       el.textContent = SPOT_REASONS[r.reason];
+      el.dataset.level = 'unknown';
+    } else if (!doll) { // ドールの大きさに縮める前の距離を出すと、間違った案内になる
+      el.textContent = dolls.length ? '下の「ドールを置く円柱」でドールを選ぶと、円柱と撮る距離が出ます。' : '「設定」でドールを登録すると、円柱と撮る距離が出ます。';
       el.dataset.level = 'unknown';
     } else {
       const { lit, tooNear } = drawCylinder(spot);
@@ -437,14 +440,7 @@ void main() {
   // 側面を薄く塗り、上下の円の奥の半分は点線、手前は実線で描く。
   // 戻り値：{ lit（光の当たる側を塗ったか）, tooNear（近すぎて、円柱が写真に収まらないか） }
   function drawCylinder(spot) {
-    const doll = chosenDoll();
-    if (!doll) {
-      const text = $('#guide-cylinder-text');
-      text.textContent = dolls.length ? 'ドールを選ぶと、その身長で円柱を立てます。' : '「設定」でドールを登録すると、その身長で円柱を立てます。';
-      text.hidden = false;
-      return { lit: false, tooNear: false };
-    }
-    const grow = Life.guideRatio(doll), c = Overlay.cylinder(spot, view, current.cameraHeight, doll.height * grow, width() * grow);
+    const doll = chosenDoll(), grow = Life.guideRatio(doll), c = Overlay.cylinder(spot, view, current.cameraHeight, doll.height * grow, width() * grow);
     // カメラの高さや近さによっては、円柱を投影できないか、写真よりずっと大きくなる
     if (!c) return { lit: false, tooNear: true };
     const tooNear = spot.y - c.top.front[Math.floor(c.top.front.length / 2)].y > current.height;
@@ -507,11 +503,13 @@ void main() {
     if (!p || p.moved || !current) return;
     const at = stagePoint(e);
     const spot = { x: at.x * current.width, y: at.y * current.height };
-    current = { ...current, spot };
+    const doll = chosenDoll(), changes = { spot, ...(doll ? { guideDollId: doll.id } : {}) }; // 後でほかのドールを使っても、この背景の円柱が変わらないように、ドールも残す
+    current = { ...current, ...changes };
     marks = true;
+    if (doll && prefs.doll !== doll.id) savePrefs({ doll: doll.id });
     drawLines();
     if (!stream && $('#guide-spot').dataset.level === 'ok') nudgeStart();
-    Store.updateSet(current.id, { spot }).catch((err) => { console.error(err); message('ドールを置く位置を保存できませんでした。'); });
+    Store.updateSet(current.id, changes).catch((err) => { console.error(err); message('ドールを置く位置を保存できませんでした。'); });
   });
   // 足元を置いたら、次に押す「ガイドを始める」を光らせて知らせる（置き直すたびに、初めから光らせる）
   function nudgeStart() {
@@ -554,8 +552,9 @@ void main() {
 
   // ---- 開始と終了 ----
 
+  const inApp = Boolean(navigator.standalone) || matchMedia('(display-mode: standalone)').matches; // ホーム画面のアイコンから開いているか
   const CAMERA_ERRORS = {
-    NotAllowedError: 'カメラが許可されていません。Safari のアドレスバーの左のボタン →「Webサイトの設定」で、カメラを許可してください。',
+    NotAllowedError: Guide.denied('カメラ', inApp),
     NotFoundError: 'カメラが見つかりません。',
     NotReadableError: 'カメラを使えません。ほかのアプリがカメラを使っていたら閉じてください。',
   };
@@ -566,14 +565,17 @@ void main() {
     p.hidden = !p.textContent;
   }
 
+  let sensorAllowed = false; // 許可されたか。戻ったときに自動で始め直すときは、もう聞かない（押した処理の外では聞けないため）
   async function startSensor() {
+    if (sensorAllowed) return null;
     if (typeof DeviceOrientationEvent === 'undefined') return '傾きのセンサーが使えません。';
     // iPhone では、ボタンを押したときにだけ許可を求められる
     if (DeviceOrientationEvent.requestPermission) {
       let answer;
       try { answer = await DeviceOrientationEvent.requestPermission(); } catch (e) { console.error(e); }
-      if (answer !== 'granted') return '傾きのセンサーが許可されていません。Safari を閉じて開き直し、もう一度始めてください。';
+      if (answer !== 'granted') return `傾きのセンサーが許可されていません。${inApp ? 'アプリ' : 'Safari '}を閉じて開き直し、もう一度始めてください。`;
     }
+    sensorAllowed = true;
     return null;
   }
 
@@ -590,6 +592,7 @@ void main() {
   // asked：先に求めておいたセンサーの許可。withIntro：初めに背景写真を見せる
   async function start(asked = null, withIntro = false) {
     const ticket = opening, button = $('#guide-start');
+    resume = false;
     button.disabled = true;
     button.classList.remove('nudge');
     message();
@@ -597,7 +600,11 @@ void main() {
     const sensor = asked ?? startSensor();
     const [sensorError, camera] = await Promise.all([sensor, sensor.then(startCamera)]);
     button.disabled = false;
-    if (ticket !== opening) { camera.stream?.getTracks().forEach((t) => t.stop()); return; }
+    if (ticket !== opening || document.hidden) {
+      camera.stream?.getTracks().forEach((t) => t.stop());
+      if (ticket === opening) resume = true; // 準備の間に標準のカメラへ切り替えたとき
+      return;
+    }
     if (!sensorError) {
       addEventListener('deviceorientation', onSensor);
       clearTimeout(sensorTimer);
@@ -605,7 +612,7 @@ void main() {
     }
     if (camera.stream) {
       stream = camera.stream;
-      stream.getVideoTracks()[0].addEventListener('ended', () => stop('カメラ映像が止まりました。もう一度始めてください。'));
+      stream.getVideoTracks()[0].addEventListener('ended', () => { stop('カメラ映像が止まりました。もう一度始めてください。'); resume = true; });
       const video = $('#guide-video');
       video.srcObject = stream;
       video.play().catch((e) => console.error(e));
@@ -614,6 +621,7 @@ void main() {
       $('#guide-stage').scrollIntoView({ block: 'center' });
       cancelAnimationFrame(frame);
       if (gl) frame = requestAnimationFrame(draw);
+      keepAwake();
       drawLines(); // 案内の文を、始めた後のものにする
     }
     button.hidden = Boolean(stream);
@@ -621,7 +629,22 @@ void main() {
     message(camera.error, sensorError);
   }
 
+  // ガイドの間は、画面が自動で消えないようにする（ドールの姿勢を直す間など）。ほかの画面へ移ると、端末が自動で解く
+  let awake = null;
+  async function keepAwake() {
+    const mine = stream;
+    try {
+      const lock = await navigator.wakeLock?.request('screen');
+      if (stream === mine) awake = lock ?? null;
+      else lock?.release();
+    } catch (e) { console.error(e); } // 使えない端末や、電池の残りが少ないとき
+  }
+
+  let resume = false; // 標準のカメラなどから戻ったら、ガイドを始め直すか
   function stop(text = '') {
+    resume = false;
+    awake?.release().catch(() => {});
+    awake = null;
     endIntro();
     removeEventListener('deviceorientation', onSensor);
     clearTimeout(sensorTimer);
@@ -660,10 +683,19 @@ void main() {
 
   $('#guide-start').addEventListener('click', () => start());
   $('#guide-stop').addEventListener('click', () => stop());
-  // 標準カメラに切り替えたときなどは、カメラを手放す（戻ったら、もう一度始めてもらう）
+  // 標準カメラに切り替えたときなどは、カメラを手放し、戻ったら始め直す
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && stream) stop('ほかの画面に移ったため、ガイドを止めました。');
+    if (document.hidden) { if (stream) { stop(); resume = true; } } else if (resume && current) restart();
   });
+  async function restart() {
+    const ticket = opening;
+    await start();
+    if (stream || resume || ticket !== opening || document.hidden) return;
+    // 戻った直後は、標準カメラがまだカメラを手放していないことがある。やり直すまでは、失敗の文を出さない
+    message();
+    await new Promise((r) => setTimeout(r, 700));
+    if (!stream && ticket === opening && !document.hidden && !$('#guide-start').disabled) await start();
+  }
   showPrefs();
 
   return { show, leave };

@@ -8,6 +8,11 @@ const { Camera, Guide } = load();
 // beta・gamma は DeviceOrientationEvent の定義どおり（画面を上にして机に置くと 0, 0。縦に立てると beta = 90）
 const read = (beta, gamma) => { const a = Camera.accelFromSensor(beta, gamma), o = Camera.holding(a); return { o, ...Camera.tilt(a, o) }; };
 
+test('カメラを断ったときの案内は、アイコンから開いたときにはアドレスバーに触れない', () => {
+  assert.match(Guide.denied('カメラ', false), /^カメラが許可されていません。.*アドレスバー/);
+  assert.doesNotMatch(Guide.denied('カメラ', true), /アドレスバー/);
+});
+
 test('センサーの値が、写真の撮影情報と同じ傾きになる', () => {
   const level = read(90, 0);
   assert.equal(level.o, 6);
