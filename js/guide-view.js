@@ -21,9 +21,12 @@ const GuideView = (() => {
   let dolls = [];
   let photoUrl = null, stream = null, accel = null, frame = 0, sensorTimer = null;
 
+  // 円柱・水平線・光の向きを出すか。消したままにならないように覚えず、背景を開くか地面をタップすると出す
+  let marks = true;
+
   // ---- 重ね方の選び方 ----
 
-  const DEFAULTS = { mode: 'edge', edge: 45, color: 'pink', opacity: 50, horizon: true, light: true };
+  const DEFAULTS = { mode: 'edge', edge: 45, color: 'pink', opacity: 50 };
   let prefs = { ...DEFAULTS };
   try { prefs = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch (e) { console.error(e); }
   if (!Overlay.MODES.some((m) => m.id === prefs.mode)) prefs.mode = DEFAULTS.mode;
@@ -256,6 +259,7 @@ void main() {
 
     fillDolls();
     showPrefs();
+    marks = true;
     drawLines();
 
     showMeter();
@@ -286,8 +290,6 @@ void main() {
     $('#guide-edge').value = prefs.edge;
     $('#guide-edge-color').value = prefs.color;
     $('#guide-opacity').value = prefs.opacity;
-    $('#guide-show-horizon').checked = prefs.horizon;
-    $('#guide-show-light').checked = prefs.light;
     $('#guide-photo').style.opacity = prefs.opacity / 100; // WebGL が使えないときの表示
   }
 
@@ -301,8 +303,7 @@ void main() {
   $('#guide-edge').addEventListener('input', (e) => savePrefs({ edge: +e.target.value }));
   $('#guide-edge-color').addEventListener('change', (e) => savePrefs({ color: e.target.value }));
   $('#guide-opacity').addEventListener('input', (e) => savePrefs({ opacity: +e.target.value }));
-  $('#guide-show-horizon').addEventListener('change', (e) => savePrefs({ horizon: e.target.checked }));
-  $('#guide-show-light').addEventListener('change', (e) => savePrefs({ light: e.target.checked }));
+  $('#guide-show-marks').addEventListener('change', (e) => { marks = e.target.checked; drawLines(); });
 
   // ---- ドールを置く円柱 ----
 
@@ -346,9 +347,11 @@ void main() {
     svg.replaceChildren();
     if (!current) return;
     svg.setAttribute('viewBox', `0 0 ${current.width} ${current.height}`);
-    const line = prefs.horizon && view ? Camera.horizon(view) : null;
+    svg.style.visibility = marks ? '' : 'hidden';
+    $('#guide-show-marks').checked = marks;
+    const line = view ? Camera.horizon(view) : null;
     // 明るい写真でも暗い写真でも見えるように、縁を付けて2回描く
-    $('#guide-tag-light').textContent = prefs.light && light?.short ? `光：${light.short}` : '';
+    $('#guide-tag-light').textContent = marks && light?.short ? `光：${light.short}` : '';
     if (line) for (const c of ['line-edge', 'line-main']) add('line', { x1: line[0].x, y1: line[0].y, x2: line[1].x, y2: line[1].y }, c);
     showSpot();
   }
@@ -367,7 +370,7 @@ void main() {
       el.dataset.level = 'unknown';
     } else {
       const { lit, tooNear } = drawCylinder(spot);
-      el.textContent = tooNear ? '近すぎて写真に収まりません。もっと奥の地面をタップしてください。' : `${lit && stream ? '円柱（ドール）の黄色い側に光を当て、' : ''}足元から約 ${r.distance < 100 ? `${Math.round(r.distance)}cm` : `${(r.distance / 100).toFixed(1)}m`}、高さ約 ${Math.round(r.height)}cm から${stream ? '、ガイドに合わせて iPhone 標準のカメラで撮ります。' : '撮る位置です。決まったら「ガイドを始める」を押します。'}`
+      el.textContent = tooNear ? '近すぎて写真に収まりません。もっと奥の地面をタップしてください。' : `${lit && stream && marks ? '円柱（ドール）の黄色い側に光を当て、' : ''}足元から約 ${r.distance < 100 ? `${Math.round(r.distance)}cm` : `${(r.distance / 100).toFixed(1)}m`}、高さ約 ${Math.round(r.height)}cm から${stream ? '、ガイドに合わせて iPhone 標準のカメラで撮ります。' : '撮る位置です。決まったら「ガイドを始める」を押します。'}`
         + (r.close ? 'ピントが合わなければ、合う所まで離れます。' : '')
         + (Shot.cameraUnset(current) ? 'カメラの高さが未設定なので、仮の値です。' : '');
       el.dataset.level = tooNear ? 'fix' : 'ok';
@@ -389,7 +392,7 @@ void main() {
     // カメラの高さや近さによっては、円柱を投影できないか、写真よりずっと大きくなる
     if (!c) return { lit: false, tooNear: true };
     const tooNear = spot.y - c.top.front[Math.floor(c.top.front.length / 2)].y > current.height;
-    const lit = prefs.light && light?.direction !== null ? Overlay.sunlight(spot, view, current.cameraHeight, doll.height * grow, width() * grow, light.direction, light.elevation) : null;
+    const lit = light?.direction !== null ? Overlay.sunlight(spot, view, current.cameraHeight, doll.height * grow, width() * grow, light.direction, light.elevation) : null;
     if (lit) drawLight(lit, c);
     else add('path', { d: `${path([...c.bottom.front, ...c.top.front.slice().reverse()])} Z` }, 'cylinder-side');
     add('path', { d: path(c.bottom.back) }, 'cylinder-back');
@@ -449,6 +452,7 @@ void main() {
     const at = stagePoint(e);
     const spot = { x: at.x * current.width, y: at.y * current.height };
     current = { ...current, spot };
+    marks = true;
     drawLines();
     if (!stream && $('#guide-spot').dataset.level === 'ok') nudgeStart();
     Store.updateSet(current.id, { spot }).catch((err) => { console.error(err); message('ドールを置く位置を保存できませんでした。'); });
