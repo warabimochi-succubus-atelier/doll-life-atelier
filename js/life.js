@@ -45,13 +45,13 @@ const Life = (() => {
     return scale(layout.lifeAuto === 2 ? auto(cm, set, real) : layout.lifeAuto ? oldAuto(cm, set, real) : cm, real);
   }
 
-  // 撮影ガイド（iPhone）で使う身長（cm。0 は実物大）。背景ごとに選んだ guideLife、なければドールの設定 standAs（まだなければ GUIDE_FIRST）。
+  // 撮影ガイド（iPhone）で使う身長（cm。0 は実物大）。ドールの設定 standAs、まだなければ GUIDE_FIRST。
   // カメラの高さや、前の版で選んだ場面・撮り方では変えない（低い位置から撮った背景で大きく写るのは、人を撮るときと同じ。調整は PC で行う）。ドールの身長以下なら実物大
-  function guide(set, doll) {
-    const cm = set.guideLife ?? doll?.standAs ?? GUIDE_FIRST;
+  function guide(doll) {
+    const cm = doll?.standAs ?? GUIDE_FIRST;
     return cm <= (doll?.height ?? 0) ? 0 : cm;
   }
-  const guideRatio = (set, doll) => scale(guide(set, doll), doll?.height);
+  const guideRatio = (doll) => scale(guide(doll), doll?.height);
 
   // 家でどう撮ったかを比べるときの倍率。もう置いてあればその大きさ、まだなら背景に合わせた初めの身長（PC）
   const forTake = (set, take, doll) => (take.layout ? ratio({ set, layout: take.layout, doll }) : scale(auto(first(set).cm, set, doll?.height ?? 0), doll?.height));

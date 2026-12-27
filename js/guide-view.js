@@ -10,7 +10,7 @@ const GuideView = (() => {
   const BG_MAX = 2048; // 背景のテクスチャの長辺
   const TAP_MOVE = 8; // これより動いたら、タップではなくなぞったとみなす（画面の px）
   const PREFS_KEY = 'doa.atelier.guideOverlay'; // 重ね方の選び方（端末ごとに覚える）
-  const WIDTH_RANGE = [1, 200];
+  const INTRO = { hold: 1800, fade: 600 }; // カメラを始める前に、背景写真を見せる長さ（ミリ秒）
 
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
   let target = null; // 背景の { pitch, roll }
@@ -48,7 +48,7 @@ void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
 precision mediump float;
 varying vec2 vUv;
 uniform sampler2D uVideo, uBg, uEdge;
-uniform float uHasVideo, uMode, uOpacity, uEdgeTh;
+uniform float uHasVideo, uMode, uOpacity, uEdgeTh, uIntro;
 uniform vec2 uVScale;
 uniform vec3 uEdgeColor;
 void main() {
@@ -62,6 +62,7 @@ void main() {
   } else { // 半透明
     c = mix(v, b, uOpacity);
   }
+  c = mix(c, b, uIntro); // 始めたばかりのときは、背景写真を見せる
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -92,7 +93,7 @@ void main() {
       const loc = g.getAttribLocation(prog, 'aPos');
       g.enableVertexAttribArray(loc);
       g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
-      for (const n of ['uVideo', 'uBg', 'uEdge', 'uHasVideo', 'uMode', 'uOpacity', 'uEdgeTh', 'uVScale', 'uEdgeColor']) uni[n] = g.getUniformLocation(prog, n);
+      for (const n of ['uVideo', 'uBg', 'uEdge', 'uHasVideo', 'uMode', 'uOpacity', 'uEdgeTh', 'uIntro', 'uVScale', 'uEdgeColor']) uni[n] = g.getUniformLocation(prog, n);
       ['video', 'bg', 'edge'].forEach((name, i) => {
         const t = g.createTexture();
         g.activeTexture(g.TEXTURE0 + i);
@@ -157,12 +158,32 @@ void main() {
     gl.uniform1f(uni.uHasVideo, live ? 1 : 0);
     gl.uniform1f(uni.uMode, m);
     gl.uniform1f(uni.uOpacity, opacity);
+    gl.uniform1f(uni.uIntro, introAmount(now));
     gl.uniform1f(uni.uEdgeTh, Overlay.edgeThreshold(prefs.edge));
     gl.uniform2fv(uni.uVScale, Overlay.videoScale({ width: current.width, height: current.height, focal35: Shot.resolve(current).focal35 }, video.videoWidth, video.videoHeight, MAIN_LENS));
     gl.uniform3fv(uni.uEdgeColor, (Overlay.EDGE_COLORS.find((c) => c.id === prefs.color) ?? Overlay.EDGE_COLORS[0]).rgb);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (stream) frame = requestAnimationFrame(draw);
   }
+  // ---- 初めに背景写真を見せる ----
+  // 一覧から開いてすぐカメラを始めるとき、どの背景かが分かるように、背景写真を少し見せてから映像に替える
+  let intro = null; // { until（見せ終わる時刻）, timer }
+  const introAmount = (now) => (intro ? Math.min(1, Math.max(0, (intro.until - now) / INTRO.fade)) : 0);
+  function startIntro() {
+    endIntro();
+    const length = INTRO.hold + INTRO.fade;
+    intro = { until: performance.now() + length, timer: setTimeout(endIntro, length) };
+    $('#guide-intro').textContent = `「${current.name}」に合わせます`;
+    $('#guide-intro').hidden = false;
+    $('#guide-stage').classList.add('intro');
+  }
+  function endIntro() {
+    clearTimeout(intro?.timer);
+    intro = null;
+    $('#guide-intro').hidden = true;
+    $('#guide-stage').classList.remove('intro');
+  }
+
   // カメラを始める前は、値を変えたときだけ描き直す（始めた後は毎こま描く）
   const redraw = () => { if (!stream) draw(performance.now()); };
 
@@ -205,13 +226,9 @@ void main() {
     $('#guide-tag-zoom').textContent = r.focal35 ? `${Match.zoomLabel(r.focal35)}で撮る` : '';
 
     fillDolls();
-    $('#guide-more').open = (item.guideLife ?? null) !== null || (item.guideWidth ?? null) !== null; // この背景だけの値があれば、気づけるように開いておく
     showPrefs();
     drawLines();
 
-    $('#guide-light-text').textContent = light.text;
-    $('#guide-quality').textContent = light.quality ?? (item.weather ? '' : '背景の設定で天候を選ぶと、光の硬さを提案します');
-    $('#guide-tips').replaceChildren(...Guide.tips(r).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
     showMeter();
     $('#guide-body').hidden = false;
     if (useGl) {
@@ -220,9 +237,8 @@ void main() {
       redraw();
       loadTextures(blob, ticket).catch((e) => { console.error(e); message('背景写真を重ねる準備ができませんでした。'); });
     }
-    showCloth(item.thumb, ticket);
     // 一覧などから開き、足元を決めてあれば、そのままカメラを始める
-    if (primed?.id === id && item.spot) start(primed.sensor);
+    if (primed?.id === id && item.spot) start(primed.sensor, true);
     primed = null;
   }
 
@@ -267,22 +283,9 @@ void main() {
     select.replaceChildren(...(dolls.length ? [option('', '選んでください'), ...dolls.map((d) => option(d.id, `${d.name}（${d.height}cm）`))] : [option('', '登録したドールがありません')]));
     select.disabled = !dolls.length;
     select.value = doll?.id ?? '';
-    fillSize();
   }
 
-  const usualWidth = () => chosenDoll()?.guideWidth ?? Overlay.CYLINDER_WIDTH; // ドールの設定の直径
-  const width = () => current.guideWidth ?? usualWidth();
-
-  // この背景だけの、何cmの人として立たせるか（js/life.js）と円柱の直径。決めていなければドールの設定を使う。合成では、PC で選び直せる
-  function fillSize() {
-    const doll = chosenDoll(), own = current.guideLife ?? null, usual = Life.guide({ ...current, guideLife: null }, doll);
-    $('#guide-life').value = (own === 0 ? doll?.height : own) ?? ''; // 前の版の「実物大」は身長で出す
-    $('#guide-life').placeholder = `空欄なら ${usual || `${doll.height}（実物大）`}`;
-    $('#guide-life-error').hidden = true;
-    $('#guide-width').value = current.guideWidth ?? '';
-    $('#guide-width').placeholder = `空欄なら ${usualWidth()}`;
-    $('#guide-width-error').hidden = true;
-  }
+  const width = () => chosenDoll()?.guideWidth ?? Overlay.CYLINDER_WIDTH; // ドールの設定の直径
 
   // 背景ごとに覚える（背景によって置くドールが違うため）
   function saveSet(changes, what) {
@@ -290,17 +293,7 @@ void main() {
     drawLines();
     Store.updateSet(current.id, changes).catch((err) => { console.error(err); message(`${what}を保存できませんでした。`); });
   }
-  $('#guide-doll').addEventListener('change', (e) => { saveSet({ guideDollId: e.target.value || null }, 'ドール'); fillSize(); });
-  // 数値の欄（cm。空欄ならドールの設定に戻す）
-  function sizeField(id, key, range, what) {
-    $(id).addEventListener('change', (e) => {
-      const text = e.target.value.trim(), v = text ? Shot.parseNumber(text, range) : null, bad = Boolean(text) && v === null;
-      $(`${id}-error`).hidden = !bad;
-      if (!bad) { e.target.value = v ?? ''; saveSet({ [key]: v }, what); }
-    });
-  }
-  sizeField('#guide-life', 'guideLife', Life.RANGE, '大きさ');
-  sizeField('#guide-width', 'guideWidth', WIDTH_RANGE, '円柱の直径');
+  $('#guide-doll').addEventListener('change', (e) => { saveSet({ guideDollId: e.target.value || null }, 'ドール'); });
 
   // ---- 水平線、ドールを置く位置と円柱、撮る距離 ----
 
@@ -339,16 +332,16 @@ void main() {
       el.dataset.level = 'unknown';
       return;
     }
-    const limit = Store.homeDistance(), doll = chosenDoll(), grow = Life.guideRatio(current, doll), r = Guide.spot(current, spot, limit, grow);
+    const limit = Store.homeDistance(), doll = chosenDoll(), grow = Life.guideRatio(doll), r = Guide.spot(current, spot, limit, grow);
     if (!r.ok) {
       el.textContent = SPOT_REASONS[r.reason];
       el.dataset.level = 'unknown';
     } else {
       el.textContent = `ドールの足元から約 ${r.distance < 100 ? `${Math.round(r.distance)}cm` : `${(r.distance / 100).toFixed(1)}m`} 離れ、高さ約 ${Math.round(r.height)}cm で撮ります。`
-        + (grow > 1 ? `身長 ${Life.guide(current, doll)}cm の人として立たせる大きさに合わせた、ドールとの距離です。` : '')
+        + (grow > 1 ? `身長 ${Life.guide(doll)}cm の人として立たせる大きさに合わせた、ドールとの距離です。` : '')
         + (r.close ? 'ピントが合わないほど近いときは、合う所まで離れて撮ってください（離れても、不自然にはなりにくいです）。' : '')
         + (Shot.cameraUnset(current) ? 'カメラの高さを選んでいないため、立って撮った高さで仮に計算しています。' : '')
-        + (r.far ? `家で取れる距離（${limit}cm）より遠い位置です。近くから撮ると、遠近感が合わないことがあります。${grow > 1 ? '' : '次に背景を撮るときは、低い位置から、ドールを置く場所の近くで撮るか、ドールの「撮影ガイドでの大きさ」で人の身長を選ぶと合わせやすくなります。'}` : '');
+        + (r.far ? `家で取れる距離（${limit}cm）より遠い位置です。近くから撮ると、遠近感が合わないことがあります。${grow > 1 ? '' : '次に背景を撮るときは、低い位置から、ドールを置く場所の近くで撮るか、「設定」のドールの大きさを人の身長にすると合わせやすくなります。'}` : '');
       el.dataset.level = r.far ? 'fix' : 'ok';
       drawCylinder(spot, text);
     }
@@ -359,11 +352,11 @@ void main() {
   function drawCylinder(spot, text) {
     const doll = chosenDoll();
     if (!doll) { text.textContent = dolls.length ? 'ドールを選ぶと、その身長で円柱を立てます。' : '「設定」でドールを登録すると、その身長で円柱を立てます。'; return; }
-    const grow = Life.guideRatio(current, doll), c = Overlay.cylinder(spot, view, current.cameraHeight, doll.height * grow, width() * grow);
+    const grow = Life.guideRatio(doll), c = Overlay.cylinder(spot, view, current.cameraHeight, doll.height * grow, width() * grow);
     const percent = c && Math.round(((spot.y - c.top.front[Math.floor(c.top.front.length / 2)].y) / current.height) * 100);
     // カメラの高さや近さによっては、円柱を投影できないか、写真よりずっと大きくなる
-    text.textContent = !c || percent > 100 ? 'カメラに近すぎて、この大きさでは写真に収まりません。もっと奥の地面をタップするか、「この背景だけ、大きさと直径を変える」で大きさを小さくしてください。'
-      : `${doll.name}（${doll.height}cm）${grow > 1 ? `を身長 ${Life.guide(current, doll)}cm の人として立たせると` : 'は'}、写真の高さの約 ${percent}% に写ります。`;
+    text.textContent = !c || percent > 100 ? 'カメラに近すぎて、この大きさでは写真に収まりません。もっと奥の地面をタップするか、「設定」のドールの登録で大きさを小さくしてください。'
+      : `${doll.name}（${doll.height}cm）${grow > 1 ? `を身長 ${Life.guide(doll)}cm の人として立たせると` : 'は'}、写真の高さの約 ${percent}% に写ります。`;
     if (!c) return;
     const lit = prefs.light && light?.direction !== null ? Overlay.sunlight(spot, view, current.cameraHeight, doll.height * grow, width() * grow, light.direction, light.elevation) : null;
     if (lit) drawLight(lit, c);
@@ -413,6 +406,7 @@ void main() {
   };
   $('#guide-stage').addEventListener('pointerdown', (e) => {
     if (!current) return;
+    if (intro) { endIntro(); return; } // 背景写真を見せている間のタップは、足元を動かさずに映像へ進む
     press = { x: e.clientX, y: e.clientY, moved: false };
   });
   $('#guide-stage').addEventListener('pointermove', (e) => {
@@ -442,20 +436,6 @@ void main() {
     if (id) primed = { id, sensor: startSensor() };
   });
   $('#guide-stage').addEventListener('pointercancel', () => { press = null; });
-
-  async function showCloth(thumb, ticket) {
-    const url = URL.createObjectURL(thumb), img = new Image();
-    try {
-      img.src = url;
-      await img.decode();
-      const c = Object.assign(document.createElement('canvas'), { width: 32, height: 32 }), x = c.getContext('2d');
-      x.drawImage(img, 0, 0, 32, 32);
-      const cloth = Guide.cloth(x.getImageData(0, 0, 32, 32).data);
-      if (ticket !== opening) return;
-      $('#guide-cloth-name').textContent = cloth.label;
-      $('#guide-cloth-color').style.background = cloth.color;
-    } catch (e) { console.error(e); } finally { URL.revokeObjectURL(url); }
-  }
 
   // ---- 傾き ----
 
@@ -517,8 +497,8 @@ void main() {
     }
   }
 
-  // asked：先に求めておいたセンサーの許可
-  async function start(asked = null) {
+  // asked：先に求めておいたセンサーの許可。withIntro：初めに背景写真を見せる
+  async function start(asked = null, withIntro = false) {
     const ticket = opening, button = $('#guide-start');
     button.disabled = true;
     message();
@@ -539,6 +519,7 @@ void main() {
       video.srcObject = stream;
       video.play().catch((e) => console.error(e));
       $('#guide-stage').classList.add('live');
+      if (withIntro) startIntro();
       $('#guide-stage').scrollIntoView({ block: 'center' });
       cancelAnimationFrame(frame);
       if (gl) frame = requestAnimationFrame(draw);
@@ -551,6 +532,7 @@ void main() {
   }
 
   function stop(text = '') {
+    endIntro();
     removeEventListener('deviceorientation', onSensor);
     clearTimeout(sensorTimer);
     cancelAnimationFrame(meterFrame);

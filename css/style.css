@@ -204,6 +204,9 @@ a.btn-primary { color: var(--on-primary); }
 .guide-tags { position: absolute; left: 10px; top: 10px; display: grid; justify-items: start; gap: 6px; max-width: calc(100% - 118px); pointer-events: none; }
 .guide-tags span { padding: 2px 10px; border-radius: 12px; background: rgb(5 12 32 / .75); color: #fff; font-size: 13px; font-weight: 700; }
 .guide-tags span:empty { display: none; }
+.guide-intro { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); padding: 4px 14px; border-radius: 16px; background: rgb(5 12 32 / .75); color: #fff; font-weight: 700; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.stage.intro > .aim { visibility: hidden; }
+.stage.intro > img { opacity: 1 !important; }
 .guide-overlay .chips { flex-wrap: wrap; }
 .guide-panel { margin-top: 6px; }
 .line-main, .line-edge { stroke: #fff; stroke-width: 2px; stroke-dasharray: 10 6; vector-effect: non-scaling-stroke; }
@@ -227,7 +230,6 @@ a.btn-primary { color: var(--on-primary); }
 .opacity { display: flex; flex: 1 1 200px; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; white-space: nowrap; }
 .opacity input { flex: 1; accent-color: var(--accent); }
 .tips { margin-top: 8px; padding-left: 1.3em; font-size: 14px; }
-.cloth { display: inline-block; width: 20px; height: 20px; margin: 0 6px 0 2px; border: 1px solid var(--line); border-radius: 5px; vertical-align: -5px; }
 
 /* ---- スマホ：タブを画面の下に置く ---- */
 /* ---- PC へ送る ---- */

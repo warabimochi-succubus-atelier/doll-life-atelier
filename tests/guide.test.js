@@ -50,11 +50,10 @@ test('傾きの合わせ方の案内', () => {
   assert.equal(Guide.aim(at(-85, null), at(-85, 0)).ok, false);
 });
 
-test('光の向きと硬さ', () => {
+test('光の向き', () => {
   const l = Guide.light({ sunDirection: -29, sunElevation: 21.5 }, '晴れ');
   assert.equal(l.direction, -29);
   assert.equal(l.text, 'カメラから見て左前方、高さ 22°（ドールの後ろ側から当たる光）');
-  assert.match(l.quality, /レフ板/);
   assert.equal(l.elevation, 21.5);
   assert.equal(l.short, '左前方から・高さ 22°');
   assert.equal(Guide.light({ sunDirection: 0, sunElevation: 30 }, '夜').short, undefined); // 光がなければ、映像の上には出さない
@@ -62,21 +61,10 @@ test('光の向きと硬さ', () => {
   assert.equal(Guide.light({ sunDirection: 0, sunElevation: -3 }, '夕方').direction, null);
   assert.equal(Guide.light({ sunDirection: 0, sunElevation: 30 }, '夜').direction, null);
   assert.equal(Guide.light({ sunDirection: null, sunElevation: 30 }, '雨').direction, null);
+  assert.match(Guide.light({ sunDirection: null, sunElevation: 30 }, '雨').short, /分かりません/);
   const room = Guide.light({ sunDirection: 0, sunElevation: 30 }, '室内'); // 部屋には日なたの光が入らないので、太陽の向きを使わない
   assert.equal(room.direction, null);
   assert.match(room.text, /室内/);
-  assert.match(room.quality, /窓/);
-  // やわらかい光で撮る背景では、直射日光を避けるよう伝える。晴れ・夕方では伝えない
-  const quality = (w) => Guide.light({ sunDirection: null, sunElevation: null }, w).quality;
-  for (const w of ['曇り', '雨', '日陰', '室内']) assert.match(quality(w), /直射日光/, w);
-  for (const w of ['晴れ', '夕方']) assert.doesNotMatch(quality(w), /直射日光/, w);
-});
-
-test('焦点距離・構図の注意と、布の色', () => {
-  assert.deepEqual(plain(Guide.tips({ focal35: 52 }).slice(0, 1)), ['背景と同じ 2倍 で撮ります']);
-  assert.equal(Guide.tips({ focal35: null }).length, 1);
-  const flat = (v) => Guide.cloth([v, v, v, 255, v, v, v, 255]).label;
-  assert.deepEqual([30, 128, 230].map(flat), ['暗めのグレー', '中間のグレー', '明るめのグレー']);
 });
 
 test('ドールを置く位置から、撮る距離と高さ。家で取れる距離より遠ければ知らせる', () => {
