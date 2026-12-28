@@ -29,8 +29,11 @@ const SetView = (() => {
   // ---- 一覧 ----
 
   async function showList() {
-    let list;
-    try { list = await Store.sets(); } catch (e) {
+    let list, dolls = []; // dolls：撮影セットごとのドール写真（PC）
+    try {
+      list = await Store.sets();
+      if (withTakes) dolls = await Promise.all(list.map((s) => Store.takes(s.id)));
+    } catch (e) {
       console.error(e);
       $('#set-load-error').hidden = false;
       return;
@@ -38,13 +41,23 @@ const SetView = (() => {
     $('#set-load-error').hidden = true;
     release('list');
     $('#set-empty').hidden = list.length > 0;
-    $('#set-list').replaceChildren(...list.map((s) => el('li', {},
+    $('#set-list').replaceChildren(...list.map((s, i) => el('li', {},
       starts(s, el('a', { className: 'set', href: !withTakes && Guide.ready(s) ? `#guide/${s.id}` : `#set/${s.id}` },
-        thumbImage(s),
+        withTakes ? pairThumbs(s, dolls[i]) : thumbImage(s),
         el('span', { className: 'set-name', textContent: s.name }),
-        el('span', { className: 'set-sub', textContent: withTakes ? Story.summary(s) : s.weather ?? '' }))),
+        el('span', { className: 'set-sub', textContent: withTakes ? [dolls[i].length ? `ドール写真 ${dolls[i].length} 枚` : 'ドール写真はまだです', Story.summary(s)].filter(Boolean).join('・') : s.weather ?? '' }))),
       ...(withTakes ? [] : [deleteButton(s)]))));
   }
+
+  // 一覧の1つ分の画像（PC）：背景 ＋ ドール写真（新しい1枚）。まだのときは「ドール写真を選ぶ」の枠にし、押すとセットを開いて、選ぶ窓まで出す
+  let pickFor = null; // 開いたら、ドール写真を選ぶ窓を出す撮影セットの id
+  function pairThumbs(item, takes) {
+    const plus = el('span', { textContent: '＋' });
+    plus.setAttribute('aria-hidden', 'true');
+    return el('span', { className: 'pair-thumbs' }, thumbImage(item), plus,
+      takes.length ? takeImage('list', takes[0]) : el('span', { className: 'pair-slot', textContent: 'ドール写真を選ぶ', onclick: () => { pickFor = item.id; } }));
+  }
+  const takeImage = (group, t) => el('img', { src: imageUrl(group, t.cutout ? t.cutout.thumb : t.thumb), alt: 'ドール写真', className: t.cutout ? 'checker' : '' });
 
   // 撮影ガイドへのリンクに、開くとすぐカメラが始まるか（足元を決めてあるか）を付ける。始まるときだけ、押したときにセンサーの許可を求める（js/guide-view.js）
   const starts = (item, a) => { a.toggleAttribute('data-starts', Boolean(item.spot)); return a; };
@@ -80,7 +93,8 @@ const SetView = (() => {
   let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
 
   async function showDetail(id) {
-    const ticket = ++opening;
+    const ticket = ++opening, pick = pickFor === id;
+    pickFor = null;
     current = null;
     release('detail');
     $('#set-body').hidden = true;
@@ -117,17 +131,22 @@ const SetView = (() => {
     if (withTakes) showTakes(takes);
     render();
     $('#set-body').hidden = false;
+    if (pick && !takes.length) $('#take-pick').click();
   }
 
   // ドール写真の一覧（PC）。まとめての切り抜き（pc/cut-queue.js）にも知らせる
   let badges = []; // 一覧のドール写真と、合う度合いの印 { take, badge }
   function showTakes(takes) {
     badges = takes.map((take) => ({ take, badge: el('span', { className: 'badge' }) }));
+    $('#take-none').hidden = takes.length > 0;
+    $('#take-next').hidden = !takes.length;
     $('#take-list').replaceChildren(...badges.map(({ take: t, badge }) => el('li', {},
       el('a', { className: 'set', href: `#take/${t.id}` },
-        el('img', { src: imageUrl('detail', t.cutout ? t.cutout.thumb : t.thumb), alt: 'ドール写真', className: t.cutout ? 'checker' : '' }),
+        takeImage('detail', t),
         el('span', { className: 'set-match' }, badge),
-        el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })))));
+        el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })))),
+      // 最後の枠から、さらに加える
+      ...(takes.length ? [el('li', {}, el('button', { type: 'button', className: 'pair-more', textContent: '＋ ドール写真を加える', onclick: () => $('#take-pick').click() }))] : []));
     showMatches();
     dispatchEvent(new CustomEvent('takesshown', { detail: takes }));
   }

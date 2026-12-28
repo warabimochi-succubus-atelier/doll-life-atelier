@@ -156,7 +156,7 @@
         <h2>うちの子撮影セット</h2>
         <a href="#receive" class="btn btn-primary">写真を取り込む</a>
       </div>
-      <p class="hint">取り込んだ背景ごとに並びます。新しいセットは、「写真を取り込む」で背景を選んで作ります。</p>
+      <p class="hint">背景に、うちの子の写真を組み合わせて、1枚に仕上げます。新しいセットは、「写真を取り込む」で背景を選んで作ります。</p>
       <p><a href="#batch" class="btn btn-small">まとめて書き出す</a></p>
       <ul class="sets" id="set-list"></ul>
       <p class="empty" id="set-empty" hidden>うちの子撮影セットは、まだありません。<br>「写真を取り込む」で背景を取り込むと、画角・傾き・太陽の向きを計算します。</p>
@@ -166,31 +166,40 @@
     <section class="view" data-view="set" hidden>
       <p><a href="#sets" class="back">‹ うちの子撮影セットの一覧</a></p>
       <p class="empty" id="set-missing" hidden>この撮影セットは見つかりませんでした。</p>
-      <div id="set-body" class="pc-split" hidden>
-        <div class="pc-left">
-          <img id="set-photo" class="set-photo" alt="背景写真">
-          <p class="note" id="set-cropped" hidden>縦横比が 4:3 ではありません。切り取った写真だと、ドールの大きさがずれることがあります。</p>
+      <div id="set-body" hidden>
+        <!-- 背景とドール写真を組み合わせる場所だと分かるように、いちばん上に「背景 ＋ ドール写真」を並べる -->
+        <div class="pair">
+          <section class="pair-bg" aria-labelledby="pair-bg-title">
+            <h3 id="pair-bg-title">背景</h3>
+            <img id="set-photo" class="set-photo" alt="背景写真">
+            <p class="note" id="set-cropped" hidden>縦横比が 4:3 ではありません。切り取った写真だと、ドールの大きさがずれることがあります。</p>
+          </section>
+          <span class="pair-plus" aria-hidden="true">＋</span>
+          <section class="pair-doll" aria-labelledby="pair-doll-title">
+            <h3 id="pair-doll-title">ドール写真</h3>
+            <div class="pair-none" id="take-none">
+              <p>この背景に立たせる、うちの子の写真を選びます。<br>背景に合う順に並ぶので、見くらべて選べます。</p>
+              <button type="button" class="btn btn-primary" id="take-pick">ドール写真を選ぶ</button>
+            </div>
+            <p class="hint" id="take-next" hidden>写真を押すと、切り抜きと合成に進みます。</p>
+            <ul class="sets" id="take-list"></ul>
+            <div class="pair-cut">
+              <label class="check"><input type="checkbox" id="cut-auto"> 切り抜きがまだのドール写真を、自動で切り抜く（機械学習）</label>
+              <button type="button" class="btn btn-small" id="cut-all" hidden></button>
+              <p class="hint" id="cut-all-note"></p>
+            </div>
+          </section>
         </div>
-        <div class="pc-right">
+        <!-- 撮影ガイドは iPhone で使う。画面のファイル（js/set-view.js）が行き先を書き込むので、部品だけ置いて出さない -->
+        <a class="btn btn-primary btn-wide" id="set-guide" hidden>撮影ガイドを開く</a>
+
+        <div class="pair-info">
+        <div>
         <div class="field">
           <label for="set-name">名前</label>
           <input id="set-name" type="text" autocomplete="off">
         </div>
         <p class="saved" id="set-saved" role="status"></p>
-        <!-- 撮影ガイドは iPhone で使う。画面のファイル（js/set-view.js）が行き先を書き込むので、部品だけ置いて出さない -->
-        <a class="btn btn-primary btn-wide" id="set-guide" hidden>撮影ガイドを開く</a>
-
-        <div class="card">
-          <div class="view-head">
-            <h3>ドール写真</h3>
-            <button type="button" class="btn" id="take-pick">ドール写真を選ぶ</button>
-          </div>
-          <p>「写真を取り込む」にあるドール写真を、この背景に合う順に並べて選びます。</p>
-          <label class="check"><input type="checkbox" id="cut-auto"> 切り抜きがまだのドール写真を、自動で切り抜く（機械学習）</label>
-          <button type="button" class="btn btn-small" id="cut-all" hidden></button>
-          <p class="hint" id="cut-all-note"></p>
-          <ul class="sets" id="take-list"></ul>
-        </div>
 
         <div class="card" id="set-manual" hidden>
           <h3>足りない情報を補う</h3>
@@ -255,12 +264,14 @@
             <p class="hint" id="set-template-text"></p>
           </div>
         </div>
-
+        </div>
+        <div>
         <div class="card">
           <h3>撮影情報から計算した値</h3>
           <dl class="facts" id="set-facts"></dl>
         </div>
         <p class="delete-row"><button type="button" class="btn btn-danger" id="set-delete">この撮影セットを削除</button></p>
+        </div>
         </div>
       </div>
     </section>
