@@ -49,7 +49,7 @@ const ComposeView = (() => {
     update(false);
     history.start(placement());
     showUndo();
-    // 初めの配置のままでよいときも「まとめて書き出す」に出せるように、開いたことを残す。置き方は保存しない（ドールや場面を後で選んだとき、初めの大きさが変わるように）
+    // 初めの配置のままでよいときも「まとめて書き出す」に出せるように、開いたことを残す。置き方は保存しない（ドールや天候を後で選んだとき、初めの大きさが変わるように）
     if (!s.take.layout && !s.take.seen) Store.updateTake(id, { seen: true }).catch((e) => console.error(e));
     ComposeSwitch.show(s.take);
     checkDepthMissing();
@@ -179,7 +179,7 @@ const ComposeView = (() => {
   const isReal = (p) => Math.abs(p.grow - 1) < 0.01;
   const lifeText = (p) => (isReal(p) ? `実物大（${Math.round(p.life)}cm）です。` : `身長 ${Math.round(p.life)}cm の人の大きさです（実物大の約 ${p.grow.toFixed(1)}倍）。`);
 
-  // ドールごとに、最後に選んだ身長を、背景の種類（家の中・外・引きの構図）ごとに覚える（undefined は、まだ選んでいない）。
+  // ドールごとに、最後に選んだ身長を、背景の種類（家の中・外）ごとに覚える（undefined は、まだ選んでいない）。
   // value は、立って撮った背景での値（Life.toKeep）
   function keepLife(value) {
     if (!now.doll || Life.kept(now.doll, now.set) === value) return;
@@ -1246,8 +1246,7 @@ const ComposeView = (() => {
     const note = layout.part === 'up' ? '足元が写っていないアップでは、地面の影を付けません。'
       : now.plate && finish.shadowSource === 'real' ? '実写の影を使っています（影の濃さ 100 で、撮ったときの濃さ）。影の向きは家で撮ったときのままなので、背景の太陽の向きと合っているかを確かめてください。接地影は付けません。'
       : !finish.shadow && !finish.contact ? ''
-      : finish.shadowSource === 'soft' ? (set.template === 'hand' ? '手で持つ構図では、影を付けません。'
-        : '向きのない、やわらかい影を足元に付けています（曇り・雨・日陰・室内の光）。「影の濃さ」で服の下の広い影、「接地影」で足の輪郭に沿う影の濃さを変えます。')
+      : finish.shadowSource === 'soft' ? '向きのない、やわらかい影を足元に付けています（曇り・雨・日陰・室内の光）。「影の濃さ」で服の下の広い影、「接地影」で足の輪郭に沿う影の濃さを変えます。'
       : !Finish.ground({ set, layout, height: placed.height }) ? '足元が地面の上にないため、影を付けられません。'
         : !finish.shadow ? ''
           : finish.shadowSource === 'manual' ? '影の向きと長さは、手で決めた値です。「光の当たる側を明るく」も、この影になる光の向きで付けます。'
@@ -1270,7 +1269,6 @@ const ComposeView = (() => {
         : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、「消す・重ねる」の「くっきり残す」でなぞります。'
         : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます（地面の傾きから決めています）。ドールのすぐ後ろの草や物がぼけるときは、「消す・重ねる」の「くっきり残す」でなぞるか、奥行きを推定します。'
           : layout.part === 'up' ? 'アップでは、背景全体を同じ強さでぼかします。'
-            : set.template === 'hand' ? '手で持つ構図では、背景全体を同じ強さでぼかします。'
               : Finish.depthReady(set, layout.part) ? '足元が地面の上にないため、背景全体を同じ強さでぼかしています。'
                 : '背景の倍率か上下の傾きが分からないため、背景全体を同じ強さでぼかしています。';
     notes.edge.textContent = blur;
@@ -1291,7 +1289,7 @@ const ComposeView = (() => {
   function showDepth() {
     const s = now, box = $('#depth-box');
     if (!s) return;
-    box.hidden = !(s.finish.blurDepth && Depth.ready(s.set, s.layout.part));
+    box.hidden = !(s.finish.blurDepth && Depth.ready(s.layout.part));
     const busy = depthBusy?.setId === s.set.id ? depthBusy : null, bar = $('#depth-progress');
     $('#depth-run').hidden = Boolean(s.depthMap || depthBusy);
     bar.hidden = !busy || busy.part === null;
@@ -1310,7 +1308,7 @@ const ComposeView = (() => {
 
   // 機械学習のファイルが端末にあれば、まだ推定していない背景を自動で推定する
   async function autoDepth(s) {
-    if (s.depthMap || !s.finish.blurDepth || !Depth.ready(s.set, s.layout.part) || !(await DepthModel.ready())) return;
+    if (s.depthMap || !s.finish.blurDepth || !Depth.ready(s.layout.part) || !(await DepthModel.ready())) return;
     if (now === s) estimateDepth();
   }
 

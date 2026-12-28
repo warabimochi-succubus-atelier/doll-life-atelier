@@ -12,8 +12,8 @@ function image(width, height, color) {
   return data;
 }
 test('仕上げの初めの値：推し量った値があれば、明るさと色温度だけ置き換える', () => {
-  const plain = Finish.initial({ weather: '晴れ', template: null });
-  const v = Finish.initial({ weather: '晴れ', template: null }, { brightness: -12, warmth: 30 });
+  const plain = Finish.initial({ weather: '晴れ' });
+  const v = Finish.initial({ weather: '晴れ' }, { brightness: -12, warmth: 30 });
   assert.equal(v.brightness, -12); assert.equal(v.warmth, 30);
   assert.equal(v.contrast, plain.contrast); assert.equal(v.shadow, plain.shadow);
 });
@@ -52,8 +52,8 @@ test('推測：布が背景と同じ赤と青の比になる色温度の半分�
   assert.deepEqual(Tint.guess(dark, home, 10), Tint.guess(bg, home, 10));
   assert.equal(Tint.guess(null, home), null);
   // 仕上げの初めの値で、明るさと色温度だけを置き換える
-  const v = Finish.initial({ weather: '曇り', template: null }, g);
-  assert.equal(v.warmth, g.warmth); assert.equal(v.contrast, Finish.initial({ weather: '曇り', template: null }).contrast);
+  const v = Finish.initial({ weather: '曇り' }, g);
+  assert.equal(v.warmth, g.warmth); assert.equal(v.contrast, Finish.initial({ weather: '曇り' }).contrast);
 });
 
 // ---- 白い服を色の基準にする ----

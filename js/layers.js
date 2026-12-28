@@ -460,9 +460,9 @@ const Layers = (() => {
       const real = plate && finish.shadowSource === 'real' && layout.part !== 'up';
       const shade = set.weather === '室内' ? ROOM_SHADOW : SHADOW_COLOR;
       if (real && finish.shadow) drawPlate(x, plate, matrix, finish.shadow, shade);
-      // 向きのない影（曇り・室内など）：画面上で足元に付ける。アップと手で持つ構図では付けない。太陽の向きから作る影と接地影は付けない
+      // 向きのない影（曇り・室内など）：画面上で足元に付ける。アップでは付けない。太陽の向きから作る影と接地影は付けない
       const soft = !real && finish.shadowSource === 'soft', { contact } = finish;
-      if (soft && layout.part !== 'up' && set.template !== 'hand' && (finish.shadow || contact)) {
+      if (soft && layout.part !== 'up' && (finish.shadow || contact)) {
         drawShadow(x, cached('soft', [layout.marks, height, matrix, ev(), finish.shadow, contact, shade], () => tinted(Finish.soft({ layout, height, matrix, mask: mask(), shadow: finish.shadow, contact, edge: shadowEdge }), shade)), 100);
       }
       const g = !real && !soft && (finish.shadow || contact) ? Finish.ground({ set, layout, height }) : null;

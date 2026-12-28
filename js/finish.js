@@ -32,13 +32,12 @@ const Finish = (() => {
     室内: INDOOR,
   };
 
-  // 仕上げの初めの値。手で持つ構図は地面に接していないので影を付けず、背景を少しぼかす。
+  // 仕上げの初めの値。
   // tint（Scene.tintOf の戻り値）があれば、明るさと色温度は天候メモの代わりにそれを使う。
   // depth が true（距離に応じてぼかせる）なら、遠くのぼかしを 50 から始める。新しく作る仕上げは blurDepth を持つ（前の版の仕上げは一様にぼかす）。
   // くっきり具合（soften）は 0 から始め、利用者が決める（前の版の仕上げに soften がなくても 0＝見た目を変えない）
-  function initial({ weather, template }, tint = null, depth = false) {
-    const v = { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
-    return template === 'hand' ? { ...v, shadow: 0, contact: 0, blur: 25 } : v;
+  function initial({ weather }, tint = null, depth = false) {
+    return { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
   }
 
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -86,9 +85,9 @@ const Finish = (() => {
   const DEPTH_SIGMA = 0.0023; // 値 50 での無限遠のぼかしの標準偏差（背景に置いたドールの高さに対する割合）
   const DEPTH_LEVELS = [0, 0.25, 0.5, 0.75, 1]; // ぼかした背景を作る段（無限遠に対する割合）
 
-  // 距離に応じてぼかせるか：アップでなく、手で持つ構図でなく、背景の倍率と上下の傾きが分かるとき（仮の値では奥行きを決めない）
+  // 距離に応じてぼかせるか：アップでなく、背景の倍率と上下の傾きが分かるとき（仮の値では奥行きを決めない）
   function depthReady(set, part) {
-    if (part === 'up' || set.template === 'hand') return false;
+    if (part === 'up') return false;
     const r = Shot.resolve(set);
     return r.f !== null && r.pitch !== null;
   }

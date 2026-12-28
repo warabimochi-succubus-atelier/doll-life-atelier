@@ -10,7 +10,7 @@ const none = Exif.shooting({});
 const RAD = Math.PI / 180;
 const down = (deg) => [0, -Math.cos(deg * RAD), -Math.sin(deg * RAD)];
 const size = { width: 3024, height: 4032 };
-const set = { info: info({ accel: down(2) }), ...size, manual: {}, weather: '晴れ', template: null };
+const set = { info: info({ accel: down(2) }), ...size, manual: {}, weather: '晴れ' };
 const keys = (r) => plain(r.items.map((x) => [x.key, x.level]));
 
 test('切り抜きは、元の写真に収まる大きさならよい', () => {
@@ -43,13 +43,6 @@ test('光の向きの段階', () => {
   assert.deepEqual([29, 30, 59, 60, 180].map((d) => Match.light(0, d).level), ['ok', 'fix', 'fix', 'retake', 'retake']);
   assert.equal(Match.light(170, -170).level, 'ok');
   assert.match(Match.light(35, -145).message, /逆です（背景は右前方、ドールは左後ろから。差 180°）/);
-});
-
-test('引きの構図：ドールを望遠で撮った違いは問題にしない。広角側の違いは知らせる', () => {
-  assert.equal(Match.focal(26, 52, 'far').level, 'ok');
-  assert.match(Match.focal(26, 52, 'far').message, /引きの構図/);
-  assert.equal(Match.focal(52, 26, 'far').level, 'retake');
-  assert.equal(Match.focal(26, 52, 'back').level, 'retake');
 });
 
 test('撮影情報のないドール写真は比べられない', () => {

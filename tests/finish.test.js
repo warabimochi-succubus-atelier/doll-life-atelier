@@ -8,7 +8,7 @@ const { Finish, Compose, Camera, Exif } = load();
 const RAD = Math.PI / 180;
 const info = (pitch) => Exif.shooting(Exif.parse(jpeg(photo({ accel: [0, -Math.cos(pitch * RAD), Math.sin(pitch * RAD)] })).buffer).tags);
 const size = { width: 3024, height: 4032 };
-const set = { info: info(-12), ...size, manual: {}, cameraHeight: 145, weather: '晴れ', template: null };
+const set = { info: info(-12), ...size, manual: {}, cameraHeight: 145, weather: '晴れ' };
 const take = { info: info(0), ...size };
 // 幅 300・高さ 1500 の四角い「ドール」
 const box = { left: 1350, top: 1500, right: 1650, bottom: 3000 };
@@ -51,7 +51,7 @@ test('手で決める影：太陽の影と同じ値から始まり、決めた�
 });
 
 test('初めの値：晴れは暖かくくっきり、曇り・雨は明るく青寄りでやわらかく', () => {
-  const at = (weather, template = null) => plain(Finish.initial({ weather, template }));
+  const at = (weather) => plain(Finish.initial({ weather }));
   const sunny = at('晴れ'), cloudy = at('曇り');
   assert.ok(sunny.brightness > 0 && sunny.warmth > 0 && sunny.contrast > 0);
   assert.ok(cloudy.brightness > 0 && cloudy.warmth < 0 && cloudy.contrast < 0 && cloudy.saturation === 0);
@@ -64,8 +64,6 @@ test('初めの値：晴れは暖かくくっきり、曇り・雨は明るく�
   assert.deepEqual([room.shadowSource, room.warmth, room.contrast], ['soft', 0, 0]);
   assert.ok(room.brightness < 0 && room.shadow > cloudy.shadow && room.contact > cloudy.contact);
   assert.equal(at('夜').shadow, 0);
-  const hand = at('晴れ', 'hand');
-  assert.deepEqual([hand.shadow, hand.contact, hand.blur > 0], [0, 0, true]);
   // どの天候でも、すべての項目に値がある
   // （選ぶ欄の項目は、選べる値のどれか）
   const items = Finish.GROUPS.flatMap((g) => g.items).filter((i) => !['shadowTo', 'shadowLong'].includes(i.key)); // 影の向きと長さは、手で決めるときに太陽の影から作る（manualFrom）
@@ -226,9 +224,9 @@ test('縁に背景の光を回り込ませる所：写真の端で切れた所�
 });
 
 test('縁に回り込ませる初めの値：夜は 0、それ以外は 25', () => {
-  assert.equal(Finish.initial({ weather: '晴れ', template: null }).wrap, 25);
-  assert.equal(Finish.initial({ weather: null, template: null }).wrap, 25);
-  assert.equal(Finish.initial({ weather: '夜', template: null }).wrap, 0);
+  assert.equal(Finish.initial({ weather: '晴れ' }).wrap, 25);
+  assert.equal(Finish.initial({ weather: null }).wrap, 25);
+  assert.equal(Finish.initial({ weather: '夜' }).wrap, 0);
 });
 
 // ---- 距離に応じた背景ぼかし ----
@@ -247,14 +245,15 @@ test('距離に応じたぼかし：足元で 0、地平線で 1。強さはド�
   near(Camera.horizon(r)[0].y, d.from.y, 1);
 });
 
-test('距離に応じたぼかしを使わないとき：アップ・手で持つ構図・傾きが分からない背景', () => {
+test('距離に応じたぼかしを使わないとき：アップ・傾きが分からない背景', () => {
   assert.equal(Finish.depth({ ...scene({ part: 'up' }), set }, 50), null);
-  assert.equal(Finish.depthReady({ ...set, template: 'hand' }, 'full'), false);
   assert.equal(Finish.depthReady({ ...set, info: { ...set.info, accel: null } }, 'full'), false);
   assert.equal(Finish.depthReady(set, 'full'), true);
   // 初めの値：距離に応じてぼかせるときは 50。新しい仕上げは blurDepth を持つ
   assert.deepEqual([Finish.initial(set, null, true).blur, Finish.initial(set, null, false).blur, Finish.initial(set).blurDepth], [50, 0, true]);
-  assert.equal(Finish.initial({ ...set, template: 'hand' }, null, false).blur, 25);
+  // 前の版で選んだ撮り方は使わない（0.99.19）
+  assert.deepEqual(plain(Finish.initial({ ...set, template: 'hand' }, null, true)), plain(Finish.initial(set, null, true)));
+  assert.equal(Finish.depthReady({ ...set, template: 'hand' }, 'full'), true);
 });
 
 test('段の重ね方：割合が段の間なら、その間で直線的に変わる', () => {
@@ -349,6 +348,6 @@ test('影の側に空の色：暗くなる側だけ青みを足し、明るい�
 });
 
 test('空の色の初めの値：晴れ 30、夕方 20、ほかは 0', () => {
-  const at = (weather) => Finish.initial({ weather, template: null }).skyShade;
+  const at = (weather) => Finish.initial({ weather }).skyShade;
   assert.deepEqual(['晴れ', '夕方', '曇り', '雨', '日陰', '夜', null].map(at), [30, 20, 0, 0, 0, 0, 0]);
 });

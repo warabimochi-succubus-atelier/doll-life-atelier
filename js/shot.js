@@ -17,12 +17,6 @@ const Shot = (() => {
   const cameraUnset = (set) => !set.cameraChosen && set.cameraHeight === CAMERA_HEIGHTS[0].value;
   const MAX_SLOPE = 30; // 地面の坂の上限（±度）
   const WEATHERS = ['晴れ', '曇り', '雨', '日陰', '夕方', '夜', '室内'];
-  // 撮り方（構図）。距離・影・ぼかしの計算を変えるものだけ。その子が何をしているかは js/story.js の場面で選ぶ。
-  // 0.67.0 までの back（後ろ姿）・ground（全身で接地）・eye（ドール目線）は、選んでいないのと同じに扱う
-  const TEMPLATES = [
-    { id: 'far', label: '引きの構図', text: '風景が主役で、ドールは小さめ。細部の差が目立ちません' },
-    { id: 'hand', label: '手持ち', text: '手でドールを持って撮る構図。背景をぼかす前提です' },
-  ];
   // 撮影情報が足りないときの選択肢。太陽の高さを知るには、おおまかな地域で足りる
   const ZOOMS = [{ value: 13, label: '0.5倍' }, { value: 26, label: '1倍' }, { value: 52, label: '2倍' }];
   const REGIONS = [
@@ -122,5 +116,5 @@ const Shot = (() => {
     ];
   }
 
-  return { resolve, facts, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, cameraOptions, cameraValue, firstCamera, BODY_GAP, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, TEMPLATES, ZOOMS, REGIONS, SUN_DIRECTIONS };
+  return { resolve, facts, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, cameraOptions, cameraValue, firstCamera, BODY_GAP, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, ZOOMS, REGIONS, SUN_DIRECTIONS };
 })();

@@ -37,7 +37,7 @@ test('ぼかす：決まった幅のガウスぼかし（点が広がる幅が �
 
 test('仕上げの初めの値：くっきり具合は 0 から始める', () => {
   const { Finish } = load();
-  assert.equal(Finish.initial({ weather: '晴れ', template: null }).soften, 0);
-  assert.equal(Finish.initial({ weather: '曇り', template: 'hand' }).soften, 0);
+  assert.equal(Finish.initial({ weather: '晴れ' }).soften, 0);
+  assert.equal(Finish.initial({ weather: '曇り' }).soften, 0);
   assert.ok(Finish.GROUPS.some((g) => g.items.some((i) => i.key === 'soften')));
 });

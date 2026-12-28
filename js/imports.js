@@ -8,7 +8,7 @@ const Imports = (() => {
     const value = {
       name: Shot.defaultName(info) || name.replace(/\.[^.]*$/, '') || '背景写真',
       info, width, height, thumb: await Photo.thumbnail(img),
-      ...Shot.firstCamera(Store.standingHeight()), weather: null, story: null, template: null, manual: {},
+      ...Shot.firstCamera(Store.standingHeight()), weather: null, manual: {},
       ...(source ? { source } : {}),
     };
     // 天候は、写真から推し量った値を入れておく（weatherAuto：推し量った値のまま。選び直すと false）

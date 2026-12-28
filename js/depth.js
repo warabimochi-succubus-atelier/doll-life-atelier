@@ -29,8 +29,8 @@ const Depth = (() => {
     return { width, height, data };
   }
 
-  // 奥行きでぼかせる構図か：アップと手で持つ構図は、足元が地面の上にないので使わない（背景の倍率や傾きは要らない）
-  const ready = (set, part) => part !== 'up' && set.template !== 'hand';
+  // 奥行きでぼかせる構図か：アップは、足元が地面の上にないので使わない（背景の倍率や傾きは要らない）
+  const ready = (part) => part !== 'up';
 
   // 足元の視差（背景の画素 foot を map の画素に直し、まわりの中央値）。写真の外か、0 なら null
   function footValue(map, foot, size) {
@@ -48,7 +48,7 @@ const Depth = (() => {
   // 奥行きでのぼかしの決め方。height は背景に置いたドールの高さ（背景の画素）、strength はスライダーの値。
   // 戻り値：{ sigma（無限遠のぼかしの標準偏差。背景の画素）, foot（足元の視差） }。使えないときは null
   function plan({ set, layout, height, map }, strength) {
-    if (!map || !ready(set, layout.part)) return null;
+    if (!map || !ready(layout.part)) return null;
     const foot = footValue(map, layout.foot, set);
     return foot === null ? null : { sigma: Finish.depthSigma(height, strength), foot };
   }
