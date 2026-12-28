@@ -16,24 +16,24 @@
 
   // ---- iPhone へ送る ----
   // 書き出した画像は、pc/compose-view.js が「ファイルに保存」のリンク（blob: の URL と名前）に入れている
-  // PC に入れて使うアプリでは、受け取りをアプリが動かす（別に起動する物はない）
-  const OFFLINE = window.doaNative?.showReceive ? '写真の受け取りが動いていません。「写真を取り込む」の「iPhone 用の QR コードを出す」で理由を確かめてください。' : '受け取りサーバーにつながりません。この PC で受け取りサーバーを起動してから、もう一度押してください。';
   const state = (text) => { $('#export-send-state').textContent = text; };
   $('#export-send').addEventListener('click', async () => {
     const link = $('#export-download'), button = $('#export-send');
     if (!link.href) return;
     button.disabled = true;
+    let sent = false;
     state('送っています…');
     try {
       const blob = await (await fetch(link.href)).blob();
-      await Outbox.send(new File([blob], link.download, { type: blob.type }));
-      state('送り出しに置きました。iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。');
+      const kept = await Outbox.send(new File([blob], link.download, { type: blob.type }));
+      sent = true; // 同じ写真が2枚並ばないように、窓を閉じるまで押せなくする
+      state(`送りました。iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。${kept ? '「できあがった写真」にも並びます。' : '「できあがった写真」に残せなかったので、「ファイルに保存」もしておいてください。'}`);
     } catch (e) {
       if (!e.offline) console.error(e);
-      state(e.offline ? OFFLINE : e.userMessage || '送れませんでした。');
+      state(e.offline ? Outbox.OFFLINE : e.userMessage || '送れませんでした。');
     } finally {
-      button.disabled = false;
+      button.disabled = sent;
     }
   });
-  $('#export-dialog').addEventListener('close', () => state(''));
+  $('#export-dialog').addEventListener('close', () => { state(''); $('#export-send').disabled = false; });
 })();

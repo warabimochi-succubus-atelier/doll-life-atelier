@@ -110,7 +110,7 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   app.js                    画面の切り替え
   update-view.js            新しい版の知らせ
   repair.js                 新旧のファイルが混ざって止まったときの開き直し
-  receive-view.js           写真を取り込む画面（受け取った写真と PC のファイル、組み合わせの候補、撮影セットでドール写真を選ぶ窓、送り出し）
+  receive-view.js           写真を取り込む画面（受け取った写真と PC のファイル、組み合わせの候補、撮影セットでドール写真を選ぶ窓）
   receive.js                受け取りサーバーとのやり取り
   inbox.js                  PC のファイルから加えた写真の写しの保存（一覧に残す）
   guide-qr-view.js          iPhone の撮影ガイドを入れる QR コード
@@ -118,7 +118,8 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   take-view.js              ドール写真の画面
   cut-queue.js              ドール写真をまとめて切り抜く
   compose-view.js           合成の画面（配置、仕上げ、書き出し）
-  outbox.js                 完成画像の送り出しと、一覧に出す小さな写し（IndexedDB）
+  photos-view.js            できあがった写真の画面
+  outbox.js                 できあがった写真の保存（IndexedDB）と、iPhone への送り出し
   compose-pc.js             合成の画面のタブと「iPhone へ送る」
   choice-view.js            大きさや色を見くらべて選ぶ画面
   stand-view.js             丸い台のスタンドを消す窓

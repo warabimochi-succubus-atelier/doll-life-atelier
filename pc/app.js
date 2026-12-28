@@ -31,6 +31,7 @@
     if (name === 'batch') BatchView.show();
     else BatchView.leave();
     if (name === 'sets') SetView.showList();
+    if (name === 'photos') PhotosView.show();
   }
   addEventListener('hashchange', showView);
 
