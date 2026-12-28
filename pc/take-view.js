@@ -1,4 +1,4 @@
-// ドール写真の画面：背景との照合の結果、機械学習での切り抜き、切り抜き PNG の読み込み、グリーンバックでの切り抜き、ドールの選択
+// ドール写真の画面：背景との照合の結果、機械学習での切り抜き、切り抜き PNG の読み込み、ドールの選択
 const TakeView = (() => {
   const $ = (s) => document.querySelector(s);
   const LABELS = { ok: 'このままでよい', fix: '合成で補正できる', retake: '撮り直し推奨', unknown: '比べられない' };
@@ -45,7 +45,6 @@ const TakeView = (() => {
     $('#take-back').href = `#set/${s.id}`;
     showError('');
     $('#cutout-error').hidden = true;
-    $('#key-error').hidden = true;
     $('#ml-error').hidden = true;
     $('#ml-reload').hidden = true;
     $('#take-window').checked = take.windowLight;
@@ -61,7 +60,6 @@ const TakeView = (() => {
   function leave() {
     opening++;
     picking = false;
-    closeKey();
     closeMl();
     set = take = original = null;
     release();
@@ -98,12 +96,10 @@ const TakeView = (() => {
     $('#take-compose').hidden = !c;
     $('#take-compose').href = `#compose/${take.id}`;
     $('#cutout-text').textContent = c ? '切り抜きを選び直す' : '切り抜きを読み込む';
+    // key：0.99.20 までのグリーンバックでの切り抜き（今もそのまま使える）
     const model = c?.model && (Cutout.MODELS.find((m) => m.id === c.model)?.label ?? c.model);
     $('#cutout-source').textContent = model ? `機械学習（${model}）で切り抜きました${mlUsed?.id === take.id ? mlUsed.text : '。'}` : c?.key ? 'グリーンバックで切り抜きました。' : '';
     $('#cutout-source').hidden = !model && !c?.key;
-    // 元の写真を保存してあれば、選び直さずに切り抜ける
-    $('#key-pick').hidden = Boolean(original);
-    $('#key-run').hidden = !original;
     showMl();
   }
 
@@ -231,10 +227,10 @@ const TakeView = (() => {
     await useCutout(cutout, blob);
   });
 
-  // 切り抜きを保存する（読み込んだときも、グリーンバックで切り抜いたときも）。more はほかに一緒に保存するもの
-  async function useCutout(cutout, blob, more = {}) {
+  // 切り抜きを保存する（読み込んだときも、機械学習で切り抜き直したときも）
+  async function useCutout(cutout, blob) {
     mlUsed = null;
-    try { await save({ ...more, ...Take.recut(take.layout), cutout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
+    try { await save({ ...Take.recut(take.layout), cutout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
   }
 
   // 読み込んだドール写真と同じ写真か（画素数と撮った日時）
@@ -255,6 +251,7 @@ const TakeView = (() => {
   // 元の写真の画素数のまま切り抜く。初めての切り抜きは、自動の切り抜きと同じようにそのまま保存する（画面を離れていても残る）。
   // 切り抜き直したときは、縮小版で見せ、「この切り抜きを使う」で置き換える
 
+  const PREVIEW = 1024; // 見せるときの縮小版の長辺
   const MB = (n) => Math.round(n / 1e6);
   let mlBusy = null; // 切り抜いている間だけ { id（ドール写真）, text（様子）, part（取ったファイルの割合。取っていなければ null） }
   let mlResult = null; // { id, canvas（元の画素数）, model }
@@ -442,122 +439,6 @@ const TakeView = (() => {
       $('#ml-error').hidden = false;
     } finally {
       button.disabled = false;
-      button.textContent = text;
-    }
-  });
-
-  // ---- グリーンバックで切り抜く ----
-  // 画面では長辺 1024px の縮小版で切り抜いて見せ、「この切り抜きを使う」で元の画素数のまま切り抜く
-
-  const PREVIEW = 1024;
-  let keyed = null; // { id, img, width, height, data（縮小版の画素）, w, h, cloth, under（撮影セットの背景） }
-  let keyFrame = 0;
-
-  const keySettings = () => ({ strength: Number($('#key-strength').value), softness: Number($('#key-softness').value) });
-
-  function closeKey() {
-    keyed = null;
-    cancelAnimationFrame(keyFrame);
-    $('#key-panel').hidden = true;
-    $('#key-note').hidden = true;
-  }
-
-  // 元の写真を選んだとき（前の版で取り込んだドール写真）は、次から選ばずに済むよう保存する
-  Photo.bindPicker($('#key-file'), $('#key-error'), async (file) => {
-    const id = take.id, read = await Photo.read(file);
-    if (!sameOriginal(take, read)) throw Photo.fail(OTHER_PHOTO);
-    await keepOriginal(id, read);
-    if (take?.id === id) await openKey(read);
-  });
-  // 保存した元の写真で切り抜く
-  $('#key-run').addEventListener('click', async () => {
-    if (!original) return;
-    const id = take.id;
-    $('#key-error').hidden = true;
-    try {
-      const img = await Photo.decode(original);
-      if (take?.id === id) await openKey({ width: img.naturalWidth, height: img.naturalHeight, img });
-    } catch (e) {
-      console.error(e);
-      $('#key-error').textContent = e.userMessage || '元の写真を読み込めませんでした。';
-      $('#key-error').hidden = false;
-    }
-  });
-
-  async function openKey({ width, height, img }) {
-    const id = take.id;
-    if (Key.tooLarge(width, height)) throw Photo.fail('画素数が多すぎて切り抜けません（48MP で撮った写真など）。カメラの設定を 12MP か 24MP にして撮った写真を使ってください。');
-    const k = Math.min(1, PREVIEW / Math.max(width, height)), w = Math.max(1, Math.round(width * k)), h = Math.max(1, Math.round(height * k));
-    const data = pixelsOf(img, w, h), cloth = Key.screen(data, w, h);
-    if (!cloth) throw Photo.fail('布の色が見つかりません。緑か青の布を、写真の縁まで写るように敷いて撮った写真を選んでください。');
-    const under = await Photo.decode(set.thumb);
-    if (take?.id !== id) return;
-    const key = take.cutout?.key ?? Key.DEFAULTS;
-    $('#key-strength').value = key.strength;
-    $('#key-softness').value = key.softness;
-    keyed = { id, img, width, height, data, w, h, cloth, under };
-    $('#key-panel').hidden = false;
-    drawKey();
-    $('#key-panel').scrollIntoView({ block: 'nearest' });
-  }
-
-  function drawKey() {
-    if (!keyed) return;
-    const { data, w, h, cloth, under } = keyed, settings = keySettings();
-    $('#key-strength-value').textContent = settings.strength;
-    $('#key-softness-value').textContent = settings.softness;
-    const pixels = new Uint8ClampedArray(data), r = Key.cut(pixels, w, h, cloth, settings);
-    const layer = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    layer.getContext('2d').putImageData(new ImageData(pixels, w, h), 0, 0);
-    const c = $('#key-canvas'), x = c.getContext('2d');
-    c.width = w; c.height = h;
-    if ($('#key-under').value === 'set') {
-      // 背景を、切り抜きの画面いっぱいに広げて描く（はみ出す所は切る）
-      const s = Math.max(w / under.naturalWidth, h / under.naturalHeight), bw = under.naturalWidth * s, bh = under.naturalHeight * s;
-      x.drawImage(under, (w - bw) / 2, (h - bh) / 2, bw, bh);
-    }
-    x.drawImage(layer, 0, 0);
-    layer.width = layer.height = 0;
-    const note = !r.found ? 'ドールが見つかりません。「切り抜きの強さ」を下げてください。'
-      : r.warnHoles ? 'ドールの中に、透明に抜けた所があります。腕と体の間などのすき間でなければ、髪・服・アイに布と近い色があります。青の布（緑の髪や服なら）で撮り直してください。' : '';
-    $('#key-note').textContent = note;
-    $('#key-note').hidden = !note;
-    $('#key-use').disabled = !r.found;
-  }
-  const redrawKey = () => { cancelAnimationFrame(keyFrame); keyFrame = requestAnimationFrame(drawKey); };
-  for (const i of ['#key-strength', '#key-softness', '#key-under']) $(i).addEventListener('input', redrawKey);
-  $('#key-cancel').addEventListener('click', closeKey);
-
-  $('#key-use').addEventListener('click', async () => {
-    const k = keyed, button = $('#key-use'), text = button.textContent;
-    if (!k || take?.id !== k.id) return;
-    const settings = keySettings();
-    button.disabled = true;
-    button.textContent = '切り抜き中…';
-    $('#key-error').hidden = true;
-    const c = Object.assign(document.createElement('canvas'), { width: k.width, height: k.height });
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 30)); // 「切り抜き中…」を先に描く
-      const x = c.getContext('2d', { willReadFrequently: true });
-      x.drawImage(k.img, 0, 0);
-      const image = x.getImageData(0, 0, k.width, k.height), r = Key.cut(image.data, k.width, k.height, k.cloth, settings);
-      if (!r.found) throw Photo.fail('ドールが見つかりません。「切り抜きの強さ」を下げてください。');
-      x.putImageData(image, 0, 0);
-      const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/png'));
-      if (!blob) throw Photo.fail('切り抜きを保存できませんでした。');
-      const thumb = await Photo.thumbnail(c, 'image/png');
-      const more = take.preview ? {} : { preview: await Photo.preview(k.img) };
-      if (keyed !== k || take?.id !== k.id) return;
-      const key = { blue: k.cloth.blue, color: k.cloth.color, ...settings };
-      await useCutout({ width: k.width, height: k.height, thumb, key }, blob, more);
-      closeKey();
-    } catch (e) {
-      console.error(e);
-      $('#key-error').textContent = e.userMessage || '切り抜けませんでした。';
-      $('#key-error').hidden = false;
-    } finally {
-      c.width = c.height = 0;
-      button.disabled = !keyed;
       button.textContent = text;
     }
   });
