@@ -5,12 +5,25 @@ const Photo = (() => {
   // 画面に出す文を userMessage に入れたエラー
   const fail = (userMessage, cause) => Object.assign(new Error(userMessage, { cause }), { userMessage });
 
+  // 描く前に画像をほどいておく（画面が引っかからないように）。画面が隠れている間は img.decode() が終わらないので、待たない（描くときにほどかれる）
+  async function decoded(img) {
+    let hide;
+    const hidden = new Promise((resolve) => {
+      hide = () => { if (document.hidden) resolve(); };
+      document.addEventListener('visibilitychange', hide);
+      hide();
+    });
+    try { await Promise.race([hidden, img.decode()]); } finally { document.removeEventListener('visibilitychange', hide); }
+  }
+
   async function decode(blob) {
     const url = URL.createObjectURL(blob);
     try {
       const img = new Image();
+      const loaded = new Promise((resolve, reject) => { img.onload = resolve; img.onerror = () => reject(new Error('image')); });
       img.src = url;
-      await img.decode();
+      await loaded;
+      await decoded(img);
       return img;
     } finally {
       URL.revokeObjectURL(url);
