@@ -158,6 +158,8 @@ js/stand.js                 切り抜きに残った、丸い台のスタンド�
 js/deco.js                  飾り（ドールの縁取り、手書き風のスタンプと文字）の形・描き方
 js/doll-view.js             ドールの一覧と登録の画面
 js/settings-view.js         設定の画面
+js/about-view.js            「このアプリについて」の窓（左上のアプリ名から開く）
+images/author-logo.webp     作者のロゴ（「このアプリについて」に出す）
 js/qr-read.js               カメラの映像から QR コードを読む（PC の受け取りの窓の QR コード）
 js/pc-link.js               PC の受け取りのページのアドレスの判定（家の中のアドレスだけを通す）
 js/send-view.js             「送る・受け取る」の画面（QR コードを読み、PC の受け取りのページを枠の中に開く）
@@ -233,8 +235,8 @@ docs/                       比べた案と経緯の記録（決まったこと�
 
 `prototypes/height-check/` が使う 8th Wall Engine（バイナリ版）は MIT License の対象外で、Niantic Spatial, Inc. の [XR Engine License Agreement](https://github.com/8thwall/engine/blob/main/LICENSE) に従います（リポジトリには含めず、npm から入れます）。
 
-アイコンの絵（`icons/` の画像）は MIT License の対象外です。無断での転載・再利用はご遠慮ください。
+アイコンの絵（`icons/` の画像）と作者のロゴ（`images/author-logo.webp`）は MIT License の対象外です。無断での転載・再利用はご遠慮ください。
 
-The icon artwork (images in `icons/`) is not covered by the MIT License. Please do not reuse it without permission.
+The icon artwork (images in `icons/`) and the author logo (`images/author-logo.webp`) are not covered by the MIT License. Please do not reuse them without permission.
 
 Copyright (c) 2026 わらびもちサキュバス工房

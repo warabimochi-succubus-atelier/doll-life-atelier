@@ -2,7 +2,7 @@
 (() => {
   const $$ = (s) => [...document.querySelectorAll(s)];
   for (const e of $$('[data-app-name]')) e.textContent = APP_INFO.name;
-  for (const e of $$('[data-app-version]')) e.textContent = APP_VERSION;
+  for (const e of $$('[data-app-version]')) e.textContent = `v${APP_VERSION}`;
 
   const VIEWS = $$('.view').map((v) => v.dataset.view);
   function showView() {

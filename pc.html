@@ -17,9 +17,16 @@
 </head>
 <body class="pc">
   <header class="topbar">
-    <img src="icons/face-96.png" alt="" width="32" height="32" class="brand-icon">
-    <!-- 名前は、画面のプログラムを読み込む前から出す（同じくテストで確かめる） -->
-    <h1 class="brand-name"><span data-app-name>Doll Life Atelier</span>（PC）</h1>
+    <h1 class="brand-heading">
+      <button type="button" class="brand" id="about-open" title="このアプリについて">
+        <img src="icons/face-96.png" alt="" width="32" height="32" class="brand-icon">
+        <span class="brand-text">
+          <!-- 名前は、画面のプログラムを読み込む前から出す（同じくテストで確かめる） -->
+          <span class="brand-name"><span data-app-name>Doll Life Atelier</span>（PC）</span>
+          <span class="brand-sub"><span data-app-version></span><svg class="info-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" class="dot"/></svg></span>
+        </span>
+      </button>
+    </h1>
     <nav class="tabs" aria-label="画面の切り替え">
       <a href="#receive" data-tab="receive"><span>写真を取り込む</span></a>
       <a href="#sets" data-tab="sets"><span>うちの子撮影セット</span></a>
@@ -879,6 +886,28 @@
     </section>
   </main>
 
+  <!-- このアプリについて（js/about-view.js）。左上の名前を押すと開く。index.html と pc.html で同じ -->
+  <dialog id="about-dialog" class="dialog about" tabindex="-1" aria-labelledby="about-title">
+    <img src="icons/icon-192.png" alt="" width="88" height="88" class="about-icon">
+    <h2 id="about-title" data-app-name></h2>
+    <p class="about-ver" data-app-version></p>
+    <p class="about-desc">うちの子が、生きている世界。<br>ドールが暮らす世界を写真にするアプリ</p>
+    <div class="about-author">
+      <p class="about-label">作者</p>
+      <img src="images/author-logo.webp" alt="" width="1400" height="600" class="about-logo">
+      <p class="about-name">わらびもちサキュバス工房</p>
+    </div>
+    <p class="about-credit">ロゴとアイコン、書体、機械学習のファイルを除き、<a href="https://github.com/warabimochi-succubus-atelier/doll-life-atelier/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> で公開しています。<br>© 2026 わらびもちサキュバス工房</p>
+    <div class="about-links">
+      <a class="btn" id="about-github" href="https://github.com/warabimochi-succubus-atelier/doll-life-atelier" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn" id="about-manual" href="https://github.com/warabimochi-succubus-atelier/doll-life-atelier/blob/main/USER_MANUAL.md" target="_blank" rel="noopener">使い方の説明書</a>
+    </div>
+    <div class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn btn-primary" id="about-close">閉じる</button>
+    </div>
+  </dialog>
+
   <dialog id="doll-dialog" class="dialog" aria-labelledby="doll-dialog-title">
     <form id="doll-form" novalidate autocomplete="off">
       <h2 id="doll-dialog-title"></h2>
@@ -1143,6 +1172,7 @@
   <script src="pc/guide-qr-view.js"></script>
   <script src="js/doll-view.js"></script>
   <script src="js/settings-view.js"></script>
+  <script src="js/about-view.js"></script>
   <script src="pc/compose-view.js"></script>
   <script src="pc/receive.js"></script>
   <script src="pc/inbox.js"></script>
