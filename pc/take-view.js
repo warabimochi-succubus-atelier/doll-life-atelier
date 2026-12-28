@@ -341,18 +341,28 @@ const TakeView = (() => {
     $('#ml-model').disabled = Boolean(mlBusy) || queue;
     bar.hidden = !busy || mlBusy.part === null;
     bar.value = (busy && mlBusy.part) || 0;
+    showBusy();
     if (mlBusy) { $('#ml-status').textContent = busy ? mlBusy.text : 'ほかのドール写真を切り抜いています。終わると、このドール写真も切り抜けます。'; return; }
     if (queue) { $('#ml-status').textContent = CutQueue.now() === take.id ? 'このドール写真を切り抜いています。終わると、ここに出ます。' : CutQueue.has(take.id) ? 'まとめて切り抜いています。順番が来ると、このドール写真も切り抜きます。' : 'ほかのドール写真をまとめて切り抜いています。終わると、このドール写真も切り抜けます。'; return; }
     const parts = [];
     if (!original) parts.push('このドール写真は前の版で取り込んだので、元の写真が保存されていません。元の写真を選ぶと切り抜けます（選んだ写真は、次から選ばずに済むよう保存します）。');
     if (mlMissing) parts.push(`初めての切り抜きでは、機械学習のファイル（約 ${MB(mlMissing)} MB）をダウンロードします（写真は送りません）。`);
     const m = chosenModel();
-    parts.push(CutoutModel.native ? `1枚に ${m && CutoutModel.triesGpu(m) ? '10〜30' : '15〜40'} 秒ほどかかります。`
-      : CutoutModel.usesGpu() ? '1枚に 10〜30 秒ほどかかります。'
+    parts.push(CutoutModel.native || CutoutModel.usesGpu() ? `1枚に ${CutBusy.usual(m)}ほどかかります。`
       : MlFiles.backends().includes('webgpu') ? 'この PC では前に GPU が続けて止まったので、GPU を使わずに切り抜きます。1枚に 1〜2 分かかり、そのあいだ画面が止まります。'
         : 'このブラウザでは GPU を使えないため、1枚に 1〜2 分かかり、そのあいだ画面が止まります。');
     $('#ml-status').textContent = parts.join('');
   }
+
+  // 切り抜いている間、写真の上と切り抜きの欄に、回る印と経った秒数を出す
+  function showBusy() {
+    const on = Boolean(take) && (mlBusy?.id === take.id || CutQueue.now() === take.id);
+    $('#ml-busy').hidden = $('#take-cutting').hidden = !on;
+    const cutting = on && CutBusy.now() === take.id; // まだなら、ファイルを取っているか、前の1枚が終わるのを待っている
+    $('#ml-busy-text').textContent = cutting ? CutBusy.text() : '準備しています…';
+    $('#take-cutting-text').textContent = cutting ? '切り抜いています…' : '準備しています…';
+  }
+  addEventListener('cuttick', showBusy);
 
   addEventListener('cutqueuechange', () => { showMl(); if (!CutQueue.running()) checkMissing(); });
   // 開いているドール写真を、まとめての切り抜きが切り抜いたとき
@@ -385,6 +395,7 @@ const TakeView = (() => {
         mlMissing = 0;
       }
       step = 'run';
+      CutBusy.begin(id, m);
       status(`${m.label} で切り抜いています…`);
       await new Promise((resolve) => setTimeout(resolve, 30)); // 様子を先に描く（GPU がないときは、切り抜きのあいだ画面が止まる）
       const img = await Photo.decode(blob);
@@ -410,6 +421,7 @@ const TakeView = (() => {
         $('#ml-error').hidden = false;
       }
     } finally {
+      if (step === 'run') CutBusy.end();
       free?.();
       mlBusy = null;
       showMl();

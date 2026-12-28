@@ -60,6 +60,7 @@ const CutQueue = (() => {
         await CutoutModel.download(model, (done, total) => say(`機械学習のファイルをダウンロードしています… ${MB(done)} / ${MB(total)} MB`, done / total));
       }
       step = 'run';
+      CutBusy.begin(id, model);
       say(`${model.label} で切り抜いています…`);
       await new Promise((resolve) => setTimeout(resolve, 30)); // 様子を先に描く（GPU がないときは、切り抜きのあいだ画面が止まる）
       const img = await Photo.decode(blob);
@@ -83,6 +84,7 @@ const CutQueue = (() => {
       throw e;
     } finally {
       if (canvas) canvas.width = canvas.height = 0;
+      if (step === 'run') CutBusy.end();
       free();
     }
   }
@@ -99,16 +101,19 @@ const CutQueue = (() => {
     $('#cut-all').disabled = !rest.length;
     $('#cut-all').textContent = rest.length ? `切り抜きがまだの ${rest.length} 枚を、機械学習でまとめて切り抜く` : 'まとめて切り抜いています…';
     $('#cut-all-note').textContent = rest.length ? note() : '';
+    mark();
     if ($('#cut-queue').hidden) return;
     $('#cut-queue-title').textContent = s.running ? `ドール写真を切り抜いています（${s.index} / ${s.count} 枚目）` : s.fatal ? '切り抜きを止めました' : `${s.done.length} 枚を切り抜きました`;
     $('#cut-queue-text').textContent = s.running ? (s.stopping ? 'この1枚が終わったら止めます…' : text)
       : [s.fatal && s.done.length ? `${s.done.length} 枚は切り抜きました。` : '', s.left ? `${s.left} 枚は、まだ切り抜いていません（うちの子撮影セットの画面から続きを切り抜けます）。` : '',
         s.done.length ? '仕上がりを確かめ、うまく切り抜けていなければ、ドール写真の画面で切り抜き直してください。' : ''].join('');
+    $('#cut-queue-spinner').hidden = !s.running;
+    showTime();
     const bad = s.failed.map((f) => f.error.userMessage);
     $('#cut-queue-error').textContent = bad.length ? `${s.fatal ? '' : `${bad.length} 枚は切り抜けませんでした：`}${[...new Set(bad)].join(' ')}` : '';
     $('#cut-queue-error').hidden = !bad.length;
     const bar = $('#cut-queue-progress');
-    bar.hidden = !s.running;
+    bar.hidden = !s.running || (part === null && s.count < 2); // 1枚だけのときは 0 のまま動かず、止まって見えるので出さない
     bar.value = part ?? (s.count ? (s.index - 1) / s.count : 0);
     $('#cut-queue-stop').hidden = !s.running;
     $('#cut-queue-stop').disabled = s.stopping;
@@ -119,13 +124,32 @@ const CutQueue = (() => {
     $('#cut-queue-close').hidden = s.running;
   }
 
+  function showTime() {
+    const now = jobs.state().now, time = now !== null && now === CutBusy.now() ? CutBusy.text() : '';
+    $('#cut-queue-time').textContent = time;
+    $('#cut-queue-time').hidden = !time;
+  }
+  // 撮影セットの画面のドール写真の一覧で、切り抜いている写真と順番待ちの写真に印を付ける
+  function mark() {
+    const s = jobs.state();
+    for (const a of document.querySelectorAll('#take-list a.set')) {
+      const id = a.getAttribute('href').split('/')[1], sub = a.querySelector('.set-sub');
+      const state = id === s.now || id === CutBusy.now() ? 'now' : s.waiting.includes(id) ? 'waiting' : '';
+      if ((a.dataset.cut ?? '') === state) continue;
+      a.dataset.usual ??= sub.textContent;
+      a.dataset.cut = state;
+      sub.textContent = { now: '切り抜いています…', waiting: '切り抜きの順番待ちです' }[state] ?? a.dataset.usual;
+    }
+  }
+  addEventListener('cuttick', () => { showTime(); mark(); });
+
   $('#cut-queue-stop').addEventListener('click', () => { hold(); jobs.stop(); });
   $('#cut-queue-close').addEventListener('click', jobs.clear);
   $('#cut-queue-reload').addEventListener('click', () => location.reload());
   $('#cut-all').addEventListener('click', () => add(lone));
   $('#cut-auto').addEventListener('change', (e) => { setAuto(e.target.checked); if (e.target.checked) autoAdd(lone); });
   // 撮影セットの画面が、ドール写真の一覧を出したとき（js/set-view.js）
-  addEventListener('takesshown', (e) => { lone = e.detail.filter((t) => !t.cutout).map((t) => t.id); autoAdd(lone); });
+  addEventListener('takesshown', (e) => { lone = e.detail.filter((t) => !t.cutout).map((t) => t.id); mark(); autoAdd(lone); });
   // ドール写真の画面が開いたとき（pc/take-view.js）。見ている写真なので、先に切り抜く
   addEventListener('takeopened', (e) => { if (!e.detail.cutout) autoAdd([e.detail.id], true); });
 
