@@ -174,12 +174,15 @@ button.photo-open { cursor: zoom-in; }
 .pair-stack img:nth-child(1) { z-index: 2; bottom: 0; left: 0; }
 .pair-stack[data-count="3"] img:nth-child(2) { z-index: 1; bottom: 13%; left: 13%; }
 .pair-stack img:last-child { top: 0; right: 0; }
-/* 一覧でマウスを合わせたときの、大きい表示（pc/pair-peek.js）。下のカードへマウスを動かせるよう、押せないようにする */
+/* 一覧や撮影セットの画面でマウスを合わせたときの、大きい表示（pc/pair-peek.js）。下のカードへマウスを動かせるよう、押せないようにする */
 .pair-peek { position: fixed; z-index: 16; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 32px rgba(0, 0, 0, .3); pointer-events: none; }
 .pair-peek[hidden] { display: none; }
 .pair-peek-row { display: flex; align-items: center; gap: 12px; }
 .pair-peek img { flex: none; border-radius: 10px; }
 .pair-peek span { width: 24px; color: var(--ink-2); font-size: 22px; font-weight: 700; text-align: center; }
+.pair-peek figure { flex: none; margin: 0; }
+.pair-peek figure img { display: block; }
+.pair-peek figcaption { margin-top: 6px; color: var(--ink-2); font-size: 13px; line-height: 22px; text-align: center; }
 .pair-peek p { margin: 6px 0 0; color: var(--ink-2); font-size: 13px; line-height: 22px; text-align: right; }
 .pair-slot { display: grid; place-items: center; aspect-ratio: 1; padding: 8px; border: 2px dashed var(--accent); border-radius: 10px; color: var(--accent); font-size: 14px; font-weight: 700; text-align: center; }
 .pair-lack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
@@ -217,6 +220,11 @@ button.photo-open { cursor: zoom-in; }
 #compose-who .btn { margin: 0; }
 .compose-who { display: flex; flex-wrap: wrap; gap: 8px; }
 .compose-who:empty { display: none; }
+/* 戻るリンクの行に、このドール写真の元の写真と切り抜きへの入口を置く（見本の下では、窓の外に隠れやすいため） */
+.compose-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 36px; }
+.compose-photo { display: flex; gap: 8px; }
+.compose-photo[hidden] { display: none; }
+.compose-photo .btn { margin: 0; }
 .compose-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
 .compose-head > * { margin: 0; }
 .compose-head .btn { flex: none; }

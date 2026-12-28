@@ -36,12 +36,14 @@ const ComposeView = (() => {
     $('#compose-body').hidden = true;
     $('#compose-missing').hidden = true;
     $('#compose-loading').hidden = false;
-    $('#compose-back').href = `#take/${id}`;
+    $('#compose-back').href = '#sets';
+    $('#compose-missing-take').href = `#take/${id}`;
     const s = await load(id).catch((e) => { console.error(e); return null; });
     if (ticket !== opening) return;
     $('#compose-loading').hidden = true;
     if (!s) { $('#compose-missing').hidden = false; return; }
     now = s;
+    $('#compose-back').href = `#set/${s.set.id}`;
     depthError = '';
     message('');
     fill();
@@ -52,6 +54,7 @@ const ComposeView = (() => {
     // 初めの配置のままでよいときも「まとめて書き出す」に出せるように、開いたことを残す。置き方は保存しない（ドールや天候を後で選んだとき、初めの大きさが変わるように）
     if (!s.take.layout && !s.take.seen) Store.updateTake(id, { seen: true }).catch((e) => console.error(e));
     ComposeSwitch.show(s.take);
+    ComposeSource.show(s.take);
     checkDepthMissing();
     checkGlassFiles();
     autoDepth(s);
@@ -71,6 +74,7 @@ const ComposeView = (() => {
   function leave() {
     flush();
     ComposeSwitch.hide();
+    ComposeSource.hide();
     opening++;
     for (const t of Object.keys(PICKS)) if (PICKS[t].timer) savePick(t);
     if (eraseTimer) saveErase();
