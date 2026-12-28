@@ -33,12 +33,14 @@ test('オフライン用の一覧に、画面が使うファイルがすべて�
 });
 
 // 例外：機械学習のファイル（js/ml-files.js・js/depth-model.js・js/cutout.js・js/glass-model.js）だけは、版を固定した外のアドレスから取る（CLAUDE.md・SPECIFICATION.md）
+// 「このアプリについて」の、GitHub のこのリポジトリへのリンクは、押したときに開くだけなので除く
+const withoutLinks = (text) => text.replaceAll(/<a [^>]*href="https:\/\/github\.com\/warabimochi-succubus-atelier\/doll-life-atelier[^>]*>/g, '');
 const ML_HOSTS = ['https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co'];
 const ML_FILES = ['js/ml-files.js', 'js/depth-model.js', 'js/cutout.js', 'js/glass-model.js'];
 test('外部のファイルを読み込まない（機械学習のファイルだけは例外。iPhone のアプリは取らない）', () => {
   for (const f of ['index.html', 'css/style.css', 'sw.js', ...fs.readdirSync(path.join(ROOT, 'js')).map((x) => `js/${x}`)]) {
     if (ML_FILES.includes(f)) continue;
-    const text = read(f).replaceAll('http://www.w3.org/2000/svg', '');
+    const text = withoutLinks(read(f)).replaceAll('http://www.w3.org/2000/svg', '');
     assert.doesNotMatch(text, /https?:\/\/[a-z]/, f);
   }
   // 取るアドレスは版を固定し、ハッシュを持つ
@@ -98,7 +100,7 @@ test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れ�
   assert.deepEqual(connect(html).filter((s) => s.startsWith('https:')), []);
   // 同梱のフォント（pc/fonts。ライセンスの文に URL がある）は除く
   for (const f of ['pc.html', ...fs.readdirSync(path.join(ROOT, 'pc')).filter((x) => /\.(js|css|html)$/.test(x)).map((x) => `pc/${x}`)]) {
-    let text = read(f).replaceAll('http://127.0.0.1:8771', '');
+    let text = withoutLinks(read(f)).replaceAll('http://127.0.0.1:8771', '');
     if (f === 'pc.html') text = text.replace(csp(text), '');
     assert.doesNotMatch(text, /https?:\/\/[a-z0-9]/, f);
   }

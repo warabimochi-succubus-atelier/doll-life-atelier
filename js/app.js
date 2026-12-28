@@ -4,7 +4,7 @@
   const $$ = (s) => [...document.querySelectorAll(s)];
 
   for (const el of $$('[data-app-name]')) el.textContent = APP_INFO.name;
-  for (const el of $$('[data-app-version]')) el.textContent = APP_VERSION;
+  for (const el of $$('[data-app-version]')) el.textContent = `v${APP_VERSION}`;
 
   // ---- 画面の切り替え（URL の # で決める） ----
   const VIEWS = $$('.view').map((v) => v.dataset.view);
@@ -30,7 +30,7 @@
     for (const e of $$('[data-in-guide]')) e.hidden = toGuide; // カメラの高さと天候は撮影ガイドにもあるので、重ねて出さない
     const inner = name !== tab;
     $('#topbar-back').hidden = !inner;
-    for (const e of $$('.brand-icon, .brand-name')) e.hidden = inner;
+    $('.brand-heading').hidden = inner;
     scrollTo(0, 0);
     if (name === 'settings') SettingsView.render();
     if (name === 'set') SetView.showDetail(id);
