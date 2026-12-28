@@ -49,13 +49,20 @@ const SetView = (() => {
       ...(withTakes ? [] : [deleteButton(s)]))));
   }
 
-  // 一覧の1つ分の画像（PC）：背景 ＋ ドール写真（新しい1枚）。まだのときは「ドール写真を選ぶ」の枠にし、押すとセットを開いて、選ぶ窓まで出す
+  // 一覧の1つ分の画像（PC）：背景 ＋ ドール写真（新しい順。2枚以上なら、STACK 枚まで重ねる。残りの枚数は pc/pair-peek.js が使う）。まだのときは「ドール写真を選ぶ」の枠にし、押すとセットを開いて、選ぶ窓まで出す
+  const STACK = 3;
   let pickFor = null; // 開いたら、ドール写真を選ぶ窓を出す撮影セットの id
   function pairThumbs(item, takes) {
     const plus = el('span', { textContent: '＋' });
     plus.setAttribute('aria-hidden', 'true');
     return el('span', { className: 'pair-thumbs' }, thumbImage(item), plus,
-      takes.length ? takeImage('list', takes[0]) : el('span', { className: 'pair-slot', textContent: 'ドール写真を選ぶ', onclick: () => { pickFor = item.id; } }));
+      takes.length > 1 ? stack(takes) : takes.length ? takeImage('list', takes[0]) : el('span', { className: 'pair-slot', textContent: 'ドール写真を選ぶ', onclick: () => { pickFor = item.id; } }));
+  }
+  function stack(takes) {
+    const front = takes.slice(0, STACK), e = el('span', { className: 'pair-stack' }, ...front.map((t) => takeImage('list', t)));
+    e.dataset.count = front.length;
+    e.dataset.more = takes.length - front.length;
+    return e;
   }
   const takeImage = (group, t) => el('img', { src: imageUrl(group, t.cutout ? t.cutout.thumb : t.thumb), alt: 'ドール写真', className: t.cutout ? 'checker' : '' });
 
