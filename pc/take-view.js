@@ -100,7 +100,7 @@ const TakeView = (() => {
     $('#take-compose').href = `#compose/${take.id}`;
     $('#cutout-text').textContent = c ? '切り抜きを選び直す' : '切り抜きを読み込む';
     const model = c?.model && (Cutout.MODELS.find((m) => m.id === c.model)?.label ?? c.model);
-    $('#cutout-source').textContent = model ? `機械学習（${model}）で切り抜きました。` : c?.key ? 'グリーンバックで切り抜きました。' : '';
+    $('#cutout-source').textContent = model ? `機械学習（${model}）で切り抜きました${mlUsed?.id === take.id ? mlUsed.text : '。'}` : c?.key ? 'グリーンバックで切り抜きました。' : '';
     $('#cutout-source').hidden = !model && !c?.key;
     // 元の写真を保存してあれば、選び直さずに切り抜ける
     $('#key-pick').hidden = Boolean(original);
@@ -282,6 +282,7 @@ const TakeView = (() => {
 
   // 切り抜きを保存する（読み込んだときも、グリーンバックで切り抜いたときも）。more はほかに一緒に保存するもの
   async function useCutout(cutout, blob, more = {}) {
+    mlUsed = null;
     try { await save({ ...more, ...Take.recut(take.layout), cutout }, blob); } catch (e) { throw Photo.fail(Photo.SAVE_FAILED, e); }
   }
 
@@ -300,11 +301,13 @@ const TakeView = (() => {
   }
 
   // ---- 機械学習で切り抜く（モデルの一覧は js/cutout.js、推論は js/cutout-model.js） ----
-  // 元の写真の画素数のまま切り抜き、縮小版で見せる。「この切り抜きを使う」で保存する
+  // 元の写真の画素数のまま切り抜く。初めての切り抜きは、自動の切り抜きと同じようにそのまま保存する（画面を離れていても残る）。
+  // 切り抜き直したときは、縮小版で見せ、「この切り抜きを使う」で置き換える
 
   const MB = (n) => Math.round(n / 1e6);
   let mlBusy = null; // 切り抜いている間だけ { id（ドール写真）, text（様子）, part（取ったファイルの割合。取っていなければ null） }
   let mlResult = null; // { id, canvas（元の画素数）, model }
+  let mlUsed = null; // そのまま保存した切り抜きの { id, text（GPU・CPU とかかった時間） }
   let mlMissing = null; // 選んだモデルで、まだ取っていないファイルの大きさ（バイト。調べ終わるまで null）
   let mlUnder = null; // 下地にする撮影セットの背景 { setId, img }
 
@@ -380,10 +383,11 @@ const TakeView = (() => {
 
   async function runMl(blob) {
     if (mlBusy || !take) return;
-    const id = take.id, m = chosenModel();
+    const id = take.id, m = chosenModel(), first = !take.cutout;
     const status = (text, part = null) => { mlBusy = { id, text, part }; showMl(); }; // 画面を離れて戻っても、様子を出せるように覚えておく
     let step = 'download', free = null;
     closeMl();
+    CutQueue.dismiss();
     $('#ml-error').hidden = true;
     $('#ml-reload').hidden = true;
     status(`${m.label} で切り抜いています…`);
@@ -402,13 +406,20 @@ const TakeView = (() => {
       const started = performance.now();
       const { canvas, backend } = await CutoutModel.run(m, img, { width: img.naturalWidth, height: img.naturalHeight });
       const took = Math.round((performance.now() - started) / 1000);
-      if (take?.id !== id) { canvas.width = canvas.height = 0; return; }
-      mlResult = { id, canvas, model: m };
       // Electron の外側で GPU が使えず CPU で切り抜いたとき（次からも CPU になることがある）
       const cpu = CutoutModel.native && CutoutModel.triesGpu(m) && backend === 'cpu' ? 'GPU で切り抜けなかったので、CPU で切り抜きました。' : '';
       // 使ったものとかかった時間（設定の「動かし方」を変えたときに比べられるように）
       const used = `（${['webgpu', 'dml'].includes(backend) ? 'GPU' : 'CPU'} で ${took} 秒）`;
-      $('#ml-panel-text').textContent = `機械学習（${m.label}）で切り抜きました${used}。${cpu}よければ「この切り抜きを使う」を押します。ドールスタンドやいらない物が残ったら、使ったあとで合成の画面の「切り抜きを消す」で消せます。`;
+      if (first) {
+        mlUsed = { id, text: `${used}。${cpu}` };
+        let kept = false;
+        try { kept = await CutQueue.keep(id, canvas, m); } catch (e) { canvas.width = canvas.height = 0; throw e; }
+        if (kept) { canvas.width = canvas.height = 0; return; }
+        mlUsed = null; // 切り抜いている間に、ほかの切り抜きを付けた。見比べて選んでもらう
+      }
+      if (take?.id !== id) { canvas.width = canvas.height = 0; return; }
+      mlResult = { id, canvas, model: m };
+      $('#ml-panel-text').textContent = `機械学習（${m.label}）で切り抜きました${used}。${cpu}よければ「この切り抜きを使う」を押します（押すまで、前の切り抜きのままです）。ドールスタンドやいらない物が残ったら、使ったあとで合成の画面の「切り抜きを消す」で消せます。`;
       await drawMl();
       $('#ml-panel').hidden = false;
       $('#ml-panel').scrollIntoView({ block: 'nearest' });
@@ -417,7 +428,7 @@ const TakeView = (() => {
       if (take?.id === id) {
         // GPU が止まると、ページを読み込み直すまで切り抜けない（js/cutout-model.js）
         $('#ml-reload').hidden = e.code !== 'gpu-lost';
-        $('#ml-error').textContent = CutoutModel.explain(e, step);
+        $('#ml-error').textContent = e.userMessage ?? CutoutModel.explain(e, step);
         $('#ml-error').hidden = false;
       }
     } finally {
