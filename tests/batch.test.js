@@ -5,9 +5,11 @@ const { load, plain } = require('./load');
 
 const { Batch } = load();
 
-test('書き出せるのは、切り抜きと置き方があるドール写真だけ', () => {
+test('書き出せるのは、切り抜きがあり、合成の画面で開いたことのあるドール写真だけ', () => {
   assert.equal(Batch.ready({ cutout: { width: 10 }, layout: { foot: {} } }), true);
+  assert.equal(Batch.ready({ cutout: { width: 10 }, layout: null, seen: true }), true); // 初めの配置のまま
   assert.equal(Batch.ready({ cutout: { width: 10 } }), false);
+  assert.equal(Batch.ready({ cutout: null, seen: true }), false);
   assert.equal(Batch.ready({ cutout: null, layout: { foot: {} } }), false);
 });
 

@@ -49,6 +49,8 @@ const ComposeView = (() => {
     update(false);
     history.start(placement());
     showUndo();
+    // 初めの配置のままでよいときも「まとめて書き出す」に出せるように、開いたことを残す。置き方は保存しない（ドールや場面を後で選んだとき、初めの大きさが変わるように）
+    if (!s.take.layout && !s.take.seen) Store.updateTake(id, { seen: true }).catch((e) => console.error(e));
     checkDepthMissing();
     checkGlassFiles();
     autoDepth(s);
@@ -88,6 +90,7 @@ const ComposeView = (() => {
     now?.layers.dispose();
     if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas, now.sharpShown]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     now = center = null;
+    for (const name of ['finish', 'erase', 'sharp']) forgetBefore(name);
     dropBase();
     grabbed = null;
     cancelAnimationFrame(frame);
@@ -105,6 +108,11 @@ const ComposeView = (() => {
     $('#crop-ratio').value = layout.cropRatio ?? 'free';
     $('#compose-doll').replaceChildren(...[{ id: '', name: '選んでください' }, ...dolls].map((d) => Object.assign(document.createElement('option'), { value: d.id, textContent: d.name })));
     $('#compose-doll').value = doll?.id ?? '';
+    $('#compose-who-buttons').replaceChildren(...dolls.map((d) => el('button', { type: 'button', className: 'btn btn-small', textContent: `${d.name}（${d.height} cm）`, onclick: () => {
+      $('#compose-doll').value = d.id;
+      $('#compose-doll').dispatchEvent(new Event('change'));
+    } })));
+    $('#compose-who-none').hidden = dolls.length > 0;
     fillPart();
     chooseItem(item.full && layout.part === 'up' ? 'factor' : item.key);
     fillCamera();
@@ -202,7 +210,10 @@ const ComposeView = (() => {
     // 大きさを変えずに動かしたとき、その場所の大きさと大きく違えば、浮いて見えやすいことを知らせる
     const floating = !up && !layout.auto && (p.reason === 'horizon' || (ratio !== null && (ratio < 80 || ratio > 125)));
     const unset = !up && Shot.cameraUnset(now.set);
-    $('#compose-info').textContent = (unset ? '「背景を撮ったカメラの高さ」を選んでください。立って撮った高さで仮に計算しています。' : '') + (p.reason ? REASONS[p.reason] : `${where}。${byLife() ? lifeText(p) : ratio === 100 ? '計算どおりの大きさです。' : `計算した大きさの ${ratio}% です。`}`)
+    // ドールを選んでいないために大きさが決まらないときは、見本のすぐ上で選べるようにする
+    const who = p.reason === 'doll' && !now.doll && layout.heightMode === 'height';
+    $('#compose-who').hidden = !who;
+    $('#compose-info').textContent = (unset ? '「背景を撮ったカメラの高さ」を選んでください。立って撮った高さで仮に計算しています。' : '') + (who ? '写っているドールを選んでいないため、大きさは仮の値です。' : p.reason ? REASONS[p.reason] : `${where}。${byLife() ? lifeText(p) : ratio === 100 ? '計算どおりの大きさです。' : `計算した大きさの ${ratio}% です。`}`)
       + (floating ? 'この場所に立つ大きさと違うため、浮いて見えることがあります。' : '')
       + (open ? '切り抜きの切れ目が写真の中に見えています。写真の端の外まで動かしてください。' : '');
     $('#compose-info').classList.toggle('warn', Boolean(p.reason) || open || unset || floating);
@@ -224,10 +235,11 @@ const ComposeView = (() => {
 
   // ---- 置き方を元に戻す ----
   // 位置・大きさ・回転・左右反転・置く面の高さ・写っている範囲・写っているドールを、1回の操作ごとに覚える（合成を開いている間だけ）。
-  // カメラの高さと坂は撮影セットの値（ほかの合成にも効く）なので含めない
+  // カメラの高さと坂は撮影セットの値だが、この画面で変えた分は同じように戻す（ほかの合成にも、戻した値が反映される）
   const PLACE = ['foot', 'life', 'lifeAuto', 'factor', 'rotation', 'flip', 'auto', 'surfaceHeight', 'part'];
+  const PLACE_SET = ['cameraHeight', 'cameraChosen', 'slope'];
   const history = History.create();
-  const placement = () => ({ layout: Object.fromEntries(PLACE.map((k) => [k, now.layout[k]])), doll: now.doll?.id ?? null, keep: Life.kept(now.doll, now.set) });
+  const placement = () => ({ layout: Object.fromEntries(PLACE.map((k) => [k, now.layout[k]])), set: Object.fromEntries(PLACE_SET.map((k) => [k, now.set[k]])), doll: now.doll?.id ?? null, keep: Life.kept(now.doll, now.set) });
   const showUndo = () => { $('#compose-undo').disabled = !history.any(); };
   // 変え終わったら覚える（ドラッグの途中と、スライダーを動かしている途中は、離すまで待つ）
   function settle() {
@@ -241,6 +253,12 @@ const ComposeView = (() => {
     const { layout, doll } = now, part = layout.part;
     Object.assign(layout, Object.fromEntries(PLACE.map((k) => [k, before.layout[k]]))); // 値のなかった項目は undefined に戻す
     if (before.doll !== (doll?.id ?? null)) now.doll = now.dolls.find((d) => d.id === before.doll) ?? null;
+    if (PLACE_SET.some((k) => JSON.stringify(before.set[k]) !== JSON.stringify(now.set[k]))) {
+      const old = Object.fromEntries(PLACE_SET.map((k) => [k, before.set[k]]));
+      now.set = { ...now.set, ...old };
+      setChanges = { ...setChanges, ...old };
+      fillCamera();
+    }
     keepLife(before.keep);
     if (part !== layout.part && !now.touched) now.finish = Scene.initialFinish(now, layout);
     if (part !== layout.part || now.doll !== doll) fill();
@@ -370,6 +388,12 @@ const ComposeView = (() => {
     draw();
   }
 
+  // ---- 「すべて戻す」「初めの値に戻す」などの直後の「元に戻す」 ----
+  // 押す前の値を1つだけ覚え、同じ物を次に変えたときと、画面を離れたときに忘れる
+  const before = {}; // 'finish'・'erase'・'sharp' → 押す前の値
+  function remember(name, value) { before[name] = value; $(`#${name}-undo`).hidden = false; }
+  function forgetBefore(name) { delete before[name]; $(`#${name}-undo`).hidden = true; }
+
   // ---- 切り抜きの消しブラシ ----
 
   // なぞっている間は、消す所を青で示す（消しマスクの大きさで作り、ドールと同じ置き方で描く）。切り抜きの不透明な所ほど濃く示す
@@ -415,6 +439,7 @@ const ComposeView = (() => {
 
   // 指を離したとき：ドールから消し、消したあとの切り抜きで枠と印を決め直す（印を手で動かしていれば、印はそのまま）
   function finishErase() {
+    forgetBefore('erase');
     now.erase = Scene.snapshot(now.eraseMask);
     const next = Scene.scan(now.pixels, now.take.cutout, now.erase);
     if (next) { // すべて消したときは、前の枠と印のまま
@@ -481,6 +506,7 @@ const ComposeView = (() => {
   }
 
   function finishSharp() {
+    forgetBefore('sharp');
     now.sharp = Scene.snapshot(now.sharpMask);
     draw();
     clearTimeout(sharpTimer);
@@ -975,12 +1001,27 @@ const ComposeView = (() => {
   for (const t of TOOLS) $(`#${t}-edit`).addEventListener('click', () => { if (now) setPainting(painting === t ? false : t); });
   $('#erase-clear').addEventListener('click', () => {
     if (!now?.eraseMask) return;
+    const old = erased();
     setErased(null);
+    remember('erase', old);
+    dispatchEvent(new Event('erasechange'));
+  });
+  $('#erase-undo').addEventListener('click', () => {
+    if (!now || !before.erase) return;
+    setErased(before.erase);
     dispatchEvent(new Event('erasechange'));
   });
   $('#sharp-clear').addEventListener('click', () => {
     if (!now?.sharpMask) return;
+    const old = now.sharpMask;
     now.sharpMask = null;
+    forgetSharp();
+    finishSharp();
+    remember('sharp', old);
+  });
+  $('#sharp-undo').addEventListener('click', () => {
+    if (!now || !before.sharp) return;
+    now.sharpMask = before.sharp;
     forgetSharp();
     finishSharp();
   });
@@ -1069,15 +1110,15 @@ const ComposeView = (() => {
   const setFactor = (v) => { now.layout.factor = clamp(v, ...Compose.FACTOR); update(); };
   const setRotation = (v) => { now.layout.rotation = clamp(v, -Compose.ROTATION, Compose.ROTATION); update(); };
   const ITEMS = [
-    { key: 'camera', label: 'カメラの高さ', full: true, range: [Math.log(5), Math.log(200), 0.005], get: () => Math.log(now.set.cameraHeight), set: (v) => setHeight(Math.round(Math.exp(v))), step: (by) => setHeight(clamp(Math.round(now.set.cameraHeight) + by, ...Shot.CAMERA_HEIGHT_RANGE)), text: () => `${now.set.cameraHeight}cm`, hint: '高くするとドールは小さく、低くすると大きくなります。ます目の大きさを、道や物と見比べてください。' },
-    { key: 'slope', label: '地面の坂', full: true, range: [-20, 20, 0.5], get: () => now.set.slope?.angle ?? 0, set: setSlope, step: (by) => setSlope((now.set.slope?.angle ?? 0) + by * 0.5), text: () => Shot.slopeText(now.set.slope?.angle ?? 0), hint: '奥へ上る坂は右、下る坂は左へ動かします。ます目が地面に沿うように合わせてください。' },
+    { key: 'camera', label: 'カメラの高さ', full: true, range: [Math.log(5), Math.log(200), 0.005], get: () => Math.log(now.set.cameraHeight), set: (v) => setHeight(Math.round(Math.exp(v))), step: (by) => setHeight(clamp(Math.round(now.set.cameraHeight) + by, ...Shot.CAMERA_HEIGHT_RANGE)), text: () => `${now.set.cameraHeight}cm`, hint: '高くするとドールは小さく、低くすると大きくなります。ます目の大きさを、道や物と見比べてください。この背景を使う、すべての合成に反映されます。' },
+    { key: 'slope', label: '地面の坂', full: true, range: [-20, 20, 0.5], get: () => now.set.slope?.angle ?? 0, set: setSlope, step: (by) => setSlope((now.set.slope?.angle ?? 0) + by * 0.5), text: () => Shot.slopeText(now.set.slope?.angle ?? 0), hint: '奥へ上る坂は右、下る坂は左へ動かします。ます目が地面に沿うように合わせてください。この背景を使う、すべての合成に反映されます。' },
     { key: 'surface', label: '置く面の高さ', full: true, range: [0, 100, 1], get: () => now.layout.surfaceHeight, set: setSurface, step: (by) => setSurface(clamp(now.layout.surfaceHeight + by, ...Compose.SURFACE_RANGE)), text: () => `${now.layout.surfaceHeight}cm`, hint: 'ベンチや石の上に置くときの、地面からの高さです。地面に置くなら 0cm にします。' },
     { key: 'factor', label: '大きさ', range: [-2, 2, 0.01], get: () => Math.log2(now.layout.factor), set: (v) => setFactor(Math.abs(v) < 0.03 ? 1 : 2 ** v), step: (by) => setFactor(Math.round(now.layout.factor * 100 + by) / 100), text: () => `${Math.round(now.layout.factor * 100)}%`, hint: '計算した大きさからの微調整です。大きく違うときは、先にカメラの高さを合わせてください。' }, // 100% の近くでは 100% にそろえる
     { key: 'rotation', label: '回転', range: [-45, 45, 0.5], get: () => now.layout.rotation, set: setRotation, step: (by) => setRotation(now.layout.rotation + by * 0.5), text: () => `${now.layout.rotation > 0 ? '+' : ''}${now.layout.rotation}°`, hint: '傾きは自動で合わせてあります。必要なときだけ動かしてください。' },
   ];
   // 「大きさ」の中身。身長で決められるときは、倍率の代わりに身長（cm）で動かす
   const LIFE = { label: '大きさ（何cmの人として立たせるか）', range: [Math.log(Life.RANGE[0]), Math.log(Life.RANGE[1]), 0.005], get: () => Math.log(now.placed.life), set: (v) => setLife(Math.round(Math.exp(v))), step: (by) => setLife(clamp(Math.round(now.placed.life) + by, ...Life.RANGE)), text: () => `${Math.round(now.placed.life)}cm`, hint: '100cm で小さな子ども、160cm で人の等身大くらいです。ドールの実際の身長にすると実物大になります。' };
-  let item = ITEMS[0], gridTimer = null;
+  let item = ITEMS.find((i) => i.key === 'factor'), gridTimer = null; // カメラの高さと坂はほかの合成にも効くので、初めは大きさを選んでおく
   const control = () => (item.key === 'factor' && byLife() ? LIFE : item);
 
   function chooseItem(key) {
@@ -1163,6 +1204,7 @@ const ComposeView = (() => {
       input.addEventListener('input', () => {
         if (!now) return;
         now.finish[key] = Number(input.value);
+        forgetBefore('finish');
         now.touched = true;
         showValue(key);
         update();
@@ -1314,6 +1356,7 @@ const ComposeView = (() => {
   $('#finish-source').addEventListener('change', (e) => {
     if (!now) return;
     now.finish.shadowSource = e.target.value;
+    forgetBefore('finish');
     now.touched = true;
     if (e.target.value === 'manual') {
       // 初めて選んだときは、太陽の影と同じ向きと長さから始める。影のない仕上げ（夜など）では、濃さも付ける
@@ -1329,12 +1372,21 @@ const ComposeView = (() => {
     for (const key of ['shadowTo', 'shadowLong']) hide(key, source !== 'manual');
   }
   $('#finish-reset').addEventListener('click', () => {
+    const old = { finish: { ...now.finish }, touched: now.touched };
     now.finish = Scene.initialFinish(now, now.layout);
     now.touched = false;
+    remember('finish', old);
     fillFinish();
     update();
   });
-  $('#finish-plain').addEventListener('click', () => { Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
+  $('#finish-undo').addEventListener('click', () => {
+    if (!now || !before.finish) return;
+    Object.assign(now, before.finish);
+    forgetBefore('finish');
+    fillFinish();
+    update();
+  });
+  $('#finish-plain').addEventListener('click', () => { remember('finish', { finish: { ...now.finish }, touched: now.touched }); Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
 
   // ---- 切り抜きの印 ----
 
@@ -1562,6 +1614,7 @@ const ComposeView = (() => {
   // 選ぶ前に戻すときは選ぶ前のまま（false）を渡すが、その間にほかの仕上げを変えていれば、変えたものとして保存する
   function setColor({ brightness, warmth, touched = true }) {
     Object.assign(now.finish, { brightness, warmth });
+    forgetBefore('finish');
     const first = Scene.initialFinish(now, now.layout);
     now.touched = touched || Object.keys(first).some((k) => now.finish[k] !== first[k]);
     fillFinish();
