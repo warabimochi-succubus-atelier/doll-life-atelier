@@ -84,7 +84,7 @@ test('外側の守り：nodeIntegration を使わず、決めた関数だけを�
   assert.match(main, /if \(!receiveWin \|\| e\.sender !== receiveWin\.webContents\) return null;/);
   assert.doesNotMatch(preload, /receive-info/);
   // 外のアドレスを書いてよいのは shell.js と、Python 版と同じ許可の一覧を持つ receive.js だけ
-  for (const f of ['electron/main.js', 'electron/preload.js', 'electron/offline.html', 'electron/receive.html', 'electron/receive-preload.js', 'electron/cutout.js', 'electron/folder.js']) assert.doesNotMatch(read(f), /https?:\/\/[a-z]/, f);
+  for (const f of ['electron/main.js', 'electron/preload.js', 'electron/offline.html', 'electron/receive.html', 'electron/receive-preload.js', 'electron/cutout.js', 'electron/cutout-process.js', 'electron/cutout-worker.js', 'electron/folder.js']) assert.doesNotMatch(read(f), /https?:\/\/[a-z]/, f);
 });
 
 test('窓の位置と大きさ：今の画面に重なるときだけ使い、小さすぎる大きさは広げる', () => {

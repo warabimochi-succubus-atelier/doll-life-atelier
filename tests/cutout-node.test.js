@@ -6,7 +6,9 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { load } = require('./load');
+const { EventEmitter } = require('node:events');
 const C = require('../electron/cutout');
+const Remote = require('../electron/cutout-process');
 
 const { Cutout } = load();
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
@@ -205,5 +207,64 @@ test('設定の動かし方：CPU を選べば CPU、GPU を選べば CPU のモ
   assert.equal((await tool2.run(req())).backend, 'dml');
   assert.equal(C.create({ folder, ort: fakeOrt(new Set(), false) }).state().dml, false);
   await tool2.release();
+  fs.rmSync(folder, { recursive: true });
+});
+
+// 別のプログラムの代わり。handle(頼み, 送り返す関数, 終わらせる関数) で動きを決める
+function fakeFork(handle) {
+  const made = [];
+  return {
+    made,
+    fork: (off) => {
+      const c = new EventEmitter();
+      made.push({ off, c });
+      c.killed = false;
+      c.kill = () => { c.killed = true; };
+      c.postMessage = (m) => setImmediate(() => handle(m, (r) => c.emit('message', { id: m.id, ...r }), (code) => c.emit('exit', code), made.length));
+      return c;
+    },
+  };
+}
+
+test('別のプログラムでの推論：使い回して順に頼み、エラーと記録を受け取る', async () => {
+  const folder = tmp(), logs = [], asked = [];
+  const f = fakeFork((m, reply) => {
+    asked.push(m.method);
+    if (m.arg?.bad) reply({ error: 'input' });
+    else { reply({ log: 'x' }); reply({ ep: 'dml' }); reply({ value: m.method === 'run' ? { backend: 'dml', n: m.arg.n } : { dml: true } }); }
+  });
+  const tool = Remote.create({ folder, fork: f.fork, log: (l) => logs.push(l) });
+  assert.equal(f.made.length, 0); // 使うまで始めない
+  assert.deepEqual((await Promise.all([tool.run({ n: 1 }), tool.run({ n: 2 })])).map((r) => r.n), [1, 2]);
+  await assert.rejects(tool.run({ bad: true }), /input/);
+  assert.deepEqual(await tool.state(), { dml: true });
+  await tool.reset();
+  assert.deepEqual(asked, ['run', 'run', 'run', 'state', 'reset']);
+  assert.equal(f.made.length, 1);
+  assert.ok(logs.length);
+  tool.release();
+  assert.equal(f.made[0].c.killed, true);
+  fs.rmSync(folder, { recursive: true });
+});
+
+test('別のプログラムが異常終了したとき：DirectML の途中なら失敗と数えて CPU で切り抜き直し、待っている分は続ける', async () => {
+  const folder = tmp(), modes = [];
+  const f = fakeFork((m, reply, exit, nth) => {
+    modes.push([m.arg.n, m.arg.mode]);
+    if (nth === 1) { reply({ ep: 'dml' }); exit(-1); return; }
+    reply({ ep: 'cpu' });
+    reply({ value: { backend: 'cpu', n: m.arg.n } });
+  });
+  const tool = Remote.create({ folder, fork: f.fork });
+  const r = await Promise.all([tool.run({ n: 1, mode: 'auto' }), tool.run({ n: 2, mode: 'auto' })]);
+  assert.deepEqual(r, [{ backend: 'cpu', n: 1 }, { backend: 'cpu', n: 2 }]);
+  assert.deepEqual(modes, [[1, 'auto'], [1, 'cpu'], [2, 'auto']]);
+  assert.deepEqual(f.made.map((x) => x.off), [false, true]); // 次に始めるものには、DirectML を使わせない
+  assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'state.json'), 'utf8')).dmlFailures, 1);
+  // CPU の途中なら、その1枚だけ失敗し、次は始め直す
+  const g = fakeFork((m, reply, exit, nth) => { if (nth === 1) { reply({ ep: 'cpu' }); exit(3); } else reply({ value: 'ok' }); });
+  const tool2 = Remote.create({ folder, fork: g.fork });
+  await assert.rejects(tool2.run({}), /exit 3/);
+  assert.equal(await tool2.run({}), 'ok');
   fs.rmSync(folder, { recursive: true });
 });

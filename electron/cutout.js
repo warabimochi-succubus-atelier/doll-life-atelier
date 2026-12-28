@@ -76,15 +76,16 @@ const sessionOptions = (ep) => ({
   logSeverityLevel: 3,
 });
 
-// folder：モデルと記録を置くフォルダ。ort：onnxruntime-node（テストでは差し替える）
-function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {} }) {
+// folder：モデルと記録を置くフォルダ。ort：onnxruntime-node（テストでは差し替える）。off：初めから DirectML を使わない。trying(ep)：動かし方を試す前に知らせる。
+// 推論（run）と state は、呼んだプログラムを止めるので、アプリでは cutout-process.js を通して別のプログラムで動かす
+function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {}, off = false, trying = () => {} }) {
   let runtime = ort;
   const load = () => (runtime ??= require('onnxruntime-node'));
   const statePath = path.join(folder, 'state.json');
   const fileOf = (file) => path.join(folder, `${file.sha256}.onnx`);
   let held = null; // { sha256, ep, session }
   let idle = null;
-  let dmlOff = false; // この起動のあいだ DirectML を使わない（失敗したあと）
+  let dmlOff = off; // この起動のあいだ DirectML を使わない（失敗したあと）
   let queue = Promise.resolve();
 
   function readState() {
@@ -156,6 +157,14 @@ function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {} }
     return s;
   }
 
+  // DirectML で失敗した（GPU が止まった、など）。この起動では CPU に切り替え、続けて失敗したら次からも CPU にする
+  function failed(message) {
+    dmlOff = true;
+    const n = (readState().dmlFailures ?? 0) + 1;
+    writeState({ ...readState(), dmlFailures: n, lastError: shortError(message) });
+    log(`GPU（DirectML）で切り抜けなかったので、CPU で切り抜き直します（${n} 回目）：${String(message).split('\n')[0].slice(0, 200)}`);
+  }
+
   // 推論する。req：{ file, data（Float32Array。[1, 3, height, width] に並べた入力）, width, height, last（最後の出力を使う）, gpu, mode（設定。なければ自動） }
   // 戻り値：{ data（Float32Array）, dims, backend（'dml' か 'cpu'） }
   async function runOnce(req) {
@@ -166,6 +175,7 @@ function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {} }
     const mode = MODES.includes(req.mode) ? req.mode : 'auto';
     for (const ep of providers(mode, Boolean(req.gpu), dmlUsable(), supported())) {
       try {
+        trying(ep);
         const s = await session(file, ep), half = s.inputMetadata?.[0]?.type === 'float16';
         const input = half ? new ort.Tensor('float16', toHalf(data), [1, 3, height, width]) : new ort.Tensor('float32', data, [1, 3, height, width]);
         const result = await s.run({ [s.inputNames[0]]: input });
@@ -178,11 +188,7 @@ function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {} }
       } catch (e) {
         await release();
         if (ep === 'cpu') throw e;
-        // DirectML で失敗した（GPU が止まった、など）。この起動では CPU に切り替え、続けて失敗したら次からも CPU にする
-        dmlOff = true;
-        const n = (readState().dmlFailures ?? 0) + 1;
-        writeState({ ...readState(), dmlFailures: n, lastError: shortError(e.message) });
-        log(`GPU（DirectML）で切り抜けなかったので、CPU で切り抜き直します（${n} 回目）：${String(e.message).split('\n')[0].slice(0, 200)}`);
+        failed(e.message);
       }
     }
     throw new Error('cutout');
@@ -194,7 +200,7 @@ function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {} }
     return p;
   }
 
-  return { has, download, run, release, state, reset };
+  return { has, download, run, release, state, reset, failed };
 }
 
 module.exports = { create, allowedFile, shortError, providers, sessionOptions, toHalf, fromHalf, toFloat32, DML_LIMIT, MODES };

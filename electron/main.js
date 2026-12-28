@@ -1,18 +1,18 @@
 // PC のアプリの外側（Electron）。画面と計算は GitHub Pages の pc.html を読み、外側には PC でしかできない部分だけを入れる。
 // 10-1：公開しているページを開くだけ。守り（開ける場所・許可・新しい窓）、保存の画面、つながらないときの案内、外側の版をページに渡す。
 // 10-2：写真の受け取り（receive.js。tools/receive/receive.py と同じ口）を起動中ずっと動かし、受け取りの窓にアドレス・番号・QR コードを出す。
-// 10-4：機械学習での切り抜きの推論（cutout.js。onnxruntime-node の DirectML か CPU）。
+// 10-4：機械学習での切り抜きの推論（cutout.js。onnxruntime-node の DirectML か CPU）。窓を止めないよう、別のプログラムで動かす（cutout-process.js）。
 // まとめて書き出すときの、フォルダへの保存（folder.js）。
 // 10-5：データを消えにくくする許可（persistent-storage）と、窓の位置と大きさを覚える。
 // 決めた形は SPECIFICATION.md の「PC のアプリ（編集・仕上げ）」、比べた案は docs/electron-plan.md
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, dialog, ipcMain, screen, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, screen, session, shell, utilityProcess } = require('electron');
 const { APP_URL: PUBLISHED, RELEASES_URL, allowed: allowedUrl, devUrl, offline, fitBounds } = require('./shell');
 const Receive = require('./receive');
 const Qr = require('./qr');
-const Cutout = require('./cutout');
+const Cutout = require('./cutout-process');
 const Folder = require('./folder');
 const Migrate = require('./migrate');
 
@@ -174,7 +174,12 @@ function setMenu() {
 
 // 切り抜きの推論。モデルは %APPDATA% のアプリのフォルダ（models）に置く
 function cutoutTool() {
-  cutout ??= Cutout.create({ folder: path.join(app.getPath('userData'), 'models'), log });
+  const models = path.join(app.getPath('userData'), 'models');
+  cutout ??= Cutout.create({
+    folder: models,
+    log,
+    fork: (off) => utilityProcess.fork(path.join(__dirname, 'cutout-worker.js'), [models, off ? 'off' : ''], { serviceName: 'cutout' }),
+  });
   return cutout;
 }
 // 切り抜きは、窓の中の公開しているアプリからだけ受け付ける
