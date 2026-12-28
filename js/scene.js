@@ -90,17 +90,15 @@ const Scene = (() => {
   // 窓の中に置くか（選んだ所があるか）
   const inWindow = (s) => Mask.painted(s.window);
 
-  // 明るさと色温度の初めの値。背景とドール写真の両方で測った色の基準があればそれから、なければ明るさは天候メモの値にし、
-  // 色温度を背景の光とドール写真の布の色から推し量る。
-  // どちらもできなければ null（天候メモの値を使う）。夜の背景は人工の光で、室内の背景は壁や床の色が光の色より強く出て、推し量れないので、推し量らない。
-  // ドール写真で白い服を測ってあれば、色温度はそれで決める（両方の色の基準があるときは、そちらを優先する）。明るさはそのまま
+  // 明るさと色温度の初めの値。明るさは天候メモの値にし、色温度を背景の光とドール写真の布の色から推し量る。
+  // できなければ null（天候メモの値を使う）。夜の背景は人工の光で、室内の背景は壁や床の色が光の色より強く出て、推し量れないので、推し量らない。
+  // ドール写真で白い服を測ってあれば、色温度はそれで決める。明るさはそのまま
   function tintOf({ set, take, colors }, layout) {
-    const base = Tint.suggest(set.tint?.color, take.tint?.color) ?? (['夜', '室内'].includes(set.weather) ? null : guessOf(set, colors, layout));
-    if (!take.white || set.weather === '夜' || (base && !base.guessed)) return base;
-    const light = set.tint?.color ?? sceneOf(colors, layout);
+    const base = ['夜', '室内'].includes(set.weather) ? null : guessOf(set, colors, layout);
+    if (!take.white || set.weather === '夜') return base;
     const brightness = base ? base.brightness : Finish.initial(set).brightness;
-    const warmth = Tint.white(take.white.color, light, brightness, Boolean(set.tint));
-    return warmth === null ? base : { brightness, warmth, limited: false, guessed: Boolean(base), white: true };
+    const warmth = Tint.white(take.white.color, sceneOf(colors, layout), brightness);
+    return warmth === null ? base : { brightness, warmth, white: true };
   }
   const COLOR_SIZE = 128; // 推し量るのに使う縮小画像の大きさ（縦横。平均を取るだけなので小さくてよい）
 

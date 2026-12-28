@@ -93,7 +93,6 @@ const TakeView = (() => {
     $('#cutout-warning').hidden = !odd;
     if (odd) $('#cutout-warning').textContent = `元の写真（${take.width}×${take.height}）より切り抜き（${c.width}×${c.height}）のほうが大きくなっています。別の写真の切り抜きかもしれません。`;
     showCut();
-    showRef();
     showWhite();
     showPlate();
     $('#take-compose').hidden = !c;
@@ -148,34 +147,6 @@ const TakeView = (() => {
     const erase = Scene.snapshot(Mask.restoreSingle(t.erase, t.cutout));
     if (erase) Mask.applyErase(cut.data, cut.width, cut.height, erase);
     return Take.bottomCut(cut, photo, y);
-  }
-
-  // 基準にする物での比較。物の角を合わせるには、元の写真の縮小版が要る（前の版で読み込んだドール写真にはないので、選び直してもらう）
-  function showRef() {
-    const r = Take.homeCompare(set, take, dolls.find((d) => d.id === take.dollId) ?? null), el = $('#take-ref-result'), m = (cm) => (cm < 100 ? `${Math.round(cm)}cm` : `${(cm / 100).toFixed(1)}m`);
-    $('#take-ref-measure').hidden = !take.preview;
-    $('#take-ref-measure').href = `#line/${take.id}/home`;
-    $('#take-ref-measure').textContent = take.marker || take.tint ? '物の角を合わせ直す' : '元の写真で物の角を合わせる';
-    $('#take-preview-pick').hidden = Boolean(take.preview);
-    const color = $('#take-tint-result');
-    color.textContent = set.tint && take.tint ? '色の基準：背景とドール写真の両方で測りました。合成で、明るさと色温度の初めの値に使います。'
-      : take.tint ? '色の基準：背景ではまだ測っていません。撮影セットの「登録した物（箱・お札など）の角から求める」で、背景でも測ってください。'
-        : set.tint ? '色の基準：背景で測っています。この写真でも色の基準の角を合わせると、明るさと色温度の初めの値に使えます。' : '';
-    color.hidden = !color.textContent;
-    if (!r) {
-      el.textContent = take.preview ? '' : '物の角を合わせるには、このドール写真の元の写真を、もう一度選んでください（前の版で読み込んだ写真のため）。';
-      el.dataset.level = 'unknown';
-      el.hidden = !el.textContent;
-      return;
-    }
-    el.hidden = false;
-    const there = r.grow > 1.02 ? '合わせる目安' : '現地';
-    const height = `カメラの高さ：家 ${Math.round(r.home.height)}cm、${there} ${Math.round(r.field.height)}cm`
-      + (r.heightOff ? `（家のほうが${r.heightGap > 0 ? '高い' : '低い'}ため、見下ろす角度が変わります。撮り直すときは、${there}の高さに合わせてください）` : '（ほぼ同じです）');
-    const distance = r.field.distance === null ? `ドールまでの距離：家 ${m(r.home.distance)}（現地は、撮影ガイドか合成でドールを置く位置を決めると比べられます）`
-      : `ドールまでの距離：家 ${m(r.home.distance)}、${there} ${m(r.field.distance)}` + (r.near ? '（家のほうがかなり近いため、遠近感が合わないことがあります）' : '');
-    el.textContent = `${height}。${distance}。${r.grow > 1.02 ? `目安は、現地のカメラの高さと距離を、ドールの大きさに縮めた値です（実物の約 ${r.grow.toFixed(1)}倍に置くため）。` : ''}`;
-    el.dataset.level = r.heightOff || r.near ? 'fix' : 'ok';
   }
 
   // ---- 白い服を色の基準にする ----
@@ -236,9 +207,10 @@ const TakeView = (() => {
     if (p) $('#plate-photo').src = imageUrl(p.image);
     $('#plate-text').hidden = !p && ready;
     $('#plate-text').textContent = p ? '取り出した影です（黒い所が影）。合成の「仕上げ」で、太陽の向きから作る影の代わりに使います。'
-      : !take.preview ? '先に「基準にする物で比べる」の「元の写真を選び直す」で、このドール写真の元の写真を選び直してください（前の版で読み込んだ写真のため）。'
+      : !take.preview ? '先に「元の写真を選び直す」で、このドール写真の元の写真を選び直してください（前の版で読み込んだ写真のため）。'
         : '先に切り抜きを読み込んでください。影の所と、ドールの所を見分けるのに使います。';
     $('#plate-pick').hidden = !ready;
+    $('#take-preview-pick').hidden = Boolean(take.preview);
     $('#plate-label').textContent = p ? 'ドールのいない写真を選び直す' : 'ドールのいない写真を読み込む';
     $('#plate-delete').hidden = !p;
   }

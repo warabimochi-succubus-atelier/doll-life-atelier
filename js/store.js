@@ -18,7 +18,7 @@
 // アプリ名（仮称）を変えても、この名前は変えない（変えると、保存したデータが見えなくなる）
 const Store = (() => {
   const DB_NAME = 'doa.atelier';
-  const DB_VERSION = 4; // 2：sets と photos、3：takes、4：refs（基準にする物）を追加
+  const DB_VERSION = 4; // 2：sets と photos、3：takes、4：refs（基準にする物。0.99.5 で廃止。登録した物は消さず、控えにも入れる）を追加
   const BLOCKED_MS = 4000;
   let opening = null;
   let onLost = null; // 別のタブで新しい版が開かれ、このタブでは保存できなくなったとき
@@ -94,18 +94,6 @@ const Store = (() => {
   }
 
   const deleteDoll = (id) => run('dolls', 'readwrite', (s) => s.delete(id));
-
-  // ---- 基準にする物（登録した順） ----
-
-  const refs = async () => (await run('refs', 'readonly', (s) => s.getAll())).sort((a, b) => a.createdAt - b.createdAt);
-  // value は Marker.check の戻り値
-  async function saveRef(value, old = null) {
-    const now = Date.now();
-    const item = { ...old, ...value, id: old?.id ?? newId(), createdAt: old?.createdAt ?? now, updatedAt: now };
-    await run('refs', 'readwrite', (s) => s.put(item));
-    return item;
-  }
-  const deleteRef = (id) => run('refs', 'readwrite', (s) => s.delete(id));
 
   // 新しいものが先
   const sets = async () => (await run('sets', 'readonly', (s) => s.getAll())).sort((a, b) => b.createdAt - a.createdAt);
@@ -210,5 +198,5 @@ const Store = (() => {
   }
   const standingHeight = () => number(STANDING_KEY), setStandingHeight = (v) => setNumber(STANDING_KEY, v);
 
-  return { dolls, saveDoll, deleteDoll, refs, saveRef, deleteRef, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, original, saveOriginal, standingHeight, setStandingHeight, clearEditing, dump, replaceAll, DB_VERSION, STANDING_RANGE: [50, 250], set onLost(f) { onLost = f; } };
+  return { dolls, saveDoll, deleteDoll, sets, set, photo, depth, saveDepth, addSet, updateSet, deleteSet, takes, take, addTake, updateTake, deleteTake, original, saveOriginal, standingHeight, setStandingHeight, clearEditing, dump, replaceAll, DB_VERSION, STANDING_RANGE: [50, 250], set onLost(f) { onLost = f; } };
 })();

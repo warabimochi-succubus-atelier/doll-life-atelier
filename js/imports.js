@@ -20,7 +20,7 @@ const Imports = (() => {
   // 撮影セットに、元のドール写真を加える。keep：元の写真も保存する（PC のアプリ。アプリの中で切り抜くのに使う）。source：背景と同じ
   async function take(setId, file, keep = false, source = null) {
     const { info, width, height, blob, img } = await Photo.read(file);
-    const [thumb, preview] = await Promise.all([Photo.thumbnail(img), Photo.preview(img)]); // preview は、基準にする物の角を合わせるため
+    const [thumb, preview] = await Promise.all([Photo.thumbnail(img), Photo.preview(img)]); // preview は、足元が切れていないかを調べるのと、実写の影のため
     try {
       const dolls = await Store.dolls();
       return await Store.addTake({ setId, info, width, height, thumb, preview, windowLight: false, dollId: dolls.length === 1 ? dolls[0].id : null, cutout: null, ...(source ? { source } : {}) }, keep ? blob : null);

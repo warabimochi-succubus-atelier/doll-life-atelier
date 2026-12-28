@@ -55,7 +55,7 @@ const BackupView = (() => {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       const c = m.counts;
-      status(`控えを書き出しました（撮影セット ${c.sets}・ドール写真 ${c.takes}・ドール ${c.dolls}・基準にする物 ${c.refs}、${MB(blob.size)} MB）。保存した場所を確かめてください。`);
+      status(`控えを書き出しました（撮影セット ${c.sets}・ドール写真 ${c.takes}・ドール ${c.dolls}、${MB(blob.size)} MB）。保存した場所を確かめてください。`);
     } catch (e) {
       console.error(e);
       status('');
@@ -98,7 +98,7 @@ const BackupView = (() => {
       Backup.check(m, Store.DB_VERSION);
       const c = m.counts ?? {}, when = new Date(m.createdAt).toLocaleString('ja-JP');
       status('');
-      const ok = await ask(`${when} に書き出した控え（撮影セット ${c.sets ?? 0}・ドール写真 ${c.takes ?? 0}・ドール ${c.dolls ?? 0}・基準にする物 ${c.refs ?? 0}）で、今のデータをすべて置き換えます。今のデータは消え、元に戻せません。今のデータを残したいときは、先に「控えを書き出す」で書き出してください。`);
+      const ok = await ask(`${when} に書き出した控え（撮影セット ${c.sets ?? 0}・ドール写真 ${c.takes ?? 0}・ドール ${c.dolls ?? 0}）で、今のデータをすべて置き換えます。今のデータは消え、元に戻せません。今のデータを残したいときは、先に「控えを書き出す」で書き出してください。`);
       if (!ok) return;
       // 中身を確かめて（CRC）から、Blob か型付き配列にする（控えのファイルが途中で動かされても困らないよう、読んだ中身を使う）
       const byName = new Map(list.map((e) => [e.name, e]));

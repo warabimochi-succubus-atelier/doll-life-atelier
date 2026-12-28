@@ -9,7 +9,7 @@
     const [hash, id, option, from] = location.hash.slice(1).split('/'); // 例：#receive、#set/撮影セットの id、#line/撮影セットの id/tilt
     // 撮影ガイドは iPhone で使う。PC では撮影セットの詳細を出す
     if (hash === 'guide') { location.replace(`#set/${id}`); return; }
-    const name = VIEWS.includes(hash) ? hash : VIEWS[0];
+    const name = hash === 'dolls' ? 'settings' : VIEWS.includes(hash) ? hash : VIEWS[0]; // ドールの登録は、0.99.5 で設定の画面へ移した
     const tab = ['set', 'line', 'take', 'compose', 'batch'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・ドール写真・合成・まとめて書き出す画面も、撮影セットのタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
@@ -20,8 +20,7 @@
     scrollTo(0, 0);
     if (name !== 'compose') ComposeView.leave(); // 待っている保存を始めてから、次の画面で読む
     if (name === 'receive') ReceiveView.show();
-    if (name === 'settings') { SettingsView.render(); CutoutSettingsView.render(); }
-    if (name === 'dolls') { DollView.render(); RefView.render(); }
+    if (name === 'settings') { DollView.render(); SettingsView.render(); CutoutSettingsView.render(); }
     if (name === 'set') SetView.showDetail(id);
     else SetView.leave();
     if (name === 'line') LineView.show(id, option, from);

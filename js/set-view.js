@@ -94,7 +94,7 @@ const SetView = (() => {
     $('#set-photo').src = imageUrl('detail', blob);
     $('#set-guide').href = `#guide/${id}`;
     starts(item, $('#set-guide'));
-    for (const mode of ['tilt', 'sun', 'height', 'slope', 'marker']) { const a = $(`#line-${mode}`); if (a) a.href = `#line/${id}/${mode}`; }
+    for (const mode of ['tilt', 'sun', 'height', 'slope']) { const a = $(`#line-${mode}`); if (a) a.href = `#line/${id}/${mode}`; }
     $('#set-name').value = item.name;
     showStatus('');
     $('#set-cropped').hidden = !Shot.maybeCropped(item.width, item.height);

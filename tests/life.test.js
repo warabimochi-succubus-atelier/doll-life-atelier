@@ -76,11 +76,7 @@ test('家で撮る距離と高さは、大きくする倍率で割る。見下�
   assert.equal(Life.guide({ height: 170 }), 0); // 160cm より大きいドールは実物大
 });
 
-test('家と現地の比較も、大きくする倍率で割った値と比べる', () => {
-  const marker = { height: 145 / 4, distance: Guide.spot(set, foot).distance / 4 }, layout = { part: 'full', foot, life: 104 };
-  const r = Take.homeCompare(set, { ...take, marker, layout }, doll);
-  assert.equal(r.heightOff, false); assert.equal(r.near, false); near(r.grow, 4, 1e-9);
-  assert.equal(Take.homeCompare(set, { ...take, marker, layout: { part: 'full', foot } }, doll).near, true); // 実物大なら近すぎる
+test('家で撮った距離の知らせも、大きくする倍率で割った値と比べる', () => {
   assert.deepEqual(plain(Compose.distanceGap(200, 60, 4)), { far: 200, home: 60, want: 50, near: false });
 });
 

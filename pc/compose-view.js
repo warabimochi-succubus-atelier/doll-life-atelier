@@ -828,16 +828,11 @@ const ComposeView = (() => {
   }
   const corners = (r) => [{ x: r.x, y: r.y }, { x: r.x + r.width, y: r.y }, { x: r.x + r.width, y: r.y + r.height }, { x: r.x, y: r.y + r.height }];
 
-  // 書き出す大きさと、基準の物が残っていないか・ドールが切れていないかを知らせる
+  // 書き出す大きさと、ドールが切れていないかを知らせる
   function showCrop() {
     const { set, layout, placed } = now, r = Crop.fit(layout.crop, set), size = Scene.box(now), full = Crop.isFull(layout.crop, set);
     $('#crop-size').textContent = `${full ? '切り取っていません。' : ''}書き出す大きさ：${size.width}×${size.height}`;
-    const marker = (set.marker?.points ?? set.tint?.points) ?? null;
-    const left = marker && !full ? Crop.countInside(r, marker) : 0;
-    const warn = [
-      left ? '基準にした物の角が、まだ範囲の中にあります。' : '',
-      placed.frame && !full && Crop.cutsOff(r, placed.frame) && layout.part !== 'up' ? 'ドールの一部が範囲の外に出ています。' : '',
-    ].join('');
+    const warn = placed.frame && !full && Crop.cutsOff(r, placed.frame) && layout.part !== 'up' ? 'ドールの一部が範囲の外に出ています。' : '';
     $('#crop-warning').textContent = warn;
     $('#crop-warning').hidden = !warn;
   }
@@ -1188,19 +1183,17 @@ const ComposeView = (() => {
   }
 
   function fillFinish() {
-    const { set, take } = now, { weather } = set, tint = Scene.tintOf(now, now.layout);
+    const { weather } = now.set, tint = Scene.tintOf(now, now.layout);
     for (const [key, { input }] of sliders) { input.value = now.finish[key] ?? 0; showValue(key); }
     $('#finish-source').querySelector('[value="real"]').hidden = !now.plate;
     $('#finish-source').value = now.finish.shadowSource === 'real' && !now.plate ? 'pseudo' : now.finish.shadowSource;
     showShadowSliders();
     const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。明るさと色温度は、色合わせの「見くらべて選ぶ」で合わせられます。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
-    const one = (!tint || tint.guessed) && (set.tint || take.tint) ? `色の基準は${set.tint ? 'ドール写真' : '背景'}でまだ測っていないため、明るさと色温度にも使えません。` : '';
     const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
     const near = now.layout.part === 'up' ? '' : 'のドールを置く辺り';
-    $('#finish-weather').textContent = !tint ? one + rest
-      : tint.white ? `色温度は、ドール写真の白い服が${set.tint ? '背景の色の基準' : `背景${near}の色味（控えめにしています）`}と同じ色味になるように決めています。明るさは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値です` : '標準の値です'}。${one}${others}`
-      : tint.guessed ? `色温度は、背景${near}の色味とドール写真の布の色から推し量った値です（控えめにしています）。${one || '色の基準（グレーカードなど）を背景とドール写真の両方に写して測ると、より確かになります。'}${others}`
-      : `明るさと色温度は、背景とドール写真の色の基準から決めています${tint.limited ? '（差が大きく、スライダーの端で止めています。家の照明の色が強すぎるかもしれません）' : ''}。${others}`;
+    $('#finish-weather').textContent = !tint ? rest
+      : tint.white ? `色温度は、ドール写真の白い服が背景${near}の色味（控えめにしています）と同じ色味になるように決めています。明るさは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値です` : '標準の値です'}。${others}`
+      : `色温度は、背景${near}の色味とドール写真の布の色から推し量った値です（控えめにしています）。${others}`;
   }
 
   // 影が付かない理由などを知らせる

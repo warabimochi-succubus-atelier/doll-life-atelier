@@ -1,4 +1,4 @@
-// 色の基準の色の測り方と、色温度・明るさの初めの値（js/tint.js）
+// 色温度の初めの値の推し量り方（js/tint.js）
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, near } = require('./load');
@@ -11,50 +11,14 @@ function image(width, height, color) {
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set([...color(x, y), 255], (y * width + x) * 4);
   return data;
 }
-const square = [{ x: 20, y: 20 }, { x: 80, y: 20 }, { x: 80, y: 80 }, { x: 20, y: 80 }];
-
-test('角で囲まれた面の内側の色を測る（縁の外の色は入れない）', () => {
-  const data = image(100, 100, (x, y) => (x >= 20 && x < 80 && y >= 20 && y < 80 ? [120, 118, 110] : [250, 0, 0]));
-  const r = Tint.sample(data, 100, 100, square);
-  assert.equal(r.ok, true);
-  near(r.color.r, 120, 0.01); near(r.color.g, 118, 0.01); near(r.color.b, 110, 0.01);
-});
-
-test('白く飛んだ・黒くつぶれた・日なたと日陰にまたがる・小さすぎる面は使わない', () => {
-  assert.equal(Tint.sample(image(100, 100, () => [255, 255, 255]), 100, 100, square).reason, 'blown');
-  assert.equal(Tint.sample(image(100, 100, () => [5, 5, 5]), 100, 100, square).reason, 'dark');
-  assert.equal(Tint.sample(image(100, 100, (x) => (x < 50 ? [200, 200, 200] : [60, 60, 60])), 100, 100, square).reason, 'uneven');
-  const tiny = [{ x: 10, y: 10 }, { x: 14, y: 10 }, { x: 14, y: 14 }, { x: 10, y: 14 }];
-  assert.equal(Tint.sample(image(100, 100, () => [120, 120, 120]), 100, 100, tiny).reason, 'small');
-});
-
-test('Finish.adjust に初めの値を入れると、ドール写真の基準の面が背景の基準の面の色になる', () => {
-  const bg = { r: 140, g: 128, b: 112 }, doll = { r: 104, g: 108, b: 112 }; // 背景は暖かい日なた、家は青みのある照明でやや暗い
-  const s = Tint.suggest(bg, doll);
-  assert.ok(s.warmth > 0 && s.brightness > 0 && !s.limited);
-  const data = new Uint8ClampedArray([doll.r, doll.g, doll.b, 255]);
-  Finish.adjust(data, 1, 1, { ...Finish.NEUTRAL, ...s }, null);
-  const l = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  near(l(data), l([bg.r, bg.g, bg.b]), 4, '明るさ');
-  near(data[0] / data[2], bg.r / bg.b, 0.05, '赤と青の比');
-});
-
-test('同じ色なら 0。どちらかがなければ null', () => {
-  assert.deepEqual({ ...Tint.suggest({ r: 120, g: 120, b: 120 }, { r: 120, g: 120, b: 120 }) }, { brightness: 0, warmth: 0, limited: false });
-  assert.equal(Tint.suggest({ r: 160, g: 120, b: 80 }, { r: 80, g: 120, b: 160 }).limited, true); // 色温度の端を超える
-  assert.equal(Tint.suggest(null, { r: 1, g: 1, b: 1 }), null);
-  assert.equal(Tint.suggest({ r: 1, g: 1, b: 1 }, null), null);
-});
-
-test('仕上げの初めの値：色の基準があれば、明るさと色温度だけ置き換える', () => {
+test('仕上げの初めの値：推し量った値があれば、明るさと色温度だけ置き換える', () => {
   const plain = Finish.initial({ weather: '晴れ', template: null });
   const v = Finish.initial({ weather: '晴れ', template: null }, { brightness: -12, warmth: 30 });
-  assert.equal('limited' in v, false);
   assert.equal(v.brightness, -12); assert.equal(v.warmth, 30);
   assert.equal(v.contrast, plain.contrast); assert.equal(v.shadow, plain.shadow);
 });
 
-// ---- 色の基準がないときの推測 ----
+// ---- 布の色からの推測 ----
 
 test('布の色：縁の上と左右の帯の平均。下の帯（床と影）と、色の強い布は使わない', () => {
   const W = 100, H = 100;
@@ -75,12 +39,13 @@ test('背景の光の色味：全体と置く辺りを半分ずつ', () => {
   near(all.r, 120, 0.5); near(all.b, 160, 0.5);
 });
 
-test('推測：色温度だけを色の基準と同じ式で求めて半分にし、明るさは渡した値のままにする', () => {
+test('推測：布が背景と同じ赤と青の比になる色温度の半分にし、明るさは渡した値のままにする', () => {
   const bg = { r: 140, g: 128, b: 112 }, home = { r: 104, g: 108, b: 112 };
-  const full = Tint.suggest(bg, home), g = Tint.guess(bg, home, full.brightness);
-  assert.equal(g.guessed, true);
-  assert.equal(g.brightness, full.brightness);
-  near(g.warmth, full.warmth / 2, 0.51);
+  const g = Tint.guess(bg, home, 10);
+  assert.equal(g.brightness, 10);
+  const data = new Uint8ClampedArray([home.r, home.g, home.b, 255]);
+  Finish.adjust(data, 1, 1, { ...Finish.NEUTRAL, brightness: 10, warmth: g.warmth * 2 }, null);
+  near(data[0] / data[2], bg.r / bg.b, 0.05, '赤と青の比');
   assert.ok(g.warmth > 0);
   // 背景に写っている物が暗くても（草・アスファルト・水面）、ドールを暗くしない。色味が同じなら色温度も同じ
   const dark = { r: bg.r / 2, g: bg.g / 2, b: bg.b / 2 };
@@ -119,13 +84,16 @@ test('白い服：透明な所、白く飛んだ所、しわや影のむら、�
 
 test('白い服の色温度：背景の光と同じ赤と青の比に近づけ、服の元の比は 3 割残す', () => {
   const dress = { r: 192, g: 176, b: 163 }, gray = { r: 120, g: 120, b: 120 };
-  const w = Tint.white(dress, gray, 0, true);
+  const w = Tint.white(dress, gray, 0);
   assert.ok(w < 0, '黄色い服は青へ');
   const data = new Uint8ClampedArray([dress.r, dress.g, dress.b, 255]);
   Finish.adjust(data, 1, 1, { ...Finish.NEUTRAL, warmth: w }, null);
   near(data[0] / data[2], (dress.r / dress.b) ** 0.3, 0.02, '赤と青の比');
-  // 背景の色味が測ったものでないときは、差を半分にする（暖かい背景でも、測ったときほどは暖かくしない）
-  const warm = { r: 140, g: 120, b: 100 };
-  assert.ok(Tint.white(dress, warm, 0, false) < Tint.white(dress, warm, 0, true));
-  assert.equal(Tint.white(null, gray, 0, true), null);
+  // 暖かい背景では、灰色の背景より暖かくする。ただし、写っている物の色にも左右されるので、差は半分にする
+  const warm = { r: 140, g: 120, b: 100 }, half = Tint.white(dress, warm, 0);
+  assert.ok(half > w);
+  const lit = new Uint8ClampedArray([dress.r, dress.g, dress.b, 255]);
+  Finish.adjust(lit, 1, 1, { ...Finish.NEUTRAL, warmth: half }, null);
+  near(lit[0] / lit[2], 1.4 ** 0.5 * (dress.r / dress.b) ** 0.3, 0.02, '半分の差');
+  assert.equal(Tint.white(null, gray, 0), null);
 });
