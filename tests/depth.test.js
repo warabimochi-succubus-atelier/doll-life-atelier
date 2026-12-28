@@ -46,7 +46,7 @@ test('足元の値は、まわりの中央値で読む（細い物に引っ張�
 test('地面だけの背景では、割合が地面の式と同じ min(1, |1 − s|) になる', () => {
   const w = 36, h = 48, horizon = 0.35, map = Depth.pack(ground(w, h, horizon), w, h);
   const footY = 0.95, foot = { x: size.width / 2, y: footY * size.height };
-  const plan = Depth.plan({ set: { ...size, template: null }, layout: { part: 'full', foot }, height: 2000, map }, 50);
+  const plan = Depth.plan({ set: { ...size }, layout: { part: 'full', foot }, height: 2000, map }, 50);
   assert.ok(plan);
   near(plan.sigma, Finish.depthSigma(2000, 50), 1e-9);
   const r = Depth.ratio(map, plan.foot);
@@ -66,13 +66,13 @@ test('地面から立っている物は、その物の距離でぼける（遠�
   assert.ok(r[22 * w + 20] > 0.8); // 同じ高さの地面は遠い
 });
 
-test('アップと手で持つ構図では、奥行きでぼかさない', () => {
+test('アップでは、奥行きでぼかさない', () => {
   const map = { width: 2, height: 2, data: new Uint16Array([1, 1, 1, 1]) };
-  const at = (part, template = null) => Depth.plan({ set: { ...size, template }, layout: { part, foot: { x: 10, y: 10 } }, height: 100, map }, 50);
+  const at = (part, more = {}) => Depth.plan({ set: { ...size, ...more }, layout: { part, foot: { x: 10, y: 10 } }, height: 100, map }, 50);
   assert.equal(at('up'), null);
-  assert.equal(at('full', 'hand'), null);
   assert.ok(at('full'));
-  assert.equal(Depth.plan({ set: { ...size, template: null }, layout: { part: 'full', foot: { x: 10, y: 10 } }, height: 100, map: null }, 50), null);
+  assert.ok(at('full', { template: 'hand' })); // 前の版で選んだ撮り方は使わない（0.99.19）
+  assert.equal(Depth.plan({ set: { ...size }, layout: { part: 'full', foot: { x: 10, y: 10 } }, height: 100, map: null }, 50), null);
 });
 
 test('段の重ね方：割合が段の間なら直線的に変わる', () => {

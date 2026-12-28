@@ -3,8 +3,8 @@
 // データベース doa.atelier
 //   dolls … ドール（keyPath: id）。{ id, name, height, life（最後に選んだ見立ての身長。js/life.js。なければ選んでいない）, standAs・guideWidth（撮影ガイドの初めの大きさ cm と円柱の直径 cm。iPhone で入れる。js/doll.js）, createdAt, updatedAt }
 //   sets … 撮影セット（keyPath: id）。
-//     { id, name, info（Exif.shooting の戻り値）, width, height, thumb（Blob）, cameraHeight, cameraChosen（高さを選んだか。前の版で作ったものにはない）, slope（地面の坂 { angle, direction }。なければ平ら）, weather, story（場面。js/story.js。前の版で作ったものにはない）, template（撮り方）, manual,
-//       spot（撮影ガイドでドールを置く位置）, guideDollId（撮影ガイドの円柱に使うドール。0.98.0 までの guideWidth・guideLife は使わない）, createdAt, updatedAt }
+//     { id, name, info（Exif.shooting の戻り値）, width, height, thumb（Blob）, cameraHeight, cameraChosen（高さを選んだか。前の版で作ったものにはない）, slope（地面の坂 { angle, direction }。なければ平ら）, weather, manual,
+//       spot（撮影ガイドでドールを置く位置）, guideDollId（撮影ガイドの円柱に使うドール。0.98.0 までの guideWidth・guideLife と、0.99.18 までの story（場面）・template（撮り方）は使わない）, createdAt, updatedAt }
 //   takes … ドール写真（keyPath: id、索引: setId）。撮影セットに属し、撮影セットを消すと一緒に消える。
 //     { id, setId, info, width, height, thumb, windowLight, dollId, cutout, layout（置き方。js/compose.js）, finish（仕上げ。js/finish.js。変えるまでは null）, seen（合成の画面で開いたか。layout を保存する前のしるし）, foreground（手前に重ねる所。js/mask.js）, window（窓の中に置くときのガラス。js/pane.js）, createdAt, updatedAt }
 //     cutout は切り抜き PNG。まだなければ null、あれば { width, height, thumb, key（グリーンバックの設定）, model（機械学習のモデル id。js/cutout.js） }

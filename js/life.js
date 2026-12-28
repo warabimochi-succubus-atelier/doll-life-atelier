@@ -7,16 +7,15 @@
 const Life = (() => {
   const OPTIONS = [{ cm: 60, label: '妖精のよう' }, { cm: 100, label: '小さな子ども' }, { cm: 130, label: '小学生くらい' }, { cm: 160, label: '人の等身大' }];
   // 初めの身長（cm）と、立つ位置（写真の上の端からの割合）・大きさを計算できないときの仮の高さ（写真の高さに対する割合）。見本を見くらべて決めた（0.76.0）。
-  // 引きの構図は風景が主役なので小さめ
-  const FIRST = { home: { cm: 130, y: 0.92, tall: 0.45 }, out: { cm: 160, y: 0.92, tall: 0.55 }, far: { cm: 100, y: 0.85, tall: 0.3 } };
+  const FIRST = { home: { cm: 130, y: 0.92, tall: 0.45 }, out: { cm: 160, y: 0.92, tall: 0.55 } };
   const RANGE = [5, 250]; // 選べる範囲（cm）
   const STANDING = 145; // 立って撮ったカメラの高さ（cm）。初めの身長は、この高さで撮った背景での値
   const OLD_STANDING = 100; // 0.75.1 までの決まり：カメラがこれより低い背景は、初めは実物大（cm）
   const GUIDE_FIRST = 160; // 撮影ガイドの大きさの初めの値（cm）
   const SAME = 1.15; // 実物大との比がこれより小さい候補は、実物大と見分けにくいので出さない
 
-  // 背景の種類：引きの構図（far）・家の中（home。天候が「室内」か、家の中の場面）・外（out）
-  const kind = (set) => (set.template === 'far' ? 'far' : set.weather === '室内' || Story.isHome(set.story) ? 'home' : 'out');
+  // 背景の種類：家の中（home。天候が「室内」）・外（out）
+  const kind = (set) => (set.weather === '室内' ? 'home' : 'out');
   const first = (set) => FIRST[kind(set)];
   // ドールごとに、最後に選んだ身長を背景の種類ごとに覚える（doll.lives）。選んでいなければ undefined
   const kept = (doll, set) => doll?.lives?.[kind(set)];
@@ -32,12 +31,12 @@ const Life = (() => {
   const body = (layout, doll) => doll?.height ?? (layout?.heightMode === 'custom' ? layout.customHeight : null) ?? null;
 
   const scale = (cm, real) => (cm > 0 && real > 0 ? cm / real : 1);
-  // まだ選んでいないときの身長。手持ちの構図と、この身長より大きいドールは実物大
+  // まだ選んでいないときの身長。この身長より大きいドールは実物大
   function auto(cm, set, real) {
     const fit = Math.min(RANGE[1], Math.round(cm * low(set)));
-    return set.template === 'hand' || fit < real ? 0 : fit;
+    return fit < real ? 0 : fit;
   }
-  const oldAuto = (cm, set, real) => (set.cameraHeight < OLD_STANDING || set.template === 'hand' || cm < real ? 0 : cm);
+  const oldAuto = (cm, set, real) => (set.cameraHeight < OLD_STANDING || cm < real ? 0 : cm);
 
   // 実物の何倍にするか
   function ratio({ set, layout, doll }) {
@@ -46,7 +45,7 @@ const Life = (() => {
   }
 
   // 撮影ガイド（iPhone）で使う身長（cm。0 は実物大）。ドールの設定 standAs、まだなければ GUIDE_FIRST。
-  // カメラの高さや、前の版で選んだ場面・撮り方では変えない（低い位置から撮った背景で大きく写るのは、人を撮るときと同じ。調整は PC で行う）。ドールの身長以下なら実物大
+  // カメラの高さでは変えない（低い位置から撮った背景で大きく写るのは、人を撮るときと同じ。調整は PC で行う）。ドールの身長以下なら実物大
   function guide(doll) {
     const cm = doll?.standAs ?? GUIDE_FIRST;
     return cm <= (doll?.height ?? 0) ? 0 : cm;

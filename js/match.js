@@ -50,16 +50,11 @@ const Match = (() => {
     return { key: 'roll', level: lv, diff, message };
   }
 
-  // template：撮影セットの構図（Shot.TEMPLATES の id）
-  function focal(bg, doll, template) {
+  function focal(bg, doll) {
     if (!known(bg, doll) || bg <= 0 || doll <= 0) return missing('focal');
     const ratio = Math.max(bg, doll) / Math.min(bg, doll);
     const lv = level(ratio, LIMITS.focal);
     const name = (v) => `${zoomLabel(v)}（${Math.round(v)}mm）`;
-    // 引きの構図は、ガイドで「離れてズームで撮る」と案内している。遠近感を決めるのは倍率ではなく距離なので、望遠側の違いは問題にしない
-    if (template === 'far' && doll > bg && lv !== 'ok') {
-      return { key: 'focal', level: 'ok', diff: ratio, message: `背景は${name(bg)}、ドールは${name(doll)}ですが、引きの構図なのでこのままで使えます` };
-    }
     const message = lv === 'ok' ? '焦点距離はほぼ同じです' : `背景は${name(bg)}、ドールは${name(doll)}で撮っています`;
     return { key: 'focal', level: lv, diff: ratio, message };
   }
@@ -76,14 +71,14 @@ const Match = (() => {
   }
 
   // まとめて比べる。bg / doll：{ pitch, roll, focal35, lookDown, light }。
-  // template：撮影セットの構図。windowLight：ドールを窓からの日差しで撮ったか（撮ったときだけ光の向きを比べる）
+  // windowLight：ドールを窓からの日差しで撮ったか（撮ったときだけ光の向きを比べる）
   // lookDown が両方にあれば、上下の傾きの代わりにそれで判定する。
   // overall：いちばん悪い段階。比べられる項目が1つもなければ unknown
-  function compare(bg, doll, { template = null, windowLight = false } = {}) {
+  function compare(bg, doll, { windowLight = false } = {}) {
     const items = [
       known(bg.lookDown, doll.lookDown) ? lookDown(bg.lookDown, doll.lookDown) : pitch(bg.pitch, doll.pitch),
       roll(bg.roll, doll.roll),
-      focal(bg.focal35, doll.focal35, template),
+      focal(bg.focal35, doll.focal35),
       ...(windowLight ? [light(bg.light, doll.light)] : []),
     ];
     const overall = ['retake', 'fix', 'ok'].find((l) => items.some((x) => x.level === l)) || 'unknown';

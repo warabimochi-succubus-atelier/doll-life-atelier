@@ -28,15 +28,12 @@ test('座りなどの高さは、体の割合のまま大きくする', () => {
   near(place({ life: 100, heightMode: 'custom', customHeight: 40 }, { d: null }).life, 100, 1e-9); // ドールを選んでいなければ、入れた高さを身長とみなす
 });
 
-test('まだ選んでいないとき：立って撮った背景は最後に選んだ身長（なければ、外は 160cm・家の中は 130cm・引きの構図は 100cm）、手持ち・大きいドールは実物大', () => {
+test('まだ選んでいないとき：立って撮った背景は最後に選んだ身長（なければ、外は 160cm・家の中は 130cm）、大きいドールは実物大', () => {
   const at = (s, d) => place(Life.start(d, { ...set, ...s }), { s: { ...set, ...s }, d }).life;
   near(at({}, doll), 160, 1e-9);
   near(at({ weather: '室内' }, doll), 130, 1e-9);
-  near(at({ story: 'hall' }, doll), 130, 1e-9);
-  near(at({ weather: '曇り', story: 'walk' }, doll), 160, 1e-9);
-  near(at({ template: 'far' }, doll), 100, 1e-9);
+  for (const s of [{ story: 'hall' }, { template: 'far' }, { template: 'hand' }]) near(at(s, doll), 160, 1e-9); // 前の版で選んだ場面と撮り方は使わない（0.99.19）
   near(at({}, { ...doll, lives: { out: 0 } }), 26, 1e-9);
-  near(at({ template: 'hand' }, doll), 26, 1e-9);
   near(at({}, { height: 170 }), 170, 1e-9);
   assert.equal(place({ part: 'up', life: 100 }).life, null);
 });
@@ -63,7 +60,7 @@ test('低い位置から撮った背景でも、初めは立って撮ったと�
 
 test('0.75.1 までに置いて、大きさを選んでいない合成は変わらない', () => {
   const old = (s) => place({ life: 100, lifeAuto: true }, { s: { ...set, ...s } }).life;
-  near(old({}), 100, 1e-9); near(old({ cameraHeight: 70 }), 26, 1e-9); near(old({ template: 'hand' }), 26, 1e-9);
+  near(old({}), 100, 1e-9); near(old({ cameraHeight: 70 }), 26, 1e-9);
 });
 
 test('家で撮る距離と高さは、大きくする倍率で割る。見下ろす角度は変わらない', () => {
@@ -102,7 +99,6 @@ test('撮影ガイドの大きさ：ドールの設定、なければ 160cm', ()
 
 test('PC：まだ置いていないドール写真は、背景に合わせた初めの大きさで比べる', () => {
   const cm = (s) => Life.forTake({ ...set, ...s }, {}, doll) * doll.height;
-  near(cm({}), 160, 1e-9); near(cm({ weather: '室内' }), 130, 1e-9); near(cm({ story: 'hall' }), 130, 1e-9);
-  near(cm({ template: 'far' }), 100, 1e-9); near(cm({ template: 'hand' }), 26, 1e-9);
+  near(cm({}), 160, 1e-9); near(cm({ weather: '室内' }), 130, 1e-9);
   near(cm({ cameraHeight: 40 }), 44, 1e-9); near(cm({ cameraHeight: 15 }), 26, 1e-9);
 });

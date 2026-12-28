@@ -45,7 +45,7 @@ const SetView = (() => {
       starts(s, el('a', { className: 'set', href: !withTakes && Guide.ready(s) ? `#guide/${s.id}` : `#set/${s.id}` },
         withTakes ? pairThumbs(s, dolls[i]) : thumbImage(s),
         el('span', { className: 'set-name', textContent: s.name }),
-        el('span', { className: 'set-sub', textContent: withTakes ? [dolls[i].length ? `ドール写真 ${dolls[i].length} 枚` : 'ドール写真はまだです', Story.summary(s)].filter(Boolean).join('・') : s.weather ?? '' }))),
+        el('span', { className: 'set-sub', textContent: withTakes ? [dolls[i].length ? `ドール写真 ${dolls[i].length} 枚` : 'ドール写真はまだです', s.weather].filter(Boolean).join('・') : s.weather ?? '' }))),
       ...(withTakes ? [] : [deleteButton(s)]))));
   }
 
@@ -129,8 +129,6 @@ const SetView = (() => {
     $('#set-weather').value = item.weather ?? '';
     if (!item.weatherGuess) guessWeather(item, blob);
     if (withTakes) {
-      $('#set-story').value = Story.find(item.story)?.id ?? '';
-      $('#set-template').value = Shot.TEMPLATES.some((t) => t.id === item.template) ? item.template : '';
     }
     // iPhone では、天候を畳んでおく。決まっていないときだけ開いておく
     if ($('#set-weather-box')) $('#set-weather-box').open = !item.weather;
@@ -206,8 +204,6 @@ const SetView = (() => {
     $('#manual-sun-line').hidden = !shadowLine;
     $('#manual-sun-line').textContent = r.fromLine.sun ? `写真の影から求めた向き（${Shot.sunText(r.sunDirection)}）を使っています。上で選ぶと、そちらに替わります。` : '引いた線から太陽の向きを求められません。カメラの倍率と傾きを補うか、線を引き直してください。';
     if (withTakes) {
-      $('#set-template-text').textContent = Shot.TEMPLATES.find((x) => x.id === current.template)?.text ?? '';
-      $('#set-story-text').textContent = Story.note(current.story, current.weather);
       showMatches();
     }
     // 畳んだままでも、今の天候が分かるようにする（iPhone）
@@ -240,9 +236,6 @@ const SetView = (() => {
 
   const option = (value, label) => el('option', { value, textContent: label });
   $('#set-weather').append(option('', '選んでください'), ...Shot.WEATHERS.map((w) => option(w, w)));
-  // 場面と撮り方を選ぶのは PC だけ（影・ぼかしの計算と、合成の初めの大きさに使う）
-  if (withTakes) $('#set-story').append(option('', '選んでください'), ...['外', '家の中'].map((place) => { const g = el('optgroup', {}, ...Story.LIST.filter((s) => s.place === place).map((s) => option(s.id, s.label))); g.label = place; return g; }));
-  if (withTakes) $('#set-template').append(option('', 'ふつう（置いて撮る）'), ...Shot.TEMPLATES.map((t) => option(t.id, t.label)));
   $('#manual-focal35').append(option('', '選んでください'), ...Shot.ZOOMS.map((z) => option(z.value, z.label)));
   $('#manual-region').append(option('', '選んでください'), ...Shot.REGIONS.map((r) => option(r.id, r.label)));
   $('#manual-sunDirection').append(option('', '選んでください'), ...Shot.SUN_DIRECTIONS.map((d) => option(d.value, d.label)));
@@ -285,8 +278,6 @@ const SetView = (() => {
       await Store.updateSet(item.id, { info, weatherGuess: guess });
     } catch (e) { console.error(e); }
   }
-  if (withTakes) $('#set-story').addEventListener('change', (e) => save({ story: e.target.value || null }));
-  if (withTakes) $('#set-template').addEventListener('change', (e) => save({ template: e.target.value || null }));
   $('#set-camera').addEventListener('change', (e) => {
     const custom = e.target.value === 'custom';
     $('#set-camera-custom').hidden = !custom;

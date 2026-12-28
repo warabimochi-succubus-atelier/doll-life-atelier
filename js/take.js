@@ -48,7 +48,7 @@ const Take = (() => {
     const look = Compose.lookDown({ set, take });
     return Match.compare(
       { ...bg, light: sun(bg, set.weather), lookDown: look?.bg }, { ...doll, light: sun(doll, null), lookDown: look?.doll },
-      { template: set.template, windowLight: Boolean(take.windowLight) },
+      { windowLight: Boolean(take.windowLight) },
     );
   }
 

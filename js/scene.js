@@ -81,7 +81,7 @@ const Scene = (() => {
   function initialFinish(s, layout) {
     const set = inWindow(s) && s.window.out && s.set.weather === '室内' ? { ...s.set, weather: '曇り' } : s.set;
     return {
-      ...Finish.initial(set, tintOf({ ...s, set }, layout), Finish.depthReady(set, layout.part) || Boolean(s.depthMap && Depth.ready(set, layout.part))),
+      ...Finish.initial(set, tintOf({ ...s, set }, layout), Finish.depthReady(set, layout.part) || Boolean(s.depthMap && Depth.ready(layout.part))),
       ...(inWindow(s) ? Pane.finish(s.window, set.weather) : {}),
       ...(s.take.plate ? { shadowSource: 'real', shadow: 100 } : {}),
     };
