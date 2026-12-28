@@ -185,7 +185,7 @@
               <p>この背景に立たせる、うちの子の写真を選びます。<br>背景に合う順に並ぶので、見くらべて選べます。</p>
               <button type="button" class="btn btn-primary" id="take-pick">ドール写真を選ぶ</button>
             </div>
-            <p class="hint" id="take-next" hidden>写真を押すと、切り抜きと合成に進みます。</p>
+            <p class="hint" id="take-next" hidden>写真を押すと、合成に進みます。マウスを合わせると、切り抜く前の写真も見られます。</p>
             <ul class="sets" id="take-list"></ul>
             <div class="pair-cut">
               <label class="check"><input type="checkbox" id="cut-auto"> 切り抜きがまだのドール写真を、自動で切り抜く（機械学習）</label>
@@ -404,9 +404,15 @@
     </section>
 
     <section class="view" data-view="compose" hidden>
-      <p><a class="back" id="compose-back">‹ ドール写真</a></p>
+      <div class="compose-top">
+        <a class="back" id="compose-back">‹ うちの子撮影セット</a>
+        <span class="compose-photo" id="compose-photo" hidden>
+          <button type="button" class="btn btn-small" id="compose-source">元の写真を見る</button>
+          <a class="btn btn-small" id="compose-recut">切り抜きを直す</a>
+        </span>
+      </div>
       <p class="empty" id="compose-loading" hidden>読み込み中…</p>
-      <p class="empty" id="compose-missing" hidden>合成に使う写真を読み込めませんでした。ドール写真の画面で、切り抜きを読み込んでください。</p>
+      <p class="empty" id="compose-missing" hidden>合成に使う写真を読み込めませんでした。<a id="compose-missing-take">ドール写真の画面</a>で、切り抜けているかを確かめてください。</p>
       <div id="compose-body" class="pc-split" hidden>
         <div class="pc-left">
           <div class="compose-head">
@@ -424,6 +430,8 @@
           <p class="compose-info" id="compose-info" role="status"></p>
           <p class="compose-look" id="compose-look" hidden></p>
           <p class="compose-look" id="compose-distance" hidden></p>
+          <p class="compose-info warn" id="compose-match" hidden></p>
+          <p class="compose-info warn" id="compose-foot" hidden></p>
           <p class="error" id="compose-error" role="alert" hidden></p>
           <div class="tools">
             <button type="button" class="btn btn-small" id="compose-zoom" aria-pressed="false">拡大して見る</button>
@@ -766,7 +774,7 @@
       <p><a href="#sets" class="back">‹ うちの子撮影セットの一覧</a></p>
       <h2>まとめて書き出す</h2>
       <p class="hint">保存してある合成を選んで、画像を一度に書き出します。合成の画面で決めた配置と仕上げを、そのまま使います。</p>
-      <p class="empty" id="batch-empty" hidden>書き出せる合成がまだありません。<br>ドール写真の「合成する」で、ドールを背景に置いてください。</p>
+      <p class="empty" id="batch-empty" hidden>書き出せる合成がまだありません。<br>うちの子撮影セットでドール写真を押して、合成の画面を開いてください。</p>
       <div class="pc-split" id="batch-body" hidden>
         <div>
           <div class="pc-actions">
@@ -989,6 +997,11 @@
     <button type="button" class="btn" id="photo-close">閉じる</button>
   </dialog>
 
+  <dialog id="source-dialog" class="photo-dialog" aria-label="切り抜く前のドール写真">
+    <img id="source-photo" alt="切り抜く前のドール写真">
+    <button type="button" class="btn" id="source-close">閉じる</button>
+  </dialog>
+
   <dialog id="photo-delete-dialog" class="dialog" aria-labelledby="photo-delete-title">
     <h2 id="photo-delete-title">この写真を消しますか？</h2>
     <p id="photo-delete-text"></p>
@@ -1139,6 +1152,7 @@
   <script src="pc/cut-busy.js"></script>
   <script src="pc/cut-queue.js"></script>
   <script src="pc/line-view.js"></script>
+  <script src="pc/foot-cut.js"></script>
   <script src="pc/take-view.js"></script>
   <script src="pc/cutout-settings-view.js"></script>
   <script src="pc/backup-view.js"></script>
@@ -1147,6 +1161,7 @@
   <script src="js/settings-view.js"></script>
   <script src="js/about-view.js"></script>
   <script src="pc/compose-switch.js"></script>
+  <script src="pc/compose-source.js"></script>
   <script src="pc/compose-view.js"></script>
   <script src="pc/receive.js"></script>
   <script src="pc/inbox.js"></script>

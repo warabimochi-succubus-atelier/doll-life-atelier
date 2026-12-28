@@ -116,13 +116,15 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   guide-qr-view.js          iPhone の撮影ガイドを入れる QR コード
   line-view.js              写真に線を引く画面
   take-view.js              ドール写真の画面
-  pair-peek.js              撮影セットの一覧で、背景とドール写真を大きく出す
+  foot-cut.js               足元が写真の下の端で切れていないかを、画像を読んで調べる
+  pair-peek.js              マウスを合わせた撮影セットやドール写真（切り抜き前と後）を大きく出す
   cut-busy.js               切り抜いている間の、経った秒数
   cut-queue.js              ドール写真をまとめて切り抜く
   compose-view.js           合成の画面（配置、仕上げ、書き出し）
   photos-view.js            できあがった写真の画面
   outbox.js                 できあがった写真の保存（IndexedDB）と、iPhone への送り出し
   compose-switch.js         合成の画面の、ドール写真の切り替え
+  compose-source.js         合成の画面の、元の写真を見る窓と、撮り直しの知らせ
   compose-pc.js             合成の画面のタブと「iPhone へ送る」
   choice-view.js            大きさや色を見くらべて選ぶ画面
   stand-view.js             丸い台のスタンドを消す窓

@@ -103,46 +103,17 @@ const TakeView = (() => {
     showMl();
   }
 
-  // 足元が元の写真の端で切れていれば知らせる。画像を読んで調べるので、切り抜きか消した所が変わったときだけ調べ直す
-  const CUT_SCAN = 800; // 調べるときの、元の写真の長辺（画素）
-  const CUT_ERROR = 15; // 切り抜きを元の写真の中に見つけられたとみなす、明るさの差の上限（合っていれば 3 ほど、大きさが違うと 20 を超える）
-  let cutKey = '', cutFound = null;
+  // 足元が元の写真の端で切れていれば知らせる（調べ方は pc/foot-cut.js）
+  let cutKey = 0;
   async function showCut() {
-    const t = take, show = () => { const text = Take.cutNote(cutFound, t.layout?.part ?? null); $('#cutout-cut').textContent = text; $('#cutout-cut').hidden = !text; };
-    const c = t.cutout, key = c ? [t.id, c.width, c.height, c.thumb.size, t.erase ? t.erase.data.reduce((a, v) => a + v, 0) : 0].join() : '';
-    if (key === cutKey) { show(); return; }
-    cutKey = key;
-    cutFound = null;
-    show();
-    if (!c || !Take.fits(t, c)) return;
-    try {
-      const found = await findCut(t);
-      if (take?.id !== t.id || cutKey !== key) return;
-      cutFound = found;
-      show();
-    } catch (e) { console.error(e); if (cutKey === key) cutKey = ''; }
-  }
-  async function findCut(t) {
-    const k = Math.min(1, CUT_SCAN / Math.max(t.width, t.height)), size = (v) => Math.max(1, Math.round(v * k));
-    const same = t.cutout.width === t.width && t.cutout.height === t.height, photo = { width: size(t.width), height: size(t.height) };
-    if (!same && !t.preview) return null; // 前の版で読み込んだドール写真には、位置を比べる縮小版がない
-    const img = await Photo.decode(await Store.photo(t.id));
-    const read = (scale) => { const width = size(t.cutout.width / scale), height = size(t.cutout.height / scale); return { width, height, data: pixelsOf(img, width, height) }; };
-    let cut = null, y = 0;
-    if (same) cut = read(1);
-    else {
-      const original = { values: Align.gray(pixelsOf(await Photo.decode(t.preview), photo.width, photo.height)), ...photo };
-      let error = CUT_ERROR;
-      for (const scale of Take.cutoutScales(t)) {
-        const c = read(scale), alpha = Uint8ClampedArray.from({ length: c.width * c.height }, (_, n) => c.data[n * 4 + 3]);
-        const at = Align.find(original, { values: Align.gray(c.data), alpha, width: c.width, height: c.height });
-        if (at && at.error < error) { error = at.error; cut = c; y = at.y; }
-      }
-      if (!cut) return null;
-    }
-    const erase = Scene.snapshot(Mask.restoreSingle(t.erase, t.cutout));
-    if (erase) Mask.applyErase(cut.data, cut.width, cut.height, erase);
-    return Take.bottomCut(cut, photo, y);
+    const t = take, mine = ++cutKey;
+    $('#cutout-cut').hidden = true;
+    if (!t.cutout) return;
+    const found = await FootCut.find(t);
+    if (take?.id !== t.id || cutKey !== mine) return;
+    const text = Take.cutNote(found, t.layout?.part ?? null);
+    $('#cutout-cut').textContent = text;
+    $('#cutout-cut').hidden = !text;
   }
 
   // ---- 白い服を色の基準にする ----
@@ -184,7 +155,7 @@ const TakeView = (() => {
       // 切り抜きの長辺 512px の縮小版で測る（平均を取るだけなので足りる）
       const img = await Photo.decode(await Store.photo(t.id)), k = Math.min(1, 512 / Math.max(t.cutout.width, t.cutout.height));
       const w = Math.max(1, Math.round(t.cutout.width * k)), h = Math.max(1, Math.round(t.cutout.height * k));
-      const r = Tint.spot(pixelsOf(img, w, h), w, h, x * w, y * h);
+      const r = Tint.spot(FootCut.pixelsOf(img, w, h), w, h, x * w, y * h);
       if (take?.id !== t.id) return;
       if (!r.ok) { showWhite(WHITE_REASONS[r.reason]); return; }
       picking = false;
@@ -194,15 +165,6 @@ const TakeView = (() => {
       showWhite('色を測れませんでした。もう一度試してください。');
     }
   });
-
-  // 画像を w × h の Canvas に描いて、画素を読む
-  function pixelsOf(img, w, h) {
-    const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d', { willReadFrequently: true });
-    x.drawImage(img, 0, 0, w, h);
-    const data = x.getImageData(0, 0, w, h).data;
-    c.width = c.height = 0;
-    return data;
-  }
 
   async function save(changes, blob) {
     const id = take.id;
@@ -461,5 +423,5 @@ const TakeView = (() => {
     }
   });
 
-  return { show, leave };
+  return { show, leave, NAMES };
 })();

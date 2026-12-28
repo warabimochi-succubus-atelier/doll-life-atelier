@@ -393,7 +393,7 @@ const ReceiveView = (() => {
       const others = dolls.slice(1), off = bg ? dolls.filter((p) => Pairing.compare(bg, p).overall === 'retake').length : 0;
       parts.push(el('p', { className: 'pc-also-title', textContent: `ほかに ${others.length} 枚を選んでいます` }),
         el('div', { className: 'pc-also' }, ...others.map((p) => (p.url ? el('img', { src: p.url, alt: when(p.info.time), title: when(p.info.time) }) : el('span', { textContent: when(p.info.time) })))));
-      if (off) parts.push(el('p', { className: 'hint', textContent: `この背景に合わない写真が ${off} 枚あります。加えてから、ドール写真の画面で合う度合いを確かめられます。` }));
+      if (off) parts.push(el('p', { className: 'hint', textContent: `この背景に合わない写真が ${off} 枚あります。加えてから、うちの子撮影セットの画面で合う度合いを確かめられます。` }));
     }
     const actions = el('div', { className: 'pc-actions' });
     if (bg && doll && m < n) parts.push(el('p', { className: 'hint', textContent: `${n > 1 ? `選んだうちの ${n - m} 枚` : 'このドール写真'}は、この撮影セットに加え済みです。` }));

@@ -139,6 +139,13 @@ const SetView = (() => {
     if (pick && !takes.length) $('#take-pick').click();
   }
 
+  // 切り抜きがあれば合成へ、まだならドール写真の画面へ進む。切り抜く前の写真は、マウスを合わせたときに見せる（pc/pair-peek.js）
+  function takeLink(t, ...children) {
+    const a = el('a', { className: 'set', href: `#${t.cutout ? 'compose' : 'take'}/${t.id}` }, ...children);
+    a.dataset.before = imageUrl('detail', t.thumb);
+    return a;
+  }
+
   // ドール写真の一覧（PC）。まとめての切り抜き（pc/cut-queue.js）にも知らせる
   let badges = []; // 一覧のドール写真と、合う度合いの印 { take, badge }
   function showTakes(takes) {
@@ -146,7 +153,7 @@ const SetView = (() => {
     $('#take-none').hidden = takes.length > 0;
     $('#take-next').hidden = !takes.length;
     $('#take-list').replaceChildren(...badges.map(({ take: t, badge }) => el('li', {},
-      el('a', { className: 'set', href: `#take/${t.id}` },
+      takeLink(t,
         takeImage('detail', t),
         el('span', { className: 'set-match' }, badge),
         el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })))),
