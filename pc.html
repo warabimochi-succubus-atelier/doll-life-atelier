@@ -472,6 +472,8 @@
             <a href="#settings" class="btn btn-small" id="compose-who-none" hidden>「設定」でドールを登録する</a>
           </div>
           <div class="stage live" id="compose-stage"><canvas id="compose-canvas" role="img" aria-label="合成の見本"></canvas></div>
+          <!-- 同じ撮影セットのドール写真の切り替え（pc/compose-switch.js） -->
+          <ul class="compose-switch" id="compose-switch" aria-label="同じ撮影セットのドール写真" hidden></ul>
           <p class="compose-info" id="compose-info" role="status"></p>
           <p class="compose-look" id="compose-look" hidden></p>
           <p class="compose-look" id="compose-distance" hidden></p>
@@ -1197,6 +1199,7 @@
   <script src="js/doll-view.js"></script>
   <script src="js/settings-view.js"></script>
   <script src="js/about-view.js"></script>
+  <script src="pc/compose-switch.js"></script>
   <script src="pc/compose-view.js"></script>
   <script src="pc/receive.js"></script>
   <script src="pc/inbox.js"></script>

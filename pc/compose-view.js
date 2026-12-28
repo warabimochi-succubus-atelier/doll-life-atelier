@@ -51,6 +51,7 @@ const ComposeView = (() => {
     showUndo();
     // 初めの配置のままでよいときも「まとめて書き出す」に出せるように、開いたことを残す。置き方は保存しない（ドールや場面を後で選んだとき、初めの大きさが変わるように）
     if (!s.take.layout && !s.take.seen) Store.updateTake(id, { seen: true }).catch((e) => console.error(e));
+    ComposeSwitch.show(s.take);
     checkDepthMissing();
     checkGlassFiles();
     autoDepth(s);
@@ -69,6 +70,7 @@ const ComposeView = (() => {
 
   function leave() {
     flush();
+    ComposeSwitch.hide();
     opening++;
     for (const t of Object.keys(PICKS)) if (PICKS[t].timer) savePick(t);
     if (eraseTimer) saveErase();
