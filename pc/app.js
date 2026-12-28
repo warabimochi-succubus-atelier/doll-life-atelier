@@ -6,6 +6,7 @@
 
   const VIEWS = $$('.view').map((v) => v.dataset.view);
   function showView() {
+    document.activeElement?.blur?.(); // 書きかけの入力欄を、前の画面があるうちに保存させる（「戻る」では、欄を離れる前に画面が変わるため）
     const [hash, id, option, from] = location.hash.slice(1).split('/'); // 例：#receive、#set/撮影セットの id、#line/撮影セットの id/tilt
     // 撮影ガイドは iPhone で使う。PC では撮影セットの詳細を出す
     if (hash === 'guide') { location.replace(`#set/${id}`); return; }

@@ -177,6 +177,8 @@ const SetView = (() => {
   // 撮影情報と計算した値の一覧（dt と dd）。撮影ガイドの「背景の情報」でも使う
   const factList = (item) => Shot.facts(item).flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v ?? '不明', className: v === null ? 'unknown' : '' })]);
 
+  const LACK = { focal35: 'カメラの倍率', pitch: '上下の傾き', time: '撮影した日時', region: '地域', sunDirection: '太陽の方向' };
+
   // 計算した値の一覧と、補う入力欄の表示
   function render() {
     showGuess();
@@ -184,6 +186,12 @@ const SetView = (() => {
     $('#set-facts').replaceChildren(...factList(current));
     for (const f of document.querySelectorAll('[data-missing]')) f.hidden = !r.missing.includes(f.dataset.missing);
     $('#set-manual').hidden = r.missing.length === 0;
+    // 補う欄は組の下にあって見えにくいので、足りないときは上でも知らせる（PC）
+    if (withTakes) {
+      const given = (v) => v !== undefined && v !== null, lack = r.missing.filter((k) => !given(current.manual[k]) && !given(current.manual[LINE[k]])); // missing は、手で補った後も入っている
+      $('#set-lack').hidden = lack.length === 0;
+      $('#set-lack-text').textContent = `この背景には、足りない撮影情報があります（${lack.map((k) => LACK[k]).join('・')}）。補うと、大きさや光の向きがより確かになります。`;
+    }
     // 引いた線から求めた値を使っているとき
     const { tiltLine, shadowLine } = current.manual;
     $('#manual-tilt-line').hidden = !tiltLine;
@@ -231,6 +239,10 @@ const SetView = (() => {
   $('#manual-focal35').append(option('', '選んでください'), ...Shot.ZOOMS.map((z) => option(z.value, z.label)));
   $('#manual-region').append(option('', '選んでください'), ...Shot.REGIONS.map((r) => option(r.id, r.label)));
   $('#manual-sunDirection').append(option('', '選んでください'), ...Shot.SUN_DIRECTIONS.map((d) => option(d.value, d.label)));
+  if (withTakes) $('#set-lack-go').addEventListener('click', () => {
+    $('#set-manual').scrollIntoView({ block: 'center' });
+    $('#set-manual').querySelector('[data-missing]:not([hidden]) :is(input, select)')?.focus({ preventScroll: true });
+  });
   $('#set-name').addEventListener('change', (e) => {
     const name = e.target.value.trim().slice(0, 100);
     if (name) save({ name });

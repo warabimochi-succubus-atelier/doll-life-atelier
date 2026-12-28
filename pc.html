@@ -167,6 +167,10 @@
       <p><a href="#sets" class="back">‹ うちの子撮影セットの一覧</a></p>
       <p class="empty" id="set-missing" hidden>この撮影セットは見つかりませんでした。</p>
       <div id="set-body" hidden>
+        <div class="note pair-lack" id="set-lack" hidden>
+          <span id="set-lack-text"></span>
+          <button type="button" class="btn btn-small" id="set-lack-go">下で補う</button>
+        </div>
         <!-- 背景とドール写真を組み合わせる場所だと分かるように、いちばん上に「背景 ＋ ドール写真」を並べる -->
         <div class="pair">
           <section class="pair-bg" aria-labelledby="pair-bg-title">
@@ -355,6 +359,7 @@
             </div>
           </div>
           <p class="hint" id="cutout-source" hidden></p>
+          <p class="note" id="cutout-erased" hidden>この切り抜きには、合成の画面で消した所（スタンドなど）があります。切り抜き直すか、別の切り抜きを選ぶと、消した所は元に戻ります。</p>
           <div id="ml-box">
             <div class="field" id="ml-model-field" hidden>
               <label for="ml-model">切り抜きのモデル</label>
@@ -461,6 +466,11 @@
             <p class="hint" id="compose-hint"></p>
             <button type="button" class="btn btn-small" id="compose-undo" disabled>置き方を元に戻す</button>
           </div>
+          <div class="note" id="compose-who" role="group" aria-labelledby="compose-who-label" hidden>
+            <span id="compose-who-label">写っているドールを選ぶと、大きさを計算します。</span>
+            <span id="compose-who-buttons" class="compose-who"></span>
+            <a href="#settings" class="btn btn-small" id="compose-who-none" hidden>「設定」でドールを登録する</a>
+          </div>
           <div class="stage live" id="compose-stage"><canvas id="compose-canvas" role="img" aria-label="合成の見本"></canvas></div>
           <p class="compose-info" id="compose-info" role="status"></p>
           <p class="compose-look" id="compose-look" hidden></p>
@@ -515,7 +525,7 @@
                   <input id="compose-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-camera-error">
                   <p class="error" id="compose-camera-error" hidden>1〜500の数値で入力してください</p>
                 </div>
-                <p class="hint" id="compose-camera-hint">大きさは、この高さをもとに計算します。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
+                <p class="hint" id="compose-camera-hint">大きさは、この高さをもとに計算します。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。この背景を使う、すべての合成に反映されます。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
               </div>
               <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
               <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を初めの値に戻す</button>
@@ -568,6 +578,7 @@
               <div class="tools">
                 <button type="button" class="btn btn-small" id="finish-reset">初めの値に戻す</button>
                 <button type="button" class="btn btn-small" id="finish-plain">元の色にする</button>
+                <button type="button" class="btn btn-small" id="finish-undo" hidden>元に戻す</button>
               </div>
             </div>
           </div>
@@ -596,6 +607,7 @@
               <div class="tools">
                 <button type="button" class="btn btn-small" id="erase-edit" aria-pressed="false">なぞる</button>
                 <button type="button" class="btn btn-small" id="erase-clear">すべて戻す</button>
+                <button type="button" class="btn btn-small" id="erase-undo" hidden>元に戻す</button>
               </div>
               <p class="hint" id="erase-hint" hidden>左の見本のドールをなぞります。消す所は青で示し、マウスのボタンを離すとドールから消えます。細かい所は「拡大して見る」で大きくしてからなぞると楽です。終わったら「なぞり終える」を押します。</p>
               <p class="error" id="erase-error" role="alert" hidden>消した所を保存できませんでした。端末の空き容量を確かめてください。</p>
@@ -617,6 +629,7 @@
               <div class="tools">
                 <button type="button" class="btn btn-small" id="sharp-edit" aria-pressed="false">なぞる</button>
                 <button type="button" class="btn btn-small" id="sharp-clear">すべて戻す</button>
+                <button type="button" class="btn btn-small" id="sharp-undo" hidden>元に戻す</button>
               </div>
               <p class="hint" id="sharp-hint" hidden>左の見本の、ぼかさずに残したい所をなぞります。くっきり残す所は黄色で示します。終わったら「なぞり終える」を押します。</p>
               <p class="error" id="sharp-error" role="alert" hidden>くっきり残す所を保存できませんでした。端末の空き容量を確かめてください。</p>

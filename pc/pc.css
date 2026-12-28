@@ -157,6 +157,9 @@ button.photo-open { cursor: zoom-in; }
 .pair-thumbs img { border-radius: 10px; }
 .pair-thumbs span:not(.pair-slot) { color: var(--ink-2); font-size: 18px; font-weight: 700; }
 .pair-slot { display: grid; place-items: center; aspect-ratio: 1; padding: 8px; border: 2px dashed var(--accent); border-radius: 10px; color: var(--accent); font-size: 14px; font-weight: 700; text-align: center; }
+.pair-lack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.pair-lack[hidden] { display: none; }
+.pair-lack .btn { margin: 0; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; margin-top: 8px; }
 .pair-bg, .pair-plus { position: sticky; top: 72px; align-self: start; }
 .pair .set-photo { max-height: calc(100vh - 220px); margin: 8px 0 0; }
@@ -184,6 +187,11 @@ button.photo-open { cursor: zoom-in; }
 .pc-tab-panel > .card:first-child, .pc-tab-panel > .adjust:first-child { margin-top: 0; }
 /* 共有の画面は iPhone で使う */
 .pc #export-share { display: none; }
+#compose-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 8px; }
+#compose-who[hidden] { display: none; }
+#compose-who .btn { margin: 0; }
+.compose-who { display: flex; flex-wrap: wrap; gap: 8px; }
+.compose-who:empty { display: none; }
 .compose-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
 .compose-head > * { margin: 0; }
 .compose-head .btn { flex: none; }

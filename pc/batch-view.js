@@ -50,7 +50,7 @@ const BatchView = (() => {
       item.state = el('span', { className: 'batch-state' });
       return el('li', {}, el('label', { className: 'batch-item' }, item.image, el('span', { className: 'batch-name' }, item.box, el('span', { textContent: item.name })), item.state));
     }));
-    $('#batch-rest').textContent = rest ? `切り抜きか、合成での配置がまだのドール写真 ${rest} 枚は、出していません。` : '';
+    $('#batch-rest').textContent = rest ? `切り抜きがまだか、合成の画面でまだ開いていないドール写真 ${rest} 枚は、出していません。` : '';
     $('#batch-where').textContent = folder() ? '「書き出す」を押すと、保存先のフォルダを選びます。' : '終わったら、1つの zip にまとめて保存します。';
     $('#batch-body').hidden = !items.length;
     $('#batch-empty').hidden = items.length > 0;

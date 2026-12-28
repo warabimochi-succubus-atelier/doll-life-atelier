@@ -92,6 +92,7 @@ const TakeView = (() => {
     const odd = Boolean(c) && !Take.fits(take, c);
     $('#cutout-warning').hidden = !odd;
     if (odd) $('#cutout-warning').textContent = `元の写真（${take.width}×${take.height}）より切り抜き（${c.width}×${c.height}）のほうが大きくなっています。別の写真の切り抜きかもしれません。`;
+    $('#cutout-erased').hidden = !(c && take.erase?.data.some((v) => v > 0)); // 切り抜き直すと消える（Take.recut）
     showCut();
     showWhite();
     showPlate();
