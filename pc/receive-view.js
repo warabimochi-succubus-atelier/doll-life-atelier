@@ -330,6 +330,13 @@ const ReceiveView = (() => {
     return out;
   }
 
+  // 合う順が変わったら、いちばん合う写真が見えるように一覧の初めへ戻す。ほかのときは、見ていた所のまま
+  const orders = {};
+  function settle(id, order) {
+    if (orders[id] !== order) $(id).scrollTop = 0;
+    orders[id] = order;
+  }
+
   function render() {
     const bgs = photos().filter((p) => p.kind === 'background'), dolls = photos().filter((p) => p.kind === 'doll');
     const bg = find(pick.background), doll = find(pick.doll);
@@ -351,6 +358,7 @@ const ReceiveView = (() => {
     const byDoll = base === 'doll' && doll;
     const rankBg = (list) => (byDoll ? Pairing.rank(doll, list, { role: 'doll' }).map((r) => card(r.photo, r)) : Pairing.byTime(list).map((p) => card(p)));
     $('#bg-list').replaceChildren(...rankBg(bgs));
+    settle('#bg-list', byDoll ? doll.key : '');
     $('#bg-empty').hidden = bgs.length > 0;
     $('#bg-order').textContent = byDoll ? `選んだドール写真（${when(doll.info.time)}）に合う順` : base === 'doll' ? '左でドール写真を選ぶと、合う順に並べます' : bgs.length ? '撮った順' : '';
 
@@ -359,6 +367,7 @@ const ReceiveView = (() => {
     $('#pc-doll-list').replaceChildren(...(byBg
       ? Pairing.rank(bg, dolls, { role: 'background' }).map((r) => card(r.photo, r))
       : Pairing.byTime(dolls).map((p) => card(p))));
+    settle('#pc-doll-list', byBg ? bg.key : '');
     $('#pc-doll-empty').hidden = dolls.length > 0;
     $('#doll-order').textContent = byBg ? `選んだ背景（${when(bg.info.time)}）に合う順` : base === 'background' ? '左で背景を選ぶと、合う順に並べます' : dolls.length ? '撮った順' : '';
 
