@@ -102,7 +102,7 @@ const CutQueue = (() => {
     if ($('#cut-queue').hidden) return;
     $('#cut-queue-title').textContent = s.running ? `ドール写真を切り抜いています（${s.index} / ${s.count} 枚目）` : s.fatal ? '切り抜きを止めました' : `${s.done.length} 枚を切り抜きました`;
     $('#cut-queue-text').textContent = s.running ? (s.stopping ? 'この1枚が終わったら止めます…' : text)
-      : [s.fatal && s.done.length ? `${s.done.length} 枚は切り抜きました。` : '', s.left ? `${s.left} 枚は、まだ切り抜いていません（撮影セットの画面から続きを切り抜けます）。` : '',
+      : [s.fatal && s.done.length ? `${s.done.length} 枚は切り抜きました。` : '', s.left ? `${s.left} 枚は、まだ切り抜いていません（うちの子撮影セットの画面から続きを切り抜けます）。` : '',
         s.done.length ? '仕上がりを確かめ、うまく切り抜けていなければ、ドール写真の画面で切り抜き直してください。' : ''].join('');
     const bad = s.failed.map((f) => f.error.userMessage);
     $('#cut-queue-error').textContent = bad.length ? `${s.fatal ? '' : `${bad.length} 枚は切り抜けませんでした：`}${[...new Set(bad)].join(' ')}` : '';

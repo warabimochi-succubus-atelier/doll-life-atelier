@@ -6,7 +6,7 @@ const ComposeView = (() => {
   const SAVE_DELAY = 400;
 
   const REASONS = {
-    missing: '背景の倍率か上下の傾きが分からないため、大きさを計算できません。撮影セットで補うか、「見くらべて選ぶ」で合わせてください。',
+    missing: '背景の倍率か上下の傾きが分からないため、大きさを計算できません。うちの子撮影セットで補うか、「見くらべて選ぶ」で合わせてください。',
     focal: '背景かドール写真の倍率が分からないため、大きさを計算できません。「見くらべて選ぶ」で合わせてください。',
     doll: '高さが決まっていないため、大きさを計算できません。「切り抜きの高さ」で決めるか、「見くらべて選ぶ」で合わせてください。',
     camera: '置く面がカメラより高いため、大きさを計算できません。',
@@ -1188,7 +1188,7 @@ const ComposeView = (() => {
     $('#finish-source').querySelector('[value="real"]').hidden = !now.plate;
     $('#finish-source').value = now.finish.shadowSource === 'real' && !now.plate ? 'pseudo' : now.finish.shadowSource;
     showShadowSliders();
-    const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。明るさと色温度は、色合わせの「見くらべて選ぶ」で合わせられます。' : weather ? `天候「${weather}」に合わせた値から始めています。` : '撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
+    const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。明るさと色温度は、色合わせの「見くらべて選ぶ」で合わせられます。' : weather ? `天候「${weather}」に合わせた値から始めています。` : 'うちの子撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
     const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
     const near = now.layout.part === 'up' ? '' : 'のドールを置く辺り';
     $('#finish-weather').textContent = !tint ? rest

@@ -22,7 +22,7 @@
     <h1 class="brand-name"><span data-app-name>Doll Life Atelier</span>（PC）</h1>
     <nav class="tabs" aria-label="画面の切り替え">
       <a href="#receive" data-tab="receive"><span>写真を取り込む</span></a>
-      <a href="#sets" data-tab="sets"><span>撮影セット</span></a>
+      <a href="#sets" data-tab="sets"><span>うちの子撮影セット</span></a>
       <a href="#photos" data-tab="photos"><span>できあがった写真</span></a>
       <a href="#settings" data-tab="settings"><span>設定</span></a>
     </nav>
@@ -52,7 +52,7 @@
     <p class="error" id="cut-queue-error" role="alert" hidden></p>
     <div class="tools">
       <button type="button" class="btn btn-small" id="cut-queue-stop">止める</button>
-      <a class="btn btn-small" id="cut-queue-open" hidden>撮影セットを開く</a>
+      <a class="btn btn-small" id="cut-queue-open" hidden>うちの子撮影セットを開く</a>
       <button type="button" class="btn btn-small" id="cut-queue-reload" hidden>ページを読み込み直す</button>
       <button type="button" class="btn btn-small" id="cut-queue-close">閉じる</button>
     </div>
@@ -76,7 +76,7 @@
           <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>一覧の写真をすべて消す</button>
         </div>
       </div>
-      <p class="hint">iPhone から受け取った写真と、この PC にある写真（エクスプローラーなど）を並べて、撮影セットに取り込みます。</p>
+      <p class="hint">iPhone から受け取った写真と、この PC にある写真（エクスプローラーなど）を並べて、うちの子撮影セットに取り込みます。</p>
       <!-- 開いてすぐの読み込み中。一覧が出るまでのあいだ、動いていることが分かるように出す -->
       <div class="pc-reading card" id="received-loading" role="status">
         <span class="pc-spinner" aria-hidden="true"></span>
@@ -140,18 +140,18 @@
          並べ方だけを変えている（左に画像、右に操作）。同じ部品があることは tests/app-files.test.js で確かめる -->
     <section class="view" data-view="sets" hidden>
       <div class="view-head">
-        <h2>撮影セット</h2>
+        <h2>うちの子撮影セット</h2>
         <a href="#receive" class="btn btn-primary">写真を取り込む</a>
       </div>
-      <p class="hint">取り込んだ背景ごとに並びます。新しい撮影セットは、「写真を取り込む」で背景を選んで作ります。</p>
+      <p class="hint">取り込んだ背景ごとに並びます。新しいセットは、「写真を取り込む」で背景を選んで作ります。</p>
       <p><a href="#batch" class="btn btn-small">まとめて書き出す</a></p>
       <ul class="sets" id="set-list"></ul>
-      <p class="empty" id="set-empty" hidden>まだ撮影セットがありません。<br>「写真を取り込む」で背景を取り込むと、画角・傾き・太陽の向きを計算します。</p>
+      <p class="empty" id="set-empty" hidden>うちの子撮影セットは、まだありません。<br>「写真を取り込む」で背景を取り込むと、画角・傾き・太陽の向きを計算します。</p>
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
     </section>
 
     <section class="view" data-view="set" hidden>
-      <p><a href="#sets" class="back">‹ 撮影セットの一覧</a></p>
+      <p><a href="#sets" class="back">‹ うちの子撮影セットの一覧</a></p>
       <p class="empty" id="set-missing" hidden>この撮影セットは見つかりませんでした。</p>
       <div id="set-body" class="pc-split" hidden>
         <div class="pc-left">
@@ -253,7 +253,7 @@
     </section>
 
     <section class="view" data-view="line" hidden>
-      <p><a class="back" id="line-back">‹ 撮影セット</a></p>
+      <p><a class="back" id="line-back">‹ うちの子撮影セット</a></p>
       <p class="empty" id="line-missing" hidden>この撮影セットは見つかりませんでした。</p>
       <p class="empty" id="line-needs" hidden></p>
       <div id="line-body" class="pc-split" hidden>
@@ -292,7 +292,7 @@
     </section>
 
     <section class="view" data-view="take" hidden>
-      <p><a class="back" id="take-back">‹ 撮影セット</a></p>
+      <p><a class="back" id="take-back">‹ うちの子撮影セット</a></p>
       <p class="empty" id="take-missing" hidden>このドール写真は見つかりませんでした。</p>
       <div id="take-body" class="pc-split" hidden>
         <div class="pc-left">
@@ -777,7 +777,7 @@
     </section>
 
     <section class="view" data-view="batch" hidden>
-      <p><a href="#sets" class="back">‹ 撮影セットの一覧</a></p>
+      <p><a href="#sets" class="back">‹ うちの子撮影セットの一覧</a></p>
       <h2>まとめて書き出す</h2>
       <p class="hint">保存してある合成を選んで、画像を一度に書き出します。合成の画面で決めた配置と仕上げを、そのまま使います。</p>
       <p class="empty" id="batch-empty" hidden>書き出せる合成がまだありません。<br>ドール写真の「合成する」で、ドールを背景に置いてください。</p>
@@ -853,7 +853,7 @@
       </div>
       <div class="card">
         <h3>データの控え</h3>
-        <p>撮影セット（背景・ドール写真・切り抜き）・ドールと設定を、1つのファイル（zip）にまとめて書き出します。PC を入れ替えるときや、もしものときに、控えから戻せます。「できあがった写真」は入りません（「ファイルに保存」で残せます）。</p>
+        <p>うちの子撮影セット（背景・ドール写真・切り抜き）・ドールと設定を、1つのファイル（zip）にまとめて書き出します。PC を入れ替えるときや、もしものときに、控えから戻せます。「できあがった写真」は入りません（「ファイルに保存」で残せます）。</p>
         <p>控えには写真の撮影情報（位置情報も）が入ります。人に渡したり、インターネットに置いたりしないでください。</p>
         <div class="dialog-foot">
           <button type="button" class="btn" id="backup-export">控えを書き出す</button>
@@ -868,7 +868,7 @@
       <div class="card">
         <h3>データの保存場所</h3>
         <p>登録した内容は、この端末のブラウザの中にだけ保存します。どこにも送信しません。</p>
-        <p>保存場所は端末ごとです。iPhone のアプリで登録した撮影セットやドールは、PC には出てきません（写真は、iPhone の撮影ガイドの「送る・受け取る」で送ります）。</p>
+        <p>保存場所は端末ごとです。iPhone のアプリに読み込んだ背景や、登録したドールは、PC には出てきません（写真は、iPhone の撮影ガイドの「送る・受け取る」で送ります）。</p>
       </div>
     </section>
   </main>
@@ -941,7 +941,7 @@
   </dialog>
 
   <dialog id="set-delete-dialog" class="dialog" aria-labelledby="set-delete-title">
-    <h2 id="set-delete-title">撮影セットを削除しますか？</h2>
+    <h2 id="set-delete-title">この撮影セットを削除しますか？</h2>
     <p id="set-delete-text"></p>
     <div class="dialog-foot">
       <span class="grow"></span>
