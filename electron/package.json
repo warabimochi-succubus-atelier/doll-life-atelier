@@ -1,7 +1,7 @@
 {
   "name": "doll-life-atelier-pc",
   "productName": "Doll Life Atelier",
-  "version": "1.6.5",
+  "version": "1.6.6",
   "private": true,
   "description": "PC のアプリの外側（画面と計算は GitHub Pages から読む）",
   "main": "main.js",
@@ -26,6 +26,8 @@
       "receive.html",
       "receive-preload.js",
       "cutout.js",
+      "cutout-process.js",
+      "cutout-worker.js",
       "folder.js",
       "migrate.js",
       "!node_modules/onnxruntime-node/bin/napi-v*/{linux,darwin}/**",

@@ -1427,6 +1427,9 @@ MVP を使ってみて、合成で特に気になるのは「ドールの大き�
   - モデルの一覧に BiRefNet_lite（16ビット、115MB。`runs: 'electron'`）を足した。Electron では選ぶ欄に BEN2 と BiRefNet_lite が出る。初めに選ぶのは BEN2
   - ページは、写真を 1024×1024 に縮めて正規化した入力（Float32Array）を外側に渡す。外側は推論して出力の数（Float32Array）を返し、ページが不透明さにして元の大きさに広げて重ねる（ブラウザのときと同じ計算）
   - 動かし方：一覧の `gpu` が true のモデル（BEN2）は DirectML（グラフの最適化 `basic`）、失敗したら CPU で切り抜き直し、その起動のあいだは CPU を使う。DirectML で続けて2回失敗した PC では、次から CPU を使う（回数を `models\state.json` に覚え、DirectML で切り抜けたら 0 に戻す）。BiRefNet_lite（`gpu: false`）は CPU。CPU はメモリをまとめて確保しない（2GB 以下）
+  - 推論は、窓を動かすアプリの本体とは別のプログラム（Electron の `utilityProcess`）で動かす（外側の版 1.6.6。`electron/cutout-process.js` と `electron/cutout-worker.js`）。onnxruntime-node は、モデルの読み込みと推論のあいだ、呼んだプログラムを止める（BEN2 で1枚に GPU 約7秒・CPU 約15秒。初めての読み込みで約17秒のこともあった）。1.6.5 までは本体で動かしていて、そのあいだ最小化した窓を戻せなかった
+    - 確かめたこと（Intel Iris Xe の PC、BEN2、GPU）：本体が止まる時間は約 7.8 秒から約 0.04 秒になり、推論の途中でも窓を最小化して戻せた
+    - 別のプログラムが異常終了しても、窓は残る。DirectML の途中なら失敗として数え、CPU で切り抜き直す。ほかのときは、その1枚を失敗にして、次に始め直す
   - 外側は推論のあいだもページを止めない。最後に使ったモデルを持っておき、10 分使わなければ手放す。推論は1つずつ順に行う
   - 外側の切り抜きは、窓の中の公開しているアプリからだけ受け付ける。DirectML で CPU に切り替えたときは、画面に「GPU で切り抜けなかったので、CPU で切り抜きました」と出す
   - zip には onnxruntime-node の Windows x64 の分だけを入れる（`asarUnpack` で asar の外に出す）

@@ -205,6 +205,8 @@ electron/                   PC に入れて使うアプリの外側（Electron�
   receive.html・receive-preload.js  受け取りの窓
   qr.js                     QR コードを作る（js/qr.js と同じ作り）
   cutout.js                 機械学習での切り抜きの推論（onnxruntime-node の DirectML か CPU）
+  cutout-process.js         切り抜きの推論を、窓を止めないように別のプログラムで動かす
+  cutout-worker.js          その別のプログラム
   folder.js                 まとめて書き出すときのフォルダへの保存
   migrate.js                前の名前（Doll Outing Atelier）のフォルダからのデータの引き継ぎ
   package.json              版とビルドの設定
