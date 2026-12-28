@@ -27,12 +27,24 @@
 .pc-col .empty { padding: 20px 0; }
 .pc-panel { position: sticky; top: 72px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .pc-panel .pc-actions { margin-top: 16px; }
-/* 選んだ組は画面の高さに収め、中だけをスクロールさせる。ボタンはいつも下に見せる（写真が多いと、一覧の終わりまで下がらないとボタンに届かなかったため） */
-.pc-columns > .pc-panel { max-height: calc(100vh - 88px); padding-bottom: 0; overflow-y: auto; }
-body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: calc(100vh - 300px); } /* 右下の切り抜きの様子に隠れないように */
+/* 画面の高さに収め、背景・ドール写真・選んだ組を別々にスクロールさせる（写真が多いと、片方を見るともう片方も流れてしまい、ボタンにも届かなかったため） */
+.pc-photos:empty { display: none; }
+.pc-col .pc-photos { align-content: start; padding: 3px; overflow-y: auto; } /* 余白は、選んだ印の枠が切れないように */
+.pc-columns > .pc-panel { padding-bottom: 0; overflow-y: auto; }
 .pc-columns > .pc-panel #panel { padding-bottom: 16px; }
 .pc-columns > .pc-panel .pc-actions { position: sticky; bottom: 0; margin: 16px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); }
-@media (max-width: 1000px) { .pc-columns > .pc-panel, body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { position: static; max-height: none; } }
+.pc-columns > .pc-panel .btn { padding-block: 8px; line-height: 1.4; white-space: normal; } /* 長い名前は折り返す */
+@media (min-width: 1001px) {
+  .pc-main:has(> [data-view="receive"]:not([hidden])) { padding-bottom: 16px; }
+  [data-view="receive"] > section { display: flex; flex-direction: column; height: calc(100vh - 98px); } /* 上のメニューと余白を引いた高さ */
+  .pc-columns:not([hidden]) { flex: 1 1 0; min-height: 420px; grid-template-rows: minmax(0, 1fr); } /* 窓が低いときは、画面全体もスクロールさせる */
+  .pc-columns > .pc-col:not(.pc-panel) { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
+  .pc-col > :not(.pc-photos) { flex: none; }
+  .pc-col > .pc-add { align-self: flex-start; }
+  .pc-columns > .pc-panel { position: static; max-height: 100%; }
+  body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: max(200px, calc(100% - 215px)); } /* 右下の切り抜きの様子に隠れないように */
+}
+@media (max-width: 1000px) { .pc-columns > .pc-panel { position: static; } .pc-col .pc-photos { max-height: 60vh; } }
 
 .pc-photos { display: grid; gap: 8px; margin-top: 8px; padding: 0; list-style: none; }
 .pc-photo { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; cursor: pointer; }
