@@ -95,7 +95,7 @@ const Scene = (() => {
   }
   const COLOR_SIZE = 128; // 推し量るのに使う縮小画像の大きさ（縦横。平均を取るだけなので小さくてよい）
 
-  // 背景の画素と、ドール写真の布の色（グリーンバックの布や、色の強い布なら null）。縮小画像から測る
+  // 背景の画素と、ドール写真の布の色（前の版でグリーンバックで切り抜いた写真や、色の強い布なら null）。縮小画像から測る
   async function loadColors(set, take) {
     try {
       const [bg, doll] = await Promise.all([Photo.decode(set.thumb), Photo.decode(take.thumb)]);

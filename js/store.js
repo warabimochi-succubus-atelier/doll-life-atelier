@@ -7,7 +7,7 @@
 //       spot（撮影ガイドでドールを置く位置）, guideDollId（撮影ガイドの円柱に使うドール。0.98.0 までの guideWidth・guideLife と、0.99.18 までの story（場面）・template（撮り方）は使わない）, createdAt, updatedAt }
 //   takes … ドール写真（keyPath: id、索引: setId）。撮影セットに属し、撮影セットを消すと一緒に消える。
 //     { id, setId, info, width, height, thumb, windowLight, dollId, cutout, layout（置き方。js/compose.js）, finish（仕上げ。js/finish.js。変えるまでは null）, seen（合成の画面で開いたか。layout を保存する前のしるし）, foreground（手前に重ねる所。js/mask.js）, window（窓の中に置くときのガラス。js/pane.js）, createdAt, updatedAt }
-//     cutout は切り抜き PNG。まだなければ null、あれば { width, height, thumb, key（グリーンバックの設定）, model（機械学習のモデル id。js/cutout.js） }
+//     cutout は切り抜き PNG。まだなければ null、あれば { width, height, thumb, key（0.99.20 までのグリーンバックの設定。今は作らない）, model（機械学習のモデル id。js/cutout.js） }
 //   photos … 大きい画像（keyPath: id）。{ id, blob }。一覧を軽くするため分けて保存する。
 //     撮影セットと同じ id なら背景写真、ドール写真と同じ id なら切り抜き PNG
 //   photos には背景の奥行きも入れる。{ id（撮影セットの id + '.depth'）, depth（js/depth.js の pack の形と backend） }

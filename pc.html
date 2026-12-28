@@ -333,7 +333,7 @@
 
         <div class="card">
           <h3>切り抜き</h3>
-          <p>「機械学習で切り抜く」で、このアプリの中でドールを切り抜けます。iPhone の写真アプリで切り抜いた画像（ドールを長押しして「共有」→「画像を保存」）を、ここで選ぶこともできます。緑か青の布の前で撮った写真なら、「グリーンバックで切り抜く」も使えます。</p>
+          <p>「機械学習で切り抜く」で、このアプリの中でドールを切り抜けます。iPhone の写真アプリで切り抜いた画像（ドールを長押しして「共有」→「画像を保存」）を、ここで選ぶこともできます。</p>
           <div class="pick-wrap" id="cutout-wrap">
             <img id="cutout-photo" class="cutout checker" alt="切り抜いたドール" hidden>
             <span class="pick-mark" id="white-mark" hidden></span>
@@ -388,32 +388,6 @@
             <input type="file" id="cutout-file" accept="image/*" class="visually-hidden">
             <span id="cutout-text">切り抜きを読み込む</span>
           </label>
-          <label class="btn" id="key-pick">
-            <input type="file" id="key-file" accept="image/*,.heic,.heif" class="visually-hidden">
-            <span>グリーンバックで切り抜く</span>
-          </label>
-          <button type="button" class="btn" id="key-run" hidden>グリーンバックで切り抜く</button>
-          <p class="error" id="key-error" role="alert" hidden></p>
-          <div id="key-panel" hidden>
-            <p class="hint">このドール写真の元の写真から切り抜きました。スライダーで直してから「この切り抜きを使う」を押します。</p>
-            <canvas id="key-canvas" class="cutout checker"></canvas>
-            <p class="note" id="key-note" hidden></p>
-            <div class="field">
-              <label for="key-under">下地</label>
-              <select id="key-under">
-                <option value="checker">市松模様</option>
-                <option value="set">撮影セットの背景</option>
-              </select>
-            </div>
-            <label class="slider">切り抜きの強さ <output id="key-strength-value"></output><input type="range" id="key-strength" min="0" max="100" value="50"></label>
-            <p class="hint">上げると、布に遠い色まで透明にします。布が残るときは上げ、ドールが欠けるときは下げます。</p>
-            <label class="slider">縁のやわらかさ <output id="key-softness-value"></output><input type="range" id="key-softness" min="0" max="100" value="50"></label>
-            <p class="hint">上げると、髪の毛先などの縁を半透明に残します。</p>
-            <div class="tools">
-              <button type="button" class="btn btn-primary btn-small" id="key-use">この切り抜きを使う</button>
-              <button type="button" class="btn btn-small" id="key-cancel">やめる</button>
-            </div>
-          </div>
         </div>
 
         <div class="card">
@@ -1152,7 +1126,6 @@
   <script src="js/backup.js"></script>
   <script src="js/history.js"></script>
   <script src="js/qr.js"></script>
-  <script src="js/key.js"></script>
   <script src="js/photo.js"></script>
   <script src="js/imports.js"></script>
   <script src="js/pairing.js"></script>
