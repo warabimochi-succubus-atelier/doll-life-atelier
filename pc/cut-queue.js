@@ -147,6 +147,8 @@ const CutQueue = (() => {
 
   $('#cut-queue-stop').addEventListener('click', () => { hold(); jobs.stop(); });
   $('#cut-queue-close').addEventListener('click', jobs.clear);
+  // すべて切り抜けた知らせは、別の画面へ移ったら閉じる。失敗や残りがあるときは、続きの操作が要るので「閉じる」まで残す
+  addEventListener('hashchange', () => { const s = jobs.state(); if (!s.running && !s.failed.length && !s.left) jobs.clear(); });
   $('#cut-queue-reload').addEventListener('click', () => location.reload());
   $('#cut-all').addEventListener('click', () => add(lone));
   $('#cut-auto').addEventListener('change', (e) => { setAuto(e.target.checked); if (e.target.checked) autoAdd(lone); });
