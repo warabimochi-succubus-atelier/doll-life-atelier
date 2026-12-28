@@ -23,6 +23,7 @@
     <nav class="tabs" aria-label="画面の切り替え">
       <a href="#receive" data-tab="receive"><span>写真を取り込む</span></a>
       <a href="#sets" data-tab="sets"><span>撮影セット</span></a>
+      <a href="#photos" data-tab="photos"><span>できあがった写真</span></a>
       <a href="#settings" data-tab="settings"><span>設定</span></a>
     </nav>
   </header>
@@ -132,20 +133,6 @@
           <div id="panel"></div>
         </aside>
       </div>
-    </section>
-
-    <section class="view-sub" aria-labelledby="outbox-title">
-      <div class="view-head">
-        <h2 id="outbox-title">iPhone へ送る</h2>
-      </div>
-      <p class="hint">書き出した完成画像を、送り出しに置きます。iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。撮影情報の入った画像は置けません。</p>
-      <label class="btn btn-primary pc-file">
-        <input type="file" id="outbox-file" accept="image/jpeg,image/png" multiple hidden>
-        <span>完成画像を選んで送り出す</span>
-      </label>
-      <p class="error" id="outbox-error" role="alert" hidden></p>
-      <ul class="pc-outbox" id="outbox-list"></ul>
-      <p class="empty" id="outbox-empty" hidden>送り出しは空です</p>
     </section>
     </section>
 
@@ -771,6 +758,24 @@
       </div>
     </section>
 
+    <section class="view" data-view="photos" hidden>
+      <div class="view-head">
+        <div>
+          <h2>できあがった写真</h2>
+          <p class="photos-copy">うちの子が、生きている世界。</p>
+        </div>
+        <label class="btn btn-small" id="photos-add">
+          <input type="file" id="photos-file" accept="image/jpeg,image/png" multiple class="visually-hidden">
+          <span>画像を加える</span>
+        </label>
+      </div>
+      <p class="hint" id="photos-how" hidden>「iPhone で受け取れます」の写真は、iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。</p>
+      <p class="hint" id="photos-offline" hidden>写真の受け取りにつながらないので、iPhone で受け取ったかどうかは分かりません。</p>
+      <p class="error" id="photos-error" role="alert" hidden></p>
+      <ul class="photos" id="photos-list"></ul>
+      <p class="empty" id="photos-empty" hidden>まだありません。<br>合成の画面で書き出して「iPhone へ送る」を押すと、ここに並びます。</p>
+    </section>
+
     <section class="view" data-view="batch" hidden>
       <p><a href="#sets" class="back">‹ 撮影セットの一覧</a></p>
       <h2>まとめて書き出す</h2>
@@ -848,7 +853,7 @@
       </div>
       <div class="card">
         <h3>データの控え</h3>
-        <p>撮影セット（背景・ドール写真・切り抜き）・ドールと設定を、1つのファイル（zip）にまとめて書き出します。PC を入れ替えるときや、もしものときに、控えから戻せます。</p>
+        <p>撮影セット（背景・ドール写真・切り抜き）・ドールと設定を、1つのファイル（zip）にまとめて書き出します。PC を入れ替えるときや、もしものときに、控えから戻せます。「できあがった写真」は入りません（「ファイルに保存」で残せます）。</p>
         <p>控えには写真の撮影情報（位置情報も）が入ります。人に渡したり、インターネットに置いたりしないでください。</p>
         <div class="dialog-foot">
           <button type="button" class="btn" id="backup-export">控えを書き出す</button>
@@ -959,7 +964,7 @@
     <h2 id="export-title">書き出しました</h2>
     <img id="export-image" class="export-image" alt="書き出した画像">
     <p class="hint" id="export-size"></p>
-    <p class="hint">「iPhone へ送る」で、送り出しに置きます。iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取り、写真アプリに保存できます。</p>
+    <p class="hint">「iPhone へ送る」を押すと、「できあがった写真」に並び、iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。</p>
     <p class="hint" id="export-send-state" role="status"></p>
     <p class="error" id="export-error" role="alert" hidden>書き出した画像を渡せませんでした。「ファイルに保存」を使ってください。</p>
     <div class="dialog-foot export-foot">
@@ -968,6 +973,21 @@
       <!-- 共有の画面は iPhone で使う。画面のファイル（pc/compose-view.js）が触るので、部品だけ置いて出さない -->
       <button type="button" class="btn btn-primary" id="export-share" hidden>共有・保存</button>
       <button type="button" class="btn btn-primary" id="export-send">iPhone へ送る</button>
+    </div>
+  </dialog>
+
+  <dialog id="photo-dialog" class="photo-dialog" aria-label="できあがった写真">
+    <img id="photo-large" alt="">
+    <button type="button" class="btn" id="photo-close">閉じる</button>
+  </dialog>
+
+  <dialog id="photo-delete-dialog" class="dialog" aria-labelledby="photo-delete-title">
+    <h2 id="photo-delete-title">この写真を消しますか？</h2>
+    <p id="photo-delete-text"></p>
+    <div class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn" id="photo-delete-cancel">キャンセル</button>
+      <button type="button" class="btn btn-danger" id="photo-delete-ok">消す</button>
     </div>
   </dialog>
 
@@ -1121,6 +1141,7 @@
   <script src="pc/receive.js"></script>
   <script src="pc/inbox.js"></script>
   <script src="pc/outbox.js"></script>
+  <script src="pc/photos-view.js"></script>
   <script src="pc/receive-view.js"></script>
   <script src="pc/compose-pc.js"></script>
   <script src="pc/choice-view.js"></script>

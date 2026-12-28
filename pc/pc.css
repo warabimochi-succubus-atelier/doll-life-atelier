@@ -108,11 +108,21 @@ body:has(.cut-queue:not([hidden])) .pc-columns > .pc-panel { max-height: calc(10
 .pc-done { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: var(--notice); font-size: 14px; }
 .pc-done .btn { margin-top: 8px; }
 
-.pc-file { margin-top: 12px; }
-.pc-outbox { display: grid; gap: 8px; max-width: 720px; margin-top: 12px; padding: 0; list-style: none; }
-.pc-outbox li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 14px; }
-.pc-outbox img, .pc-outbox-none { flex: none; width: 120px; height: 120px; border-radius: 8px; object-fit: contain; background: var(--bg); } /* 縦長・横長の全体を見せる */
-.pc-outbox-none { display: grid; place-items: center; color: var(--ink-2); font-size: 12px; }
+/* できあがった写真：写真を大きく並べる。縦長・横長の全体を見せる */
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 28px 24px; margin-top: 20px; padding: 0; list-style: none; }
+.photos-copy { margin-top: 2px; color: var(--ink-2); font-size: 14px; }
+.photo-open { display: grid; place-items: center; width: 100%; height: 360px; padding: 0; border: 0; border-radius: 12px; background: none; }
+button.photo-open { cursor: zoom-in; }
+.photo-open img { max-width: 100%; max-height: 360px; border-radius: 12px; }
+.photo-none { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 12px; background: var(--surface); color: var(--ink-2); font-size: 14px; }
+.photo-day { margin-top: 10px; font-weight: 700; }
+.photo-state { color: var(--ink-2); font-size: 13px; }
+.photo-state.waiting { color: var(--accent); font-weight: 700; }
+.photos .pc-actions { margin-top: 8px; }
+#photos-error { white-space: pre-line; }
+.photo-dialog { max-width: 96vw; max-height: 96vh; margin: auto; padding: 0; border: 0; background: none; text-align: center; }
+.photo-dialog::backdrop { background: rgb(5 12 32 / .85); }
+.photo-dialog img { display: block; max-width: 96vw; max-height: calc(96vh - 64px); margin: 0 auto 12px; border-radius: 8px; }
 
 /* 撮影セット・線を引く・ドール写真の画面：左に画像（スクロールしても残す）、右に操作。狭い窓では縦に並べる */
 .pc-split:not([hidden]) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: 24px; align-items: start; margin-top: 8px; }

@@ -1,4 +1,4 @@
-// PC のアプリの「写真を取り込む」の画面：受け取った写真と、PC のファイルから加えた写真の一覧、組み合わせの候補、撮影セットへの取り込み、撮影セットの画面でドール写真を選ぶ窓、完成画像の送り出し
+// PC のアプリの「写真を取り込む」の画面：受け取った写真と、PC のファイルから加えた写真の一覧、組み合わせの候補、撮影セットへの取り込み、撮影セットの画面でドール写真を選ぶ窓
 const ReceiveView = (() => {
   const $ = (s) => document.querySelector(s);
   const el = (tag, props = {}, ...children) => {
@@ -194,8 +194,7 @@ const ReceiveView = (() => {
     try {
       const { photos } = await Receive.list();
       if (stale()) return;
-      if (!online) { await load(); loadOutbox(); return; } // あとから受け取りが始まった
-      loadOutbox();
+      if (!online) { await load(); return; } // あとから受け取りが始まった
       const d = Receive.changes(received, photos);
       if (!d.added.length && !d.gone.length) return;
       const list = await inTurn(d.added, 3, readPhoto, () => {});
@@ -505,7 +504,7 @@ const ReceiveView = (() => {
     $('#pick-dialog').showModal();
     renderPick();
     $('#pick-list').scrollTop = 0;
-    if (!loaded) { loaded = true; await load(); loadOutbox(); } else {
+    if (!loaded) { loaded = true; await load(); } else {
       await readSets(); // ほかの画面で消したドール写真は、また選べる
       renderPick();
       refresh();
@@ -637,7 +636,7 @@ const ReceiveView = (() => {
   }
 
   $('#delete-all').addEventListener('click', () => removePhotos(photos()));
-  $('#reload').addEventListener('click', () => { load(); loadOutbox(); });
+  $('#reload').addEventListener('click', load);
   for (const b of document.querySelectorAll('button[data-base]')) {
     b.addEventListener('click', () => {
       if (base === b.dataset.base) return;
@@ -649,60 +648,13 @@ const ReceiveView = (() => {
     });
   }
 
-  // ---- 送り出し ----
-
-  let outboxUrls = [];
-  let outboxShown = null, outboxAsked = 0; // 出している一覧（同じなら作り直さない）と、確かめた回数（あとから確かめたほうを出す）
-  async function loadOutbox() {
-    const mine = ++outboxAsked;
-    let list = [], thumbs = new Map();
-    try {
-      list = await Receive.outbox();
-      thumbs = await Outbox.thumbs(list.map((o) => o.name)).catch((e) => { console.error(e); return thumbs; });
-    } catch (e) { if (!e.offline) console.error(e); }
-    if (mine !== outboxAsked) return;
-    $('#outbox-empty').hidden = list.length > 0 || !online;
-    const key = JSON.stringify([list, [...thumbs.keys()]]); // 写しは、画像より少し遅れて残る
-    if (key === outboxShown) return;
-    outboxShown = key;
-    for (const u of outboxUrls) URL.revokeObjectURL(u);
-    outboxUrls = [];
-    $('#outbox-list').replaceChildren(...list.map((o) => {
-      const del = el('button', { type: 'button', className: 'btn btn-small btn-danger', textContent: '消す' });
-      del.addEventListener('click', async () => {
-        try { await Receive.removeOutbox(o.name); } catch (e) { showOutboxError(e); }
-        loadOutbox();
-      });
-      const thumb = thumbs.get(o.name);
-      if (thumb) outboxUrls.push(URL.createObjectURL(thumb));
-      const preview = thumb ? el('img', { src: outboxUrls.at(-1), alt: '' }) : el('span', { className: 'pc-outbox-none', textContent: 'プレビューなし' }); // 0.99.4 より前に置いた画像
-      return el('li', {}, preview, el('span', { className: 'grow', textContent: `${o.name}（${(o.bytes / 1048576).toFixed(1)} MB）` }), del);
-    }));
-  }
-  function showOutboxError(e) {
-    console.error(e);
-    $('#outbox-error').textContent = e.userMessage || '送り出せませんでした。';
-    $('#outbox-error').hidden = false;
-  }
-
-  $('#outbox-file').addEventListener('change', async (e) => {
-    const input = e.target, files = [...input.files];
-    $('#outbox-error').hidden = true;
-    for (const f of files) {
-      try { await Outbox.send(f); } catch (err) { showOutboxError(Object.assign(err, { userMessage: `${f.name}：${err.userMessage || '送り出せませんでした。'}` })); }
-    }
-    input.value = '';
-    loadOutbox();
-  });
-
-  // 画面を開いたとき。初めは受け取った写真を読み、2回目からは撮影セットを読み直して、受け取った写真と送り出しの変わった所だけを足す
+  // 画面を開いたとき。初めは受け取った写真を読み、2回目からは撮影セットを読み直して、受け取った写真の変わった所だけを足す
   let loaded = false;
   async function show() {
     CutQueue.check().then(() => { if (!$('#columns').hidden) render(); });
     if (!loaded) {
       loaded = true;
       await load();
-      loadOutbox();
       return;
     }
     await readSets();
