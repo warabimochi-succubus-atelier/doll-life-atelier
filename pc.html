@@ -53,8 +53,9 @@
 
   <!-- ドール写真をまとめて切り抜いている様子（pc/cut-queue.js）。どの画面でも右下に出す -->
   <aside class="cut-queue" id="cut-queue" aria-label="まとめて切り抜く" hidden>
-    <h2 id="cut-queue-title" role="status"></h2>
+    <div class="cut-busy"><span class="pc-spinner" id="cut-queue-spinner" aria-hidden="true"></span><h2 id="cut-queue-title" role="status"></h2></div>
     <p id="cut-queue-text"></p>
+    <p id="cut-queue-time" aria-hidden="true"></p>
     <progress id="cut-queue-progress" max="1" value="0" aria-label="まとめて切り抜く進み具合"></progress>
     <p class="error" id="cut-queue-error" role="alert" hidden></p>
     <div class="tools">
@@ -326,7 +327,7 @@
         <div class="pc-left">
           <div class="compare">
             <figure><img id="take-bg" alt=""><figcaption>背景</figcaption></figure>
-            <figure><img id="take-original" alt=""><figcaption>ドール</figcaption></figure>
+            <figure><img id="take-original" alt=""><span class="cut-cover" id="take-cutting" aria-hidden="true" hidden><span class="pc-spinner" aria-hidden="true"></span><span id="take-cutting-text"></span></span><figcaption>ドール</figcaption></figure>
           </div>
           <a class="btn btn-primary btn-wide" id="take-compose" hidden>合成する</a>
         </div>
@@ -366,6 +367,7 @@
               <select id="ml-model"></select>
             </div>
             <p class="hint" id="ml-status" role="status"></p>
+            <p class="cut-busy" id="ml-busy" aria-hidden="true" hidden><span class="pc-spinner" aria-hidden="true"></span><span id="ml-busy-text"></span></p>
             <progress id="ml-progress" max="1" value="0" hidden></progress>
             <p class="error" id="ml-error" role="alert" hidden></p>
             <button type="button" class="btn btn-small" id="ml-reload" hidden>ページを読み込み直す</button>
@@ -1190,6 +1192,7 @@
   <script src="js/choose.js"></script>
   <script src="js/batch.js"></script>
   <script src="js/set-view.js"></script>
+  <script src="pc/cut-busy.js"></script>
   <script src="pc/cut-queue.js"></script>
   <script src="pc/line-view.js"></script>
   <script src="pc/take-view.js"></script>
