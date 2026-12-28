@@ -417,24 +417,6 @@
         </div>
 
         <div class="card">
-          <h3>実写の影（クリーンプレート）</h3>
-          <p>三脚で固定してドールを撮ったあと、ドールだけをどけて、同じ構図でもう1枚撮ります。2枚の明るさの差から床に落ちた本物の影を取り出し、合成に使います。床は平らで、白かグレーが向きます。</p>
-          <img id="plate-photo" class="cutout checker" alt="取り出した影" hidden>
-          <p class="hint" id="plate-text" hidden></p>
-          <p class="error" id="plate-error" role="alert" hidden></p>
-          <p class="error" id="take-preview-error" role="alert" hidden></p>
-          <label class="btn" id="take-preview-pick" hidden>
-            <input type="file" id="take-preview-file" accept="image/*,.heic,.heif" class="visually-hidden">
-            <span>元の写真を選び直す</span>
-          </label>
-          <label class="btn" id="plate-pick">
-            <input type="file" id="plate-file" accept="image/*" class="visually-hidden">
-            <span id="plate-label">ドールのいない写真を読み込む</span>
-          </label>
-          <button type="button" class="btn btn-small" id="plate-delete" hidden>実写の影を使わない</button>
-        </div>
-
-        <div class="card">
           <h3>ドール</h3>
           <div class="field">
             <label for="take-doll">写っているドール</label>
@@ -555,7 +537,7 @@
               <canvas id="finish-canvas" role="img" aria-label="仕上げの見本"></canvas>
               <div class="field" id="finish-source-field">
                 <label for="finish-source">影の作り方</label>
-                <select id="finish-source"><option value="real">実写の影（クリーンプレート）</option><option value="soft">向きのない影（曇り・雨・日陰・室内）</option><option value="pseudo">太陽の向きから作る</option><option value="manual">向きと長さを手で決める（照明・窓の光など）</option></select>
+                <select id="finish-source"><option value="soft">向きのない影（曇り・雨・日陰・室内）</option><option value="pseudo">太陽の向きから作る</option><option value="manual">向きと長さを手で決める（照明・窓の光など）</option></select>
               </div>
               <div id="finish-groups"></div>
               <div class="choice" id="color-choice">
@@ -1153,7 +1135,7 @@
   <script src="js/mask.js"></script>
   <script src="js/area.js"></script>
   <script src="js/stand.js"></script>
-  <script src="js/plate.js"></script>
+  <script src="js/align.js"></script>
   <script src="js/tint.js"></script>
   <script src="js/texture.js"></script>
   <script src="js/deco.js"></script>
