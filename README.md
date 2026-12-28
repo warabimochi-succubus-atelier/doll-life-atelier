@@ -116,6 +116,7 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   guide-qr-view.js          iPhone の撮影ガイドを入れる QR コード
   line-view.js              写真に線を引く画面
   take-view.js              ドール写真の画面
+  pair-peek.js              撮影セットの一覧で、背景とドール写真を大きく出す
   cut-busy.js               切り抜いている間の、経った秒数
   cut-queue.js              ドール写真をまとめて切り抜く
   compose-view.js           合成の画面（配置、仕上げ、書き出し）
