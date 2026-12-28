@@ -41,7 +41,7 @@ const LineView = (() => {
     const ticket = opening;
     for (const e of ['#line-body', '#line-missing', '#line-needs']) $(e).hidden = true;
     $('#line-back').href = from ? `#compose/${from}` : `#set/${id}`;
-    $('#line-back').textContent = from ? '‹ 合成' : '‹ 撮影セット';
+    $('#line-back').textContent = from ? '‹ 合成' : '‹ うちの子撮影セット';
     let set, bg;
     try {
       const [s, blob] = await Promise.all([Store.set(id), Store.photo(id)]);
@@ -53,7 +53,7 @@ const LineView = (() => {
     $('#line-title').textContent = title;
     const lacking = needs.filter((k) => r[k] === null);
     if (lacking.length) {
-      $('#line-needs').textContent = `先に、撮影セットで${lacking.map((k) => ({ f: 'カメラの倍率', pitch: 'カメラの上下の傾き' })[k]).join('と')}を補ってください。`;
+      $('#line-needs').textContent = `先に、うちの子撮影セットで${lacking.map((k) => ({ f: 'カメラの倍率', pitch: 'カメラの上下の傾き' })[k]).join('と')}を補ってください。`;
       $('#line-needs').hidden = false;
       return;
     }

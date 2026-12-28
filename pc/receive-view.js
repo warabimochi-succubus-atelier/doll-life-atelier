@@ -225,7 +225,7 @@ const ReceiveView = (() => {
       console.error(e);
       sets = [];
       takes = [];
-      showError('撮影セットを読み込めませんでした。');
+      showError('うちの子撮影セットを読み込めませんでした。');
     }
     linkSets();
   }
@@ -370,7 +370,7 @@ const ReceiveView = (() => {
   function renderPanel(bg, doll) {
     // fresh：これから加える写真（この撮影セットにもうある写真は、二重に加えない）
     const parts = [], dolls = dollsPicked(), n = dolls.length, fresh = dolls.filter((p) => !addedTo(p, bg?.set)), m = fresh.length;
-    if (done) parts.push(el('div', { className: 'pc-done', role: 'status' }, el('p', { textContent: done.text }), done.href ? el('a', { className: 'btn btn-small', href: done.href, textContent: done.href.startsWith('#take/') ? 'ドール写真を開く' : '撮影セットを開く' }) : null));
+    if (done) parts.push(el('div', { className: 'pc-done', role: 'status' }, el('p', { textContent: done.text }), done.href ? el('a', { className: 'btn btn-small', href: done.href, textContent: done.href.startsWith('#take/') ? 'ドール写真を開く' : 'うちの子撮影セットを開く' }) : null));
     if (!bg && !doll) {
       parts.push(el('p', { className: 'hint', textContent: base === 'doll' ? 'まず左の列でドール写真を選んでください。真ん中の列に、傾きと倍率が合う順に背景が並びます。' : 'まず左の列で背景を選んでください。真ん中の列に、傾きと倍率が合う順にドール写真が並びます。' }));
     }
@@ -388,13 +388,13 @@ const ReceiveView = (() => {
     const actions = el('div', { className: 'pc-actions' });
     if (bg && doll && m < n) parts.push(el('p', { className: 'hint', textContent: `${n > 1 ? `選んだうちの ${n - m} 枚` : 'このドール写真'}は、この撮影セットに加え済みです。` }));
     if (bg && doll) {
-      if (m) actions.append(button(`${bg.set ? `撮影セット「${bg.set.name}」に` : '背景を撮影セットにして、'}${m > 1 ? `ドール写真 ${m} 枚を加える` : 'ドール写真を加える'}`, 'btn-primary', () => importPhotos(bg, fresh)));
+      if (m) actions.append(button(`${bg.set ? `撮影セット「${bg.set.name}」に` : '背景をうちの子撮影セットにして、'}${m > 1 ? `ドール写真 ${m} 枚を加える` : 'ドール写真を加える'}`, 'btn-primary', () => importPhotos(bg, fresh)));
     } else if (bg && !bg.set) {
-      actions.append(button('撮影セットとして取り込む', 'btn-primary', () => importPhotos(bg, [])));
+      actions.append(button('うちの子撮影セットとして取り込む', 'btn-primary', () => importPhotos(bg, [])));
     } else if (doll) {
       parts.push(el('p', { className: 'hint', textContent: '合わせる背景を選んでください。' }));
     }
-    if (bg?.set) actions.append(el('a', { className: 'btn', href: `#set/${bg.set.id}`, textContent: '撮影セットを開く' }));
+    if (bg?.set) actions.append(el('a', { className: 'btn', href: `#set/${bg.set.id}`, textContent: 'うちの子撮影セットを開く' }));
     if (n > 1) actions.append(button(`選んだドール写真 ${n} 枚を一覧から消す`, 'btn-danger', () => removePhotos(dolls)));
     if (actions.childElementCount) parts.push(actions);
     $('#panel').replaceChildren(...parts);
@@ -471,7 +471,7 @@ const ReceiveView = (() => {
         if (base === 'doll' && !pick.doll) pick.background = null; // 基準のドール写真を取り込んだので、候補の選択も外す
       }
       const one = dolls.length === 1;
-      const text = !dolls.length ? `撮影セット「${set.name}」を作りました。` : added.length ? `撮影セット「${set.name}」にドール写真${one ? '' : ` ${added.length} 枚`}を加えました。` : '';
+      const text = !dolls.length ? `うちの子撮影セット「${set.name}」を作りました。` : added.length ? `うちの子撮影セット「${set.name}」にドール写真${one ? '' : ` ${added.length} 枚`}を加えました。` : '';
       const bad = failText(failed, one);
       const cuts = CutQueue.onOpen() && added.length > 0;
       done = { text: [text, bad, cuts ? '開くと、機械学習での切り抜きが自動で始まります。' : ''].filter(Boolean).join(''), href: one && added.length ? `#take/${added[0]}` : `#set/${set.id}` };
@@ -604,7 +604,7 @@ const ReceiveView = (() => {
     const text = [
       one ? `この${list[0].kind === 'doll' ? 'ドール写真' : '背景'}（${when(list[0].info.time)}${list[0].file ? `・${list[0].name}` : ''}）を、一覧から消します。` : `${list.length} 枚の写真を、一覧から消します。`,
       'アプリの中の写しが消え、元に戻せません（ゴミ箱には入りません）。',
-      `元の写真（${[phone ? 'iPhone の写真アプリの写真' : '', pc ? 'PC のファイル' : ''].filter(Boolean).join('と、')}）${list.some((p) => p.set || p.inSets?.length) ? 'と、撮影セットに取り込んだもの' : ''}は残ります。`,
+      `元の写真（${[phone ? 'iPhone の写真アプリの写真' : '', pc ? 'PC のファイル' : ''].filter(Boolean).join('と、')}）${list.some((p) => p.set || p.inSets?.length) ? 'と、うちの子撮影セットに取り込んだもの' : ''}は残ります。`,
     ].join('');
     if (!(await confirmDelete(text)) || busy || loading) return;
     epoch++;
