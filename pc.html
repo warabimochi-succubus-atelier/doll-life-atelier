@@ -71,7 +71,6 @@
         <h2 id="received-title">写真を取り込む</h2>
         <div class="pc-actions">
           <button type="button" class="btn btn-small" id="show-receive" hidden>iPhone 用の QR コードを出す</button>
-          <button type="button" class="btn btn-small" data-guide-qr>iPhone の撮影ガイドを入れる</button>
           <button type="button" class="btn btn-small" id="reload">読み直す</button>
           <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>一覧の写真をすべて消す</button>
         </div>
@@ -96,6 +95,13 @@
         <p data-in="app" hidden>受け取りを始められませんでした。「iPhone 用の QR コードを出す」で理由を確かめてください。</p>
       </div>
       <p class="error" id="received-error" role="alert" hidden></p>
+
+      <!-- 初めて使うときだけ出す（一覧が空で、撮影セットもまだない）。あとからは「設定」で開ける -->
+      <div class="pc-help card" id="first-guide" hidden>
+        <h3>初めての方へ</h3>
+        <p>iPhone に撮影ガイドを入れると、撮った写真をここへ送れます。撮影ガイドは「設定」からも入れられます。</p>
+        <button type="button" class="btn btn-primary" data-guide-qr>iPhone の撮影ガイドを入れる</button>
+      </div>
 
       <div class="pc-base" id="base-choice" hidden>
         <span class="pc-base-label" id="base-label">何を基準に選ぶか</span>

@@ -335,6 +335,7 @@ const ReceiveView = (() => {
     const bg = find(pick.background), doll = find(pick.doll);
     $('#columns').hidden = false;
     $('#base-choice').hidden = false;
+    $('#first-guide').hidden = photos().length > 0 || sets.length > 0;
     $('#columns').dataset.base = base;
     for (const b of document.querySelectorAll('button[data-base]')) b.setAttribute('aria-pressed', String(b.dataset.base === base));
     $('#delete-all').disabled = photos().length === 0 || busy;
