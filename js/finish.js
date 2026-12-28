@@ -40,6 +40,15 @@ const Finish = (() => {
     return { ...NEUTRAL, shadowSource: 'pseudo', shadow: 40, softness: 30, contact: 60, defringe: 50, blur: depth ? DEPTH_INITIAL : 0, blurDepth: true, wrap: 25, soften: 0, ...WEATHER[weather], ...(tint ? { brightness: tint.brightness, warmth: tint.warmth } : {}) };
   }
 
+  // 保存した仕上げ saved（なければ null）を、初めの値 first に重ねる。
+  // 前の版で保存した仕上げは見た目を変えない：blurDepth がなければ背景を一様にぼかし、shadowSource がなければ太陽の向きから作る影（初めの値から引き継がない）。
+  // 0.99.19 までの「実写の影」（shadowSource: 'real'）だけは、影の作り方と濃さを、天候に合わせた初めの値に替える（濃さ 100 のままでは濃すぎるため）
+  function restore(first, saved) {
+    if (!saved) return { ...first };
+    const { shadowSource, shadow, contact, softness } = saved.shadowSource === 'real' ? first : { ...first, ...saved, shadowSource: saved.shadowSource ?? 'pseudo' };
+    return { ...first, ...saved, blurDepth: Boolean(saved.blurDepth), shadowSource, shadow, contact, softness };
+  }
+
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
   const RELIEF = 0.04; // ふくらみを作るぼかしの幅（切り抜きの長辺に対する割合）
   const RIM = 0.008; // 背景の光を回り込ませる幅（同じ）
@@ -451,5 +460,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, manualFrom, lightOf, towardText, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, restore, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, manualFrom, lightOf, towardText, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
 })();

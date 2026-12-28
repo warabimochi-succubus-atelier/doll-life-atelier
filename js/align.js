@@ -1,9 +1,6 @@
-// 実写の影（クリーンプレート）の計算。画面（DOM）に依存しない。
-// 三脚で固定して、ドールあり（ドール写真の元の写真）となし（クリーンプレート）の2枚を撮り、明るさの比から床に落ちた影を取り出す。
-// 写真アプリの切り抜きは余白を取って保存されるので、切り抜きが元の写真のどこにあったか（ずれ）も、画素を比べて求める
-const Plate = (() => {
-  const LIMIT = 0.05; // これより薄い暗さは、写真の揺らぎとみなして捨てる
-  const TINT = 0.2; // 赤・緑・青の暗くなり方の違いがこれを超える所は、影でなく物が動いた所とみなす
+// 切り抜きが、元の写真のどこにあったかを探す計算。画面（DOM）に依存しない。
+// 写真アプリの切り抜きは余白を取って保存されるので、明るさを比べて、いちばん合う位置を求める（足元が写真の端で切れていないかを調べるため。pc/take-view.js）
+const Align = (() => {
   const SAMPLES = 400; // 位置合わせで比べる切り抜きの画素の数
 
   const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -30,7 +27,7 @@ const Plate = (() => {
 
   // 切り抜き（明るさと不透明さ）が、元の写真（明るさ）のどこにあるかを探す。どちらも同じ縮尺。
   // 戻り値：{ x, y（切り抜きの左上の、元の写真での位置）, error（比べた画素の明るさの差の平均 0〜255） }。切り抜きが大きすぎれば null
-  function align(orig, cut) {
+  function find(orig, cut) {
     if (cut.width > orig.width || cut.height > orig.height) return null;
     // 比べる画素：不透明な所から、格子状に選ぶ（縁は元の背景の色が混ざるので、十分に不透明な所だけ）
     const pts = [], step = Math.max(1, Math.floor(Math.sqrt((cut.width * cut.height) / (SAMPLES * 4))));
@@ -70,39 +67,5 @@ const Plate = (() => {
     return { x: fine[0], y: fine[1], error: best / pick.length };
   }
 
-  // ドールありとなしの写真（RGBA。同じ大きさ）から、影の暗さ（0〜255）を取り出す。doll：ドールの所（0〜255。0 以外は使わない）
-  function extract(withDoll, clean, width, height, doll = null) {
-    const out = new Uint8ClampedArray(width * height);
-    for (let i = 0, k = 0; i < out.length; i++, k += 4) {
-      if (doll && doll[i]) continue;
-      const r = (withDoll[k] + 4) / (clean[k] + 4), g = (withDoll[k + 1] + 4) / (clean[k + 1] + 4), b = (withDoll[k + 2] + 4) / (clean[k + 2] + 4);
-      if (Math.max(r, g, b) - Math.min(r, g, b) > TINT) continue;
-      const d = 1 - (r + g + b) / 3;
-      if (d > LIMIT) out[i] = Math.round(((d - LIMIT) / (1 - LIMIT)) * 255);
-    }
-    return out;
-  }
-
-  // 暗さのある範囲（画素）。なければ null
-  function bounds(dark, width, height, min = 8) {
-    let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
-    for (let y = 0, i = 0; y < height; y++) {
-      for (let x = 0; x < width; x++, i++) {
-        if (dark[i] < min) continue;
-        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      }
-    }
-    return x1 < 0 ? null : { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
-  }
-
-  // 2枚が三脚で同じ構図か：画素数が同じで、撮影情報の傾き（加速度）の差が小さい
-  function sameFrame(a, b) {
-    if (a.width !== b.width || a.height !== b.height) return false;
-    const p = a.info?.accel, q = b.info?.accel;
-    if (!p || !q) return true;
-    const n = (v) => Math.hypot(...v), c = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (n(p) * n(q));
-    return Math.acos(Math.min(1, c)) * (180 / Math.PI) < 1;
-  }
-
-  return { gray, shrink, align, extract, bounds, sameFrame };
+  return { gray, find };
 })();

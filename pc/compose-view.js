@@ -1229,8 +1229,7 @@ const ComposeView = (() => {
   function fillFinish() {
     const { weather } = now.set, tint = Scene.tintOf(now, now.layout);
     for (const [key, { input }] of sliders) { input.value = now.finish[key] ?? 0; showValue(key); }
-    $('#finish-source').querySelector('[value="real"]').hidden = !now.plate;
-    $('#finish-source').value = now.finish.shadowSource === 'real' && !now.plate ? 'pseudo' : now.finish.shadowSource;
+    $('#finish-source').value = now.finish.shadowSource;
     showShadowSliders();
     const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。明るさと色温度は、色合わせの「見くらべて選ぶ」で合わせられます。' : weather ? `天候「${weather}」に合わせた値から始めています。` : 'うちの子撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
     const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
@@ -1244,7 +1243,6 @@ const ComposeView = (() => {
   function finishNotes() {
     const { set, layout, placed, finish } = now, sun = Finish.lightOf(finish, Finish.sun(Shot.resolve(set), set.weather));
     const note = layout.part === 'up' ? '足元が写っていないアップでは、地面の影を付けません。'
-      : now.plate && finish.shadowSource === 'real' ? '実写の影を使っています（影の濃さ 100 で、撮ったときの濃さ）。影の向きは家で撮ったときのままなので、背景の太陽の向きと合っているかを確かめてください。接地影は付けません。'
       : !finish.shadow && !finish.contact ? ''
       : finish.shadowSource === 'soft' ? '向きのない、やわらかい影を足元に付けています（曇り・雨・日陰・室内の光）。「影の濃さ」で服の下の広い影、「接地影」で足の輪郭に沿う影の濃さを変えます。'
       : !Finish.ground({ set, layout, height: placed.height }) ? '足元が地面の上にないため、影を付けられません。'

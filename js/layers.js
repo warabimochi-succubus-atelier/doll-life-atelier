@@ -296,25 +296,6 @@ const Layers = (() => {
       return { ...r, data: null, canvas: c };
     }
 
-    // 実写の影：元の写真の画素の影を、切り抜きの画素に直してから、ドールと同じ置き方で描く。100 で撮ったときの濃さ
-    function drawPlate(x, p, matrix, strength, color) {
-      const c = cached('plate', [p.img, color], () => {
-        const t = canvas(p.img.naturalWidth || p.img.width, p.img.naturalHeight || p.img.height), tx = context(t);
-        tx.drawImage(p.img, 0, 0);
-        tx.globalCompositeOperation = 'source-in';
-        tx.fillStyle = `rgb(${color.join(',')})`;
-        tx.fillRect(0, 0, t.width, t.height);
-        return { canvas: t };
-      }).canvas;
-      x.save();
-      x.transform(...matrix);
-      x.translate(-p.offset.x, -p.offset.y);
-      x.scale(p.scale, p.scale);
-      x.globalAlpha *= strength / 100;
-      x.drawImage(c, p.x, p.y, p.width, p.height);
-      x.restore();
-    }
-
     function drawShadow(x, r, strength) {
       if (!r) return;
       x.save();
@@ -354,7 +335,6 @@ const Layers = (() => {
 
     // 背景の画素を単位にした x に、全部を重ねて描く。
     // state：{ set, layout, placed, finish, foreground（前景マスク。version で描き直しを決める） }
-    // plate：実写の影（{ img, x, y, width, height, scale, offset }。take.plate に画像を足したもの）。
     // erase：切り抜きの消しブラシのマスク（{ width, height, data, version }。消した所がなければ null）。消した所は、ドールにも影にも縁の光にも使わない。
     // sharp：背景をくっきり残す所（{ width, height, data, version }。なければ null）。背景をぼかすときだけ使う。
     // depthMap：背景の奥行き（js/depth.js の pack の形と version。なければ null）。あれば、距離に応じたぼかしに使う
@@ -454,18 +434,15 @@ const Layers = (() => {
       if (!inside) drawShades(x, s, w);
     }
 
-    // ドールの影：実写の影・向きのない影・太陽の向き（か、手で決めた向き）から作る影と接地影のどれか
-    function drawShades(x, { set, layout, placed: { height, matrix }, finish, plate }, { sun }) {
-      // 実写の影を使うときは、太陽の向きから作る影と接地影は付けない（二重になるため）
-      const real = plate && finish.shadowSource === 'real' && layout.part !== 'up';
+    // ドールの影：向きのない影・太陽の向き（か、手で決めた向き）から作る影と接地影のどれか
+    function drawShades(x, { set, layout, placed: { height, matrix }, finish }, { sun }) {
       const shade = set.weather === '室内' ? ROOM_SHADOW : SHADOW_COLOR;
-      if (real && finish.shadow) drawPlate(x, plate, matrix, finish.shadow, shade);
       // 向きのない影（曇り・室内など）：画面上で足元に付ける。アップでは付けない。太陽の向きから作る影と接地影は付けない
-      const soft = !real && finish.shadowSource === 'soft', { contact } = finish;
+      const soft = finish.shadowSource === 'soft', { contact } = finish;
       if (soft && layout.part !== 'up' && (finish.shadow || contact)) {
         drawShadow(x, cached('soft', [layout.marks, height, matrix, ev(), finish.shadow, contact, shade], () => tinted(Finish.soft({ layout, height, matrix, mask: mask(), shadow: finish.shadow, contact, edge: shadowEdge }), shade)), 100);
       }
-      const g = !real && !soft && (finish.shadow || contact) ? Finish.ground({ set, layout, height }) : null;
+      const g = !soft && (finish.shadow || contact) ? Finish.ground({ set, layout, height }) : null;
       if (g) {
         const where = [layout, height, matrix, ev()], args = { g, layout, height, matrix, box, mask: mask(), edge: shadowEdge };
         if (finish.shadow && sun.direction !== null) {

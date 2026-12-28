@@ -256,6 +256,18 @@ test('距離に応じたぼかしを使わないとき：アップ・傾きが�
   assert.equal(Finish.depthReady({ ...set, template: 'hand' }, 'full'), true);
 });
 
+test('保存した仕上げ：前に使った実写の影は、天候に合わせた影と濃さに替える', () => {
+  const first = Finish.initial({ weather: '曇り' }), saved = { ...first, shadowSource: 'real', shadow: 100, contact: 60, softness: 30, brightness: 7, wrap: 40 };
+  const r = Finish.restore(first, saved);
+  assert.deepEqual([r.shadowSource, r.shadow, r.contact, r.softness], ['soft', 30, 30, 70]);
+  assert.deepEqual([r.brightness, r.wrap, r.blurDepth], [7, 40, true]); // 影のほかは、保存した値のまま
+  assert.deepEqual(plain(Finish.restore(first, null)), plain(first));
+  // ほかの影は変えない。もっと前の版の仕上げ（shadowSource・blurDepth がない）は、太陽の向きから作る影と、一様なぼかし
+  assert.equal(Finish.restore(first, { ...first, shadow: 90 }).shadow, 90);
+  const old = Finish.restore(first, { shadow: 40, blur: 10 });
+  assert.deepEqual([old.shadowSource, old.shadow, old.blurDepth], ['pseudo', 40, false]);
+});
+
 test('段の重ね方：割合が段の間なら、その間で直線的に変わる', () => {
   // グラデーションの位置 g（0〜1）の割合は |1 − 2g|。段 k を重ねる割合を、段の値で確かめる
   const alpha = (stops, g) => {
