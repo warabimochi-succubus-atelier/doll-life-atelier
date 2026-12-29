@@ -1,4 +1,4 @@
-// 合成の画面の、PC だけの部分。操作のまとまり（タブ）の切り替えと、書き出した画像を iPhone へ送ること。
+// 合成の画面の、PC だけの部分。操作のまとまり（タブ）の切り替えと、書き出した画像を「できあがった写真」に並べること。
 // 合成そのものは pc/compose-view.js が動かす
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -14,26 +14,23 @@
     });
   }
 
-  // ---- iPhone へ送る ----
-  // 書き出した画像は、pc/compose-view.js が「ファイルに保存」のリンク（blob: の URL と名前）に入れている
+  // ---- 書き出した画像を「できあがった写真」に並べる ----
+  let last = null; // 今の窓に出している画像。並べ終わる前に次を書き出したとき、前の結果を出さないようにする
   const state = (text) => { $('#export-send-state').textContent = text; };
-  $('#export-send').addEventListener('click', async () => {
-    const link = $('#export-download'), button = $('#export-send');
-    if (!link.href) return;
-    button.disabled = true;
-    let sent = false;
-    state('送っています…');
+  addEventListener('exported', async ({ detail: file }) => {
+    last = file;
+    state('「できあがった写真」に並べています…');
+    let text;
     try {
-      const blob = await (await fetch(link.href)).blob();
-      const kept = await Outbox.send(new File([blob], link.download, { type: blob.type }));
-      sent = true; // 同じ写真が2枚並ばないように、窓を閉じるまで押せなくする
-      state(`送りました。iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。${kept ? '「できあがった写真」にも並びます。' : '「できあがった写真」に残せなかったので、「ファイルに保存」もしておいてください。'}`);
+      const { sent, kept } = await Outbox.send(file);
+      if (kept) text = sent ? '「できあがった写真」に並べました。iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。' : '「できあがった写真」に並べました。iPhone へはまだ送れていません。後から「できあがった写真」の「iPhone へ送る」で送れます。';
+      else text = `「できあがった写真」に並べられませんでした。${sent ? 'iPhone では受け取れます。' : ''}PC の空き容量を確かめ、「ファイルに保存」で保存してください。`;
     } catch (e) {
-      if (!e.offline) console.error(e);
-      state(e.offline ? Outbox.OFFLINE : e.userMessage || '送れませんでした。');
-    } finally {
-      button.disabled = sent;
+      console.error(e);
+      text = '「できあがった写真」に並べられませんでした。「ファイルに保存」で保存してください。';
     }
+    if (last === file) state(text);
   });
-  $('#export-dialog').addEventListener('close', () => { state(''); $('#export-send').disabled = false; });
+  $('#export-photos').addEventListener('click', () => $('#export-dialog').close());
+  $('#export-dialog').addEventListener('close', () => { last = null; state(''); });
 })();

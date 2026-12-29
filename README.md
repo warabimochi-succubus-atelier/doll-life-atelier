@@ -125,7 +125,7 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   outbox.js                 できあがった写真の保存（IndexedDB）と、iPhone への送り出し
   compose-switch.js         合成の画面の、ドール写真の切り替え
   compose-source.js         合成の画面の、元の写真を見る窓と、撮り直しの知らせ
-  compose-pc.js             合成の画面のタブと「iPhone へ送る」
+  compose-pc.js             合成の画面のタブと、書き出した画像を「できあがった写真」に並べること
   choice-view.js            大きさや色を見くらべて選ぶ画面
   stand-view.js             丸い台のスタンドを消す窓
   batch-view.js             まとめて書き出す画面

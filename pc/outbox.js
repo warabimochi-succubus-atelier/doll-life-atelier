@@ -57,10 +57,12 @@ const Outbox = (() => {
     try { await run('readwrite', (s) => s.put(r)); } catch (e) { throw fail('このアプリに写真を残せませんでした。PC の空き容量を確かめてください。', e); }
   }
 
-  // 合成の画面から：送り出しに置き、写しを残す。戻り値：写しを残せたか（残せなくても、置けていれば成功にする）
+  // 書き出した画像を残し、送り出しにも置く。戻り値：{ sent：送り出しに置けたか, kept：このアプリに残せたか }。置けなければ、後から送れるように残すだけにする
   async function send(blob) {
-    const { name } = await Receive.send(blob);
-    try { await keep(await record(blob, name)); return true; } catch (e) { console.error(e); return false; }
+    let name = null, kept = true;
+    try { ({ name } = await Receive.send(blob)); } catch (e) { if (!e.offline) console.error(e); }
+    try { await keep(await record(blob, name)); } catch (e) { console.error(e); kept = false; }
+    return { sent: name !== null, kept };
   }
 
   // PC のファイルから加える。受け取りが動いていれば送り出しにも置き、動いていなければ、このアプリに残すだけにする

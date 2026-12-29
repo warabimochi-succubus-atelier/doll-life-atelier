@@ -1587,6 +1587,7 @@ const ComposeView = (() => {
       $('#export-share').hidden = !navigator.canShare?.({ files: [result.file] });
       $('#export-error').hidden = true;
       $('#export-dialog').showModal();
+      dispatchEvent(new CustomEvent('exported', { detail: result.file })); // 「できあがった写真」に並べる（pc/compose-pc.js）
     } catch (err) {
       console.error(err);
       if (ticket === opening) message('画像を書き出せませんでした。ほかのアプリやタブを閉じて、もう一度試してください。');

@@ -46,7 +46,7 @@
 <div class="log" id="log"></div>
 
 <h2>完成した画像を受け取る</h2>
-<p class="note">PC で「iPhone へ送る」を押した画像を、写真アプリに保存します。</p>
+<p class="note">PC で書き出した画像を、写真アプリに保存します。</p>
 <button id="outbox" class="sub">完成した画像を見る</button>
 <div id="outs"></div>
 
@@ -140,7 +140,7 @@
       const list = await res.json();
       if (!res.ok) throw new Error(list.error);
       rememberCode();
-      if (!list.length) { outs.textContent = 'まだありません。PC のアプリで仕上げた画像の「iPhone へ送る」を押すと、受け取れます'; return; }
+      if (!list.length) { outs.textContent = 'まだありません。PC のアプリで画像を書き出すと、受け取れます'; return; }
       for (const entry of list) outs.append(await outCard(entry));
     } catch (e) {
       line(`完成した画像を読み込めませんでした。PC のアプリが開いているか、同じ Wi-Fi につながっているかを確かめてください（${e.message}）`, 'bad');
