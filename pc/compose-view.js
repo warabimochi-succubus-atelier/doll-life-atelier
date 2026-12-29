@@ -36,14 +36,13 @@ const ComposeView = (() => {
     $('#compose-body').hidden = true;
     $('#compose-missing').hidden = true;
     $('#compose-loading').hidden = false;
-    $('#compose-back').href = '#sets';
     $('#compose-missing-take').href = `#take/${id}`;
     const s = await load(id).catch((e) => { console.error(e); return null; });
     if (ticket !== opening) return;
     $('#compose-loading').hidden = true;
     if (!s) { $('#compose-missing').hidden = false; return; }
     now = s;
-    $('#compose-back').href = `#set/${s.set.id}`;
+    $('#topbar-back').href = `#set/${s.set.id}`;
     depthError = '';
     message('');
     fill();

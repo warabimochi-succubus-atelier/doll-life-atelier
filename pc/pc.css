@@ -228,8 +228,10 @@ button.photo-open { cursor: zoom-in; }
 #compose-who .btn { margin: 0; }
 .compose-who { display: flex; flex-wrap: wrap; gap: 8px; }
 .compose-who:empty { display: none; }
-/* 戻るリンクの行に、このドール写真の元の写真と切り抜きへの入口を置く（見本の下では、窓の外に隠れやすいため） */
-.compose-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 36px; }
+/* 見本の上に、このドール写真の元の写真と切り抜きへの入口を置く（見本の下では、窓の外に隠れやすいため） */
+.topbar-back { white-space: nowrap; }
+@media (hover: hover) { .topbar-back:hover { text-decoration: underline; text-underline-offset: 4px; } }
+.compose-top { min-height: 44px; margin-bottom: 8px; }
 .compose-photo { display: flex; gap: 8px; }
 .compose-photo[hidden] { display: none; }
 .compose-photo .btn { margin: 0; }

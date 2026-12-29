@@ -40,8 +40,8 @@ const LineView = (() => {
     leave();
     const ticket = opening;
     for (const e of ['#line-body', '#line-missing', '#line-needs']) $(e).hidden = true;
-    $('#line-back').href = from ? `#compose/${from}` : `#set/${id}`;
-    $('#line-back').textContent = from ? '‹ 合成' : '‹ うちの子撮影セット';
+    $('#topbar-back').href = from ? `#compose/${from}` : `#set/${id}`;
+    $('#topbar-back span').textContent = from ? '合成' : 'うちの子撮影セット';
     let set, bg;
     try {
       const [s, blob] = await Promise.all([Store.set(id), Store.photo(id)]);

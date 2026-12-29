@@ -5,6 +5,8 @@
   for (const e of $$('[data-app-version]')) e.textContent = `v${APP_VERSION}`;
 
   const VIEWS = $$('.view').map((v) => v.dataset.view);
+  // 撮影セットのタブの中で開く画面と、戻るボタンの文。戻る先は、撮影セットの一覧か、画面のファイル（pc/line-view.js・pc/compose-view.js）が決める
+  const BACK = { set: 'うちの子撮影セットの一覧', batch: 'うちの子撮影セットの一覧', line: 'うちの子撮影セット', compose: 'うちの子撮影セット' };
   function showView() {
     document.activeElement?.blur?.(); // 書きかけの入力欄を、前の画面があるうちに保存させる（「戻る」では、欄を離れる前に画面が変わるため）
     const [hash, id, option, from] = location.hash.slice(1).split('/'); // 例：#receive、#set/撮影セットの id、#line/撮影セットの id/tilt
@@ -12,13 +14,18 @@
     if (hash === 'guide') { location.replace(`#set/${id}`); return; }
     if (hash === 'take') { TakeView.route(id); return; } // ドール写真の画面は、0.99.23 でダイアログにした
     const name = hash === 'dolls' ? 'settings' : VIEWS.includes(hash) ? hash : VIEWS[0]; // ドールの登録は、0.99.5 で設定の画面へ移した
-    const tab = ['set', 'line', 'compose', 'batch'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・合成・まとめて書き出す画面も、撮影セットのタブの中
+    const tab = BACK[name] ? 'sets' : name; // 詳細・線を引く画面・合成・まとめて書き出す画面も、撮影セットのタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {
       if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
+    // 上の帯を、アプリ名から戻るボタンに替える（iPhone のアプリと同じ）
+    document.querySelector('#topbar-back').href = '#sets';
+    document.querySelector('#topbar-back span').textContent = BACK[name] ?? '';
+    document.querySelector('#topbar-back').hidden = !BACK[name];
+    document.querySelector('.brand-heading').hidden = Boolean(BACK[name]);
     scrollTo(0, 0);
     if (name !== 'compose') ComposeView.leave(); // 待っている保存を始めてから、次の画面で読む
     if (name === 'receive') ReceiveView.show();
