@@ -71,14 +71,19 @@ const ComposeView = (() => {
     return s && { ...s, dolls, touched: Boolean(take.finish) };
   }
 
-  function leave() {
+  // 待っている保存を、すぐに始める
+  function save() {
     flush();
-    ComposeSwitch.hide();
-    ComposeSource.hide();
-    opening++;
     for (const t of Object.keys(PICKS)) if (PICKS[t].timer) savePick(t);
     if (eraseTimer) saveErase();
     if (sharpTimer) saveSharp();
+  }
+
+  function leave() {
+    save();
+    ComposeSwitch.hide();
+    ComposeSource.hide();
+    opening++;
     cropping = painting = false;
     grab = stroke = null;
     points = [];
@@ -1623,5 +1628,5 @@ const ComposeView = (() => {
     update();
   }
 
-  return { show, leave, load, fileName, current: () => now, byLife, setSize, setColor, erased, setErased };
+  return { show, save, leave, load, fileName, current: () => now, byLife, setSize, setColor, erased, setErased };
 })();

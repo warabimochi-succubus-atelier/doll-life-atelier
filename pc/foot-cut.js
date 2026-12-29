@@ -1,4 +1,4 @@
-// 足元が元の写真の下の端で切れていないかを、切り抜きの画像を読んで調べる。ドール写真の画面（pc/take-view.js）と合成の画面（pc/compose-source.js）で使う。
+// 足元が元の写真の下の端で切れていないかを、切り抜きの画像を読んで調べる。ドール写真のダイアログ（pc/take-view.js）と合成の画面（pc/compose-source.js）で使う。
 // 判定の計算は js/take.js の bottomCut、知らせの文は cutNote
 const FootCut = (() => {
   const SCAN = 800; // 調べるときの、元の写真の長辺（画素）

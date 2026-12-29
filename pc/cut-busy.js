@@ -1,5 +1,5 @@
 // 切り抜いている間、動いていることが分かるように：切り抜いている1枚と、始めてからの秒数。1秒ごとに 'cuttick' を知らせる。
-// ドール写真の画面（pc/take-view.js）と、まとめての切り抜き（pc/cut-queue.js）の両方で使う（切り抜きは1枚ずつなので、1つだけ覚える）
+// ドール写真のダイアログ（pc/take-view.js）と、まとめての切り抜き（pc/cut-queue.js）の両方で使う（切り抜きは1枚ずつなので、1つだけ覚える）
 const CutBusy = (() => {
   let id = null, usualText = '', since = 0, timer = 0;
 

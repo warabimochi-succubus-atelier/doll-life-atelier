@@ -20,7 +20,7 @@ const CutQueue = (() => {
   const auto = () => (localStorage.getItem(AUTO_KEY) ?? (slow ? 'off' : 'on')) === 'on';
   const setAuto = (on) => localStorage.setItem(AUTO_KEY, on ? 'on' : 'off');
 
-  // 開いた撮影セット・ドール写真の、切り抜きがまだのものを自動で切り抜く。機械学習のファイルをまだ取っていなければ、
+  // 開いた撮影セット・ドール写真のダイアログの、切り抜きがまだのものを自動で切り抜く。機械学習のファイルをまだ取っていなければ、
   // 開いただけで大きなダウンロードが始まらないよう、何もしない（ボタンか取り込みで一度切り抜くと、次から自動になる）
   async function autoAdd(ids, first = false) {
     await check();
@@ -45,7 +45,7 @@ const CutQueue = (() => {
   const wanted = async (id) => { const t = await Store.take(id); return t && !t.cutout ? t : null; };
 
   // 切り抜いた結果を、そのドール写真の初めての切り抜きとして保存する。保存したら true、切り抜いている間に切り抜きが付いた・消されたときは false。
-  // ドール写真の画面の「機械学習で切り抜く」（pc/take-view.js）でも使う
+  // ドール写真のダイアログの「機械学習で切り抜く」（pc/take-view.js）でも使う
   async function keep(id, canvas, model) {
     const small = await Photo.pixels(canvas, 64);
     if (!small.some((v, i) => i % 4 === 3 && v >= 128)) throw Photo.fail('ドールが見つかりませんでした。');
@@ -62,12 +62,12 @@ const CutQueue = (() => {
   // 1枚切り抜いて保存する。もう切り抜きがある・消された写真は飛ばす（待っている間に、手で切り抜きを付けたとき）
   async function cut(id) {
     say('準備しています…');
-    const free = await CutoutModel.acquire(); // ドール写真の画面で切り抜いている間は待つ
+    const free = await CutoutModel.acquire(); // ドール写真のダイアログで切り抜いている間は待つ
     let canvas = null, step = '';
     try {
       if (!(await wanted(id))) return false;
       const blob = await Store.original(id), model = CutoutModel.chosen();
-      if (!blob) throw Photo.fail('元の写真が保存されていません。ドール写真の画面で、元の写真を選んで切り抜いてください。');
+      if (!blob) throw Photo.fail('元の写真が保存されていません。ドール写真の「⋯」で、元の写真を選んで切り抜いてください。');
       step = 'download';
       if (!(await CutoutModel.ready(model))) {
         say('機械学習のファイルをダウンロードしています…', 0);
@@ -111,7 +111,7 @@ const CutQueue = (() => {
     $('#cut-queue-title').textContent = s.running ? `ドール写真を切り抜いています（${s.index} / ${s.count} 枚目）` : s.fatal ? '切り抜きを止めました' : `${s.done.length} 枚を切り抜きました`;
     $('#cut-queue-text').textContent = s.running ? (s.stopping ? 'この1枚が終わったら止めます…' : text)
       : [s.fatal && s.done.length ? `${s.done.length} 枚は切り抜きました。` : '', s.left ? `${s.left} 枚は、まだ切り抜いていません（うちの子撮影セットの画面から続きを切り抜けます）。` : '',
-        s.done.length ? '仕上がりを確かめ、うまく切り抜けていなければ、合成の画面の「切り抜きを直す」で切り抜き直してください。' : ''].join('');
+        s.done.length ? '仕上がりを確かめ、うまく切り抜けていなければ、ドール写真の「⋯」から切り抜き直してください。' : ''].join('');
     $('#cut-queue-spinner').hidden = !s.running;
     showTime();
     const bad = s.failed.map((f) => f.error.userMessage);
@@ -154,13 +154,13 @@ const CutQueue = (() => {
   $('#cut-auto').addEventListener('change', (e) => { setAuto(e.target.checked); if (e.target.checked) autoAdd(lone); });
   // 撮影セットの画面が、ドール写真の一覧を出したとき（js/set-view.js）
   addEventListener('takesshown', (e) => { lone = e.detail.filter((t) => !t.cutout).map((t) => t.id); mark(); autoAdd(lone); });
-  // ドール写真の画面が開いたとき（pc/take-view.js）。見ている写真なので、先に切り抜く
+  // ドール写真のダイアログが開いたとき（pc/take-view.js）。見ている写真なので、先に切り抜く
   addEventListener('takeopened', (e) => { if (!e.detail.cutout) autoAdd([e.detail.id], true); });
 
   const has = (id) => { const s = jobs.state(); return s.now === id || s.waiting.includes(id); };
   // 撮影セットやドール写真を開くと、自動で切り抜きが始まるか
   const onOpen = () => auto() && !missing;
-  // 終わった知らせを閉じる（ドール写真の画面で切り抜き始めると、「まだ切り抜いていません」の枚数が合わなくなるため）
+  // 終わった知らせを閉じる（ドール写真のダイアログで切り抜き始めると、「まだ切り抜いていません」の枚数が合わなくなるため）
   const dismiss = () => { if (!jobs.state().running) jobs.clear(); };
   return { check, onOpen, keep, dismiss, has, now: () => jobs.state().now, running: () => jobs.state().running };
 })();

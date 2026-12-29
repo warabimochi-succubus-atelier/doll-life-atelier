@@ -126,7 +126,7 @@ const CutoutModel = (() => {
   }
   function choose(id) { try { localStorage.setItem(MODEL_KEY, id); } catch (e) { console.error(e); } }
 
-  // 切り抜きは1枚ずつ（ドール写真の画面と、まとめての切り抜きが重ならないように）。前のものが終わるのを待ち、終わったら呼ぶ関数を返す
+  // 切り抜きは1枚ずつ（ドール写真のダイアログと、まとめての切り抜きが重ならないように）。前のものが終わるのを待ち、終わったら呼ぶ関数を返す
   let tail = Promise.resolve();
   function acquire() {
     let free;

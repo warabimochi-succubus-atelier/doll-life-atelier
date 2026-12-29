@@ -1,4 +1,4 @@
-// PC のアプリの画面の切り替え（URL の # で決める）。撮影セット・線・ドール写真・合成・ドール・設定は、iPhone のアプリと同じ画面のファイル（js/*-view.js）が動かす
+// PC のアプリの画面の切り替え（URL の # で決める）。撮影セット・線・合成・ドール・設定は、iPhone のアプリと同じ画面のファイル（js/*-view.js）が動かす
 (() => {
   const $$ = (s) => [...document.querySelectorAll(s)];
   for (const e of $$('[data-app-name]')) e.textContent = APP_INFO.name;
@@ -10,8 +10,9 @@
     const [hash, id, option, from] = location.hash.slice(1).split('/'); // 例：#receive、#set/撮影セットの id、#line/撮影セットの id/tilt
     // 撮影ガイドは iPhone で使う。PC では撮影セットの詳細を出す
     if (hash === 'guide') { location.replace(`#set/${id}`); return; }
+    if (hash === 'take') { TakeView.route(id); return; } // ドール写真の画面は、0.99.23 でダイアログにした
     const name = hash === 'dolls' ? 'settings' : VIEWS.includes(hash) ? hash : VIEWS[0]; // ドールの登録は、0.99.5 で設定の画面へ移した
-    const tab = ['set', 'line', 'take', 'compose', 'batch'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・ドール写真・合成・まとめて書き出す画面も、撮影セットのタブの中
+    const tab = ['set', 'line', 'compose', 'batch'].includes(name) ? 'sets' : name; // 詳細・線を引く画面・合成・まとめて書き出す画面も、撮影セットのタブの中
     for (const d of $$('dialog[open]')) d.close(); // ブラウザの「戻る」で移ったとき
     for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
     for (const a of $$('[data-tab]')) {
@@ -26,8 +27,6 @@
     else SetView.leave();
     if (name === 'line') LineView.show(id, option, from);
     else LineView.leave();
-    if (name === 'take') TakeView.show(id);
-    else TakeView.leave();
     if (name === 'compose') ComposeView.show(id);
     if (name === 'batch') BatchView.show();
     else BatchView.leave();

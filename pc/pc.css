@@ -90,6 +90,17 @@
 .pick-side img { display: block; max-width: 100%; max-height: 45vh; margin-top: 6px; border-radius: 10px; }
 .pick-main .pc-photos { padding: 3px; }
 .pick-dialog .dialog-foot { margin-top: 12px; }
+/* ドール写真のダイアログ。左の写真は、右をスクロールしても見えるようにする */
+.take-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; flex: 1; min-height: 0; margin-top: 12px; overflow-y: auto; }
+.take-photos { position: sticky; top: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.take-photos figure { margin: 0; color: var(--ink-2); font-size: 13px; text-align: center; }
+.take-photos figcaption { margin-top: 6px; }
+.take-photos img { display: block; max-width: 100%; max-height: calc(100vh - 220px); margin: 0 auto; border-radius: 12px; }
+.take-photo { position: relative; }
+.take-none { display: grid; place-items: center; aspect-ratio: 3 / 4; margin: 0; padding: 8px; border: 2px dashed var(--line); border-radius: 12px; }
+.take-none[hidden] { display: none; }
+.take-side > .card:first-child { margin-top: 0; }
+@media (max-width: 800px) { .take-body { grid-template-columns: minmax(0, 1fr); } .take-photos { position: static; } .take-photos img { max-height: 40vh; } }
 .cut-queue { position: fixed; z-index: 15; right: 16px; bottom: 16px; width: min(360px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 4px 16px rgb(5 12 32 / .25); font-size: 14px; }
 .cut-queue[hidden] { display: none; }
 .cut-queue h2 { font-size: 15px; }
@@ -116,7 +127,6 @@
 .cut-queue .cut-busy, .cut-busy h2 { margin: 0; }
 .cut-busy .pc-spinner { flex: none; width: 22px; height: 22px; }
 #cut-queue-time, #ml-busy-text { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
-.pc-left .compare figure { position: relative; }
 .cut-cover { position: absolute; top: 50%; left: 50%; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 10px rgb(5 12 32 / .3); transform: translate(-50%, -50%); }
 .set[data-cut="now"] { position: relative; }
 .set[data-cut="now"] img { opacity: .55; }
@@ -147,13 +157,11 @@ button.photo-open { cursor: zoom-in; }
 .photo-dialog::backdrop { background: rgb(5 12 32 / .85); }
 .photo-dialog img { display: block; max-width: 96vw; max-height: calc(96vh - 64px); margin: 0 auto 12px; border-radius: 8px; }
 
-/* 撮影セット・線を引く・ドール写真の画面：左に画像（スクロールしても残す）、右に操作。狭い窓では縦に並べる */
+/* 撮影セット・線を引く・合成の画面：左に画像（スクロールしても残す）、右に操作。狭い窓では縦に並べる */
 .pc-split:not([hidden]) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: 24px; align-items: start; margin-top: 8px; }
 .pc-left { position: sticky; top: 72px; }
 .pc-left .set-photo { max-height: calc(100vh - 120px); margin-top: 0; }
 .pc-left .stage { width: min(100%, calc((100vh - 110px) * var(--ratio))); margin-top: 0; }
-.pc-left .compare { grid-template-columns: 1fr; margin-top: 0; }
-.pc-left .compare img { height: calc((100vh - 268px) / 2); } /* 下の「合成する」まで画面に収める */
 .pc-right > :first-child { margin-top: 0; }
 @media (max-width: 1000px) {
   .pc-split:not([hidden]) { grid-template-columns: minmax(0, 1fr); }

@@ -115,7 +115,7 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   inbox.js                  PC のファイルから加えた写真の写しの保存（一覧に残す）
   guide-qr-view.js          iPhone の撮影ガイドを入れる QR コード
   line-view.js              写真に線を引く画面
-  take-view.js              ドール写真の画面
+  take-view.js              ドール写真のダイアログ
   foot-cut.js               足元が写真の下の端で切れていないかを、画像を読んで調べる
   pair-peek.js              マウスを合わせた撮影セットやドール写真（切り抜き前と後）を大きく出す
   cut-busy.js               切り抜いている間の、経った秒数
