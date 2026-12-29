@@ -52,7 +52,7 @@ const PhotosView = (() => {
     if (p.image) picture.setAttribute('aria-label', `${day(p.at)}の写真を大きく見る`);
     if (blobOf(p)) peekOn(picture, p);
     const actions = el('div', { className: 'pc-actions' });
-    if (blobOf(p)) actions.append(button(p.image ? 'ダウンロード' : 'ダウンロード（小さな写し）', () => save(p)));
+    if (blobOf(p)) actions.append(button(p.image ? 'ファイルに保存' : 'ファイルに保存（小さな写し）', () => save(p)));
     if (p.image && (p.state === 'received' || p.state === 'unsent')) actions.append(button(p.state === 'unsent' ? 'iPhone へ送る' : 'もう一度送る', (e) => resend(p, e.target)));
     actions.append(button('消す', () => ask(p), 'btn btn-small btn-danger'));
     return el('li', {}, picture, el('p', { className: 'photo-day', textContent: day(p.at) }), el('p', { className: `photo-state ${p.state}`, textContent: STATES[p.state] }), actions);

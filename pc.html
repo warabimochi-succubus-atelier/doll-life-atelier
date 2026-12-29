@@ -676,7 +676,7 @@
       <p class="hint" id="photos-offline" hidden>写真の受け取りにつながらないので、iPhone で受け取ったかどうかは分かりません。</p>
       <p class="error" id="photos-error" role="alert" hidden></p>
       <ul class="photos" id="photos-list"></ul>
-      <p class="empty" id="photos-empty" hidden>まだありません。<br>合成の画面で書き出して「iPhone へ送る」を押すと、ここに並びます。</p>
+      <p class="empty" id="photos-empty" hidden>まだありません。<br>合成の画面で書き出すと、ここに並びます。</p>
     </section>
 
     <section class="view" data-view="batch" hidden>
@@ -998,7 +998,6 @@
     <h2 id="export-title">書き出しました</h2>
     <img id="export-image" class="export-image" alt="書き出した画像">
     <p class="hint" id="export-size"></p>
-    <p class="hint">「iPhone へ送る」を押すと、「できあがった写真」に並び、iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。</p>
     <p class="hint" id="export-send-state" role="status"></p>
     <p class="error" id="export-error" role="alert" hidden>書き出した画像を渡せませんでした。「ファイルに保存」を使ってください。</p>
     <div class="dialog-foot export-foot">
@@ -1006,13 +1005,13 @@
       <a class="btn" id="export-download">ファイルに保存</a>
       <!-- 共有の画面は iPhone で使う。画面のファイル（pc/compose-view.js）が触るので、部品だけ置いて出さない -->
       <button type="button" class="btn btn-primary" id="export-share" hidden>共有・保存</button>
-      <button type="button" class="btn btn-primary" id="export-send">iPhone へ送る</button>
+      <a class="btn btn-primary" id="export-photos" href="#photos">できあがった写真を見る</a>
     </div>
   </dialog>
 
   <dialog id="photo-dialog" class="photo-dialog" aria-label="できあがった写真">
     <img id="photo-large" alt="">
-    <button type="button" class="btn" id="photo-save">ダウンロード</button>
+    <button type="button" class="btn" id="photo-save">ファイルに保存</button>
     <button type="button" class="btn" id="photo-close" autofocus>閉じる</button>
   </dialog>
 
