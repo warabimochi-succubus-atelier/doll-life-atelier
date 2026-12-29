@@ -671,6 +671,7 @@
           <span>画像を加える</span>
         </label>
       </div>
+      <p class="hint">写真にマウスを合わせると、元の画像を大きく見られます。</p>
       <p class="hint" id="photos-how" hidden>「iPhone で受け取れます」の写真は、iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。</p>
       <p class="hint" id="photos-offline" hidden>写真の受け取りにつながらないので、iPhone で受け取ったかどうかは分かりません。</p>
       <p class="error" id="photos-error" role="alert" hidden></p>
@@ -1011,7 +1012,8 @@
 
   <dialog id="photo-dialog" class="photo-dialog" aria-label="できあがった写真">
     <img id="photo-large" alt="">
-    <button type="button" class="btn" id="photo-close">閉じる</button>
+    <button type="button" class="btn" id="photo-save">ダウンロード</button>
+    <button type="button" class="btn" id="photo-close" autofocus>閉じる</button>
   </dialog>
 
   <dialog id="source-dialog" class="photo-dialog" aria-label="切り抜く前のドール写真">

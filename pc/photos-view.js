@@ -8,7 +8,8 @@ const PhotosView = (() => {
   let shown = null, asked = 0, online = false, busy = false;
 
   const day = (at) => { const d = new Date(at), y = d.getFullYear(); return `${y === new Date().getFullYear() ? '' : `${y}年`}${d.getMonth() + 1}月${d.getDate()}日`; };
-  const fileName = (p) => p.file || `${APP_INFO.filePrefix}-${p.at}.${p.image.type === 'image/png' ? 'png' : 'jpg'}`;
+  const blobOf = (p) => p.image || p.thumb; // 前の版（0.99.5 まで）で送った写真は、小さな写しだけが残っている
+  const fileName = (p) => (p.image && p.file) || `${p.file.replace(/\.[^.]*$/, '') || `${APP_INFO.filePrefix}-${p.at}`}.${blobOf(p).type === 'image/png' ? 'png' : 'jpg'}`;
   const visible = () => !$('[data-view="photos"]').hidden && !document.hidden;
 
   function error(text) {
@@ -38,6 +39,7 @@ const PhotosView = (() => {
     if (key === shown) return;
     shown = key;
     for (const [id, url] of urls) if (!r.photos.some((p) => p.id === id)) { URL.revokeObjectURL(url); urls.delete(id); }
+    hidePeek();
     $('#photos-list').replaceChildren(...r.photos.map(card));
   }
 
@@ -48,9 +50,10 @@ const PhotosView = (() => {
     const picture = p.image ? button('', () => enlarge(p), 'photo-open') : el('div', { className: 'photo-open' });
     picture.append(img || el('span', { className: 'photo-none', textContent: 'プレビューなし' }));
     if (p.image) picture.setAttribute('aria-label', `${day(p.at)}の写真を大きく見る`);
+    if (blobOf(p)) peekOn(picture, p);
     const actions = el('div', { className: 'pc-actions' });
+    if (blobOf(p)) actions.append(button(p.image ? 'ダウンロード' : 'ダウンロード（小さな写し）', () => save(p)));
     if (p.image && (p.state === 'received' || p.state === 'unsent')) actions.append(button(p.state === 'unsent' ? 'iPhone へ送る' : 'もう一度送る', (e) => resend(p, e.target)));
-    if (p.image) actions.append(button('ファイルに保存', () => save(p)));
     actions.append(button('消す', () => ask(p), 'btn btn-small btn-danger'));
     return el('li', {}, picture, el('p', { className: 'photo-day', textContent: day(p.at) }), el('p', { className: `photo-state ${p.state}`, textContent: STATES[p.state] }), actions);
   }
@@ -63,22 +66,67 @@ const PhotosView = (() => {
   }
 
   function save(p) {
-    const url = URL.createObjectURL(p.image), a = el('a', { href: url, download: fileName(p) });
+    const url = URL.createObjectURL(blobOf(p)), a = el('a', { href: url, download: fileName(p) });
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
+  // ---- マウスを合わせたときの大きい表示 ----
+  // 一覧の写しではなく元の画像を、元の大きさまで、窓に収まるだけ大きく出す。押せないようにしてあるので、写真の上に重なってもよい
+  const WAIT = 250, EDGE = 12, GAP = 12, FRAME = 30; // 出すまでの時間（ミリ秒）、窓の端・写真との間・枠と余白の合計（画素）
+  const box = el('div', { className: 'pair-peek', hidden: true });
+  box.setAttribute('aria-hidden', 'true');
+  document.body.append(box);
+  let over = null, timer = 0, peekUrl = null;
+  function hidePeek() {
+    clearTimeout(timer);
+    over = null;
+    box.hidden = true;
+    box.replaceChildren();
+    if (peekUrl) URL.revokeObjectURL(peekUrl);
+    peekUrl = null;
+  }
+  async function peek(target, p) {
+    const img = el('img', { src: peekUrl = URL.createObjectURL(blobOf(p)), alt: '' });
+    try { await img.decode(); } catch { return; }
+    if (over !== target || !target.isConnected || !img.src.endsWith(peekUrl)) return;
+    const w = document.documentElement.clientWidth, h = innerHeight, r = target.getBoundingClientRect();
+    const scale = Math.min(1, (w - 2 * EDGE - FRAME) / img.naturalWidth, (h - 2 * EDGE - FRAME) / img.naturalHeight);
+    img.style.width = `${Math.floor(img.naturalWidth * scale)}px`;
+    img.style.height = `${Math.floor(img.naturalHeight * scale)}px`;
+    box.replaceChildren(img);
+    box.hidden = false;
+    const { offsetWidth: bw, offsetHeight: bh } = box, clamp = (v, max) => Math.max(EDGE, Math.min(v, max));
+    const right = w - r.right >= r.left; // 左右の広いほうに出す
+    box.style.left = `${clamp(right ? r.right + GAP : r.left - GAP - bw, w - bw - EDGE)}px`;
+    box.style.top = `${clamp(r.top + r.height / 2 - bh / 2, h - bh - EDGE)}px`;
+  }
+  function peekOn(target, p) {
+    const enter = () => { if (over === target) return; hidePeek(); over = target; timer = setTimeout(() => peek(target, p), WAIT); };
+    target.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') enter(); });
+    target.addEventListener('pointerleave', hidePeek);
+    target.addEventListener('focus', () => { if (target.matches(':focus-visible')) enter(); });
+    target.addEventListener('blur', hidePeek);
+  }
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') hidePeek(); });
+  addEventListener('scroll', hidePeek, { passive: true, capture: true });
+  for (const type of ['pointerdown', 'hashchange', 'resize', 'blur']) addEventListener(type, hidePeek);
+
   // ---- 大きく見る ----
+  let large = null;
   function enlarge(p) {
+    hidePeek();
+    large = p;
     $('#photo-large').src = URL.createObjectURL(p.image);
     $('#photo-large').alt = `${day(p.at)}の写真`;
     $('#photo-dialog').showModal();
   }
+  $('#photo-save').addEventListener('click', () => save(large));
   $('#photo-close').addEventListener('click', () => $('#photo-dialog').close());
   $('#photo-dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
-  $('#photo-dialog').addEventListener('close', () => { URL.revokeObjectURL($('#photo-large').src); $('#photo-large').removeAttribute('src'); });
+  $('#photo-dialog').addEventListener('close', () => { hidePeek(); URL.revokeObjectURL($('#photo-large').src); $('#photo-large').removeAttribute('src'); });
 
   // ---- 消す ----
   let removing = null;
