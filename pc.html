@@ -27,6 +27,11 @@
         </span>
       </button>
     </h1>
+    <!-- 撮影セットの詳細・合成などでは、アプリ名の代わりに戻るボタンを出す（pc/app.js） -->
+    <a href="#sets" class="topbar-back" id="topbar-back" hidden>
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5L7.5 12l7.5 7.5"/></svg>
+      <span></span>
+    </a>
     <nav class="tabs" aria-label="画面の切り替え">
       <a href="#receive" data-tab="receive"><span>写真を取り込む</span></a>
       <a href="#sets" data-tab="sets"><span>うちの子撮影セット</span></a>
@@ -164,7 +169,6 @@
     </section>
 
     <section class="view" data-view="set" hidden>
-      <p><a href="#sets" class="back">‹ うちの子撮影セットの一覧</a></p>
       <p class="empty" id="set-missing" hidden>この撮影セットは見つかりませんでした。</p>
       <div id="set-body" hidden>
         <div class="note pair-lack" id="set-lack" hidden>
@@ -271,7 +275,6 @@
     </section>
 
     <section class="view" data-view="line" hidden>
-      <p><a class="back" id="line-back">‹ うちの子撮影セット</a></p>
       <p class="empty" id="line-missing" hidden>この撮影セットは見つかりませんでした。</p>
       <p class="empty" id="line-needs" hidden></p>
       <div id="line-body" class="pc-split" hidden>
@@ -311,7 +314,6 @@
 
     <section class="view" data-view="compose" hidden>
       <div class="compose-top">
-        <a class="back" id="compose-back">‹ うちの子撮影セット</a>
         <span class="compose-photo" id="compose-photo" hidden>
           <button type="button" class="btn btn-small" id="compose-source">元の写真を見る</button>
           <button type="button" class="btn btn-small" id="compose-recut">切り抜きを直す</button>
@@ -677,7 +679,6 @@
     </section>
 
     <section class="view" data-view="batch" hidden>
-      <p><a href="#sets" class="back">‹ うちの子撮影セットの一覧</a></p>
       <h2>まとめて書き出す</h2>
       <p class="hint">保存してある合成を選んで、画像を一度に書き出します。合成の画面で決めた配置と仕上げを、そのまま使います。</p>
       <p class="empty" id="batch-empty" hidden>書き出せる合成がまだありません。<br>うちの子撮影セットでドール写真を押して、合成の画面を開いてください。</p>
