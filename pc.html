@@ -185,7 +185,7 @@
               <p>この背景に立たせる、うちの子の写真を選びます。<br>背景に合う順に並ぶので、見くらべて選べます。</p>
               <button type="button" class="btn btn-primary" id="take-pick">ドール写真を選ぶ</button>
             </div>
-            <p class="hint" id="take-next" hidden>写真を押すと、合成に進みます。マウスを合わせると、切り抜く前の写真も見られます。</p>
+            <p class="hint" id="take-next" hidden>写真を押すと、合成に進みます。マウスを合わせると、切り抜く前の写真も見られます。切り抜きのやり直しや削除は「⋯」から行います。</p>
             <ul class="sets" id="take-list"></ul>
             <div class="pair-cut">
               <label class="check"><input type="checkbox" id="cut-auto"> 切り抜きがまだのドール写真を、自動で切り抜く（機械学習）</label>
@@ -309,110 +309,16 @@
       </div>
     </section>
 
-    <section class="view" data-view="take" hidden>
-      <p><a class="back" id="take-back">‹ うちの子撮影セット</a></p>
-      <p class="empty" id="take-missing" hidden>このドール写真は見つかりませんでした。</p>
-      <div id="take-body" class="pc-split" hidden>
-        <div class="pc-left">
-          <div class="compare">
-            <figure><img id="take-bg" alt=""><figcaption>背景</figcaption></figure>
-            <figure><img id="take-original" alt=""><span class="cut-cover" id="take-cutting" aria-hidden="true" hidden><span class="pc-spinner" aria-hidden="true"></span><span id="take-cutting-text"></span></span><figcaption>ドール</figcaption></figure>
-          </div>
-          <a class="btn btn-primary btn-wide" id="take-compose" hidden>合成する</a>
-        </div>
-        <div class="pc-right">
-        <p class="error" id="take-error" role="alert" hidden></p>
-
-        <div class="card">
-          <h3>背景との照合</h3>
-          <p class="overall" id="take-overall" role="status"></p>
-          <p class="note" id="take-no-info" hidden>この写真には撮影情報が残っていません。標準カメラで撮った元の写真を、iPhone から送り直してください。切り抜いた画像には撮影情報が残りません。</p>
-          <ul class="matches" id="take-items"></ul>
-          <label class="check"><input type="checkbox" id="take-window"> 窓からの日差しで撮った（光の向きも比べる）</label>
-        </div>
-
-        <div class="card">
-          <h3>切り抜き</h3>
-          <p>「機械学習で切り抜く」で、このアプリの中でドールを切り抜けます。iPhone の写真アプリで切り抜いた画像（ドールを長押しして「共有」→「画像を保存」）を、ここで選ぶこともできます。</p>
-          <div class="pick-wrap" id="cutout-wrap">
-            <img id="cutout-photo" class="cutout checker" alt="切り抜いたドール" hidden>
-            <span class="pick-mark" id="white-mark" hidden></span>
-          </div>
-          <p class="note" id="cutout-warning" hidden></p>
-          <p class="note" id="cutout-cut" role="status" hidden></p>
-          <div id="white-box" hidden>
-            <p class="hint" id="white-text"></p>
-            <p class="error" id="white-error" role="alert" hidden></p>
-            <div class="tools">
-              <button type="button" class="btn btn-small" id="white-pick">白い服を選んで色の基準にする</button>
-              <button type="button" class="btn btn-small" id="white-delete" hidden>白い服の基準を消す</button>
-            </div>
-          </div>
-          <p class="hint" id="cutout-source" hidden></p>
-          <p class="note" id="cutout-erased" hidden>この切り抜きには、合成の画面で消した所（スタンドなど）があります。切り抜き直すか、別の切り抜きを選ぶと、消した所は元に戻ります。</p>
-          <div id="ml-box">
-            <div class="field" id="ml-model-field" hidden>
-              <label for="ml-model">切り抜きのモデル</label>
-              <select id="ml-model"></select>
-            </div>
-            <p class="hint" id="ml-status" role="status"></p>
-            <p class="cut-busy" id="ml-busy" aria-hidden="true" hidden><span class="pc-spinner" aria-hidden="true"></span><span id="ml-busy-text"></span></p>
-            <progress id="ml-progress" max="1" value="0" hidden></progress>
-            <p class="error" id="ml-error" role="alert" hidden></p>
-            <button type="button" class="btn btn-small" id="ml-reload" hidden>ページを読み込み直す</button>
-            <div class="tools">
-              <button type="button" class="btn btn-primary" id="ml-run">機械学習で切り抜く</button>
-              <label class="btn btn-primary" id="ml-pick" hidden>
-                <input type="file" id="ml-file" accept="image/*,.heic,.heif" class="visually-hidden">
-                <span>元の写真を選んで機械学習で切り抜く</span>
-              </label>
-            </div>
-          </div>
-          <div id="ml-panel" hidden>
-            <p class="hint" id="ml-panel-text"></p>
-            <canvas id="ml-canvas" class="cutout checker"></canvas>
-            <div class="field">
-              <label for="ml-under">下地</label>
-              <select id="ml-under">
-                <option value="checker">市松模様</option>
-                <option value="set">撮影セットの背景</option>
-              </select>
-            </div>
-            <div class="tools">
-              <button type="button" class="btn btn-primary btn-small" id="ml-use">この切り抜きを使う</button>
-              <button type="button" class="btn btn-small" id="ml-cancel">やめる</button>
-            </div>
-          </div>
-          <p class="error" id="cutout-error" role="alert" hidden></p>
-          <label class="btn">
-            <input type="file" id="cutout-file" accept="image/*" class="visually-hidden">
-            <span id="cutout-text">切り抜きを読み込む</span>
-          </label>
-        </div>
-
-        <div class="card">
-          <h3>ドール</h3>
-          <div class="field">
-            <label for="take-doll">写っているドール</label>
-            <select id="take-doll"></select>
-          </div>
-          <p id="take-no-doll" hidden>まだドールが登録されていません。<a href="#settings">「設定」でドールを登録する</a></p>
-        </div>
-        <p class="delete-row"><button type="button" class="btn btn-danger" id="take-delete">このドール写真を削除</button></p>
-        </div>
-      </div>
-    </section>
-
     <section class="view" data-view="compose" hidden>
       <div class="compose-top">
         <a class="back" id="compose-back">‹ うちの子撮影セット</a>
         <span class="compose-photo" id="compose-photo" hidden>
           <button type="button" class="btn btn-small" id="compose-source">元の写真を見る</button>
-          <a class="btn btn-small" id="compose-recut">切り抜きを直す</a>
+          <button type="button" class="btn btn-small" id="compose-recut">切り抜きを直す</button>
         </span>
       </div>
       <p class="empty" id="compose-loading" hidden>読み込み中…</p>
-      <p class="empty" id="compose-missing" hidden>合成に使う写真を読み込めませんでした。<a id="compose-missing-take">ドール写真の画面</a>で、切り抜けているかを確かめてください。</p>
+      <p class="empty" id="compose-missing" hidden>合成に使う写真を読み込めませんでした。<a id="compose-missing-take">このドール写真を開いて</a>、切り抜けているかを確かめてください。</p>
       <div id="compose-body" class="pc-split" hidden>
         <div class="pc-left">
           <div class="compose-head">
@@ -827,7 +733,7 @@
       </div>
       <div class="card" id="cutout-settings" hidden>
         <h3>機械学習での切り抜き</h3>
-        <p>切り抜きのモデルごとに、GPU と CPU のどちらで動かすかを選べます。PC によって速いほうが変わります。ふだんは「自動」で使い、ドール写真の画面に出る時間を見て変えてください。</p>
+        <p>切り抜きのモデルごとに、GPU と CPU のどちらで動かすかを選べます。PC によって速いほうが変わります。ふだんは「自動」で使い、ドール写真の「⋯」に出る時間を見て変えてください。</p>
         <div id="cutout-modes"></div>
         <dl class="facts">
           <dt>GPU</dt><dd id="cutout-gpu-state">確認中</dd>
@@ -963,6 +869,116 @@
       <span class="grow"></span>
       <button type="button" class="btn" id="set-delete-cancel">キャンセル</button>
       <button type="button" class="btn btn-danger" id="set-delete-ok">削除する</button>
+    </div>
+  </dialog>
+
+  <!-- ドール写真のダイアログ（pc/take-view.js） -->
+  <dialog id="take-dialog" class="dialog pick-dialog" aria-labelledby="take-title">
+    <h2 id="take-title">ドール写真</h2>
+    <p class="error" id="take-error" role="alert" hidden></p>
+    <div class="take-body" id="take-body">
+      <div class="take-photos">
+        <figure>
+          <div class="take-photo"><img id="take-original" alt="切り抜く前のドール写真"><span class="cut-cover" id="take-cutting" aria-hidden="true" hidden><span class="pc-spinner" aria-hidden="true"></span><span id="take-cutting-text"></span></span></div>
+          <figcaption>切り抜き前</figcaption>
+        </figure>
+        <figure>
+          <div class="pick-wrap" id="cutout-wrap">
+            <img id="cutout-photo" class="cutout checker" alt="切り抜いたドール" hidden>
+            <span class="pick-mark" id="white-mark" hidden></span>
+          </div>
+          <p class="take-none" id="cutout-none" hidden>切り抜きはまだです</p>
+          <figcaption>切り抜き後</figcaption>
+        </figure>
+      </div>
+      <div class="take-side">
+        <div class="card">
+          <h3>切り抜き</h3>
+          <p class="note" id="cutout-warning" hidden></p>
+          <p class="note" id="cutout-cut" role="status" hidden></p>
+          <p class="hint" id="cutout-source" hidden></p>
+          <p class="note" id="cutout-erased" hidden>この切り抜きには、合成の画面で消した所（スタンドなど）があります。切り抜き直すか、別の切り抜きを選ぶと、消した所は元に戻ります。</p>
+          <div id="ml-box">
+            <div class="field" id="ml-model-field" hidden>
+              <label for="ml-model">切り抜きのモデル</label>
+              <select id="ml-model"></select>
+            </div>
+            <p class="hint" id="ml-status" role="status"></p>
+            <p class="cut-busy" id="ml-busy" aria-hidden="true" hidden><span class="pc-spinner" aria-hidden="true"></span><span id="ml-busy-text"></span></p>
+            <progress id="ml-progress" max="1" value="0" hidden></progress>
+            <p class="error" id="ml-error" role="alert" hidden></p>
+            <button type="button" class="btn btn-small" id="ml-reload" hidden>ページを読み込み直す</button>
+            <div class="tools">
+              <button type="button" class="btn btn-primary" id="ml-run">機械学習で切り抜く</button>
+              <label class="btn btn-primary" id="ml-pick" hidden>
+                <input type="file" id="ml-file" accept="image/*,.heic,.heif" class="visually-hidden">
+                <span>元の写真を選んで機械学習で切り抜く</span>
+              </label>
+            </div>
+          </div>
+          <div id="ml-panel" hidden>
+            <p class="hint" id="ml-panel-text"></p>
+            <canvas id="ml-canvas" class="cutout checker"></canvas>
+            <div class="field">
+              <label for="ml-under">下地</label>
+              <select id="ml-under">
+                <option value="checker">市松模様</option>
+                <option value="set">撮影セットの背景</option>
+              </select>
+            </div>
+            <div class="tools">
+              <button type="button" class="btn btn-primary btn-small" id="ml-use">この切り抜きを使う</button>
+              <button type="button" class="btn btn-small" id="ml-cancel">やめる</button>
+            </div>
+          </div>
+          <p class="error" id="cutout-error" role="alert" hidden></p>
+          <label class="btn">
+            <input type="file" id="cutout-file" accept="image/*" class="visually-hidden">
+            <span id="cutout-text">切り抜きを読み込む</span>
+          </label>
+          <p class="hint">iPhone の写真アプリで切り抜いた画像（ドールを長押しして「共有」→「画像を保存」）も使えます。</p>
+          <div id="white-box" hidden>
+            <p class="hint" id="white-text"></p>
+            <p class="error" id="white-error" role="alert" hidden></p>
+            <div class="tools">
+              <button type="button" class="btn btn-small" id="white-pick">白い服を選んで色の基準にする</button>
+              <button type="button" class="btn btn-small" id="white-delete" hidden>白い服の基準を消す</button>
+            </div>
+          </div>
+        </div>
+
+        <details class="card" id="take-match">
+          <summary>背景との照合：<span class="overall" id="take-overall"></span></summary>
+          <p class="note" id="take-no-info" hidden>この写真には撮影情報が残っていません。標準カメラで撮った元の写真を、iPhone から送り直してください。切り抜いた画像には撮影情報が残りません。</p>
+          <ul class="matches" id="take-items"></ul>
+          <label class="check"><input type="checkbox" id="take-window"> 窓からの日差しで撮った（光の向きも比べる）</label>
+        </details>
+
+        <div class="card">
+          <h3>ドール</h3>
+          <div class="field">
+            <label for="take-doll">写っているドール</label>
+            <select id="take-doll"></select>
+          </div>
+          <p id="take-no-doll" hidden>まだドールが登録されていません。<a href="#settings">「設定」でドールを登録する</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-danger" id="take-delete">このドール写真を削除</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="take-close" autofocus>閉じる</button>
+      <button type="button" class="btn btn-primary" id="take-compose" hidden>合成する</button>
+    </div>
+  </dialog>
+
+  <dialog id="take-leave-dialog" class="dialog" aria-labelledby="take-leave-title">
+    <h2 id="take-leave-title">新しい切り抜きを使わずに閉じますか？</h2>
+    <p id="take-leave-text"></p>
+    <div class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn" id="take-leave-cancel">戻る</button>
+      <button type="button" class="btn btn-danger" id="take-leave-ok">使わずに閉じる</button>
     </div>
   </dialog>
 

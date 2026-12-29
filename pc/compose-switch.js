@@ -15,6 +15,7 @@ const ComposeSwitch = (() => {
     location.replace(href); // 「戻る」で、見くらべた写真を1枚ずつ戻らずに、合成へ来る前の画面へ戻れるように
   }
 
+  // 切り抜きがまだの写真は、ドール写真のダイアログを開く（#take/ へのリンクは pc/take-view.js が受ける）
   function item(t, i) {
     const here = t.id === current.id, img = el('img', { src: imageUrl(t.cutout?.thumb ?? t.thumb), alt: '', className: t.cutout ? 'checker' : '' });
     if (!t.cutout) return el('a', { href: `#take/${t.id}` }, img, el('span', { textContent: '切り抜きがまだ' }));

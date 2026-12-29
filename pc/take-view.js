@@ -1,4 +1,5 @@
-// ドール写真の画面：背景との照合の結果、機械学習での切り抜き、切り抜き PNG の読み込み、ドールの選択
+// ドール写真のダイアログ：切り抜き前と後の写真、機械学習での切り抜き、切り抜き PNG の読み込み、背景との照合、ドールの選択、削除。
+// 撮影セットの画面の「⋯」、切り抜きがまだのドール写真、合成の画面の「切り抜きを直す」から開く（data-open-take か、#take/ドール写真の id へのリンク）
 const TakeView = (() => {
   const $ = (s) => document.querySelector(s);
   const LABELS = { ok: 'このままでよい', fix: '合成で補正できる', retake: '撮り直し推奨', unknown: '比べられない' };
@@ -10,8 +11,10 @@ const TakeView = (() => {
     retake: '撮り直しをおすすめします', unknown: '比べられる撮影情報がありません',
   };
 
-  let opening = 0; // 読み込みの途中で別の画面に移ったときに、古い結果を捨てるための番号
+  const dialog = $('#take-dialog');
+  let opening = 0; // 読み込みの途中で別の写真を開いたときに、古い結果を捨てるための番号
   let set = null, take = null, dolls = [], urls = [];
+  let changed = false, own = false; // 開いてから、保存した値が変わったか（合成の画面に戻ったら開き直す）。自分で保存した知らせを出している途中か
   let original = null; // 元のドール写真（Blob。取り込むときに保存したもの。前の版で取り込んだドール写真にはない）
 
   const el = (tag, props = {}, ...children) => {
@@ -26,23 +29,20 @@ const TakeView = (() => {
     $('#take-error').hidden = !text;
   }
 
-  async function show(id) {
+  async function open(id) {
     leave();
     const ticket = opening;
-    $('#take-body').hidden = true;
-    $('#take-missing').hidden = true;
-    $('#take-back').href = '#sets';
+    if (location.hash === `#compose/${id}`) ComposeView.save(); // 待っている保存を先に始める（次の読み取りは、書き込みの後になる）
     let t, s, list = [];
     try {
       t = await Store.take(id);
       if (t) [s, list, original] = await Promise.all([Store.set(t.setId), Store.dolls(), Store.original(id)]);
     } catch (e) { console.error(e); }
     if (ticket !== opening) return;
-    if (!t || !s) { $('#take-missing').hidden = false; return; }
+    if (!t || !s) return;
     take = t;
     set = s;
     dolls = list;
-    $('#take-back').href = `#set/${s.id}`;
     showError('');
     $('#cutout-error').hidden = true;
     $('#ml-error').hidden = true;
@@ -53,17 +53,19 @@ const TakeView = (() => {
     $('#take-no-doll').hidden = dolls.length > 0;
     render();
     checkMissing(); // 奥行きの推定で、共通の推論の道具を先に取り終えていることがある
-    $('#take-body').hidden = false;
+    $('#take-match').open = false;
+    if (!dialog.open) dialog.showModal();
+    $('#take-body').scrollTop = 0;
     dispatchEvent(new CustomEvent('takeopened', { detail: take })); // 切り抜きがまだなら、自動で切り抜く（pc/cut-queue.js）
   }
 
   function leave() {
     opening++;
-    picking = false;
+    picking = changed = false;
     closeMl();
     set = take = original = null;
     release();
-    for (const i of ['#take-bg', '#take-original', '#cutout-photo']) $(i).removeAttribute('src');
+    for (const i of ['#take-original', '#cutout-photo']) $(i).removeAttribute('src');
   }
 
   function matchRow(x) {
@@ -74,7 +76,6 @@ const TakeView = (() => {
 
   function render() {
     release();
-    $('#take-bg').src = imageUrl(set.thumb);
     $('#take-original').src = imageUrl(take.thumb);
 
     const r = Take.match(set, take), overall = $('#take-overall');
@@ -86,6 +87,7 @@ const TakeView = (() => {
 
     const c = take.cutout;
     $('#cutout-photo').hidden = !c;
+    $('#cutout-none').hidden = Boolean(c);
     if (c) $('#cutout-photo').src = imageUrl(c.thumb);
     const odd = Boolean(c) && !Take.fits(take, c);
     $('#cutout-warning').hidden = !odd;
@@ -93,8 +95,7 @@ const TakeView = (() => {
     $('#cutout-erased').hidden = !(c && take.erase?.data.some((v) => v > 0)); // 切り抜き直すと消える（Take.recut）
     showCut();
     showWhite();
-    $('#take-compose').hidden = !c;
-    $('#take-compose').href = `#compose/${take.id}`;
+    $('#take-compose').hidden = !c || location.hash === `#compose/${take.id}`; // その写真の合成から開いたときは、閉じれば戻る
     $('#cutout-text').textContent = c ? '切り抜きを選び直す' : '切り抜きを読み込む';
     // key：0.99.20 までのグリーンバックでの切り抜き（今もそのまま使える）
     const model = c?.model && (Cutout.MODELS.find((m) => m.id === c.model)?.label ?? c.model);
@@ -172,7 +173,15 @@ const TakeView = (() => {
     const item = await Store.updateTake(id, changes, blob);
     if (take?.id !== id) return;
     take = item;
+    changed = true;
     render();
+    announce(id);
+  }
+  // 後ろの画面（撮影セットの一覧、合成の画面の並び）に、変わったことを知らせる
+  function announce(id) {
+    own = true;
+    dispatchEvent(new CustomEvent('takesaved', { detail: id }));
+    own = false;
   }
 
   async function change(changes) {
@@ -185,7 +194,7 @@ const TakeView = (() => {
   Photo.bindPicker($('#cutout-file'), $('#cutout-error'), async (file) => {
     const id = take.id;
     const { cutout, blob } = await Imports.readCutout(file);
-    if (take?.id !== id) return; // 読み込みの間に別の画面へ移った
+    if (take?.id !== id) return; // 読み込みの間に閉じた
     await useCutout(cutout, blob);
   });
 
@@ -210,12 +219,12 @@ const TakeView = (() => {
   }
 
   // ---- 機械学習で切り抜く（モデルの一覧は js/cutout.js、推論は js/cutout-model.js） ----
-  // 元の写真の画素数のまま切り抜く。初めての切り抜きは、自動の切り抜きと同じようにそのまま保存する（画面を離れていても残る）。
+  // 元の写真の画素数のまま切り抜く。初めての切り抜きは、自動の切り抜きと同じようにそのまま保存する（ダイアログを閉じても残る）。
   // 切り抜き直したときは、縮小版で見せ、「この切り抜きを使う」で置き換える
 
   const PREVIEW = 1024; // 見せるときの縮小版の長辺
   const MB = (n) => Math.round(n / 1e6);
-  let mlBusy = null; // 切り抜いている間だけ { id（ドール写真）, text（様子）, part（取ったファイルの割合。取っていなければ null） }
+  let mlBusy = null; // 切り抜いている間だけ { id（ドール写真）, again（切り抜き直しているか）, text（様子）, part（取ったファイルの割合。取っていなければ null） }
   let mlResult = null; // { id, canvas（元の画素数）, model }
   let mlUsed = null; // そのまま保存した切り抜きの { id, text（GPU・CPU とかかった時間） }
   let mlMissing = null; // 選んだモデルで、まだ取っていないファイルの大きさ（バイト。調べ終わるまで null）
@@ -280,9 +289,9 @@ const TakeView = (() => {
   addEventListener('cutqueuechange', () => { showMl(); if (!CutQueue.running()) checkMissing(); });
   // 開いているドール写真を、まとめての切り抜きが切り抜いたとき
   addEventListener('takesaved', async (e) => {
-    if (take?.id !== e.detail) return;
+    if (own || take?.id !== e.detail) return;
     const t = await Store.take(e.detail);
-    if (t && take?.id === t.id) { take = t; render(); }
+    if (t && take?.id === t.id) { take = t; changed = true; render(); }
   });
 
   function closeMl() {
@@ -294,7 +303,7 @@ const TakeView = (() => {
   async function runMl(blob) {
     if (mlBusy || !take) return;
     const id = take.id, m = chosenModel(), first = !take.cutout;
-    const status = (text, part = null) => { mlBusy = { id, text, part }; showMl(); }; // 画面を離れて戻っても、様子を出せるように覚えておく
+    const status = (text, part = null) => { mlBusy = { id, again: !first, text, part }; showMl(); }; // 閉じて開き直しても、様子を出せるように覚えておく
     let step = 'download', free = null;
     closeMl();
     CutQueue.dismiss();
@@ -414,14 +423,71 @@ const TakeView = (() => {
     const t = take;
     $('#take-delete-dialog').close();
     if (!t) return;
+    const composing = location.hash === `#compose/${t.id}`;
+    if (composing) ComposeView.leave(); // 消した後に、置き方などを保存しないように
     try {
       await Store.deleteTake(t.id);
-      location.hash = `set/${t.setId}`;
     } catch (e) {
       console.error(e);
+      changed = true; // 閉じたら、合成を開き直す
       showError('削除できませんでした。もう一度試してください。');
+      return;
     }
+    changed = false;
+    if (dialog.open) dialog.close();
+    if (composing) location.hash = `set/${t.setId}`; else dispatchEvent(new CustomEvent('takesaved', { detail: t.id }));
   });
 
-  return { show, leave, NAMES };
+  // ---- 開く・閉じる ----
+
+  // 切り抜き直した結果は、「この切り抜きを使う」を押すまで残らない。閉じると失うときは、先に確かめる（初めての切り抜きは、閉じても続く）
+  let next = null; // 確かめたあとに行うこと
+  const close = () => dialog.close();
+  function ask(then) {
+    const busy = Boolean(take) && mlBusy?.id === take.id && mlBusy.again;
+    if (!busy && !mlResult) { then(); return; }
+    next = then;
+    $('#take-leave-text').textContent = `${busy ? '切り抜き直している途中です。' : '新しい切り抜きを、まだ使っていません。'}閉じると新しい結果は残らず、前の切り抜きのままになります。`;
+    $('#take-leave-dialog').showModal();
+  }
+  $('#take-leave-cancel').addEventListener('click', () => $('#take-leave-dialog').close());
+  $('#take-leave-ok').addEventListener('click', () => { $('#take-leave-dialog').close(); next?.(); });
+  $('#take-close').addEventListener('click', () => ask(close));
+  dialog.addEventListener('cancel', (e) => { if (e.target === dialog) { e.preventDefault(); ask(close); } });
+  $('#take-compose').addEventListener('click', () => ask(() => {
+    const { id } = take;
+    changed = false; // 合成の画面は、これから読む
+    close();
+    location.hash = `compose/${id}`;
+  }));
+  dialog.addEventListener('close', () => {
+    const id = take?.id, again = changed && location.hash === `#compose/${id}`;
+    leave();
+    if (again) ComposeView.show(id);
+    // 開いている間に一覧を作り直すと、押したボタンがなくなっている
+    if (id && document.activeElement === document.body) document.querySelector(`#take-list [data-open-take="${id}"]`)?.focus({ preventScroll: true });
+  });
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-open-take], a[href^="#take/"]');
+    if (!b || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    open(b.dataset.openTake ?? b.hash.split('/')[1]);
+  });
+
+  // #take/ドール写真の id を直に開いたとき（前の版の画面のアドレスなど）：撮影セットの画面を出してから、ダイアログを開く
+  let wanted = null;
+  async function route(id) {
+    const t = await Store.take(id).catch((e) => { console.error(e); return null; });
+    if (location.hash !== `#take/${id}`) return;
+    wanted = t;
+    location.replace(t ? `#set/${t.setId}` : '#sets');
+  }
+  addEventListener('takesshown', () => {
+    const t = wanted;
+    wanted = null;
+    if (t && location.hash === `#set/${t.setId}`) open(t.id);
+  });
+
+  return { route, NAMES };
 })();

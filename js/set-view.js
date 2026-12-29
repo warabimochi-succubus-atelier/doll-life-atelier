@@ -139,11 +139,20 @@ const SetView = (() => {
     if (pick && !takes.length) $('#take-pick').click();
   }
 
-  // 切り抜きがあれば合成へ、まだならドール写真の画面へ進む。切り抜く前の写真は、マウスを合わせたときに見せる（pc/pair-peek.js）
+  // 切り抜きがあれば合成へ、まだならドール写真のダイアログを開く（pc/take-view.js）。切り抜く前の写真は、マウスを合わせたときに見せる（pc/pair-peek.js）
   function takeLink(t, ...children) {
     const a = el('a', { className: 'set', href: `#${t.cutout ? 'compose' : 'take'}/${t.id}` }, ...children);
     a.dataset.before = imageUrl('detail', t.thumb);
     return a;
+  }
+
+  // ドール写真の右上の「⋯」。押すと、ドール写真のダイアログを開く（data-open-take。pc/take-view.js）
+  function takeMenu(t, i) {
+    const button = el('button', { type: 'button', className: 'set-remove', title: '切り抜きのやり直し・削除など' });
+    button.dataset.openTake = t.id;
+    button.setAttribute('aria-label', `ドール写真 ${i + 1} の切り抜き・削除など`);
+    button.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3"/></svg>';
+    return button;
   }
 
   // ドール写真の一覧（PC）。まとめての切り抜き（pc/cut-queue.js）にも知らせる
@@ -152,17 +161,17 @@ const SetView = (() => {
     badges = takes.map((take) => ({ take, badge: el('span', { className: 'badge' }) }));
     $('#take-none').hidden = takes.length > 0;
     $('#take-next').hidden = !takes.length;
-    $('#take-list').replaceChildren(...badges.map(({ take: t, badge }) => el('li', {},
+    $('#take-list').replaceChildren(...badges.map(({ take: t, badge }, i) => el('li', {},
       takeLink(t,
         takeImage('detail', t),
         el('span', { className: 'set-match' }, badge),
-        el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })))),
+        el('span', { className: 'set-sub', textContent: t.cutout ? '切り抜きあり' : '切り抜きはまだです' })), takeMenu(t, i))),
       // 最後の枠から、さらに加える
       ...(takes.length ? [el('li', {}, el('button', { type: 'button', className: 'pair-more', textContent: '＋ ドール写真を加える', onclick: () => $('#take-pick').click() }))] : []));
     showMatches();
     dispatchEvent(new CustomEvent('takesshown', { detail: takes }));
   }
-  // 背景と合う度合い。ドール写真の画面の「背景との照合」と同じ計算。背景の値（補った傾きなど）を変えたときも出し直す
+  // 背景と合う度合い。ドール写真のダイアログの「背景との照合」と同じ計算。背景の値（補った傾きなど）を変えたときも出し直す
   function showMatches() {
     for (const { take, badge } of badges) {
       const { overall } = Take.match(current, take);

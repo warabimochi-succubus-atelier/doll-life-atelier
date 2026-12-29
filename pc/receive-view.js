@@ -484,7 +484,7 @@ const ReceiveView = (() => {
       const text = !dolls.length ? `うちの子撮影セット「${set.name}」を作りました。` : added.length ? `うちの子撮影セット「${set.name}」にドール写真${one ? '' : ` ${added.length} 枚`}を加えました。` : '';
       const bad = failText(failed, one);
       const cuts = CutQueue.onOpen() && added.length > 0;
-      done = { text: [text, bad, cuts ? '開くと、機械学習での切り抜きが自動で始まります。' : ''].filter(Boolean).join(''), href: one && added.length ? `#take/${added[0]}` : `#set/${set.id}` };
+      done = { text: [text, bad, cuts ? '開くと、機械学習での切り抜きが自動で始まります。' : ''].filter(Boolean).join(''), href: `#set/${set.id}` };
     } catch (e) {
       console.error(e);
       done = { text: e.userMessage || '取り込めませんでした。' };
@@ -593,7 +593,6 @@ const ReceiveView = (() => {
     }
     if (location.hash !== `#set/${set.id}`) return; // 取り込んでいる間に、別の画面に移った
     $('#pick-dialog').close();
-    if (added.length === 1) location.hash = `take/${added[0]}`;
   });
   $('#pick-cancel').addEventListener('click', () => $('#pick-dialog').close());
   $('#pick-dialog').addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });

@@ -1,5 +1,5 @@
 // 合成の画面の、ドール写真についての部品：背景と合わない・足元が切れているときの知らせ、切り抜き前の写真を見る窓、「切り抜きを直す」の行き先。
-// 撮影セットから、ドール写真の画面を通らずに合成を開けるので、撮り直したほうがよい写真をここでも知らせる
+// 撮影セットから、ドール写真のダイアログを通らずに合成を開けるので、撮り直したほうがよい写真をここでも知らせる
 const ComposeSource = (() => {
   const $ = (s) => document.querySelector(s);
   const RECHECK = 1500; // 切り抜きを消してから、足元を調べ直すまでの時間（ミリ秒。消した所の保存を待つ）
@@ -14,7 +14,7 @@ const ComposeSource = (() => {
     const part = !take.layout && layout.part === 'up' ? null : layout.part;
     const bad = r.overall === 'retake' ? r.items.filter((x) => x.level === 'retake').map((x) => TakeView.NAMES[x.key]) : [];
     for (const [id, text] of [
-      ['#compose-match', bad.length ? `背景と合わない所があります（${bad.join('・')}）。撮り直しをおすすめします。くわしくは「切り抜きを直す」の画面の「背景との照合」に出ます。` : ''],
+      ['#compose-match', bad.length ? `背景と合わない所があります（${bad.join('・')}）。撮り直しをおすすめします。くわしくは「切り抜きを直す」の「背景との照合」に出ます。` : ''],
       ['#compose-foot', Take.cutNote(found, part)],
     ]) {
       $(id).textContent = text;
@@ -33,7 +33,7 @@ const ComposeSource = (() => {
     take = t;
     found = null;
     $('#compose-photo').hidden = false;
-    $('#compose-recut').href = `#take/${t.id}`;
+    $('#compose-recut').dataset.openTake = t.id;
     render();
     check();
   }
