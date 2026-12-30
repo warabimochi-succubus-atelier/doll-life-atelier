@@ -230,22 +230,35 @@ button.photo-open { cursor: zoom-in; }
 #compose-who .btn { margin: 0; }
 .compose-who { display: flex; flex-wrap: wrap; gap: 8px; }
 .compose-who:empty { display: none; }
-/* 見本の上に、このドール写真の元の写真と切り抜きへの入口を置く（見本の下では、窓の外に隠れやすいため） */
 .topbar-back { white-space: nowrap; }
 @media (hover: hover) { .topbar-back:hover { text-decoration: underline; text-underline-offset: 4px; } }
-.compose-top { min-height: 44px; margin-bottom: 8px; }
+/* 見本の上に、このドール写真の元の写真と切り抜きへの入口を置く（見本の下では、窓の外に隠れやすいため） */
 .compose-photo { display: flex; gap: 8px; }
 .compose-photo[hidden] { display: none; }
 .compose-photo .btn { margin: 0; }
-.compose-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+.compose-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; }
+.compose-head .grow { flex: 1; }
 .compose-head > * { margin: 0; }
 .compose-head .btn { flex: none; }
+#compose-canvas.idle { cursor: default; }
 #compose-canvas.free { cursor: grab; }
 #compose-canvas.free:active { cursor: grabbing; }
-.pc-left #compose-stage { width: min(100%, calc((100vh - 230px) * var(--ratio))); }
-.pc-left #compose-stage:has(+ .compose-switch:not([hidden])) { width: min(100%, calc((100vh - 320px) * var(--ratio))); }
+/* 見本は、上の1段と下の1段を足しても窓に収まる大きさにする */
+.pc-left #compose-stage { width: min(100%, calc((100vh - 220px) * var(--ratio))); }
+.pc-left #compose-stage:has(+ .compose-below > .compose-switch:not([hidden])) { width: min(100%, calc((100vh - 256px) * var(--ratio))); }
+.compose-below { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+.compose-brief { display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; max-width: 100%; min-height: 44px; margin-left: auto; font-size: 14px; }
+.compose-brief > * { margin: 0; }
+#compose-warn { color: var(--mid); }
+#compose-notes:focus { outline: none; }
+/* 操作の切り替えと「書き出す」は、右の列をスクロールしても上に残す */
+.pc-right > .compose-tabs { position: sticky; z-index: 5; top: 60px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: -12px 0 0; padding: 12px 0 8px; background: var(--bg); }
+.compose-tabs .pc-tabs { margin: 0; }
+/* 欄の中の見本は、その下に残す（--tabs は並びの高さ。pc/compose-pc.js） */
+.pc-right #finish-canvas, .pc-right #deco-canvas { top: calc(60px + var(--tabs, 60px)); }
+.compose-tabs .btn { flex: none; margin: 0; }
 /* 同じ撮影セットのドール写真の切り替え。横に並べ、多いときは横にスクロールする */
-.compose-switch { position: relative; display: flex; gap: 8px; margin: 8px 0 0; padding: 4px; overflow-x: auto; list-style: none; }
+.compose-switch { position: relative; display: flex; flex: 0 1 auto; gap: 8px; min-width: 0; margin: 0; padding: 4px; overflow-x: auto; list-style: none; }
 .compose-switch[hidden] { display: none; }
 .compose-switch li { flex: none; }
 .compose-switch a { position: relative; display: block; width: 88px; height: 72px; overflow: hidden; border: 3px solid transparent; border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }

@@ -315,18 +315,17 @@
     </section>
 
     <section class="view" data-view="compose" hidden>
-      <div class="compose-top">
-        <span class="compose-photo" id="compose-photo" hidden>
-          <button type="button" class="btn btn-small" id="compose-source">元の写真を見る</button>
-          <button type="button" class="btn btn-small" id="compose-recut">切り抜きを直す</button>
-        </span>
-      </div>
       <p class="empty" id="compose-loading" hidden>読み込み中…</p>
       <p class="empty" id="compose-missing" hidden>合成に使う写真を読み込めませんでした。<a id="compose-missing-take">このドール写真を開いて</a>、切り抜けているかを確かめてください。</p>
       <div id="compose-body" class="pc-split" hidden>
         <div class="pc-left">
           <div class="compose-head">
-            <p class="hint" id="compose-hint"></p>
+            <span class="compose-photo" id="compose-photo" hidden>
+              <button type="button" class="btn btn-small" id="compose-source">元の写真を見る</button>
+              <button type="button" class="btn btn-small" id="compose-recut">切り抜きを直す</button>
+            </span>
+            <span class="grow"></span>
+            <button type="button" class="btn btn-small" id="compose-zoom" aria-pressed="false">拡大して見る</button>
             <button type="button" class="btn btn-small" id="compose-undo" disabled>置き方を元に戻す</button>
           </div>
           <div class="note" id="compose-who" role="group" aria-labelledby="compose-who-label" hidden>
@@ -335,31 +334,31 @@
             <a href="#settings" class="btn btn-small" id="compose-who-none" hidden>「設定」でドールを登録する</a>
           </div>
           <div class="stage live" id="compose-stage"><canvas id="compose-canvas" role="img" aria-label="合成の見本"></canvas></div>
-          <!-- 同じ撮影セットのドール写真の切り替え（pc/compose-switch.js） -->
-          <ul class="compose-switch" id="compose-switch" aria-label="同じ撮影セットのドール写真" hidden></ul>
-          <p class="compose-info" id="compose-info" role="status"></p>
-          <p class="compose-look" id="compose-look" hidden></p>
-          <p class="compose-look" id="compose-distance" hidden></p>
-          <p class="compose-info warn" id="compose-match" hidden></p>
-          <p class="compose-info warn" id="compose-foot" hidden></p>
-          <p class="error" id="compose-error" role="alert" hidden></p>
-          <div class="tools">
-            <button type="button" class="btn btn-small" id="compose-zoom" aria-pressed="false">拡大して見る</button>
-            <label class="check"><input type="checkbox" id="compose-frame" checked> 計算した大きさの枠を表示</label>
-            <label class="check" id="compose-grid-field"><input type="checkbox" id="compose-grid"> <span id="compose-grid-label">地面のます目を表示</span></label>
+          <!-- 見本の下は1段だけにして、窓に収める。大きさの説明と注意の全文は「大きさと向き」に出す（要約と注意の件数は pc/compose-pc.js） -->
+          <div class="compose-below">
+            <!-- 同じ撮影セットのドール写真の切り替え（pc/compose-switch.js） -->
+            <ul class="compose-switch" id="compose-switch" aria-label="同じ撮影セットのドール写真" hidden></ul>
+            <div class="compose-brief">
+              <p id="compose-sum" role="status"></p>
+              <button type="button" class="btn btn-small" id="compose-warn" hidden></button>
+            </div>
           </div>
+          <p class="error" id="compose-error" role="alert" hidden></p>
         </div>
         <div class="pc-right">
-          <!-- 操作のまとまりを切り替える（pc/compose-pc.js）。決める順に並べる -->
+          <!-- 操作のまとまりを切り替える（pc/compose-pc.js）。決める順に並べる。書き出しは調整ではないので、分けて右に置く -->
+          <div class="compose-tabs">
           <div class="chips pc-tabs" role="group" aria-label="操作のまとまり">
             <button type="button" data-panel="size" aria-pressed="true">大きさと向き</button>
             <button type="button" data-panel="finish" aria-pressed="false">仕上げ</button>
             <button type="button" data-panel="paint" aria-pressed="false">消す・重ねる</button>
-            <button type="button" data-panel="crop" aria-pressed="false">切り取り</button>
+            <button type="button" data-panel="crop" aria-pressed="false">トリミング</button>
             <button type="button" data-panel="deco" aria-pressed="false">飾り</button>
-            <button type="button" data-panel="export" aria-pressed="false">書き出し</button>
+          </div>
+          <button type="button" class="btn btn-primary" id="export-open">書き出す</button>
           </div>
           <div class="pc-tab-panel" data-panel="size">
+            <p class="hint" id="compose-hint"></p>
             <div class="adjust">
               <div class="chips" id="adjust-items" role="group" aria-label="調整する項目"></div>
               <div class="adjust-head"><label for="adjust-range" id="adjust-label"></label><output id="adjust-value"></output></div>
@@ -378,6 +377,16 @@
               <p class="hint" id="size-guess" hidden>この写真では大きさを計算できないので、今は仮の大きさです。ここで合わせてください。</p>
             </div>
             <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
+            <label class="check"><input type="checkbox" id="compose-frame" checked> 計算した大きさの枠を表示</label>
+            <label class="check" id="compose-grid-field"><input type="checkbox" id="compose-grid"> <span id="compose-grid-label">地面のます目を表示</span></label>
+            <div class="card" id="compose-notes" tabindex="-1">
+              <h3>今の大きさと注意</h3>
+              <p class="compose-info" id="compose-info"></p>
+              <p class="compose-look" id="compose-look" hidden></p>
+              <p class="compose-look" id="compose-distance" hidden></p>
+              <p class="compose-info warn" id="compose-match" hidden></p>
+              <p class="compose-info warn" id="compose-foot" hidden></p>
+            </div>
             <div class="card">
               <h3>大きさと向き</h3>
               <div class="field">
@@ -584,17 +593,16 @@
           </div>
           <div class="pc-tab-panel" data-panel="crop" hidden>
             <div class="card">
-              <h3>切り取り</h3>
-              <p>背景の端に置いた基準の物などを、書き出す画像から外します。大きさや色の計算は、切り取る前の写真のまま行います。</p>
+              <h3>トリミング</h3>
+              <p>背景の端に写った余計な物などを、書き出す画像から外します。大きさや色の計算は、元の写真のまま行います。</p>
+              <p class="hint">左の見本で、四隅の印をドラッグして大きさを、内側をドラッグして位置を決めます。</p>
               <div class="field">
                 <label for="crop-ratio">縦横比</label>
                 <select id="crop-ratio"></select>
               </div>
               <div class="tools">
-                <button type="button" class="btn btn-small" id="crop-edit" aria-pressed="false">範囲を決める</button>
-                <button type="button" class="btn btn-small" id="crop-reset">切り取らない</button>
+                <button type="button" class="btn btn-small" id="crop-reset">元の範囲に戻す</button>
               </div>
-              <p class="hint" id="crop-hint" hidden>左の見本で、四隅の印をドラッグして大きさを、内側をドラッグして位置を決めます。終わったら「範囲を決め終える」を押します。</p>
               <p class="compose-look" id="crop-size"></p>
               <p class="note" id="crop-warning" hidden></p>
             </div>
@@ -645,17 +653,6 @@
                   <button type="button" class="btn btn-small" id="deco-item-delete">消す</button>
                 </div>
               </div>
-            </div>
-          </div>
-          <div class="pc-tab-panel" data-panel="export" hidden>
-            <div class="card">
-              <h3>書き出し</h3>
-              <div class="field">
-                <label for="compose-type">形式</label>
-                <select id="compose-type"><option value="image/jpeg">JPEG（写真向き）</option><option value="image/png">PNG（劣化なし・容量大）</option></select>
-              </div>
-              <p>位置情報などの撮影情報は書き込みません。</p>
-              <button type="button" class="btn btn-primary" id="compose-export">書き出す</button>
             </div>
           </div>
         </div>
@@ -993,6 +990,21 @@
       <span class="grow"></span>
       <button type="button" class="btn" id="take-delete-cancel">キャンセル</button>
       <button type="button" class="btn btn-danger" id="take-delete-ok">削除する</button>
+    </div>
+  </dialog>
+
+  <dialog id="export-start" class="dialog" aria-labelledby="export-start-title">
+    <h2 id="export-start-title">この写真を書き出しますか？</h2>
+    <p>書き出した写真は「できあがった写真」に並びます。位置情報などの撮影情報は書き込みません。</p>
+    <div class="field">
+      <label for="compose-type">形式</label>
+      <select id="compose-type"><option value="image/jpeg">JPEG（写真向き）</option><option value="image/png">PNG（劣化なし・容量大）</option></select>
+    </div>
+    <p class="hint" id="export-start-size"></p>
+    <div class="dialog-foot">
+      <span class="grow"></span>
+      <button type="button" class="btn" id="export-start-cancel">キャンセル</button>
+      <button type="button" class="btn btn-primary" id="compose-export" autofocus>書き出す</button>
     </div>
   </dialog>
 

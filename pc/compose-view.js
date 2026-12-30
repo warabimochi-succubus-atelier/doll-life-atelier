@@ -20,7 +20,9 @@ const ComposeView = (() => {
   const TOOLS = ['fg', 'pane', 'erase', 'sharp'];
   const editLabel = (tool, on) => (tool === 'fg' || tool === 'pane' ? (on ? '選び終える' : '選ぶ') : on ? 'なぞり終える' : 'なぞる');
   let dragging = false; // 合成の写真をドラッグしている途中か（その間は、置き方を「元に戻す」のために覚えない）
-  let cropping = false, grab = null; // 切り取る範囲を決めている途中か。動かしている角（0〜3）か 'move' と、動かし始めの範囲
+  let panel = 'size'; // 選んでいる操作のまとまり（pc/compose-pc.js が知らせる）。ドールを動かせるのは「大きさと向き」だけ
+  const movable = () => panel === 'size' && !painting;
+  let cropping = false, grab = null; // トリミングの範囲を決めているか（「トリミング」を選んでいる間）。動かしている角（0〜3）か 'move' と、動かし始めの範囲
   // { set, take, doll, dolls, layout, finish, touched（仕上げを変えたか）, box, sides（切り抜きが写真の端で切れている辺。box と sides は消したあとの切り抜きで決める）,
   //   fullBox（消す前の box）, pixels（印を調べる縮小した切り抜きの画素）, eraseMask（なぞっている消しマスク）, erase（描くのに使う写し）,
   //   sharpMask（なぞっている、くっきり残す所）, sharp（描くのに使う写し）, bg, cut（画面用の Canvas）, layers, placed }
@@ -48,6 +50,7 @@ const ComposeView = (() => {
     fill();
     $('#compose-body').hidden = false;
     update(false);
+    if (panel === 'crop') setCropping(true);
     history.start(placement());
     showUndo();
     // 初めの配置のままでよいときも「まとめて書き出す」に出せるように、開いたことを残す。置き方は保存しない（ドールや天候を後で選んだとき、初めの大きさが変わるように）
@@ -94,9 +97,9 @@ const ComposeView = (() => {
       $(`#${t}-hint`).hidden = true;
     }
     for (const t of Object.keys(PICKS)) showPick(t);
-    $('#crop-edit').setAttribute('aria-pressed', 'false');
-    $('#crop-edit').textContent = '範囲を決める';
-    $('#crop-hint').hidden = true;
+    clearTimeout(tellTimer);
+    tellTimer = null;
+    if ($('#export-start').open) $('#export-start').close();
     now?.layers.dispose();
     if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas, now.sharpShown]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     now = center = null;
@@ -140,7 +143,7 @@ const ComposeView = (() => {
   function fillPart() {
     const up = now.layout.part === 'up';
     $('#compose-part').value = now.layout.part;
-    $('#compose-hint').textContent = up ? 'ドラッグでドールを動かします。切り抜きの切れ目は、写真の端の外に出します。' : 'ドラッグでドールを動かします（クリックだけでは動きません）。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
+    $('#compose-hint').textContent = up ? '左の見本をドラッグすると、ドールが動きます。切り抜きの切れ目は、写真の端の外に出します。' : '左の見本をドラッグすると、ドールが動きます。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
     for (const b of $('#adjust-items').children) b.hidden = up && ITEMS.find((i) => i.key === b.dataset.key).full;
     $('#compose-fixed-field').hidden = $('#compose-grid-field').hidden = $('#compose-camera-field').hidden = $('#marks-details').hidden = up;
   }
@@ -227,6 +230,9 @@ const ComposeView = (() => {
       + (floating ? 'この場所に立つ大きさと違うため、浮いて見えることがあります。' : '')
       + (open ? '切り抜きの切れ目が写真の中に見えています。写真の端の外まで動かしてください。' : '');
     $('#compose-info').classList.toggle('warn', Boolean(p.reason) || open || unset || floating);
+    brief = who ? '大きさは仮の値です' : p.reason ? '大きさを計算できません'
+      : `${byLife() ? (isReal(p) ? `実物大（${Math.round(p.life)}cm）` : `身長 ${Math.round(p.life)}cm の人の大きさ`) : ratio === 100 ? '計算どおりの大きさ' : `計算した大きさの ${ratio}%`}${up ? '' : `・ドールまで約 ${(p.distance / 100).toFixed(1)}m`}`;
+    showBrief();
     $('#size-real').hidden = !byLife() || isReal(p);
     fillItem();
     const look = Take.match(now.set, { ...now.take, layout }).items[0];
@@ -241,6 +247,15 @@ const ComposeView = (() => {
     if (!save) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, SAVE_DELAY);
+  }
+
+  // 見本の下の1行：今の大きさの要約。text を渡すと、しばらくその文に替える
+  let brief = '', tellTimer = null;
+  function showBrief() { if (!tellTimer && $('#compose-sum').textContent !== brief) $('#compose-sum').textContent = brief; }
+  function tell(text) {
+    clearTimeout(tellTimer);
+    $('#compose-sum').textContent = text;
+    tellTimer = setTimeout(() => { tellTimer = null; showBrief(); }, 4000);
   }
 
   // ---- 置き方を元に戻す ----
@@ -320,12 +335,14 @@ const ComposeView = (() => {
 
   function drawStage() {
     const canvas = $('#compose-canvas'), { dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = viewport();
-    canvas.classList.toggle('free', !painting && !cropping); // ドールを動かせるときのカーソル
+    canvas.classList.toggle('free', movable()); // ドールを動かせるときのカーソル
+    canvas.classList.toggle('idle', !movable() && !painting && !cropping);
     x.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y);
     // 前景や窓をブラシでなぞっている間は、なぞる前のまま描き（色の印だけを足す）、離したときに作り直す（毎回作り直すと重い）
     const { held } = now;
     now.layers.paint(x, held ? { ...now, [held.field]: held.version === null ? null : { ...now[held.field], version: held.version } } : now);
-    const grid = $('#compose-grid').checked || gridTimer ? Compose.grid(now) : null;
+    const sizing = panel === 'size'; // ます目と枠は、大きさを決めるときだけ出す
+    const grid = sizing && ($('#compose-grid').checked || gridTimer) ? Compose.grid(now) : null;
     if (grid) {
       for (const [style, w] of [['rgba(0,0,0,.45)', 2.4], ['rgba(255,255,255,.85)', 1]]) {
         x.strokeStyle = style;
@@ -336,7 +353,7 @@ const ComposeView = (() => {
       }
     }
     $('#compose-grid-label').textContent = `地面のます目を表示${grid ? `（1ます ${grid.size}cm）` : ''}`;
-    if ($('#compose-frame').checked && now.placed.frame) {
+    if (sizing && $('#compose-frame').checked && now.placed.frame) {
       Pad.stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
     }
     if (PICKS[painting]) {
@@ -384,7 +401,6 @@ const ComposeView = (() => {
   // なぞる道具を選ぶ（TOOLS のどれか。やめるときは false）
   function setPainting(tool) {
     painting = tool;
-    if (tool && cropping) setCropping(false);
     for (const t of TOOLS) {
       const on = tool === t;
       $(`#${t}-edit`).setAttribute('aria-pressed', String(on));
@@ -867,7 +883,7 @@ const ComposeView = (() => {
   // 書き出す大きさと、ドールが切れていないかを知らせる
   function showCrop() {
     const { set, layout, placed } = now, r = Crop.fit(layout.crop, set), size = Scene.box(now), full = Crop.isFull(layout.crop, set);
-    $('#crop-size').textContent = `${full ? '切り取っていません。' : ''}書き出す大きさ：${size.width}×${size.height}`;
+    $('#crop-size').textContent = `${full ? 'トリミングしていません。' : ''}書き出す大きさ：${size.width}×${size.height}`;
     const warn = placed.frame && !full && Crop.cutsOff(r, placed.frame) && layout.part !== 'up' ? 'ドールの一部が範囲の外に出ています。' : '';
     $('#crop-warning').textContent = warn;
     $('#crop-warning').hidden = !warn;
@@ -875,14 +891,23 @@ const ComposeView = (() => {
 
   function setCropping(on) {
     cropping = on;
-    if (on && painting) setPainting(false);
     if (on && center) setZoom(false);
-    $('#crop-edit').setAttribute('aria-pressed', String(on));
-    $('#crop-edit').textContent = on ? '範囲を決め終える' : '範囲を決める';
-    $('#crop-hint').hidden = !on;
+    $('#compose-zoom').disabled = on; // 四隅の印がいつも見えるように、全体を出しておく
     if (on) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     draw();
   }
+
+  // 操作のまとまりを替えたら、なぞる・選ぶのをやめる（別の操作のつもりのドラッグで、切り抜きなどを変えないように）。
+  // 「トリミング」では、すぐに範囲を決められるようにする
+  addEventListener('panelchange', ({ detail }) => {
+    panel = detail;
+    clearTimeout(tellTimer);
+    tellTimer = null;
+    if (!now) return;
+    showBrief();
+    if (painting) setPainting(false);
+    setCropping(panel === 'crop');
+  });
 
   // 仕上げの欄の見本：スライダーを動かす間も見えるように、ドールの周りだけを出す
   function drawFinish() {
@@ -959,7 +984,7 @@ const ComposeView = (() => {
       if (picking()) { pressPick(painting, toPhoto(e)); return; }
       if (PICKS[painting]) { const { field } = PICKS[painting]; keepPick(painting); now.held = { field, version: now[field]?.version ?? null }; }
       if (painting) { stroke = toPhoto(e); brushes[painting](stroke, stroke); return; }
-      if (!cropping) { origin = now.layout.foot; return; }
+      if (!cropping) { origin = movable() ? now.layout.foot : null; return; }
       const r = Crop.fit(now.layout.crop, now.set), p = toPhoto(e), { k } = viewport();
       const near = corners(r).map((c) => Math.hypot(c.x - p.x, c.y - p.y) * k), i = near.indexOf(Math.min(...near));
       grab = near[i] <= 32 ? { corner: i, rect: r } : Crop.countInside(r, [p]) ? { corner: 'move', rect: r } : null;
@@ -969,6 +994,7 @@ const ComposeView = (() => {
       if (boxing()) { if (frameBox) { frameBox.to = toPhoto(e); draw(); } return; }
       if (picking()) return;
       if (painting) { const p = toPhoto(e); if (stroke) brushes[painting](stroke, p); stroke = p; return; }
+      if (!cropping && !origin) { tell('ドールを動かすには、「大きさと向き」を選びます。'); return; }
       if (!cropping) { moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); return; }
       if (!grab) return;
       const { set, layout } = now;
@@ -1004,10 +1030,8 @@ const ComposeView = (() => {
     layout.cropRatio = e.target.value;
     layout.crop = Crop.withRatio(Crop.fit(layout.crop, set), layout.cropRatio, set);
     if (Crop.isFull(layout.crop, set)) layout.crop = null;
-    if (layout.crop && !cropping) setCropping(true);
     update();
   });
-  $('#crop-edit').addEventListener('click', () => { if (now) setCropping(!cropping); });
   for (const t of TOOLS) $(`#${t}-edit`).addEventListener('click', () => { if (now) setPainting(painting === t ? false : t); });
   $('#erase-clear').addEventListener('click', () => {
     if (!now?.eraseMask) return;
@@ -1074,7 +1098,6 @@ const ComposeView = (() => {
     if (!now) return;
     Object.assign(now.layout, { crop: null, cropRatio: 'free' });
     $('#crop-ratio').value = 'free';
-    setCropping(false);
     update();
   });
 
@@ -1086,7 +1109,7 @@ const ComposeView = (() => {
     $('#compose-zoom').setAttribute('aria-pressed', String(on));
     $('#compose-zoom').textContent = on ? '全体を見る' : '拡大して見る';
   }
-  $('#compose-zoom').addEventListener('click', () => { if (cropping) setCropping(false); setZoom(!center); draw(); });
+  $('#compose-zoom').addEventListener('click', () => { setZoom(!center); draw(); });
   $('#compose-frame').addEventListener('change', draw);
 
   const bind = (id, event, change) => $(id).addEventListener(event, (e) => { if (now) { change(now.layout, e.target); update(); } });
@@ -1569,9 +1592,19 @@ const ComposeView = (() => {
     $('#export-download').removeAttribute('href');
   }
 
+  // 押すとすぐに「できあがった写真」に並ぶので、形式と大きさを確かめてから書き出す
+  const start = $('#export-start');
+  $('#export-open').addEventListener('click', () => {
+    if (!now) return;
+    const { width, height } = Scene.box(now);
+    $('#export-start-size').textContent = `大きさ：${width}×${height}${Crop.isFull(now.layout.crop, now.set) ? '' : '（トリミングした範囲）'}`;
+    start.showModal();
+  });
+  $('#export-start-cancel').addEventListener('click', () => start.close());
+  start.addEventListener('cancel', (e) => { if ($('#compose-export').disabled) e.preventDefault(); }); // 書き出している途中は閉じない
   $('#compose-export').addEventListener('click', async (e) => {
     const button = e.currentTarget, s = now, ticket = opening, type = $('#compose-type').value;
-    button.disabled = true;
+    button.disabled = $('#export-start-cancel').disabled = true;
     button.textContent = '書き出し中…';
     message('');
     try {
@@ -1586,13 +1619,14 @@ const ComposeView = (() => {
       $('#export-download').download = name;
       $('#export-share').hidden = !navigator.canShare?.({ files: [result.file] });
       $('#export-error').hidden = true;
+      start.close();
       $('#export-dialog').showModal();
       dispatchEvent(new CustomEvent('exported', { detail: result.file })); // 「できあがった写真」に並べる（pc/compose-pc.js）
     } catch (err) {
       console.error(err);
-      if (ticket === opening) message('画像を書き出せませんでした。ほかのアプリやタブを閉じて、もう一度試してください。');
+      if (ticket === opening) { start.close(); message('画像を書き出せませんでした。ほかのアプリやタブを閉じて、もう一度試してください。'); }
     } finally {
-      button.disabled = false;
+      button.disabled = $('#export-start-cancel').disabled = false;
       button.textContent = '書き出す';
     }
   });
