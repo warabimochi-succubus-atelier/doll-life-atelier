@@ -65,6 +65,7 @@ const ComposeView = (() => {
     depthError = '';
     message('');
     fill();
+    for (const t of Object.keys(PICKS)) showPick(t);
     setZoom(1);
     $('#compose-body').hidden = false;
     // 「地面とカメラの高さ」は、高さが決まっていなければ開き、別の撮影セットに移ったら畳む。同じ撮影セットの中では、開け閉めをそのままにする
@@ -153,6 +154,7 @@ const ComposeView = (() => {
     $('#compose-custom-cm').value = layout.customHeight ?? '';
     $('#compose-custom-error').hidden = true;
     fillFinish();
+    showSharpNow();
   }
 
   // 写っている範囲で変わる、画面の文と欄
@@ -387,6 +389,7 @@ const ComposeView = (() => {
       now.sharpMask = m && { width: m.width, height: m.height, data: m.data.slice() };
       now.sharp = m;
       forgetSharp();
+      showSharpNow();
       clearTimeout(sharpTimer);
       sharpTimer = setTimeout(saveSharp, SAVE_DELAY);
     } else {
@@ -650,9 +653,13 @@ const ComposeView = (() => {
     draw();
   }
 
+  // 畳んでいても、なぞった所があることを見出しで知らせる
+  function showSharpNow() { $('#sharp-now').hidden = !now.sharpMask?.data.some(Boolean); }
+
   function finishSharp() {
     forgetBefore('sharp');
     now.sharp = Scene.snapshot(now.sharpMask);
+    showSharpNow();
     draw();
     settleSoon();
     clearTimeout(sharpTimer);
@@ -748,6 +755,8 @@ const ComposeView = (() => {
     $(`#${t}-close`).hidden = !lines || painting !== t;
     $(`#${t}-close`).disabled = mine.length < 3;
     $(`#${t}-undo`).disabled = !PICKS[t].past.length && !mine.length;
+    const m = now?.[PICKS[t].field];
+    $(`#${t}-clear`).disabled = !mine.length && !(m && PICKS[t].pack(m));
     $(`#${t}-hint`).textContent = text;
     if (t === 'pane') showGlassFiles();
   }
@@ -1121,6 +1130,7 @@ const ComposeView = (() => {
     setErased(before.erase);
     dispatchEvent(new Event('erasechange'));
   });
+  $('#sharp-box').addEventListener('toggle', (e) => { if (!e.target.open && painting === 'sharp') setPainting(false); }); // 畳んだまま、なぞり続けないように
   $('#sharp-clear').addEventListener('click', () => {
     if (!now?.sharpMask) return;
     const old = now.sharpMask;
@@ -1398,7 +1408,9 @@ const ComposeView = (() => {
       return el('div', { className: 'slider' }, el('label', { htmlFor: input.id, textContent: label }), output, input);
     });
     body.push(notes[id] = el('p', { className: 'finish-note', hidden: true }));
-    return el('div', { className: 'card', id: `finish-group-${id}` }, el('h3', { textContent: title }), ...body);
+    // 「輪郭のなじませ」は、初めの値のままでよいことが多いので畳んでおく
+    return id === 'edge' ? el('details', { className: 'card', id: `finish-group-${id}` }, el('summary', { textContent: title }), ...body)
+      : el('div', { className: 'card', id: `finish-group-${id}` }, el('h3', { textContent: title }), ...body);
   }));
   sliders.get('brightness').input.closest('.slider').before($('#color-choice'));
   sliders.get('shadowTo').input.closest('.slider').before($('#finish-source-field'), $('#shadow-choice'));

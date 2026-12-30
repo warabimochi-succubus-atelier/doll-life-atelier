@@ -14,6 +14,7 @@
 /* 基準の選び方。基準の列を左に、候補（合う順）の列をその右に置く */
 .pc-base { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
 .pc-base-label { font-weight: 700; }
+.pc-base > .btn { margin: 0 0 0 auto; }
 .pc-col-bg { order: 2; }
 .pc-col-doll { order: 1; }
 .pc-columns[data-base="background"] .pc-col-bg { order: 1; }
@@ -52,6 +53,7 @@
 .pc-photo[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .pc-photo > img, .pc-noimg, .pc-loading { flex: none; width: 96px; height: 96px; border-radius: 8px; object-fit: cover; background: var(--bg); }
 .pc-noimg, .pc-loading { display: flex; align-items: center; justify-content: center; padding: 6px; color: var(--ink-2); font-size: 12px; text-align: center; }
+.pc-col-doll .pc-photo > img, .pick-main .pc-photo > img { object-fit: contain; } /* ドールの顔や足が切れないように、写真全体を見せる */
 .pc-photo-box { position: relative; flex: 1; min-width: 0; }
 .pc-photo-box .pc-photo { height: 100%; }
 .pc-photo-box .pc-photo-text { padding-bottom: 40px; } /* 下の「一覧から消す」と重ねない */
@@ -81,7 +83,7 @@
 .pc-photo.also { border-color: var(--accent); }
 .pc-also-title { margin-top: 12px; }
 .pc-also { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; font-size: 13px; }
-.pc-also img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
+.pc-also img { width: 56px; height: 56px; border-radius: 8px; object-fit: contain; background: var(--bg); }
 
 /* 撮影セットに加えるドール写真を選ぶ窓。左に背景と見ている写真、右に合う順の一覧。中だけをスクロールさせ、ボタンはいつも見せる */
 .pick-dialog { width: min(1100px, calc(100vw - 32px)); }
@@ -179,13 +181,16 @@ button.photo-open { cursor: zoom-in; }
 .pair-thumbs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 10px 10px 0; }
 .pair-thumbs img { border-radius: 10px; }
 .pair-thumbs > span:not(.pair-slot, .pair-stack) { color: var(--ink-2); font-size: 18px; font-weight: 700; }
+/* ドール写真は、顔や足が切れないように全体を見せる（背景は正方形に切り取る） */
+.pair-thumbs > img:last-child, .pair-stack img, #take-list .set img { object-fit: contain; }
+:is(.pair-thumbs, #take-list) img:not(.checker) { background: var(--bg); }
 .pair-stack { position: relative; display: block; aspect-ratio: 1; }
 .pair-stack img { position: absolute; border: 2px solid var(--surface); box-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
 .pair-stack[data-count="2"] img { width: 82%; }
 .pair-stack[data-count="3"] img { width: 74%; }
 .pair-stack img:nth-child(1) { z-index: 2; bottom: 0; left: 0; }
 .pair-stack[data-count="3"] img:nth-child(2) { z-index: 1; bottom: 13%; left: 13%; }
-.pair-stack img:last-child { top: 0; right: 0; }
+.pair-stack img:last-child { top: 0; right: 0; object-position: right; } /* 手前の写真に隠れにくいように、右へ寄せる */
 /* 一覧や撮影セットの画面でマウスを合わせたときの、大きい表示（pc/pair-peek.js）。下のカードへマウスを動かせるよう、押せないようにする */
 .pair-peek { position: fixed; z-index: 16; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 32px rgba(0, 0, 0, .3); pointer-events: none; }
 .pair-peek[hidden] { display: none; }
@@ -325,6 +330,7 @@ button.photo-open { cursor: zoom-in; }
 .card .adjust-row .btn { margin-top: 0; }
 .card .adjust-row + .hint { margin-top: 0; }
 .choice .btn { margin-top: 0; }
+#sharp-box { margin-top: 12px; }
 .finish-act { margin-top: 12px; }
 .finish-act .btn { margin-top: 0; }
 .finish-act .hint { margin-top: 4px; }
