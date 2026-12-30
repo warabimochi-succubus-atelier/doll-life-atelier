@@ -5,15 +5,17 @@ const Finish = (() => {
 
   // 調整の項目。値は 0〜100（signed は −100〜100、min と max があればその間）
   const GROUPS = [
-    { id: 'shadow', title: '影', items: [{ key: 'shadowTo', label: '影の伸びる向き', min: -180, max: 180, step: 5 }, { key: 'shadowLong', label: '影の長さ（ドールの高さに対する割合）', min: 10, max: 300, step: 5 }, { key: 'shadow', label: '影の濃さ' }, { key: 'softness', label: '影のぼかし' }, { key: 'contact', label: '接地影（足元の濃い影）' }] },
     { id: 'color', title: '色合わせ', items: [
       { key: 'brightness', label: '明るさ', signed: true }, { key: 'contrast', label: 'コントラスト', signed: true },
       { key: 'warmth', label: '色温度（右が暖色）', signed: true }, { key: 'saturation', label: '彩度', signed: true },
-      { key: 'sunSide', label: '光の当たる側を明るく（立体的に）' }, { key: 'skyShade', label: '影の側に空の色を乗せる' }, { key: 'wrap', label: '縁に背景の光を回り込ませる' },
+    ] },
+    { id: 'shadow', title: '影', items: [{ key: 'shadowTo', label: '影の伸びる向き', min: -180, max: 180, step: 5 }, { key: 'shadowLong', label: '影の長さ（ドールの高さに対する割合）', min: 10, max: 300, step: 5 }, { key: 'shadow', label: '影の濃さ' }, { key: 'softness', label: '影のぼかし' }, { key: 'contact', label: '接地影（足元の濃い影）' }] },
+    { id: 'light', title: '光の当たり方', items: [
+      { key: 'sunSide', label: '光の当たる側を明るく（立体的に）' }, { key: 'skyShade', label: '影の側に空の色を乗せる' },
       { key: 'shade', label: '逆光の陰（ドール全体を暗くする）' }, { key: 'edgeLight', label: '光の縁（太陽の側の輪郭を光らせる）' },
     ] },
-    { id: 'edge', title: '縁と背景', items: [{ key: 'defringe', label: '縁の色かぶりを取る' }, { key: 'blur', label: '背景のぼかし' }] },
-    { id: 'texture', title: '質感', items: [{ key: 'soften', label: 'くっきり具合を背景に合わせる' }] },
+    { id: 'edge', title: '輪郭のなじませ', items: [{ key: 'defringe', label: '縁の色かぶりを取る' }, { key: 'wrap', label: '縁に背景の光を回り込ませる' }, { key: 'soften', label: 'くっきり具合を背景に合わせる' }] },
+    { id: 'blur', title: '背景のぼかし', items: [{ key: 'blur', label: 'ぼかしの強さ' }] },
   ];
 
   // 天候メモごとの初めの値（仮の値。実写で調整する）。夜はまだ決めていないので、色は変えない

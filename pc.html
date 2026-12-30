@@ -351,12 +351,12 @@
           <p class="error" id="compose-error" role="alert" hidden></p>
         </div>
         <div class="pc-right">
-          <!-- 操作のまとまりを切り替える（pc/compose-pc.js）。決める順に並べる。書き出しは調整ではないので、分けて右に置く -->
+          <!-- 操作のまとまりを切り替える（pc/compose-pc.js）。決める順に並べる（窓を選ぶと仕上げの初めの値が決まるので、「消す・重ねる」は「仕上げ」の前）。書き出しは調整ではないので、分けて右に置く -->
           <div class="compose-tabs">
           <div class="chips pc-tabs" role="group" aria-label="操作のまとまり">
             <button type="button" data-panel="size" aria-pressed="true">大きさと向き</button>
-            <button type="button" data-panel="finish" aria-pressed="false">仕上げ</button>
             <button type="button" data-panel="paint" aria-pressed="false">消す・重ねる</button>
+            <button type="button" data-panel="finish" aria-pressed="false">仕上げ</button>
             <button type="button" data-panel="crop" aria-pressed="false">トリミング</button>
           </div>
           <button type="button" class="btn btn-primary" id="export-open">書き出す</button>
@@ -381,8 +381,8 @@
               <p class="hint" id="size-guess" hidden>この写真では大きさを計算できないので、今は仮の大きさです。ここで合わせてください。</p>
             </div>
             <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
-            <label class="check"><input type="checkbox" id="compose-frame" checked> 計算した大きさの枠を表示</label>
-            <label class="check" id="compose-grid-field"><input type="checkbox" id="compose-grid"> <span id="compose-grid-label">地面のます目を表示</span></label>
+            <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
+            <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を初めの値に戻す</button>
             <div class="card" id="compose-notes" tabindex="-1">
               <h3>今の大きさと注意</h3>
               <p class="compose-info" id="compose-info"></p>
@@ -393,10 +393,14 @@
               <p class="compose-info warn" id="compose-foot" hidden></p>
             </div>
             <div class="card">
-              <h3>大きさと向き</h3>
+              <h3>大きさの計算のもと</h3>
               <div class="field">
                 <label for="compose-part">写っている範囲</label>
                 <select id="compose-part"><option value="full">全身（足元まで写っている）</option><option value="up">アップ（足元が写っていない）</option></select>
+              </div>
+              <div class="field" id="compose-doll-field">
+                <label for="compose-doll">写っているドール</label>
+                <select id="compose-doll"></select>
               </div>
               <div class="field" id="compose-camera-field">
                 <label for="compose-camera">背景を撮ったカメラの高さ</label>
@@ -408,18 +412,17 @@
                 </div>
                 <p class="hint" id="compose-camera-hint">大きさは、この高さをもとに計算します。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。この背景を使う、すべての合成に反映されます。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
               </div>
-              <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
-              <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を初めの値に戻す</button>
+              <div class="field" id="compose-surface-field">
+                <label for="compose-surface">置く面の高さ（cm。ベンチや石の上に置くとき）</label>
+                <input id="compose-surface" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="compose-surface-error">
+                <p class="error" id="compose-surface-error" hidden>0〜300の数値で入力してください</p>
+              </div>
             </div>
             <details class="card" id="marks-details">
               <summary>切り抜きの高さ</summary>
               <p>切り抜きの「上端」から「足元」までを、ドールの高さとして計算します。ずれているときは、線をドラッグして直してください。</p>
               <canvas id="marks-canvas" class="marks checker" role="img" aria-label="切り抜きの上端と足元の印"></canvas>
               <button type="button" class="btn btn-small" id="marks-reset">印を自動の位置に戻す</button>
-              <div class="field">
-                <label for="compose-doll">写っているドール</label>
-                <select id="compose-doll"></select>
-              </div>
               <div class="field">
                 <label for="compose-height">上端から足元までの高さ</label>
                 <select id="compose-height"></select>
@@ -429,53 +432,12 @@
                   <p class="error" id="compose-custom-error" hidden>1〜300の数値で入力してください</p>
                 </div>
               </div>
-              <div class="field">
-                <label for="compose-surface">置く面の高さ（cm。ベンチや石の上に置くとき）</label>
-                <input id="compose-surface" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="compose-surface-error">
-                <p class="error" id="compose-surface-error" hidden>0〜300の数値で入力してください</p>
-              </div>
             </details>
-          </div>
-          <div class="pc-tab-panel" data-panel="finish" hidden>
-            <div class="card" id="finish">
-              <h3>仕上げ</h3>
-              <p id="finish-weather"></p>
-              <div class="field" id="finish-source-field">
-                <label for="finish-source">影の作り方</label>
-                <select id="finish-source"><option value="soft">向きのない影（曇り・雨・日陰・室内）</option><option value="pseudo">太陽の向きから作る</option><option value="manual">向きと長さを手で決める（照明・窓の光など）</option></select>
-              </div>
-              <div id="finish-groups"></div>
-              <div class="choice" id="color-choice">
-                <button type="button" class="btn" id="color-choose">見くらべて選ぶ</button>
-                <button type="button" class="btn btn-small" id="color-undo" hidden>選ぶ前の色に戻す</button>
-                <p class="hint">明るさと色温度を変えた見本を並べて、いちばん背景になじんで見えるものを選びます。</p>
-              </div>
-              <div id="depth-box" hidden>
-                <p class="finish-note" id="depth-status" role="status"></p>
-                <progress id="depth-progress" max="1" value="0" hidden></progress>
-                <div class="tools"><button type="button" class="btn btn-small" id="depth-run">奥行きを推定する</button></div>
-              </div>
-              <div class="tools">
-                <button type="button" class="btn btn-small" id="finish-reset">初めの値に戻す</button>
-                <button type="button" class="btn btn-small" id="finish-plain">元の色にする</button>
-                <button type="button" class="btn btn-small" id="finish-undo" hidden>元に戻す</button>
-              </div>
-            </div>
             <div class="card">
-              <h3>ドールの縁取り</h3>
-              <p>ドールの輪郭の外側を、シールのように縁取ります。上の「初めの値に戻す」「元の色にする」を押しても変わりません。</p>
-              <div class="field">
-                <label for="outline-kind">縁取り</label>
-                <select id="outline-kind"></select>
-              </div>
-              <div class="field">
-                <label for="outline-color">縁取りの色</label>
-                <select id="outline-color"></select>
-              </div>
-              <div class="field">
-                <label for="outline-width">縁取りの太さ</label>
-                <select id="outline-width"></select>
-              </div>
+              <h3>見本に出す目印</h3>
+              <label class="check"><input type="checkbox" id="compose-frame" checked> 計算した大きさの枠を表示</label>
+              <label class="check" id="compose-grid-field"><input type="checkbox" id="compose-grid"> <span id="compose-grid-label">地面のます目を表示</span></label>
+              <p class="hint">このタブを開いている間だけ出ます。書き出す画像には入りません。</p>
             </div>
           </div>
           <div class="pc-tab-panel" data-panel="paint" hidden>
@@ -507,28 +469,6 @@
               </div>
               <p class="hint" id="erase-hint" hidden>左の見本のドールをなぞります。消す所は青で示し、マウスのボタンを離すとドールから消えます。細かい所は見本を拡大してからなぞると楽です。終わったら「なぞり終える」を押します。</p>
               <p class="error" id="erase-error" role="alert" hidden>消した所を保存できませんでした。端末の空き容量を確かめてください。</p>
-            </div>
-            <div class="card">
-              <h3>くっきり残す</h3>
-              <p>背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろに立つ草や物までぼけてしまうときは、仕上げで背景の奥行きを推定するか、そこをなぞると、ぼかさずに残します。</p>
-              <div class="field">
-                <label for="sharp-mode">塗り方</label>
-                <select id="sharp-mode">
-                  <option value="paint">くっきり残す</option>
-                  <option value="restore">戻す</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="sharp-size">ブラシの太さ</label>
-                <input type="range" id="sharp-size" min="1" max="100" value="35">
-              </div>
-              <div class="tools">
-                <button type="button" class="btn btn-small" id="sharp-edit" aria-pressed="false">なぞる</button>
-                <button type="button" class="btn btn-small" id="sharp-clear">すべて戻す</button>
-                <button type="button" class="btn btn-small" id="sharp-undo" hidden>元に戻す</button>
-              </div>
-              <p class="hint" id="sharp-hint" hidden>左の見本の、ぼかさずに残したい所をなぞります。くっきり残す所は黄色で示します。終わったら「なぞり終える」を押します。</p>
-              <p class="error" id="sharp-error" role="alert" hidden>くっきり残す所を保存できませんでした。端末の空き容量を確かめてください。</p>
             </div>
             <div class="card">
               <h3>手前に重ねる（草・枝葉・柱）</h3>
@@ -609,6 +549,72 @@
                 <p class="hint" id="pane-touched" hidden>仕上げを手で変えてあるため、背景のぼかしや影は前のままです。「仕上げ」の「初めの値に戻す」を押すと、窓の中に合う値になります。</p>
               </div>
               <p class="error" id="pane-error" role="alert" hidden>窓を保存できませんでした。端末の空き容量を確かめてください。</p>
+            </div>
+          </div>
+          <div class="pc-tab-panel" data-panel="finish" hidden>
+            <div class="card" id="finish">
+              <h3>仕上げ</h3>
+              <p id="finish-weather"></p>
+              <div class="tools">
+                <button type="button" class="btn btn-small" id="finish-reset">初めの値に戻す</button>
+                <button type="button" class="btn btn-small" id="finish-plain">元の色にする</button>
+                <button type="button" class="btn btn-small" id="finish-undo" hidden>元に戻す</button>
+              </div>
+            </div>
+            <!-- まとまりごとの枠とスライダーは pc/compose-view.js が作り、下の部品をその中へ移す -->
+            <div id="finish-groups">
+              <div class="field" id="finish-source-field">
+                <label for="finish-source">影の作り方</label>
+                <select id="finish-source"><option value="soft">向きのない影（曇り・雨・日陰・室内）</option><option value="pseudo">太陽の向きから作る</option><option value="manual">向きと長さを手で決める（照明・窓の光など）</option></select>
+              </div>
+              <div class="choice" id="color-choice">
+                <button type="button" class="btn" id="color-choose">見くらべて選ぶ</button>
+                <button type="button" class="btn btn-small" id="color-undo" hidden>選ぶ前の色に戻す</button>
+                <p class="hint">明るさと色温度を変えた見本を並べて、いちばん背景になじんで見えるものを選びます。</p>
+              </div>
+              <div id="depth-box" hidden>
+                <p class="finish-note" id="depth-status" role="status"></p>
+                <progress id="depth-progress" max="1" value="0" hidden></progress>
+                <div class="tools"><button type="button" class="btn btn-small" id="depth-run">奥行きを推定する</button></div>
+              </div>
+              <div id="sharp-box">
+                <h4>くっきり残す</h4>
+                <p>ぼかしたくない草や物を、左の見本でなぞって残します。</p>
+                <div class="field">
+                  <label for="sharp-mode">塗り方</label>
+                  <select id="sharp-mode">
+                    <option value="paint">くっきり残す</option>
+                    <option value="restore">戻す</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="sharp-size">ブラシの太さ</label>
+                  <input type="range" id="sharp-size" min="1" max="100" value="35">
+                </div>
+                <div class="tools">
+                  <button type="button" class="btn btn-small" id="sharp-edit" aria-pressed="false">なぞる</button>
+                  <button type="button" class="btn btn-small" id="sharp-clear">すべて戻す</button>
+                  <button type="button" class="btn btn-small" id="sharp-undo" hidden>元に戻す</button>
+                </div>
+                <p class="hint" id="sharp-hint" hidden>左の見本の、ぼかさずに残したい所をなぞります。くっきり残す所は黄色で示します。終わったら「なぞり終える」を押します。</p>
+                <p class="error" id="sharp-error" role="alert" hidden>くっきり残す所を保存できませんでした。端末の空き容量を確かめてください。</p>
+              </div>
+            </div>
+            <div class="card">
+              <h3>ドールの縁取り</h3>
+              <p>ドールの輪郭の外側を、シールのように縁取ります。上の「初めの値に戻す」「元の色にする」を押しても変わりません。</p>
+              <div class="field">
+                <label for="outline-kind">縁取り</label>
+                <select id="outline-kind"></select>
+              </div>
+              <div class="field">
+                <label for="outline-color">縁取りの色</label>
+                <select id="outline-color"></select>
+              </div>
+              <div class="field">
+                <label for="outline-width">縁取りの太さ</label>
+                <select id="outline-width"></select>
+              </div>
             </div>
           </div>
           <div class="pc-tab-panel" data-panel="crop" hidden>
