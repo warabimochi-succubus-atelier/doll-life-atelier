@@ -713,16 +713,6 @@
         </dl>
         <button type="button" class="btn" id="persist" hidden>データを消えにくくする</button>
       </div>
-      <div class="card" id="cutout-settings" hidden>
-        <h3>機械学習での切り抜き</h3>
-        <p>ふだんは「自動」で使います。遅いときは、ドール写真の「⋯」に出る時間を見くらべて、速いほうを選んでください。</p>
-        <div id="cutout-modes"></div>
-        <dl class="facts">
-          <dt>GPU</dt><dd id="cutout-gpu-state">確認中</dd>
-        </dl>
-        <button type="button" class="btn" id="cutout-reset" hidden>GPU の失敗の記録を消す</button>
-        <p class="error" id="cutout-settings-error" role="alert" hidden></p>
-      </div>
       <div class="card">
         <h3>背景の撮影</h3>
         <div class="field">
@@ -732,6 +722,16 @@
           <p class="hint" id="standing-height-now"></p>
         </div>
         <p>これから読み込む背景を、立って撮った高さ（身長 − 10cm）で計算します。違う高さで撮った背景は、背景ごとに選び直してください。</p>
+      </div>
+      <div class="card" id="cutout-settings" hidden>
+        <h3>機械学習での切り抜き</h3>
+        <p>ふだんは「自動」で使います。遅いときは、ドール写真の「⋯」に出る時間を見くらべて、速いほうを選んでください。</p>
+        <div id="cutout-modes"></div>
+        <dl class="facts">
+          <dt>GPU</dt><dd id="cutout-gpu-state">確認中</dd>
+        </dl>
+        <button type="button" class="btn" id="cutout-reset" hidden>GPU の失敗の記録を消す</button>
+        <p class="error" id="cutout-settings-error" role="alert" hidden></p>
       </div>
       <div class="card">
         <h3>データの控え</h3>

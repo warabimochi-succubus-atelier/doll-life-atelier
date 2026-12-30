@@ -385,7 +385,8 @@ const ReceiveView = (() => {
   function renderPanel(bg, doll) {
     // fresh：これから加える写真（この撮影セットにもうある写真は、二重に加えない）
     const parts = [], dolls = dollsPicked(), n = dolls.length, fresh = dolls.filter((p) => !addedTo(p, bg?.set)), m = fresh.length;
-    if (done) parts.push(el('div', { className: 'pc-done', role: 'status' }, el('p', { textContent: done.text }), done.href ? el('a', { className: 'btn btn-small', href: done.href, textContent: done.href.startsWith('#take/') ? 'ドール写真を開く' : 'うちの子撮影セットを開く' }) : null));
+    const opens = bg?.set ? `#set/${bg.set.id}` : ''; // 下に出す「うちの子撮影セットを開く」の行き先。取り込んだ結果の知らせには、同じボタンを重ねて出さない
+    if (done) parts.push(el('div', { className: 'pc-done', role: 'status' }, el('p', { textContent: done.text }), done.href && done.href !== opens ? el('a', { className: 'btn btn-small btn-primary', href: done.href, textContent: done.href.startsWith('#take/') ? 'ドール写真を開く' : 'うちの子撮影セットを開く' }) : null));
     if (!bg && !doll) {
       parts.push(el('p', { className: 'hint', textContent: base === 'doll' ? 'まずドール写真を選んでください。傾きと倍率が合う順に、背景が並びます。' : 'まず背景を選んでください。傾きと倍率が合う順に、ドール写真が並びます。' }));
     }
@@ -409,7 +410,8 @@ const ReceiveView = (() => {
     } else if (doll) {
       parts.push(el('p', { className: 'hint', textContent: '合わせる背景を選んでください。' }));
     }
-    if (bg?.set) actions.append(el('a', { className: 'btn', href: `#set/${bg.set.id}`, textContent: 'うちの子撮影セットを開く' }));
+    // これから加える写真がなければ、次にすることは撮影セットを開くことなので目立たせる（あれば「加える」を目立たせる）
+    if (opens) actions.append(el('a', { className: m ? 'btn' : 'btn btn-primary', href: opens, textContent: 'うちの子撮影セットを開く' }));
     if (n > 1) actions.append(button(`選んだドール写真 ${n} 枚を一覧から消す`, 'btn-danger', () => removePhotos(dolls)));
     if (actions.childElementCount) parts.push(actions);
     $('#panel').replaceChildren(...parts);
