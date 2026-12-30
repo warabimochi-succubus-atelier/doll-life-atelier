@@ -10,13 +10,14 @@ const Finish = (() => {
       { key: 'brightness', label: '明るさ', signed: true }, { key: 'contrast', label: 'コントラスト', signed: true },
       { key: 'warmth', label: '色温度（右が暖色）', signed: true }, { key: 'saturation', label: '彩度', signed: true },
       { key: 'sunSide', label: '光の当たる側を明るく（立体的に）' }, { key: 'skyShade', label: '影の側に空の色を乗せる' }, { key: 'wrap', label: '縁に背景の光を回り込ませる' },
+      { key: 'shade', label: '逆光の陰（ドール全体を暗くする）' }, { key: 'edgeLight', label: '光の縁（太陽の側の輪郭を光らせる）' },
     ] },
     { id: 'edge', title: '縁と背景', items: [{ key: 'defringe', label: '縁の色かぶりを取る' }, { key: 'blur', label: '背景のぼかし' }] },
     { id: 'texture', title: '質感', items: [{ key: 'soften', label: 'くっきり具合を背景に合わせる' }] },
   ];
 
   // 天候メモごとの初めの値（仮の値。実写で調整する）。夜はまだ決めていないので、色は変えない
-  const NEUTRAL = { brightness: 0, contrast: 0, warmth: 0, saturation: 0, sunSide: 0, skyShade: 0, wrap: 0 };
+  const NEUTRAL = { brightness: 0, contrast: 0, warmth: 0, saturation: 0, sunSide: 0, skyShade: 0, wrap: 0, shade: 0, edgeLight: 0 };
   // 曇り・雨・日陰は、向きのない影（shadowSource: 'soft'）。影の濃さで広い影、接地影で足の輪郭に沿う影を決める。
   // 影の初めの値 30 は、試作の期待画像の明るさ（背景に対する比）に合わせた。明るさ・コントラスト・色温度・彩度も、
   // 試作（白い服を基準に合わせた色）に、ドールの所の色の分かれ方が一番近くなる値（prototypes/harmonize-check/cloudy.py）
@@ -364,11 +365,13 @@ const Finish = (() => {
   // light：光の来る向き { x, y, z }（切り抜きの中の向き。z はカメラの側が正）か null。
   // shape：relief の戻り値。あれば、光の当たる側をふくらみの向きで明るくする（縁が光の側を向く所ほど明るく、逆光では縁が光る）。
   // なければ、切り抜き全体に一方向の明るさの差を付ける
+  // v.shade（逆光の陰）：全体に同じ割合で掛けて暗くする。明るさ（ガンマ）では暗くならない白い髪や服にも効く
   // sky（skyColor の戻り値）：影の側（光の当たる側を明るくする式で暗くなる所）に乗せる空の色。v.skyShade の強さで
   function adjust(data, width, height, v, light, shape = null, sky = null) {
     const gamma = 2 ** (-v.brightness / 100), slope = 1 + (v.contrast / 100) * 0.8, warm = (v.warmth / 100) * 0.15, sat = 1 + v.saturation / 100;
     const table = [1 + warm, 1, 1 - warm].map((gain) => Float32Array.from({ length: 256 }, (_, i) => clamp((((i / 255) ** gamma - 0.5) * slope + 0.5) * gain, 0, 1) * 255));
     const side = light ? (v.sunSide / 100) * 0.5 : 0, ambient = side && sky ? (v.skyShade ?? 0) / 100 : 0;
+    const [dr, dg, db] = SHADE.map((c) => 1 - (1 - c) * ((v.shade ?? 0) / 100));
     for (let y = 0, i = 0; y < height; y++) {
       for (let x = 0; x < width; x++, i += 4) {
         if (!data[i + 3]) continue;
@@ -380,12 +383,14 @@ const Finish = (() => {
           : 1 + side * (light.x * (x / width - 0.5) + light.y * (y / height - 0.5));
         // 暗くなる所ほど、空の色を強く乗せる（k が下限の 0.3 で、ちょうど値の分）
         const w = ambient && k < 1 ? (ambient * (1 - k)) / 0.7 : 0;
-        data[i] = (l + (r - l) * sat) * k * (w ? 1 + w * (sky.r - 1) : 1); // Uint8ClampedArray なので 0〜255 に収まる
-        data[i + 1] = (l + (g - l) * sat) * k * (w ? 1 + w * (sky.g - 1) : 1);
-        data[i + 2] = (l + (b - l) * sat) * k * (w ? 1 + w * (sky.b - 1) : 1);
+        data[i] = (l + (r - l) * sat) * k * dr * (w ? 1 + w * (sky.r - 1) : 1); // Uint8ClampedArray なので 0〜255 に収まる
+        data[i + 1] = (l + (g - l) * sat) * k * dg * (w ? 1 + w * (sky.g - 1) : 1);
+        data[i + 2] = (l + (b - l) * sat) * k * db * (w ? 1 + w * (sky.b - 1) : 1);
       }
     }
   }
+
+  const SHADE = [0.157, 0.129, 0.157]; // 逆光の陰が 100 のときに残る明るさ（赤・緑・青）
 
   // 空の色（環境光の色）を背景から測る。data は背景を縮めた画像（RGBA。128×128 ほど）。
   // 上 1/3 の平均（空）と全体の平均を半分ずつ混ぜ、明るさで割った色の比 { r, g, b } にする（白っぽければ 1 に近い）。
@@ -429,6 +434,56 @@ const Finish = (() => {
     return out;
   }
 
+  // ---- 光の縁（逆光や横からの光で、太陽の側の輪郭が光る） ----
+
+  // 太さ（ドールの高さに対する割合）：core は芯の細い光、soft はまわりの弱い光、turn は輪郭の向きを測る幅（髪の細かい凹凸に引きずられないように広め）、grain は髪や布の筋を見る幅。
+  // most：100 のときの強さ（試作の 50。それより強いと、白い線を引いたように見える）。own：光に、髪や布の色を混ぜる割合（逆光の髪は、光が透けて自分の色で光る）
+  const EDGE = { core: 0.0028, soft: 0.011, turn: 0.009, grain: 0.006, most: 0.5, own: 0.6 };
+
+  // 光の向き light（lightVector の戻り値）での強さ：逆光で 1、真横で 0.65、カメラの後ろ寄りからの光（順光）で 0
+  const facing = (light) => (light ? clamp(0.65 - light.z * (light.z > 0 ? 1.3 : 0.6), 0, 1) : 0);
+
+  // 光の色 [r, g, b]：背景の明るい所（明るい方から 3〜15%）の平均を、いちばん強い成分が 255 になるように伸ばし、白と半分ずつ混ぜる。data は背景を縮めた画像（RGBA）
+  function brightColor(data) {
+    const px = [];
+    for (let i = 0; i < data.length; i += 4) px.push([data[i], data[i + 1], data[i + 2]]);
+    px.sort((a, b) => b[0] + b[1] + b[2] - a[0] - a[1] - a[2]);
+    const part = px.slice(Math.floor(px.length * 0.03), Math.ceil(px.length * 0.15)), sum = [0, 1, 2].map((k) => part.reduce((s, p) => s + p[k], 0)), max = Math.max(1, ...sum);
+    return sum.map((v) => 255 * (0.5 + (v / max) * 0.5));
+  }
+
+  // 光の縁：切り抜きの上に「スクリーン」で重ねる画像（RGBA の並び）。強さは 100 のとき。光の向きがないときと順光では null。
+  // 切り抜きの形だけで決めるので、顔の中には光を乗せない。写真の端で切れた所は、輪郭ではないので光らせない
+  function edgeLight(rgba, width, height, light, color) {
+    const power = facing(light) * EDGE.most, n = width * height;
+    if (!power) return null;
+    const alpha = new Float32Array(n), lum = new Float32Array(n), flat = new Float32Array(n);
+    for (let i = 0, o = 0; i < n; i++, o += 4) {
+      alpha[i] = rgba[o + 3] / 255;
+      lum[i] = (0.2126 * rgba[o] + 0.7152 * rgba[o + 1] + 0.0722 * rgba[o + 2]) / 255;
+      flat[i] = lum[i] * alpha[i];
+    }
+    const wide = (data, k) => blur(data, width, height, 1, Math.max(1, height * k));
+    const core = wide(alpha, EDGE.core), soft = wide(alpha, EDGE.soft), turn = wide(alpha, EDGE.turn), mean = wide(flat, EDGE.grain), cover = wide(alpha, EDGE.grain);
+    const side = Math.hypot(light.x, light.y) || 1, lx = light.x / side, ly = light.y / side, around = 0.35 * Math.max(0, -light.z);
+    const out = new Uint8ClampedArray(n * 4);
+    for (let y = 0, i = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        if (!alpha[i] || soft[i] > 0.995) continue;
+        const gx = turn[x ? i - 1 : i] - turn[x < width - 1 ? i + 1 : i], gy = turn[y ? i - width : i] - turn[y < height - 1 ? i + width : i], long = Math.hypot(gx, gy);
+        if (long < 1e-5) continue;
+        // 輪郭の外向きと光の向きが合う所ほど強く。逆光では、光と直角の向きの輪郭（頭の上など）にも少し回る
+        const on = clamp(((gx * lx + gy * ly) / long) * (1 - around) + around, 0, 1);
+        const band = clamp((1 - core[i]) * 2, 0, 1) * 0.9 + clamp((1 - soft[i]) * 2, 0, 1) ** 2 * 0.5;
+        // まわりの平均より明るい筋を強く光らせて、髪の流れに沿わせる
+        const grain = clamp((lum[i] + 0.03) / (mean[i] / Math.max(0.05, cover[i]) + 0.03), 0.45, 1.6), o = i * 4, max = Math.max(rgba[o], rgba[o + 1], rgba[o + 2], 1);
+        for (let k = 0; k < 3; k++) out[o + k] = color[k] * (1 - EDGE.own + (EDGE.own * rgba[o + k]) / max);
+        out[o + 3] = Math.min(1, on * band * power * grain * (0.7 + 0.3 * lum[i])) * alpha[i] * 255;
+      }
+    }
+    return out;
+  }
+
   // ---- 縁の色かぶり除去 ----
 
   // 輪郭の近くの色を、すぐ内側の色に寄せる。不透明さは変えない。data（RGBA の並び）を書き換える。size は縁とみなす幅（画素）
@@ -460,5 +515,5 @@ const Finish = (() => {
     }
   }
 
-  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, restore, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, manualFrom, lightOf, towardText, shadow, contact, soft, adjust, skyColor, relief, rim, lightVector, defringe };
+  return { GROUPS, NEUTRAL, DEPTH_LEVELS, initial, restore, blur, blurSigma, depthReady, depthSigma, depth, depthStops, ground, sun, manualFrom, lightOf, towardText, shadow, contact, soft, adjust, skyColor, relief, rim, facing, brightColor, edgeLight, lightVector, defringe };
 })();

@@ -363,3 +363,66 @@ test('空の色の初めの値：晴れ 30、夕方 20、ほかは 0', () => {
   const at = (weather) => Finish.initial({ weather }).skyShade;
   assert.deepEqual(['晴れ', '夕方', '曇り', '雨', '日陰', '夜', null].map(at), [30, 20, 0, 0, 0, 0, 0]);
 });
+
+// ---- 逆光の陰・光の縁 ----
+
+test('逆光の陰：白い画素も同じ割合で暗くし、0 なら変えない', () => {
+  const make = () => new Uint8ClampedArray([255, 255, 255, 255, 120, 80, 40, 200]);
+  const a = make(), b = make();
+  Finish.adjust(a, 2, 1, Finish.NEUTRAL, null);
+  assert.deepEqual([...a], [...make()]);
+  Finish.adjust(b, 2, 1, { ...Finish.NEUTRAL, shade: 100 }, null);
+  assert.ok(b[0] < 50 && b[4] < 25, `${[...b]}`);
+  assert.equal(b[7], 200); // 不透明さは変えない
+  // 前の版で保存した仕上げ（値がない）は変えない
+  const { shade, edgeLight, ...old } = Finish.NEUTRAL, c = make();
+  Finish.adjust(c, 2, 1, old, null);
+  assert.deepEqual([...c], [...make()]);
+});
+
+// 灰色の円（不透明さは disk）
+const gray = (n, a) => { const d = new Uint8ClampedArray(n * n * 4); for (let i = 0; i < a.length; i++) d.set([120, 110, 100, a[i]], i * 4); return d; };
+
+test('光の縁：光の側の輪郭のすぐ内側だけに付く', () => {
+  const n = 200, d = gray(n, disk(n, 80)), at = (r, x, y) => r[(y * n + x) * 4 + 3], white = [255, 255, 255];
+  const right = Finish.edgeLight(d, n, n, { x: 1, y: 0, z: 0 }, white);
+  assert.ok(at(right, 179, 100) > 30, `${at(right, 179, 100)}`);
+  assert.equal(at(right, 21, 100), 0); // 反対側
+  assert.equal(at(right, 100, 100), 0); // 真ん中
+  assert.equal(at(right, 190, 100), 0); // 外
+  // 逆光では横からより強く、光と直角の向きの輪郭（上）にも少し回る。反対側には付かない
+  const back = Finish.edgeLight(d, n, n, { x: 0.3, y: 0, z: -0.95 }, white);
+  assert.ok(at(back, 179, 100) > at(right, 179, 100));
+  assert.equal(at(right, 100, 21), 0);
+  assert.ok(at(back, 100, 21) > 0 && at(back, 100, 21) < at(back, 179, 100));
+  assert.equal(at(back, 21, 100), 0);
+});
+
+test('光の縁：順光と、光の向きがないときは付けない', () => {
+  const n = 40, d = gray(n, disk(n, 15));
+  assert.equal(Finish.edgeLight(d, n, n, null, [255, 255, 255]), null);
+  assert.equal(Finish.edgeLight(d, n, n, { x: 0.3, y: 0, z: 0.95 }, [255, 255, 255]), null);
+  assert.equal(Finish.facing({ x: 0, y: 0, z: -1 }), 1);
+});
+
+test('光の縁：写真の端で切れた所には出さない', () => {
+  const n = 200, a = new Uint8ClampedArray(n * n);
+  for (let y = 60; y < n; y++) for (let x = 50; x < 150; x++) a[y * n + x] = 255;
+  const r = Finish.edgeLight(gray(n, a), n, n, { x: 0, y: 0.1, z: -0.99 }, [255, 255, 255]), at = (x, y) => r[(y * n + x) * 4 + 3];
+  assert.equal(at(100, n - 1), 0); // 下の端
+  assert.ok(at(50, 150) > 0 && at(149, 150) > 0); // 左右の輪郭
+});
+
+test('光の縁の色：背景の明るい所の色を、白と半分ずつ混ぜる', () => {
+  const d = new Uint8ClampedArray(100 * 4);
+  for (let i = 0; i < 100; i++) d.set(i < 20 ? [240, 180, 120, 255] : [20, 30, 60, 255], i * 4);
+  const [r, g, b] = Finish.brightColor(d);
+  near(r, 255, 1e-6); near(g, 255 * (0.5 + 0.75 / 2), 1e-6); near(b, 255 * 0.75, 1e-6);
+});
+
+test('逆光の陰と光の縁の初めの値：どの天候でも 0', () => {
+  for (const weather of ['晴れ', '夕方', '曇り', '雨', '日陰', '夜', '室内', null]) {
+    const v = Finish.initial({ weather });
+    assert.deepEqual([v.shade, v.edgeLight], [0, 0], weather);
+  }
+});

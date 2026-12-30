@@ -1413,8 +1413,14 @@ const ComposeView = (() => {
         : sun.direction === null ? '太陽の向きが分からないため、影の側に空の色は乗りません。'
           : !sky ? '背景から空の色を測れませんでした。'
             : `背景の上のほう（空）から測った色（${tone}）を、ドールの影の側に乗せています。`;
-    notes.color.textContent = color;
-    notes.color.hidden = !color;
+    // 光の縁が付かないときの理由
+    const byHand = '逆光の写真なら、「影の作り方」で「向きと長さを手で決める」を選び、影を手前へ伸ばしてください。';
+    const edge = !finish.edgeLight ? ''
+      : finish.shadowSource === 'soft' ? `向きのない影のときは、光の縁は付きません。${byHand}`
+        : sun.direction === null ? `太陽の向きが分からないため、光の縁は付きません。${byHand}`
+          : !Finish.facing(Finish.lightVector(sun, false)) ? '太陽がカメラの後ろにある（順光）ため、光の縁は付きません。' : '';
+    notes.color.textContent = [color, edge].filter(Boolean).join(' ');
+    notes.color.hidden = !color && !edge;
     const blur = !finish.blur ? ''
       : !finish.blurDepth ? '前の版で保存した仕上げなので、背景全体を同じ強さでぼかしています。「初めの値に戻す」と、足元はくっきり、遠くほどぼかすようになります。'
         : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、「消す・重ねる」の「くっきり残す」でなぞります。'
