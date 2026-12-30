@@ -76,3 +76,24 @@ test('カメラの高さを選んだか：前の版の撮影セットは、初�
   assert.equal(Shot.cameraUnset({ cameraHeight: 145, cameraChosen: true }), false);
   assert.equal(Shot.cameraUnset({ cameraHeight: 15 }), false);
 });
+
+test('坂を、奥と右に分ける・まとめる', () => {
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
+  assert.deepEqual(plain(Shot.slopeParts(null)), { forward: 0, right: 0 });
+  // 奥だけの坂は、前の版と同じ形（向き 0、下りは角度がマイナス）
+  assert.deepEqual(plain(Shot.slopeFrom({ forward: -5, right: 0 })), { angle: -5, direction: 0 });
+  for (const [forward, right] of [[0, -6], [4, 3], [-4, 3], [-8, -2]]) {
+    const back = Shot.slopeParts(Shot.slopeFrom({ forward, right }));
+    close(back.forward, forward); close(back.right, right);
+  }
+  // 道の線から求めた坂に横の傾きを足しても、ます目は道に沿わせたままにする
+  assert.equal(Shot.slopeFrom({ forward: 5, right: 2 }, { angle: 6, direction: 10 }).along, 10);
+  assert.equal(Shot.slopeFrom({ forward: 5, right: 3 }, Shot.slopeFrom({ forward: 5, right: 2 }, { angle: 6, direction: 10 })).along, 10);
+});
+
+test('坂の言い方', () => {
+  assert.equal(Shot.slopeSay({ angle: 5, direction: 0 }), '上り坂 5.0°');
+  assert.equal(Shot.slopeSay({ angle: 6, direction: 10 }), '上り坂 6.0°'); // 道の線から求めた坂
+  assert.equal(Shot.slopeSay(Shot.slopeFrom({ forward: 0, right: -6 })), '坂（右へ下り 6.0°）');
+  assert.equal(Shot.slopeSay(Shot.slopeFrom({ forward: 3, right: -6 })), '坂（奥へ上り 3.0°、右へ下り 6.0°）');
+});

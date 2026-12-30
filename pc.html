@@ -363,26 +363,17 @@
           </div>
           <div class="pc-tab-panel" data-panel="size">
             <p class="hint" id="compose-hint"></p>
-            <div class="adjust">
-              <div class="chips" id="adjust-items" role="group" aria-label="調整する項目"></div>
-              <div class="adjust-head"><label for="adjust-range" id="adjust-label"></label><output id="adjust-value"></output></div>
-              <div class="adjust-row">
-                <button type="button" class="btn" id="adjust-less" aria-label="少し減らす">−</button>
-                <input type="range" id="adjust-range">
-                <button type="button" class="btn" id="adjust-more" aria-label="少し増やす">＋</button>
-              </div>
-              <p class="hint" id="adjust-hint"></p>
-            </div>
             <div class="choice">
-              <button type="button" class="btn" id="size-choose">見くらべて選ぶ</button>
-              <button type="button" class="btn btn-small" id="size-real" hidden>実物大にする</button>
+              <p class="choice-title">大きさに迷ったら</p>
+              <button type="button" class="btn" id="size-choose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
               <button type="button" class="btn btn-small" id="size-undo" hidden>選ぶ前の大きさに戻す</button>
               <p class="hint">ドールを何cmの人として立たせるか、見本を並べて選びます。選んだ身長は、家の中と外で別々に覚え、次に加える写真の初めの大きさにもなります。</p>
               <p class="hint" id="size-guess" hidden>この写真では大きさを計算できないので、今は仮の大きさです。ここで合わせてください。</p>
             </div>
+            <!-- 1つずつのスライダーは pc/compose-view.js が作る -->
+            <div id="adjust-doll"></div>
             <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
             <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
-            <button type="button" class="btn btn-small" id="compose-reset">大きさと回転を初めの値に戻す</button>
             <div class="card" id="compose-notes" tabindex="-1">
               <h3>今の大きさと注意</h3>
               <p class="compose-info" id="compose-info"></p>
@@ -392,16 +383,10 @@
               <p class="compose-info warn" id="compose-match" hidden></p>
               <p class="compose-info warn" id="compose-foot" hidden></p>
             </div>
-            <div class="card">
-              <h3>大きさの計算のもと</h3>
-              <div class="field">
-                <label for="compose-part">写っている範囲</label>
-                <select id="compose-part"><option value="full">全身（足元まで写っている）</option><option value="up">アップ（足元が写っていない）</option></select>
-              </div>
-              <div class="field" id="compose-doll-field">
-                <label for="compose-doll">写っているドール</label>
-                <select id="compose-doll"></select>
-              </div>
+            <div class="card" id="compose-ground">
+              <h3>地面とカメラの高さ</h3>
+              <p>背景の地面に合わせます。動かすと、地面にます目が出ます。カメラの高さと坂は、この背景を使うすべての合成に反映されます。</p>
+              <p class="hint" id="ground-fixed" hidden>「大きさを変えずに動かす」を選んでいるので、ドールの大きさは変わりません。</p>
               <div class="field" id="compose-camera-field">
                 <label for="compose-camera">背景を撮ったカメラの高さ</label>
                 <select id="compose-camera" aria-describedby="compose-camera-hint"></select>
@@ -410,12 +395,20 @@
                   <input id="compose-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-camera-error">
                   <p class="error" id="compose-camera-error" hidden>1〜500の数値で入力してください</p>
                 </div>
-                <p class="hint" id="compose-camera-hint">大きさは、この高さをもとに計算します。実際より高い値だと小さく、低い値だと大きくなります。「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。この背景を使う、すべての合成に反映されます。<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
+                <p class="hint" id="compose-camera-hint">「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。</p>
               </div>
-              <div class="field" id="compose-surface-field">
-                <label for="compose-surface">置く面の高さ（cm。ベンチや石の上に置くとき）</label>
-                <input id="compose-surface" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="compose-surface-error">
-                <p class="error" id="compose-surface-error" hidden>0〜300の数値で入力してください</p>
+              <div id="adjust-ground"></div>
+              <p class="hint">写真から求める：<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
+            </div>
+            <div class="card">
+              <h3>ドール写真</h3>
+              <div class="field">
+                <label for="compose-part">写っている範囲</label>
+                <select id="compose-part"><option value="full">全身（足元まで写っている）</option><option value="up">アップ（足元が写っていない）</option></select>
+              </div>
+              <div class="field" id="compose-doll-field">
+                <label for="compose-doll">写っているドール</label>
+                <select id="compose-doll"></select>
               </div>
             </div>
             <details class="card" id="marks-details">
@@ -568,7 +561,8 @@
                 <select id="finish-source"><option value="soft">向きのない影（曇り・雨・日陰・室内）</option><option value="pseudo">太陽の向きから作る</option><option value="manual">向きと長さを手で決める（照明・窓の光など）</option></select>
               </div>
               <div class="choice" id="color-choice">
-                <button type="button" class="btn" id="color-choose">見くらべて選ぶ</button>
+                <p class="choice-title">色に迷ったら</p>
+                <button type="button" class="btn" id="color-choose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
                 <button type="button" class="btn btn-small" id="color-undo" hidden>選ぶ前の色に戻す</button>
                 <p class="hint">明るさと色温度を変えた見本を並べて、いちばん背景になじんで見えるものを選びます。</p>
               </div>

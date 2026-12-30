@@ -206,7 +206,7 @@ const Compose = (() => {
     if (!g) return null;
     const c = Math.cos(view.pitch * RAD), s = -Math.sin(view.pitch * RAD), depth = (p) => p.forward * c + p.down * s;
     const size = GRID.find((v) => (v * view.f) / depth(g) >= set.width * 0.09) ?? GRID.at(-1), min = depth(g) * 0.05;
-    const turn = (view.slope?.direction ?? 0) * RAD; // 道の線から坂を求めたときは、道に沿わせる
+    const turn = (view.slope?.along ?? view.slope?.direction ?? 0) * RAD; // 道の線から坂を求めたときは、道に沿わせる
     const at = (x, y) => {
       const p = { right: g.right + size * (x * Math.cos(turn) + y * Math.sin(turn)), forward: g.forward + size * (y * Math.cos(turn) - x * Math.sin(turn)) };
       return { ...p, down: above - Camera.riseAt(p, view) };
