@@ -37,7 +37,7 @@ const Shot = (() => {
   // 縦横比が 4:3（標準カメラの写真）でない写真。切り取ってあると、画角と大きさの計算がずれる
   const maybeCropped = (width, height) => Math.abs(Math.max(width, height) / Math.min(width, height) - 4 / 3) > 0.01;
 
-  // set：{ info（Exif.shooting の戻り値）, width, height（正しい向きで表示したときの画素数）, manual, slope（背景の地面の坂 { angle, direction }。js/camera.js の「地面」を参照。なければ平ら） }
+  // set：{ info（Exif.shooting の戻り値）, width, height（正しい向きで表示したときの画素数）, manual, slope（背景の地面の坂 { angle, direction, along }。along は slopeFrom を参照。js/camera.js の「地面」を参照。なければ平ら） }
   // manual：{ focal35, pitch, region, time, sunDirection, tiltLine, shadowLine }。撮影情報にある値は、そちらを使う。
   //   tiltLine { kind, points } と shadowLine [根元, 先] は写真の上に引いた線（js/lines.js）。数値や選択より優先する。
   //   計算した値ではなく線を残すのは、倍率などを後から変えても正しく計算し直せるように
@@ -80,6 +80,20 @@ const Shot = (() => {
   const pitchText = (v) => (Math.abs(v) < 0.05 ? '水平' : `${degrees(v)} ${v < 0 ? '下向き' : '上向き'}`);
   const rollText = (v) => (Math.abs(v) < 0.05 ? '水平' : `${degrees(v)} ${v < 0 ? '右' : '左'}に傾き`);
   const slopeText = (v) => (Math.abs(v) < 0.05 ? '平ら' : `${v > 0 ? '上り坂' : '下り坂'} ${degrees(v)}`);
+  // 坂を、奥への坂と右への坂（度。プラスが上り）に分ける・まとめる。along は地面のます目を沿わせる向き（道の線から求めたときの道の向き。坂の向きと同じなら持たない）
+  const RAD = Math.PI / 180, tan = (v) => Math.tan(v * RAD), atan = (v) => Math.atan(v) / RAD;
+  const slopeParts = (slope) => ({ forward: slope ? atan(tan(slope.angle) * Math.cos(slope.direction * RAD)) : 0, right: slope ? atan(tan(slope.angle) * Math.sin(slope.direction * RAD)) : 0 });
+  function slopeFrom({ forward, right }, before = null) {
+    const along = before ? before.along ?? before.direction : 0;
+    if (Math.abs(right) < 0.05) return { angle: forward, direction: 0, ...(along ? { along } : {}) };
+    return { angle: atan(Math.hypot(tan(forward), tan(right))), direction: Math.atan2(tan(right), tan(forward)) / RAD, along };
+  }
+  // 坂の言い方。横へ傾く坂は、奥と右に分けて言う
+  function slopeSay(slope) {
+    const { forward, right } = slopeParts(slope), part = (name, v) => (Math.abs(v) < 0.05 ? '' : `${name}${v > 0 ? '上り' : '下り'} ${degrees(v)}`);
+    if (slope?.along === undefined || Math.abs(right) < 0.05) return slopeText(slope?.along === undefined ? slope?.angle ?? 0 : forward);
+    return `坂（${[part('奥へ', forward), part('右へ', right)].filter(Boolean).join('、')}）`;
+  }
   const sunText = (v) => Sun.describe(v).replace(/(（.*）)?$/, 'から$1');
 
   // 撮影セットの最初の名前：撮影日時（写真に書かれた現地の時刻のまま）。なければ null
@@ -110,11 +124,11 @@ const Shot = (() => {
       ['画角', r.fieldOfView ? `横 ${degrees(r.fieldOfView.horizontal)}・縦 ${degrees(r.fieldOfView.vertical)}` : null],
       ['上下の傾き', r.pitch === null ? null : pitchText(r.pitch)],
       ['左右の傾き', r.roll === null ? null : rollText(r.roll)],
-      ['地面の坂', r.slope ? slopeText(r.slope.angle) : '平ら（とみなす）'],
+      ['地面の坂', r.slope ? slopeSay(r.slope) : '平ら（とみなす）'],
       ['太陽の光', sun || null],
       ['位置情報', info.lat === null ? 'なし' : 'あり（太陽の計算だけに使います）'],
     ];
   }
 
-  return { resolve, facts, degrees, pitchText, rollText, slopeText, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, cameraOptions, cameraValue, firstCamera, BODY_GAP, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, ZOOMS, REGIONS, SUN_DIRECTIONS };
+  return { resolve, facts, degrees, pitchText, rollText, slopeText, slopeSay, slopeParts, slopeFrom, sunText, maybeCropped, defaultName, parseNumber, CAMERA_HEIGHTS, cameraOptions, cameraValue, firstCamera, BODY_GAP, CAMERA_HEIGHT_RANGE, MAX_SLOPE, cameraUnset, WEATHERS, ZOOMS, REGIONS, SUN_DIRECTIONS };
 })();

@@ -311,7 +311,16 @@ button.photo-open { cursor: zoom-in; }
 .guide-qr-steps { margin: 12px 0 0 1.4em; font-size: 14px; line-height: 1.6; }
 
 /* 見くらべて選ぶ（大きさ・色） */
-.choice { margin-top: 14px; }
+/* 見くらべて選ぶ：ほかのボタンと違い、見本を並べて決める入口なので、色の付いた枠で分ける */
+.choice { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--primary-line); border-radius: 14px; background: color-mix(in srgb, var(--primary) 22%, var(--surface)); }
+.choice > p { margin: 0; }
+.choice > .choice-title { margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+.choice > .hint { margin-top: 8px; }
+.choice > .btn:first-of-type { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.choice .ic { width: 20px; height: 20px; margin-right: 8px; }
+.card .choice + .slider { margin-top: 14px; }
+.card .adjust-row .btn { margin-top: 0; }
+.card .adjust-row + .hint { margin-top: 0; }
 .choice .btn { margin-top: 0; }
 .choice-dialog { width: min(1500px, calc(100vw - 32px)); }
 .choice-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 14px; }

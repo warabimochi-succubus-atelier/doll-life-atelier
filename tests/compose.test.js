@@ -290,3 +290,18 @@ test('撮影ガイドでドールを置く位置を決めていれば、合成�
   assert.deepEqual(plain(Compose.initial({ ...size, spot: { x: 100, y: 3000 } }).foot), { x: 100, y: 3000 });
   assert.deepEqual(plain(Compose.initial(size).foot), { x: 1512, y: 4032 * 0.92 });
 });
+
+test('右へ下る坂：右へ置くほど地面が低く、ます目は正面を向いたまま傾く', () => {
+  const { Shot } = load();
+  const slope = Shot.slopeFrom({ forward: 0, right: -8 }), set = { ...makeSet(-5), cameraHeight: 100, slope }, flat = { ...set, slope: null };
+  const size = (s, x) => { const layout = { ...layoutFor(set), foot: { x, y: set.height * 0.8 } }; return Compose.place({ set: s, take: makeTake(0), doll, layout, box }).computed; };
+  const mid = set.width / 2;
+  // 真ん中では変わらず、右では地面が低い分だけ遠いので小さく、左では大きくなる
+  assert.ok(Math.abs(size(set, mid) / size(flat, mid) - 1) < 0.01);
+  assert.ok(size(set, set.width * 0.8) < size(flat, set.width * 0.8) * 0.99);
+  assert.ok(size(set, set.width * 0.2) > size(flat, set.width * 0.2) * 1.01);
+  // 横に伸びる線は右下がりになる
+  const { lines } = Compose.grid({ set, layout: { ...layoutFor(set), foot: { x: mid, y: set.height * 0.8 } } });
+  const [a, b] = lines[17 + 10]; // 足元を通る横の線
+  assert.ok((b.y - a.y) / (b.x - a.x) > 0.05, `${a.x},${a.y} ${b.x},${b.y}`);
+});
