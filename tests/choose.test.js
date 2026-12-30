@@ -64,3 +64,58 @@ test('いちばん近い色を選び続ければ、細かい差の半分まで�
     }
   }
 });
+
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const finish = { shadowSource: 'soft', shadow: 50, softness: 40, contact: 50, shadowTo: 135, shadowLong: 60 };
+
+test('影の候補：作り方で、並べる値が変わる', () => {
+  const at = (f, light = true) => plain(Choose.shadows(Choose.startShadow({ ...finish, ...f }, light)));
+  const soft = at({});
+  assert.equal(soft.length, 9);
+  assert.deepEqual(soft[4], { shadow: 50, contact: 50 });
+  assert.ok(soft[1].shadow > 50 && soft[7].shadow < 50 && soft[3].contact < 50 && soft[5].contact > 50);
+  const sun = at({ shadowSource: 'pseudo' });
+  assert.deepEqual(sun[4], { shadow: 50, softness: 40 });
+  assert.ok(sun[1].shadow > 50 && sun[5].softness > 40);
+  assert.deepEqual(at({ shadowSource: 'pseudo' }, false), [{ contact: 20 }, { contact: 50 }, { contact: 80 }]); // 太陽の向きが分からない
+  const hand = at({ shadowSource: 'manual' });
+  assert.deepEqual(hand[4], { shadowLong: 60, shadowTo: 135, shadow: 50, softness: 40 });
+  assert.ok(hand[1].shadowLong > 60 && hand[7].shadowLong < 60);
+  assert.deepEqual([hand[3].shadowTo, hand[5].shadowTo], [180, 90]); // 右ほど、影が画面の右へ伸びる
+  assert.deepEqual(Object.keys(at({ shadowSource: 'manual', shadow: 0 })[4]), ['shadow', 'softness']); // 影が見えないので、濃さから選ぶ
+});
+
+test('影の候補：範囲の端で止め、動かせない所と見た目が変わらない所は空ける', () => {
+  const none = plain(Choose.shadows(Choose.startShadow({ ...finish, shadowSource: 'pseudo', shadow: 0 }, true)));
+  assert.deepEqual(none.map(Boolean), [true, true, true, false, true, false, false, false, false]);
+  for (const shadowTo of [180, -180, 90, -90, 0, -135]) for (const shadowLong of [10, 15, 300]) {
+    for (const v of Choose.shadows(Choose.startShadow({ ...finish, shadowSource: 'manual', shadowTo, shadowLong }, true)).filter(Boolean)) {
+      assert.ok(v.shadowTo >= -180 && v.shadowTo <= 180 && v.shadowTo % 5 === 0, `${v.shadowTo}`);
+      assert.ok(v.shadowLong >= 10 && v.shadowLong <= 300 && v.shadowLong % 5 === 0, `${v.shadowLong}`);
+    }
+  }
+  assert.ok(Choose.shadows(Choose.startShadow({ ...finish, shadowSource: 'manual', shadowLong: 10 }, true))[1].shadowLong > 10); // 短い影からも伸ばせる
+});
+
+test('影を選んだ後：向きの1回目で横を選ぶと細かくせず、真ん中を選ぶと濃さとぼかしまで進む', () => {
+  let s = Choose.startShadow({ ...finish, shadowSource: 'manual' }, true);
+  s = Choose.pickShadow(s, Choose.shadows(s)[5]);
+  assert.equal(s.round, 0);
+  s = Choose.pickShadow(s, Choose.shadows(s)[1]);
+  assert.equal(s.round, 1);
+  s = Choose.pickShadow(s, Choose.shadows(s)[3]);
+  assert.equal(s.steps[s.round].right[0], 'softness');
+  for (let i = 0; i < 4; i++) s = Choose.pickShadow(s, s.value);
+  assert.equal(s.round, s.steps.length - 1);
+  assert.ok(Choose.sameShadow({ ...finish, ...s.value, contact: 1 }, s.value)); // 選んでいない値は比べない
+  assert.ok(!Choose.sameShadow(finish, s.value));
+});
+
+test('手で決める影は、どの向きにもたどり着ける', () => {
+  const far = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  for (const goal of [-170, -120, -45, 0, 30, 90, 160]) {
+    let s = Choose.startShadow({ ...finish, shadowSource: 'manual' }, true);
+    for (let i = 0; i < 12 && s.steps[s.round].right[0] === 'shadowTo'; i++) s = Choose.pickShadow(s, [3, 4, 5].map((k) => Choose.shadows(s)[k]).reduce((a, b) => (far(b.shadowTo, goal) < far(a.shadowTo, goal) ? b : a)));
+    assert.ok(far(s.value.shadowTo, goal) <= 7.5, `${goal} → ${s.value.shadowTo}`);
+  }
+});

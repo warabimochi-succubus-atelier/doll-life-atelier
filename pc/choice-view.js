@@ -1,4 +1,4 @@
-// 合成の「見くらべて選ぶ」：大きさや色を変えた見本を並べ、いちばん自然に見えるものを選んでもらう。候補の決め方は js/choose.js
+// 合成の「見くらべて選ぶ」：大きさ・色・影を変えた見本を並べ、いちばん自然に見えるものを選んでもらう。候補の決め方は js/choose.js
 (() => {
   const $ = (s) => document.querySelector(s);
   const THUMB = 520; // 見本の長辺（画素）
@@ -7,9 +7,10 @@
   // 1つの画面を組み立てる。部品の id は `${name}-choose` などにそろえる
   //   start(s) … 初めの状態、options(state) … 並べる候補 { value, label, name, now }（null は空き）、pick(state, value) … 選んだ後の状態
   //   area(s, options, state) … 見本に写す範囲（背景の画素）、change(s, value, state) … 値を変えた合成の状態の写し
-  //   apply(value, state) … 選んだ値を合成に入れる、read(s) … 今の値（選ぶ前に戻すため）、restore(read の値) … 選ぶ前に戻す（なければ apply）
+  //   apply(value, state) … 選んだ値を合成に入れる、read(s, state) … 今の値（選ぶ前に戻すため）、restore(read の値) … 選ぶ前に戻す（なければ apply）
   //   same(read の値, value, state) … 変わっていないか。state.first は、開いたときの value
-  function setup({ name, start, options, pick, area, change, apply, read, restore = apply, same }) {
+  //   hint(state) … 見本の並び方の説明（回によって変わるときだけ）
+  function setup({ name, start, options, pick, area, change, apply, read, restore = apply, same, hint }) {
     const at = (part) => $(`#${name}-${part}`), dialog = at('dialog'), list = at('options');
     let s = null, state = null, past = []; // s：開いたときの合成の状態、past：前の回の候補（1つ前に戻るため）
     let undo = null; // 選ぶ前の値 { id, value }
@@ -31,6 +32,7 @@
         return { box, canvas, o };
       });
       list.replaceChildren(...items.map((i) => i.box));
+      if (hint) at('hint').textContent = hint(state);
       at('back').hidden = !past.length;
       for (const { canvas, o } of items) {
         if (!o) continue;
@@ -52,7 +54,7 @@
     at('back').addEventListener('click', () => { if (past.length) { state = past.pop(); show(); } });
     at('cancel').addEventListener('click', () => dialog.close());
     at('done').addEventListener('click', () => {
-      const before = open() && read(s);
+      const before = open() && read(s, state);
       if (before && !same(before, state.value, state)) {
         undo = { id: s.take.id, value: before };
         apply(state.value, state);
@@ -133,8 +135,42 @@
       return { x: keep((x0 + x1 - width) / 2, c.x, c.x + c.width - width), y: keep(y0 - height * 0.08, c.y, c.y + c.height - height), width, height };
     },
     change: (s, { brightness, warmth }) => ({ ...s, finish: { ...s.finish, brightness, warmth } }),
-    apply: (value) => ComposeView.setColor(value),
+    apply: (value) => ComposeView.setFinish(value),
     read: (s) => ({ brightness: s.finish.brightness, warmth: s.finish.warmth, touched: Boolean(s.touched) }),
     same: Choose.sameColor,
   });
+
+  // ---- 影 ----
+
+  const lightOf = ({ set, finish }) => Finish.lightOf(finish, Finish.sun(Shot.resolve(set), set.weather));
+  // 影が付くか：アップでは付けない。向きのある影と接地影は、足元が地面の上にあるときだけ付く
+  const shaded = ({ set, layout, placed, finish }) => layout.part !== 'up' && (finish.shadowSource === 'soft' || Boolean(Finish.ground({ set, layout, height: placed.height })));
+  const NAMES = { shadow: ['薄め', '濃いめ'], softness: ['くっきり', 'ぼかし強め'], contact: ['足元は薄め', '足元は濃いめ'], shadowLong: ['短め', '長め'] };
+  const say = (v, now) => Object.keys(v).filter((key) => v[key] !== now[key]).map((key) => (key === 'shadowTo' ? `${Finish.towardText(v[key])}（${v[key]}°）` : NAMES[key][v[key] > now[key] ? 1 : 0])).join('・');
+  const ROWS = { shadow: '上ほど濃い影', shadowLong: '上ほど長い影' }, COLUMNS = { softness: '右ほどぼかした影', contact: '右ほど足元の濃い影', shadowTo: '左右で影の伸びる向きが違うもの' };
+  setup({
+    name: 'shadow',
+    start: (s) => Choose.startShadow({ ...Finish.manualFrom(lightOf(s)), ...s.finish }, lightOf(s).direction !== null),
+    options: (state) => Choose.shadows(state).map((value) => {
+      if (!value) return null;
+      const now = Choose.sameShadow(value, state.value), label = now ? '選んでいる影' : say(value, state.value);
+      return { value, now, label, name: label };
+    }),
+    pick: Choose.pickShadow,
+    hint({ steps, round }) {
+      const { up, right } = steps[round], toward = right[0] === 'shadowTo';
+      return `${[up && ROWS[up[0]], COLUMNS[right[0]]].filter(Boolean).join('、')}です。${toward ? '背景に写っている物の影と、同じ向きと長さになるものを選びます。真ん中の影でよければ、それを選ぶと次へ進み、最後に濃さとぼかしを選びます。' : '見本を選ぶと、その近くの影がまた並びます。'}ちょうどよくなったら「この影にする」を押してください。`;
+    },
+    // 足元のまわり。地面に伸びる影は、影の先まで見えるように広く写す
+    area(s, cells, { value }) {
+      const c = Crop.fit(s.layout.crop, s.set), { foot } = s.layout, cast = 'softness' in value;
+      const height = Math.min(c.height, Math.max(s.placed.height * (cast ? 1.1 : 0.5), c.height * 0.05)), width = Math.min(c.width, height * WIDE);
+      return { x: keep(foot.x - width / 2, c.x, c.x + c.width - width), y: keep(foot.y - height * (cast ? 0.6 : 0.68), c.y, c.y + c.height - height), width, height };
+    },
+    change: (s, value) => ({ ...s, finish: { ...s.finish, ...value } }),
+    apply: (value) => ComposeView.setFinish(value),
+    read: (s, { value }) => ({ ...Object.fromEntries(Object.keys(value).filter((key) => key in s.finish).map((key) => [key, s.finish[key]])), touched: Boolean(s.touched) }),
+    same: Choose.sameShadow,
+  });
+  addEventListener('composechange', () => { $('#shadow-choice').hidden = !shaded(ComposeView.current()); });
 })();
