@@ -204,6 +204,13 @@
     apply: (value) => ComposeView.setFinish(value),
     same: (s, value) => Choose.sameValues(s.finish, value),
   });
-  // 順光と分かっている写真では出さない
-  addEventListener('composechange', () => { $('#backlight-choice').hidden = edgeOf(ComposeView.current()) === false; });
+  // 順光と分かっている写真では選べない。枠は残して、理由と、実際は逆光のときの直し方を出す
+  addEventListener('composechange', () => {
+    const s = ComposeView.current(), front = edgeOf(s) === false;
+    $('#backlight-choose').disabled = front;
+    $('#backlight-why').hidden = !front;
+    $('#backlight-why').textContent = !front ? ''
+      : s.finish.shadowSource === 'manual' ? '手で決めた影が奥へ伸びている（光がカメラの後ろにある順光）ため、使えません。実際は逆光なら、「影の伸びる向き」を手前にしてください。'
+        : '太陽がカメラの後ろにある（順光）写真なので、使えません。実際は逆光なら、「影の作り方」で「向きと長さを手で決める」を選び、影を手前へ伸ばしてください。';
+  });
 })();
