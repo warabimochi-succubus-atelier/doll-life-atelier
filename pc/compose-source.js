@@ -15,7 +15,7 @@ const ComposeSource = (() => {
     const bad = r.overall === 'retake' ? r.items.filter((x) => x.level === 'retake').map((x) => TakeView.NAMES[x.key]) : [];
     for (const [id, text] of [
       ['#compose-match', bad.length ? `背景と合わない所があります（${bad.join('・')}）。撮り直しをおすすめします。くわしくは「切り抜きを直す」の「背景との照合」に出ます。` : ''],
-      ['#compose-foot', Take.cutNote(found, part)],
+      ['#compose-foot', layout.upper ? '' : Take.cutNote(found, part)],
     ]) {
       $(id).textContent = text;
       $(id).hidden = !text;

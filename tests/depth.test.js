@@ -66,6 +66,15 @@ test('地面から立っている物は、その物の距離でぼける（遠�
   assert.ok(r[22 * w + 20] > 0.8); // 同じ高さの地面は遠い
 });
 
+test('足元が写真の下の外にあるときは、下の端の視差を地面に沿って手前へ延ばす', () => {
+  const w = 36, h = 48, { Exif } = load(), info = Exif.shooting({});
+  const set = { ...size, info, manual: { focal35: 26, pitch: 0 } }, map = Depth.pack(ground(w, h, 0.5), w, h); // 水平に構えた背景では、地平線が真ん中
+  const foot = (y, s = set) => Depth.plan({ set: s, layout: { part: 'full', foot: { x: 1512, y: size.height * y } }, height: 2000, map }, 50).foot;
+  near(foot(1.5) / foot(1), 2, 0.01); // 地平線からの隔たりが2倍なら、距離は半分
+  near(foot(1), foot(0.999), foot(1) * 0.05);
+  assert.equal(foot(2, { ...set, manual: {} }), foot(1, { ...set, manual: {} })); // 傾きが分からなければ、下の端のまま
+});
+
 test('アップでは、奥行きでぼかさない', () => {
   const map = { width: 2, height: 2, data: new Uint16Array([1, 1, 1, 1]) };
   const at = (part, more = {}) => Depth.plan({ set: { ...size, ...more }, layout: { part, foot: { x: 10, y: 10 } }, height: 100, map }, 50);

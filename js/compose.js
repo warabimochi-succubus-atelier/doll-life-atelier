@@ -2,7 +2,8 @@
 //
 // layout（ドール写真ごとに保存する、置き方の設定）
 //   part … 写っている範囲。full 全身（足元まで） / up アップ（足元が写っていない）
-//   foot … 背景写真の中の足元 { x, y }（画素）。アップでは、切り抜きの下端の印を置く位置
+//   foot … 背景写真の中の足元 { x, y }（画素）。アップでは、切り抜きの下端の印を置く位置。全身でも、手前に寄せると写真の下の外に出る
+//   upper … 足元が写真の下の外に出ているときの、写っている部分の真ん中 { x, y（背景の画素）, at（足元から上端までの割合） }。置くたびに計算する
 //   auto … 大きさを、足元の位置から計算した大きさに連動させるか
 //   base … 連動させないとき（計算できないときも）の、もとになる大きさ（背景の画素）
 //   factor … 計算した大きさ（または base）に掛ける倍率
@@ -145,6 +146,57 @@ const Compose = (() => {
     return { x: foot.x, y: below };
   }
 
+  // 手前に寄せられる、足元の高さ（背景の画素）の下限。写真の下の端より外まで出せるが、ドールが大きくなりすぎる所と、見えなくなる所では止める
+  const LOWEST = { tall: 3.5, top: 0.85 }; // ドールの大きさの上限と、上端の位置の下限（写真の高さに対する割合）
+  function lowest(state) {
+    const { set, layout } = state, H = set.height;
+    if (layout.part === 'up') return Infinity;
+    const ok = (y) => {
+      const r = place({ ...state, layout: { ...layout, foot: { x: layout.foot.x, y } } });
+      if (layout.auto && (r.reason === 'head' || r.reason === 'horizon')) return false;
+      return r.height <= H * LOWEST.tall && apply(r.matrix, layout.marks.top).y <= H * LOWEST.top;
+    };
+    if (!ok(H)) return H;
+    let above = H, below = H * (1 + LOWEST.tall);
+    while (below - above > 0.5) { const y = (above + below) / 2; if (ok(y)) above = y; else below = y; }
+    return above;
+  }
+  // 大きさやカメラの高さを変えて、寄せられる所より手前になった足元を戻す
+  function keepNear(state) {
+    const { set, layout } = state, { foot } = layout;
+    return layout.part === 'up' || foot.y <= set.height ? foot : { x: foot.x, y: Math.min(foot.y, lowest(state)) };
+  }
+
+  // 足元を、カメラから見た向きのまま、距離 distance（cm）の所へ動かした位置。計算できないときは今の足元
+  function atDistance(state, distance) {
+    const { set, layout } = state, view = viewOf(set, Shot.resolve(set)), above = set.cameraHeight - layout.surfaceHeight;
+    const g = view && above > 0 ? Camera.groundPoint(layout.foot, view, above) : null;
+    if (!g) return layout.foot;
+    const k = distance / Math.hypot(g.right, g.forward), p = { right: g.right * k, forward: g.forward * k };
+    const q = Camera.project({ ...p, down: above - Camera.riseAt(p, view) }, view) ?? { x: layout.foot.x, y: Infinity };
+    const foot = onGround({ x: Math.min(set.width, Math.max(0, q.x)), y: Math.min(q.y, set.height * (1 + LOWEST.tall)) }, set);
+    return keepNear({ ...state, layout: { ...layout, foot } });
+  }
+  // 距離を選べる範囲 [近い, 遠い]（cm）。計算できないときは null
+  const FAR = 3000;
+  function distances(state) {
+    const { set, layout } = state, view = viewOf(set, Shot.resolve(set)), above = set.cameraHeight - layout.surfaceHeight;
+    const g = view && above > 0 && layout.part !== 'up' ? Camera.groundPoint({ x: layout.foot.x, y: lowest(state) }, view, above) : null;
+    if (!g) return null;
+    const near = Math.hypot(g.right, g.forward);
+    return [near, Math.max(near * 1.01, Math.min(FAR, above / Math.tan(MIN_LOOK_DOWN * RAD)))];
+  }
+
+  // 足元が写真の下の外に出ているときの、写っている部分の真ん中（layout.upper の形）と、写っている割合 share。出ていなければ null
+  function upperOf({ set, layout }, { matrix }) {
+    const { foot } = layout, H = set.height;
+    if (layout.part === 'up' || foot.y <= H) return null;
+    const top = apply(matrix, layout.marks.top), long = foot.y - top.y;
+    if (!(long > 0)) return null;
+    const y0 = Math.max(0, top.y), y = (y0 + H) / 2, at = (foot.y - y) / long;
+    return { x: foot.x + (top.x - foot.x) * at, y, at, share: Math.max(0, (H - y0) / long) };
+  }
+
   // 足元の周りの地面（置く面）に引く、ます目の線。カメラの高さや坂が合っているかを、写真の道や物と見比べるため。
   // 戻り値：{ size（1ますの大きさ cm）, lines（背景の画素での線の両端） }。計算できないときは null
   const GRID = [5, 10, 20, 50, 100, 200, 500];
@@ -206,14 +258,16 @@ const Compose = (() => {
     });
   }
 
-  // 足元を見下ろす角度（照合用）。足元の写っていないアップでは使えない。背景とドール写真のどちらも分かるときだけ返す
+  // 足元を見下ろす角度（照合用）。手前に寄せて足元が写真の外に出ているときは、写っている部分の真ん中どうしで比べる。足元の写っていないアップでは使えない。背景とドール写真のどちらも分かるときだけ返す
   function lookDown({ set, take }) {
     const layout = take.layout, cut = take.cutout;
     if (!layout?.marks || !cut || layout.part === 'up') return null;
     // 切り抜きの中の位置が元の写真の位置と同じなのは、画素数が同じときだけ
     if (cut.width !== take.width || cut.height !== take.height) return null;
     const bg = viewOf(set, Shot.resolve(set)), doll = viewOf(take, Shot.resolve(take));
-    return bg && doll ? { bg: Camera.lookDown(layout.foot, bg), doll: Camera.lookDown(layout.marks.foot, doll) } : null;
+    if (!bg || !doll) return null;
+    const { upper, marks: { top, foot } } = layout, t = upper?.at ?? 0;
+    return { bg: Camera.lookDown(upper ?? layout.foot, bg), doll: Camera.lookDown({ x: foot.x + (top.x - foot.x) * t, y: foot.y + (top.y - foot.y) * t }, doll) };
   }
 
   // 家でドールを撮った距離（cm。カメラからドールまでの水平の距離）。全身で、ドールの高さと写真の倍率が分かるときだけ求める。
@@ -242,5 +296,5 @@ const Compose = (() => {
     return { width: Math.round(width * k), height: Math.round(height * k) };
   }
 
-  return { withoutHat, findMarks, findCut, initial, place, onGround, grid, upFoot, cutVisible, lookDown, homeDistance, distanceGap, outputSize, apply, MAX_EDGE, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
+  return { withoutHat, findMarks, findCut, initial, place, onGround, lowest, keepNear, atDistance, distances, upperOf, grid, upFoot, cutVisible, lookDown, homeDistance, distanceGap, outputSize, apply, MAX_EDGE, FACTOR, ROTATION, HEIGHT_RANGE, SURFACE_RANGE };
 })();

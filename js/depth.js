@@ -45,11 +45,21 @@ const Depth = (() => {
     return m > 0 ? m : null;
   }
 
+  // 足元が写真の下の外にあるとき（手前に寄せたとき）の視差：下の端の視差を、地面に沿って手前へ延ばす。視差は Camera.toward に比例する。
+  // 背景の倍率や傾きが分からなければ、下の端の視差をそのまま使う
+  function belowValue(map, foot, set) {
+    const edge = { x: Math.min(set.width - 1, Math.max(0, foot.x)), y: set.height - 1 }, v = footValue(map, edge, set), r = Shot.resolve(set);
+    if (v === null || !r.f || r.pitch === null) return v;
+    const view = { width: set.width, height: set.height, f: r.f, pitch: r.pitch, roll: r.roll, slope: r.slope };
+    const t = (p) => Camera.toward(Camera.ray(p, view), view), a = t(edge), b = t(foot);
+    return a > 0 && b > a ? (v * b) / a : v;
+  }
+
   // 奥行きでのぼかしの決め方。height は背景に置いたドールの高さ（背景の画素）、strength はスライダーの値。
   // 戻り値：{ sigma（無限遠のぼかしの標準偏差。背景の画素）, foot（足元の視差） }。使えないときは null
   function plan({ set, layout, height, map }, strength) {
     if (!map || !ready(layout.part)) return null;
-    const foot = footValue(map, layout.foot, set);
+    const foot = layout.foot.y >= set.height ? belowValue(map, layout.foot, set) : footValue(map, layout.foot, set);
     return foot === null ? null : { sigma: Finish.depthSigma(height, strength), foot };
   }
 
