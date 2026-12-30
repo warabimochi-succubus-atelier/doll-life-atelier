@@ -2,7 +2,7 @@
 const ComposeView = (() => {
   const $ = (s) => document.querySelector(s);
   const el = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
-  const ZOOM = 3; // 「拡大して見る」の倍率
+  const ZOOMS = [1, 1.5, 2, 3, 4, 6, 8]; // 見本の倍率（全体を出した大きさに対して）。Ctrl＋ホイールでは、間の倍率にもなる
   const SAVE_DELAY = 400;
 
   const REASONS = {
@@ -27,7 +27,7 @@ const ComposeView = (() => {
   //   fullBox（消す前の box）, pixels（印を調べる縮小した切り抜きの画素）, eraseMask（なぞっている消しマスク）, erase（描くのに使う写し）,
   //   sharpMask（なぞっている、くっきり残す所）, sharp（描くのに使う写し）, bg, cut（画面用の Canvas）, layers, placed }
   let now = null;
-  let center = null; // 拡大して見るときの、画面の中心（背景の画素）。拡大していなければ null
+  let zoom = 1, center = null; // 見本の倍率と、拡大しているときの画面の中心（背景の画素。全体を出しているときは null）
   let frame = 0, saveTimer = null, result = null;
 
   // ---- 読み込み ----
@@ -48,9 +48,11 @@ const ComposeView = (() => {
     depthError = '';
     message('');
     fill();
+    setZoom(1);
     $('#compose-body').hidden = false;
     update(false);
     if (panel === 'crop') setCropping(true);
+    kept.clear();
     history.start(placement());
     showUndo();
     // 初めの配置のままでよいときも「まとめて書き出す」に出せるように、開いたことを残す。置き方は保存しない（ドールや天候を後で選んだとき、初めの大きさが変わるように）
@@ -102,7 +104,8 @@ const ComposeView = (() => {
     if ($('#export-start').open) $('#export-start').close();
     now?.layers.dispose();
     if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas, now.sharpShown]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
-    now = center = null;
+    now = null;
+    kept.clear();
     for (const name of ['finish', 'erase', 'sharp']) forgetBefore(name);
     dropBase();
     grabbed = null;
@@ -136,7 +139,6 @@ const ComposeView = (() => {
     fillFinish();
     picked = -1;
     fillDeco();
-    setZoom(false);
   }
 
   // 写っている範囲で変わる、画面の文と欄
@@ -258,6 +260,7 @@ const ComposeView = (() => {
     fillPane();
     showCrop();
     draw();
+    settleSoon();
     if (!save) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, SAVE_DELAY);
@@ -272,41 +275,124 @@ const ComposeView = (() => {
     tellTimer = setTimeout(() => { tellTimer = null; showBrief(); }, 4000);
   }
 
-  // ---- 置き方を元に戻す ----
-  // 位置・大きさ・回転・左右反転・置く面の高さ・写っている範囲・写っているドールを、1回の操作ごとに覚える（合成を開いている間だけ）。
+  // ---- 元に戻す・やり直す ----
+  // 合成で変えたことを、1回の操作ごとに覚える（合成を開いている間だけ）：置き方・トリミング・飾り（layout）、仕上げ、写っているドール、
+  // 消した所・くっきり残す所・手前に重ねる所・窓の中。
   // カメラの高さと坂は撮影セットの値だが、この画面で変えた分は同じように戻す（ほかの合成にも、戻した値が反映される）
-  const PLACE = ['foot', 'life', 'lifeAuto', 'factor', 'rotation', 'flip', 'auto', 'surfaceHeight', 'part'];
-  const PLACE_SET = ['cameraHeight', 'cameraChosen', 'slope'];
+  const SET_KEYS = ['cameraHeight', 'cameraChosen', 'slope'];
   const history = History.create();
-  const placement = () => ({ layout: Object.fromEntries(PLACE.map((k) => [k, now.layout[k]])), set: Object.fromEntries(PLACE_SET.map((k) => [k, now.set[k]])), doll: now.doll?.id ?? null, keep: Life.kept(now.doll, now.set) });
-  const showUndo = () => { $('#compose-undo').disabled = !history.any(); };
+  // マスクは大きいので、記録には版の番号だけを入れ、写しは番号ごとに1つだけ持つ
+  const kept = new Map(); // 版の番号 → マスクの写し（変えない）
+  const MASKS = {
+    erase: { now: () => now.erase, copy: (m) => m }, // now.erase と now.sharp は、なぞり終えるたびに作る写し
+    sharp: { now: () => now.sharp, copy: (m) => m },
+    fg: { now: () => now.foreground, copy: (m) => PICKS.fg.copy(m) },
+    pane: { now: () => now.window, copy: (m) => PICKS.pane.copy(m) },
+  };
+  const paneValues = (m) => m && { glass: m.glass, out: m.out, reflect: m.reflect, room: m.room, warmth: m.warmth };
+  function placement() {
+    const { upper, ...layout } = now.layout, masks = {}; // upper は置くたびに計算する値
+    let added = false;
+    for (const [key, { now: get, copy }] of Object.entries(MASKS)) {
+      const m = get();
+      masks[key] = m?.version ?? 0;
+      if (m && !kept.has(m.version)) { kept.set(m.version, copy(m)); added = true; }
+    }
+    if (added && kept.size > 8) dropMasks(masks);
+    return {
+      layout, set: Object.fromEntries(SET_KEYS.map((k) => [k, now.set[k]])), doll: now.doll?.id ?? null, keep: Life.kept(now.doll, now.set),
+      finish: now.touched ? now.finish : null, masks, pane: paneValues(now.window), // 手で変えていない仕上げは、戻すときに決め直す（奥行きの推定が終わったときなどに変わるため）
+    };
+  }
+  // 記録にも今の状態にもないマスクの写しを捨てる
+  function dropMasks(current) {
+    const used = new Set([current, ...history.all().map((v) => v.masks)].flatMap((m) => Object.values(m)));
+    for (const id of kept.keys()) if (!used.has(id)) kept.delete(id);
+  }
+  const showUndo = () => { $('#compose-undo').disabled = !history.any(); $('#compose-redo').disabled = !history.anyAhead(); };
   // 変え終わったら覚える（ドラッグの途中と、スライダーを動かしている途中は、離すまで待つ）
+  let holding = false, settleTimer = null;
+  const busy = () => dragging || sliding || holding;
   function settle() {
-    if (!now || dragging || sliding) return;
+    if (!now || busy()) return;
+    clearTimeout(settleTimer);
+    settleTimer = null;
     history.settle(placement());
     showUndo();
   }
-  $('#compose-undo').addEventListener('click', () => {
-    const before = now && history.undo(placement());
-    if (!before) return;
-    const { layout, doll } = now, part = layout.part;
-    Object.assign(layout, Object.fromEntries(PLACE.map((k) => [k, before.layout[k]]))); // 値のなかった項目は undefined に戻す
-    if (before.doll !== (doll?.id ?? null)) now.doll = now.dolls.find((d) => d.id === before.doll) ?? null;
-    if (PLACE_SET.some((k) => JSON.stringify(before.set[k]) !== JSON.stringify(now.set[k]))) {
-      const old = Object.fromEntries(PLACE_SET.map((k) => [k, before.set[k]]));
+  function settleSoon() { clearTimeout(settleTimer); settleTimer = setTimeout(settle, SAVE_DELAY); }
+  addEventListener('pointerdown', (e) => {
+    holding = false;
+    settle(); // 続けて押したときも、前の操作と分けて数える
+    holding = Boolean(e.target.closest?.('#compose-body')) && e.target.matches('input[type=range], canvas');
+  }, true);
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { if (holding) { holding = false; settleSoon(); } }, true);
+
+  function travel(way) {
+    if (!now || busy()) return;
+    const to = history[way](placement());
+    if (to) restore(to);
+    showUndo();
+  }
+  function restore(to) {
+    const { layout } = now, chosen = picked, { masks } = placement();
+    for (const k of Object.keys(layout)) delete layout[k];
+    Object.assign(layout, to.layout);
+    if (to.doll !== (now.doll?.id ?? null)) now.doll = now.dolls.find((d) => d.id === to.doll) ?? null;
+    if (SET_KEYS.some((k) => JSON.stringify(to.set[k]) !== JSON.stringify(now.set[k]))) {
+      const old = Object.fromEntries(SET_KEYS.map((k) => [k, to.set[k]])); // 値のなかった項目は undefined に戻す
       now.set = { ...now.set, ...old };
       setChanges = { ...setChanges, ...old };
-      fillCamera();
     }
-    keepLife(before.keep);
-    if (part !== layout.part && !now.touched) now.finish = Scene.initialFinish(now, layout);
-    if (part !== layout.part || now.doll !== doll) fill();
-    $('#compose-flip').checked = layout.flip;
-    $('#compose-fixed').checked = !layout.auto;
-    $('#compose-surface').value = layout.surfaceHeight || '';
-    $('#compose-surface-error').hidden = true;
+    keepLife(to.keep);
+    points = [];
+    for (const key of Object.keys(MASKS)) if (to.masks[key] !== masks[key]) restoreMask(key, kept.get(to.masks[key]) ?? null);
+    if (now.window && to.pane && JSON.stringify(to.pane) !== JSON.stringify(paneValues(now.window))) { Object.assign(now.window, to.pane); savePickSoon('pane'); }
+    now.touched = Boolean(to.finish);
+    now.finish = to.finish ?? Scene.initialFinish(now, layout);
+    for (const name of ['finish', 'erase', 'sharp']) forgetBefore(name);
+    fill();
+    picked = chosen;
+    fillDeco();
+    for (const t of Object.keys(PICKS)) showPick(t);
     update();
-    showUndo();
+    history.amend(placement());
+  }
+  function restoreMask(key, m) {
+    if (key === 'erase') {
+      now.eraseMask = m && { width: m.width, height: m.height, data: m.data.slice() };
+      now.erase = m;
+      forgetErased();
+      fitErased();
+      clearTimeout(eraseTimer);
+      eraseTimer = setTimeout(saveErase, SAVE_DELAY);
+      dispatchEvent(new Event('erasechange'));
+    } else if (key === 'sharp') {
+      now.sharpMask = m && { width: m.width, height: m.height, data: m.data.slice() };
+      now.sharp = m;
+      forgetSharp();
+      clearTimeout(sharpTimer);
+      sharpTimer = setTimeout(saveSharp, SAVE_DELAY);
+    } else {
+      const { field, copy, past } = PICKS[key];
+      now[field] = m && copy(m);
+      past.length = 0; // 「1つ戻す」の記録とは、つながらなくなる
+      if (key === 'pane') { glassPast.length = 0; glass = Glass.EMPTY; }
+      savePickSoon(key);
+    }
+  }
+  $('#compose-undo').addEventListener('click', () => travel('undo'));
+  $('#compose-redo').addEventListener('click', () => travel('redo'));
+
+  // ---- キー：Ctrl＋Z・Ctrl＋Y（Ctrl＋Shift＋Z）で元に戻す・やり直す。文字を入力している間は、入力欄の働きのまま ----
+  const typing = () => document.activeElement?.matches('textarea, input:not([type=range], [type=checkbox], [type=radio], [type=button])');
+  const usable = () => Boolean(now) && !document.querySelector('dialog[open]');
+  addEventListener('keydown', (e) => {
+    if (!usable() || typing() || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase(), way = key === 'z' ? (e.shiftKey ? 'redo' : 'undo') : key === 'y' && !e.shiftKey ? 'redo' : null;
+    if (!way) return;
+    e.preventDefault();
+    travel(way);
   });
 
   let dollLife = null; // 見立ての身長（lives）をまだ保存していないドール
@@ -339,7 +425,7 @@ const ComposeView = (() => {
 
   // 画面（CSS の px）と背景の画素の関係：画面 = 背景 × k + (x, y)
   function viewport() {
-    const { set } = now, c = $('#compose-canvas'), { width, height } = Pad.size(c), zoom = center ? ZOOM : 1;
+    const { set } = now, { width, height } = Pad.size($('#compose-canvas'));
     const k = Math.max(width / set.width, height / set.height) * zoom; // 端の1列が描かれずに残らないように、大きいほうに合わせる
     const offset = (size, full, at) => Math.min(0, Math.max(size - full * k, size / 2 - at * k));
     return center ? { k, x: offset(width, set.width, center.x), y: offset(height, set.height, center.y) } : { k, x: 0, y: 0 };
@@ -485,32 +571,36 @@ const ComposeView = (() => {
     const toCut = (p) => { const x = p.x - me, y = p.y - mf; return { x: ((md * x - mc * y) / det) * s, y: ((ma * y - mb * x) / det) * s }; };
     const radius = (((3 + Number($('#erase-size').value) * 0.3) / k) / Math.sqrt(Math.abs(det))) * s;
     Mask.strokeSingle(m, toCut(a), toCut(b), radius, $('#erase-mode').value === 'restore');
-    if (now.eraseShown) now.eraseShown.width = now.eraseShown.height = 0;
-    now.eraseShown = null;
+    forgetErased();
     draw();
   }
+  function forgetErased() { if (now.eraseShown) now.eraseShown.width = now.eraseShown.height = 0; now.eraseShown = null; }
 
   // 指を離したとき：ドールから消し、消したあとの切り抜きで枠と印を決め直す（印を手で動かしていれば、印はそのまま）
   function finishErase() {
     forgetBefore('erase');
     now.erase = Scene.snapshot(now.eraseMask);
-    const next = Scene.scan(now.pixels, now.take.cutout, now.erase);
-    if (next) { // すべて消したときは、前の枠と印のまま
+    const { auto } = now, next = fitErased();
+    if (next) {
       const same = (p, q) => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01, { marks } = now.layout;
-      if (same(marks.top, now.auto.top) && same(marks.foot, now.auto.foot)) now.layout.marks = { top: next.top, foot: next.foot };
-      Object.assign(now, { auto: next, box: next.box, sides: next.sides });
+      if (same(marks.top, auto.top) && same(marks.foot, auto.foot)) now.layout.marks = { top: next.top, foot: next.foot };
     }
     update();
     clearTimeout(eraseTimer);
     eraseTimer = setTimeout(saveErase, SAVE_DELAY);
+  }
+  // 消したあとの切り抜きで、枠を決め直す。すべて消したときは、前の枠のままにして null を返す
+  function fitErased() {
+    const next = Scene.scan(now.pixels, now.take.cutout, now.erase);
+    if (next) Object.assign(now, { auto: next, box: next.box, sides: next.sides });
+    return next;
   }
 
   // 消しマスクの写し（まだ消していなければ null）と、消しマスクを丸ごと入れ替える（丸い台を消す。pc/stand-view.js）
   const erased = () => (now.eraseMask ? { width: now.eraseMask.width, height: now.eraseMask.height, data: now.eraseMask.data.slice() } : null);
   function setErased(mask) {
     now.eraseMask = mask;
-    if (now.eraseShown) now.eraseShown.width = now.eraseShown.height = 0;
-    now.eraseShown = null;
+    forgetErased();
     finishErase();
   }
 
@@ -562,6 +652,7 @@ const ComposeView = (() => {
     forgetBefore('sharp');
     now.sharp = Scene.snapshot(now.sharpMask);
     draw();
+    settleSoon();
     clearTimeout(sharpTimer);
     sharpTimer = setTimeout(saveSharp, SAVE_DELAY);
   }
@@ -601,7 +692,7 @@ const ComposeView = (() => {
     fg: {
       field: 'foreground', color: [255, 40, 140], past: [], timer: 0,
       hints: {
-        color: '左の見本をなぞります。手前に重ねる所は桃色で示します。細い草は「拡大して見る」で大きくしてからなぞると楽です。',
+        color: '左の見本をなぞります。手前に重ねる所は桃色で示します。細い草は見本を拡大してからなぞると楽です。',
         corner: '手前に来る柱などの角を、左の見本で順にクリックします。初めの角をもう一度クリックするか、「囲みを閉じる」で決まります。ドールは薄く表示します。',
         outside: 'ドールが見える開いた所（アーチの内側）の角を、順にクリックします。足元の地面は、影が切れないように広めに囲みます。初めの角をもう一度クリックするか、「囲みを閉じる」で、外側がすべて手前になります。',
         pick: '手前に来る柱や壁をクリックします。色の近い、つながった所を選びます。日なたと陰に分かれているときは、それぞれクリックします。ドールは薄く表示します。',
@@ -668,7 +759,7 @@ const ComposeView = (() => {
     if (glassPast.length > past.length) glassPast.shift();
     glass = Glass.EMPTY; // ほかの選び方で変えたら、枠で囲んだガラスを直す続きはできない（枠で囲んだときは、このあとで入れる）
   }
-  function savePickSoon(t) { clearTimeout(PICKS[t].timer); PICKS[t].timer = setTimeout(() => savePick(t), SAVE_DELAY); }
+  function savePickSoon(t) { settleSoon(); clearTimeout(PICKS[t].timer); PICKS[t].timer = setTimeout(() => savePick(t), SAVE_DELAY); }
   function addArea(t, area) {
     const { field, create, add, changed } = PICKS[t];
     keepPick(t);
@@ -842,6 +933,7 @@ const ComposeView = (() => {
     if (!take) return;
     const m = now[p.field], value = m ? p.pack(m) : null;
     take[p.field] = value;
+    settleSoon();
     Store.updateTake(take.id, { [p.field]: value }).then(() => { $(`#${t}-error`).hidden = true; }).catch((e) => {
       console.error(e);
       $(`#${t}-error`).hidden = false;
@@ -918,8 +1010,9 @@ const ComposeView = (() => {
 
   function setCropping(on) {
     cropping = on;
-    if (on && center) setZoom(false);
-    $('#compose-zoom').disabled = on; // 四隅の印がいつも見えるように、全体を出しておく
+    if (on) setZoom(1);
+    for (const c of $('#compose-zoom').querySelectorAll('button, select')) c.disabled = on;
+    if (!on) setZoom(zoom); // 使えないボタンを決め直す // 四隅の印がいつも見えるように、全体を出しておく
     if (on) $('#compose-canvas').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     draw();
   }
@@ -1108,13 +1201,79 @@ const ComposeView = (() => {
 
   // ---- 操作 ----
 
-  function setZoom(on) {
-    const { layout, placed } = now;
-    center = on ? { x: layout.foot.x, y: layout.foot.y - (placed?.height ?? 0) / 2 } : null;
-    $('#compose-zoom').setAttribute('aria-pressed', String(on));
-    $('#compose-zoom').textContent = on ? '全体を見る' : '拡大して見る';
+  // 見本の倍率を変える。at は動かさずに残す点（見本の左上からの画面の px）。なければ、拡大し始めはドールの写っている所、後は今の中心のまま
+  $('#compose-zoom-size').append(...ZOOMS.map((z) => el('option', { value: z, textContent: z === 1 ? '全体' : `${z}倍` })), el('option', { value: 'free', hidden: true }));
+  function setZoom(to, at = null) {
+    const { layout, placed, set } = now, next = clamp(to, 1, ZOOMS.at(-1)), { width, height } = Pad.size($('#compose-canvas'));
+    if (next < 1.02) { zoom = 1; center = null; }
+    else {
+      const v = viewport(), k = (v.k * next) / zoom;
+      if (at) center = { x: (at.x - v.x) / v.k + (width / 2 - at.x) / k, y: (at.y - v.y) / v.k + (height / 2 - at.y) / k };
+      else if (!center) {
+        const top = layout.foot.y - (placed?.height ?? 0); // 足元が写真の外にあるときは、写っている所の真ん中にする
+        center = { x: layout.foot.x, y: (top + Math.min(layout.foot.y, set.height)) / 2 };
+      }
+      zoom = next;
+      holdCenter();
+    }
+    const list = $('#compose-zoom-size'), known = ZOOMS.find((z) => Math.abs(z - zoom) < 0.01), free = list.lastElementChild;
+    free.textContent = `${zoom.toFixed(1)}倍`;
+    list.value = known ?? 'free';
+    $('#compose-zoom-out').disabled = zoom === 1;
+    $('#compose-zoom-in').disabled = zoom === ZOOMS.at(-1);
+    draw();
   }
-  $('#compose-zoom').addEventListener('click', () => { setZoom(!center); draw(); });
+  // 中心を、写真の外が見えない範囲に収める（端まで動かした後、すぐに反対へ動かせるように）
+  function holdCenter() {
+    const { set } = now, { width, height } = Pad.size($('#compose-canvas')), { k } = viewport();
+    const hold = (v, full, size) => clamp(v, Math.min(full, size / k) / 2, full - Math.min(full, size / k) / 2);
+    center = { x: hold(center.x, set.width, width), y: hold(center.y, set.height, height) };
+  }
+  $('#compose-zoom-size').addEventListener('change', (e) => { if (now) setZoom(Number(e.target.value)); });
+  $('#compose-zoom-in').addEventListener('click', () => { if (now) setZoom(ZOOMS.find((z) => z > zoom + 0.01) ?? zoom); });
+  $('#compose-zoom-out').addEventListener('click', () => { if (now) setZoom(ZOOMS.findLast((z) => z < zoom - 0.01) ?? 1); });
+  // Ctrl＋ホイール（タッチパッドのピンチ）：指している所を残して拡大・縮小する
+  const stage = $('#compose-stage');
+  stage.addEventListener('wheel', (e) => {
+    if (!now || !e.ctrlKey) return;
+    e.preventDefault(); // 画面全体の拡大にしない
+    if (cropping || dragging || pan) return;
+    const r = $('#compose-canvas').getBoundingClientRect();
+    setZoom(zoom * Math.exp(-clamp(e.deltaY, -100, 100) * 0.002), { x: e.clientX - r.left, y: e.clientY - r.top });
+  }, { passive: false });
+  // スペース＋ドラッグか、中ボタンのドラッグ：表示する所を動かす。ドールや飾りをつかむ前に受け取る
+  let space = false, pan = null; // pan：動かし始めの { id, x, y, center }
+  const showPan = () => { stage.classList.toggle('pan', space); stage.classList.toggle('panning', Boolean(pan)); };
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    if (!space && (!usable() || typing() || !stage.matches(':hover'))) return;
+    space = true;
+    e.preventDefault(); // 画面を送ったり、選んでいるボタンを押したりしない
+    showPan();
+  }, true);
+  addEventListener('keyup', (e) => { if (e.code === 'Space' && space) { space = false; e.preventDefault(); showPan(); } }, true);
+  addEventListener('blur', () => { space = false; showPan(); }); // ほかの窓に移ると、離したことが届かない
+  stage.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // 中ボタンの自動スクロールにしない
+  stage.addEventListener('pointerdown', (e) => {
+    if (pan) { e.stopPropagation(); return; }
+    if (!now || dragging || !(e.button === 1 || (space && e.button === 0))) return;
+    e.stopPropagation();
+    pan = { id: e.pointerId, x: e.clientX, y: e.clientY, center };
+    stage.setPointerCapture(e.pointerId);
+    showPan();
+  }, true);
+  stage.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pan?.id) return;
+    e.stopPropagation();
+    if (!now || !center || !pan.center) return; // 全体を出しているときは、動かす先がない
+    const { k } = viewport();
+    center = { x: pan.center.x - (e.clientX - pan.x) / k, y: pan.center.y - (e.clientY - pan.y) / k };
+    holdCenter();
+    draw();
+  }, true);
+  for (const type of ['pointerup', 'pointercancel']) {
+    stage.addEventListener(type, (e) => { if (e.pointerId === pan?.id) { e.stopPropagation(); pan = null; showPan(); } }, true);
+  }
   $('#compose-frame').addEventListener('change', draw);
 
   const bind = (id, event, change) => $(id).addEventListener(event, (e) => { if (now) { change(now.layout, e.target); update(); } });
@@ -1123,6 +1282,7 @@ const ComposeView = (() => {
     if (l.part === 'up') l.foot = { ...l.foot, x: now.set.width - l.foot.x }; // 背景の端に合わせた切れ目が、反対側の端に来るように
   });
   bind('#compose-part', 'change', (l, t) => {
+    setZoom(1);
     Scene.startPart(now, t.value);
     if (!now.touched) now.finish = Scene.initialFinish(now, l); // 全身とアップでは、背景のぼかし方が違う
     fill();
@@ -1309,7 +1469,7 @@ const ComposeView = (() => {
                 : '背景の倍率か上下の傾きが分からないため、背景全体を同じ強さでぼかしています。';
     notes.edge.textContent = blur;
     notes.edge.hidden = !blur;
-    const soft = finish.soften ? 'ドールを輪郭ごと少しぼかしています。背景を等倍で見比べながら決めてください（「拡大して見る」）。' : '';
+    const soft = finish.soften ? 'ドールを輪郭ごと少しぼかしています。背景を等倍で見比べながら決めてください（見本の上の倍率）。' : '';
     notes.texture.textContent = soft;
     notes.texture.hidden = !soft;
     showDepth();
@@ -1502,7 +1662,7 @@ const ComposeView = (() => {
   // スタンプか文字を足して、選ぶ
   function addItem(make) {
     if (!now) return;
-    if (center) setZoom(false); // 拡大していると、置いた所が見えないことがある
+    setZoom(1); // 拡大していると、置いた所が見えないことがある
     changeDeco((deco) => { deco.items.push(make(deco)); picked = deco.items.length - 1; });
   }
   // 飾りの値を変える。縁取りも置いた物もなければ持たない

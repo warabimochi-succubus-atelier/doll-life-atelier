@@ -325,8 +325,13 @@
               <button type="button" class="btn btn-small" id="compose-recut">切り抜きを直す</button>
             </span>
             <span class="grow"></span>
-            <button type="button" class="btn btn-small" id="compose-zoom" aria-pressed="false">拡大して見る</button>
-            <button type="button" class="btn btn-small" id="compose-undo" disabled>置き方を元に戻す</button>
+            <span class="compose-zoom" id="compose-zoom" role="group" aria-label="見本の倍率" title="Ctrl＋ホイールでも拡大・縮小できます。拡大中は、スペースを押しながらドラッグすると、見る所を動かせます">
+              <button type="button" class="btn btn-small" id="compose-zoom-out" aria-label="縮小">−</button>
+              <select id="compose-zoom-size" aria-label="倍率"></select>
+              <button type="button" class="btn btn-small" id="compose-zoom-in" aria-label="拡大">＋</button>
+            </span>
+            <button type="button" class="btn btn-small" id="compose-undo" title="Ctrl＋Z" disabled>元に戻す</button>
+            <button type="button" class="btn btn-small" id="compose-redo" title="Ctrl＋Y" disabled>やり直す</button>
           </div>
           <div class="note" id="compose-who" role="group" aria-labelledby="compose-who-label" hidden>
             <span id="compose-who-label">写っているドールを選ぶと、大きさを計算します。</span>
@@ -485,7 +490,7 @@
                 <button type="button" class="btn btn-small" id="erase-clear">すべて戻す</button>
                 <button type="button" class="btn btn-small" id="erase-undo" hidden>元に戻す</button>
               </div>
-              <p class="hint" id="erase-hint" hidden>左の見本のドールをなぞります。消す所は青で示し、マウスのボタンを離すとドールから消えます。細かい所は「拡大して見る」で大きくしてからなぞると楽です。終わったら「なぞり終える」を押します。</p>
+              <p class="hint" id="erase-hint" hidden>左の見本のドールをなぞります。消す所は青で示し、マウスのボタンを離すとドールから消えます。細かい所は見本を拡大してからなぞると楽です。終わったら「なぞり終える」を押します。</p>
               <p class="error" id="erase-error" role="alert" hidden>消した所を保存できませんでした。端末の空き容量を確かめてください。</p>
             </div>
             <div class="card">

@@ -239,10 +239,25 @@ button.photo-open { cursor: zoom-in; }
 .compose-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; }
 .compose-head .grow { flex: 1; }
 .compose-head > * { margin: 0; }
+.compose-zoom { display: flex; align-items: center; gap: 4px; }
+.compose-zoom .btn { min-width: 44px; margin: 0; }
+.compose-zoom select { width: auto; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.compose-zoom select:disabled { opacity: .5; }
+/* 右の列と並ぶ幅で狭いときは、余白を詰めて1段に収める */
+@media (min-width: 1001px) and (max-width: 1240px) {
+  .compose-head, .compose-photo { gap: 4px; }
+  .compose-head .btn { padding-left: 8px; padding-right: 8px; }
+  .compose-zoom { gap: 2px; }
+  .compose-zoom .btn { min-width: 36px; }
+  .compose-zoom select { padding: 0 2px; }
+}
 .compose-head .btn { flex: none; }
 #compose-canvas.idle { cursor: default; }
 #compose-canvas.free { cursor: grab; }
 #compose-canvas.free:active { cursor: grabbing; }
+/* スペースを押している間と、見る所を動かしている間 */
+#compose-stage.pan, #compose-stage.pan > #compose-canvas { cursor: grab; }
+#compose-stage.panning, #compose-stage.panning > #compose-canvas { cursor: grabbing; }
 /* 見本は、上の1段と下の1段を足しても窓に収まる大きさにする */
 .pc-left #compose-stage { width: min(100%, calc((100vh - 220px) * var(--ratio))); }
 .pc-left #compose-stage:has(+ .compose-below > .compose-switch:not([hidden])) { width: min(100%, calc((100vh - 256px) * var(--ratio))); }
