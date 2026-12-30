@@ -360,7 +360,7 @@ const ReceiveView = (() => {
     $('#bg-list').replaceChildren(...rankBg(bgs));
     settle('#bg-list', byDoll ? doll.key : '');
     $('#bg-empty').hidden = bgs.length > 0;
-    $('#bg-order').textContent = byDoll ? `選んだドール写真（${when(doll.info.time)}）に合う順` : base === 'doll' ? '左でドール写真を選ぶと、合う順に並べます' : bgs.length ? '撮った順' : '';
+    $('#bg-order').textContent = byDoll ? `選んだドール写真（${when(doll.info.time)}）に合う順` : base === 'doll' ? 'ドール写真を選ぶと、合う順に並べます' : bgs.length ? '撮った順' : '';
 
     // ドール写真：背景を選んだら合う順に、選んでいなければ撮った順に並べる
     const byBg = base === 'background' && bg;
@@ -369,7 +369,7 @@ const ReceiveView = (() => {
       : Pairing.byTime(dolls).map((p) => card(p))));
     settle('#pc-doll-list', byBg ? bg.key : '');
     $('#pc-doll-empty').hidden = dolls.length > 0;
-    $('#doll-order').textContent = byBg ? `選んだ背景（${when(bg.info.time)}）に合う順` : base === 'background' ? '左で背景を選ぶと、合う順に並べます' : dolls.length ? '撮った順' : '';
+    $('#doll-order').textContent = byBg ? `選んだ背景（${when(bg.info.time)}）に合う順` : base === 'background' ? '背景を選ぶと、合う順に並べます' : dolls.length ? '撮った順' : '';
 
     // 種類が分からない写真：消すことだけができる
     const lost = photos().filter((p) => !p.kind);
@@ -387,7 +387,7 @@ const ReceiveView = (() => {
     const parts = [], dolls = dollsPicked(), n = dolls.length, fresh = dolls.filter((p) => !addedTo(p, bg?.set)), m = fresh.length;
     if (done) parts.push(el('div', { className: 'pc-done', role: 'status' }, el('p', { textContent: done.text }), done.href ? el('a', { className: 'btn btn-small', href: done.href, textContent: done.href.startsWith('#take/') ? 'ドール写真を開く' : 'うちの子撮影セットを開く' }) : null));
     if (!bg && !doll) {
-      parts.push(el('p', { className: 'hint', textContent: base === 'doll' ? 'まず左の列でドール写真を選んでください。真ん中の列に、傾きと倍率が合う順に背景が並びます。' : 'まず左の列で背景を選んでください。真ん中の列に、傾きと倍率が合う順にドール写真が並びます。' }));
+      parts.push(el('p', { className: 'hint', textContent: base === 'doll' ? 'まずドール写真を選んでください。傾きと倍率が合う順に、背景が並びます。' : 'まず背景を選んでください。傾きと倍率が合う順に、ドール写真が並びます。' }));
     }
     const order = base === 'doll' ? [['ドール写真', doll, 'doll'], ['背景', bg, 'background']] : [['背景', bg, 'background'], ['ドール写真', doll, 'doll']];
     for (const [title, p, k] of order) if (p) parts.push(summary(title, p, k === base));

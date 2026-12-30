@@ -280,6 +280,13 @@ button.photo-open { cursor: zoom-in; }
 .compose-below { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
 .compose-brief { display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; max-width: 100%; min-height: 44px; margin-left: auto; font-size: 14px; }
 .compose-brief > * { margin: 0; }
+/* とても狭い窓では、ドール写真の切り替えと要約を2段に分ける（1段だと、切り替えが1枚分しか見えない） */
+@media (max-width: 700px) {
+  .compose-below { flex-wrap: wrap; gap: 4px 16px; }
+  .compose-below > .compose-switch { flex: 0 0 100%; }
+  .compose-brief { min-height: 0; }
+  #compose-body > .pc-left #compose-stage { width: min(100%, calc(28vh * var(--ratio))); } /* 操作の場所を残す */
+}
 #compose-warn { color: var(--mid); }
 #compose-notes:focus { outline: none; }
 /* 操作の切り替えと「書き出す」は、右の列をスクロールしても上に残す */

@@ -199,11 +199,11 @@ const ComposeView = (() => {
   // ドラッグしたときの動き方の説明。足元の位置のせいで計算できない間（地平線より上など）は、動かしている途中で文が変わらないように、ふだんの説明のままにする
   function showDragHint(p) {
     const { part, auto } = now.layout, still = p.reason && !['horizon', 'head'].includes(p.reason);
-    const text = part === 'up' ? 'ドールが動きます。切り抜きの切れ目は、写真の端の外に出します。'
-      : !auto ? 'ドールが今の大きさのまま動きます。'
-        : still ? 'ドールが動きます。大きさを計算できないため、動かしても大きさは変わりません。'
-          : 'ドールが動きます。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
-    $('#compose-hint').textContent = `左の見本をドラッグすると、${text}`;
+    const text = part === 'up' ? '見本をドラッグして動かします。切り抜きの切れ目は、写真の端の外に出します。'
+      : !auto ? '見本をドラッグして動かします。大きさは変わりません。'
+        : still ? '見本をドラッグして動かします。大きさを計算できないため、大きさは変わりません。'
+          : '見本をドラッグして動かします。奥（上）ほど小さく、手前（下）ほど大きくなります。';
+    $('#compose-hint').textContent = text;
   }
 
   // 手前に寄せるとドール写真を引き伸ばすので、ぼやけやすい大きさになったら知らせる
@@ -701,10 +701,10 @@ const ComposeView = (() => {
     fg: {
       field: 'foreground', color: [255, 40, 140], past: [], timer: 0,
       hints: {
-        color: '左の見本をなぞります。手前に重ねる所は桃色で示します。細い草は見本を拡大してからなぞると楽です。',
-        corner: '手前に来る柱などの角を、左の見本で順にクリックします。初めの角をもう一度クリックするか、「囲みを閉じる」で決まります。ドールは薄く表示します。',
-        outside: 'ドールが見える開いた所（アーチの内側）の角を、順にクリックします。足元の地面は、影が切れないように広めに囲みます。初めの角をもう一度クリックするか、「囲みを閉じる」で、外側がすべて手前になります。',
-        pick: '手前に来る柱や壁をクリックします。色の近い、つながった所を選びます。日なたと陰に分かれているときは、それぞれクリックします。ドールは薄く表示します。',
+        color: '見本をなぞります。細い草は、見本を拡大すると楽です。',
+        corner: '手前に来る柱などの角を、見本で順にクリックします。初めの角をもう一度クリックすると決まります。',
+        outside: 'ドールが見える開いた所（アーチの内側）の角を、順にクリックします。足元の地面は、影が切れないように広めに囲みます。初めの角をもう一度クリックすると、外側がすべて手前になります。',
+        pick: '手前に来る柱や壁をクリックします。日なたと陰に分かれているときは、それぞれクリックします。',
         erase: '手前に重ねるのをやめる所をなぞります。',
       },
       create: () => Mask.create(now.set),
@@ -719,10 +719,10 @@ const ComposeView = (() => {
     pane: {
       field: 'window', color: [0, 150, 255], past: [], timer: 0,
       hints: {
-        box: 'ガラスを1枚ずつ、左の見本でドラッグして囲みます。ぴったりか、少し大きめに囲みます。足りない所はクリックで足し、はみ出した所は右クリックで外します。',
-        corner: 'ガラスの角を、左の見本で順にクリックします。窓枠・桟・カーテンは囲みに入れません。初めの角をもう一度クリックするか、「囲みを閉じる」で決まります。',
-        pick: 'ガラスをクリックします。色の近い、つながった所を選びます。景色が明るく映ったガラスは「角をつないで囲む」が向いています。',
-        whole: '左の見本のガラスをなぞります。選んだ所は青で示します。',
+        box: 'ガラスを1枚ずつ、見本でドラッグして、少し大きめに囲みます。足りない所はクリックで足し、はみ出した所は右クリックで外します。',
+        corner: 'ガラスの角を、見本で順にクリックします。初めの角をもう一度クリックすると決まります。',
+        pick: 'ガラスをクリックします。景色が明るく映ったガラスは「角をつないで囲む」が向いています。',
+        whole: '見本のガラスをなぞります。',
         erase: '選びすぎた所をなぞります。',
       },
       create: () => Pane.create(now.set),
@@ -748,7 +748,7 @@ const ComposeView = (() => {
     Scene.stamp(m);
     draw();
   }
-  function showPick(t, text = `${PICKS[t].hints[modeOf(t)] ?? PICKS[t].hints.color}終わったら「選び終える」を押します。`) {
+  function showPick(t, text = PICKS[t].hints[modeOf(t)] ?? PICKS[t].hints.color) {
     const mode = modeOf(t), lines = mode === 'corner' || mode === 'outside', mine = painting === t ? points : [];
     $(`#${t}-size-field`).hidden = !brushed(t);
     $(`#${t}-near-field`).hidden = mode !== 'pick';
@@ -1300,16 +1300,16 @@ const ComposeView = (() => {
   const setDistance = (v) => { now.layout.foot = Compose.atDistance(now, v); update(); };
   const setRotation = (v) => { now.layout.rotation = clamp(v, -Compose.ROTATION, Compose.ROTATION); update(); };
   const ITEMS = [
-    { key: 'factor', label: '大きさ', range: [-2, 2, 0.01], get: () => Math.log2(now.layout.factor), set: (v) => setFactor(Math.abs(v) < 0.03 ? 1 : 2 ** v), step: (by) => setFactor(Math.round(now.layout.factor * 100 + by) / 100), text: () => `${Math.round(now.layout.factor * 100)}%`, hint: '計算した大きさからの微調整です。大きく違うときは、先にカメラの高さを合わせてください。' }, // 100% の近くでは 100% にそろえる
-    { key: 'distance', label: '距離（カメラからドールまで）', shown: () => now.layout.part !== 'up' && now.layout.auto && now.placed.distance !== null, grid: true, get range() { const [near, far] = Compose.distances(now) ?? [100, 1000]; return [Math.log(near), Math.log(Math.max(far, now.placed.distance ?? 0)), 0.005]; }, get: () => Math.log(now.placed.distance ?? 100), set: (v) => setDistance(Math.exp(v)), step: (by) => setDistance(now.placed.distance * 1.03 ** by), text: () => (now.placed.distance === null ? '' : now.placed.distance < 100 ? `約 ${Math.round(now.placed.distance)}cm` : `約 ${(now.placed.distance / 100).toFixed(1)}m`), hint: '左へ動かすと手前に寄り、腰から上、胸から上へと大きく写ります。' },
-    { key: 'rotation', label: '回転', range: [-45, 45, 0.5], get: () => now.layout.rotation, set: setRotation, step: (by) => setRotation(now.layout.rotation + by * 0.5), text: () => `${now.layout.rotation > 0 ? '+' : ''}${now.layout.rotation}°`, hint: '傾きは自動で合わせてあります。必要なときだけ動かします。' },
-    { key: 'camera', label: 'カメラの高さ', title: '高さを細かく合わせる', ground: true, grid: true, range: [Math.log(5), Math.log(200), 0.005], get: () => Math.log(now.set.cameraHeight), set: (v) => setHeight(Math.round(Math.exp(v))), step: (by) => setHeight(clamp(Math.round(now.set.cameraHeight) + by, ...Shot.CAMERA_HEIGHT_RANGE)), text: () => `${now.set.cameraHeight}cm`, hint: '高くするとドールは小さく、低くすると大きくなります。ます目の大きさを、道や物と見比べてください。' },
-    slopeItem('forward', '坂（奥へ）', '奥へ上る坂は右、奥へ下る坂は左へ動かします。'),
-    slopeItem('right', '坂（右へ）', '右へ上る坂は右、右へ下る坂は左へ動かします。ます目が地面に沿うように合わせてください。'),
-    { key: 'surface', label: '置く面の高さ', ground: true, grid: true, get range() { return [0, Math.max(100, now.layout.surfaceHeight), 1]; }, get: () => now.layout.surfaceHeight, set: setSurface, step: (by) => setSurface(clamp(now.layout.surfaceHeight + by, ...Compose.SURFACE_RANGE)), text: () => `${now.layout.surfaceHeight}cm`, hint: 'ベンチや石の上に置くときの、地面からの高さです。地面に置くなら 0cm にします。' },
+    { key: 'factor', label: '大きさ', range: [-2, 2, 0.01], get: () => Math.log2(now.layout.factor), set: (v) => setFactor(Math.abs(v) < 0.03 ? 1 : 2 ** v), step: (by) => setFactor(Math.round(now.layout.factor * 100 + by) / 100), text: () => `${Math.round(now.layout.factor * 100)}%`, hint: '大きく違うときは、先にカメラの高さを合わせてください。' }, // 100% の近くでは 100% にそろえる
+    { key: 'distance', label: '距離（カメラからドールまで）', shown: () => now.layout.part !== 'up' && now.layout.auto && now.placed.distance !== null, grid: true, get range() { const [near, far] = Compose.distances(now) ?? [100, 1000]; return [Math.log(near), Math.log(Math.max(far, now.placed.distance ?? 0)), 0.005]; }, get: () => Math.log(now.placed.distance ?? 100), set: (v) => setDistance(Math.exp(v)), step: (by) => setDistance(now.placed.distance * 1.03 ** by), text: () => (now.placed.distance === null ? '' : now.placed.distance < 100 ? `約 ${Math.round(now.placed.distance)}cm` : `約 ${(now.placed.distance / 100).toFixed(1)}m`), hint: '左へ動かすと手前に寄り、大きく写ります。' },
+    { key: 'rotation', label: '回転', range: [-45, 45, 0.5], get: () => now.layout.rotation, set: setRotation, step: (by) => setRotation(now.layout.rotation + by * 0.5), text: () => `${now.layout.rotation > 0 ? '+' : ''}${now.layout.rotation}°`, hint: '傾きは自動で合わせてあります。' },
+    { key: 'camera', label: 'カメラの高さ', title: '高さを細かく合わせる', ground: true, grid: true, range: [Math.log(5), Math.log(200), 0.005], get: () => Math.log(now.set.cameraHeight), set: (v) => setHeight(Math.round(Math.exp(v))), step: (by) => setHeight(clamp(Math.round(now.set.cameraHeight) + by, ...Shot.CAMERA_HEIGHT_RANGE)), text: () => `${now.set.cameraHeight}cm`, hint: '高くするとドールは小さくなります。ます目の大きさを、道や物と見くらべて決めます。' },
+    slopeItem('forward', '坂（奥へ）', ''),
+    slopeItem('right', '坂（右へ）', 'ます目が地面に沿うように合わせます。'),
+    { key: 'surface', label: '置く面の高さ', ground: true, grid: true, get range() { return [0, Math.max(100, now.layout.surfaceHeight), 1]; }, get: () => now.layout.surfaceHeight, set: setSurface, step: (by) => setSurface(clamp(now.layout.surfaceHeight + by, ...Compose.SURFACE_RANGE)), text: () => `${now.layout.surfaceHeight}cm`, hint: 'ベンチや石の上に置くときの、地面からの高さです。' },
   ];
   // 「大きさ」の中身。身長で決められるときは、倍率の代わりに身長（cm）で動かす
-  const LIFE = { label: '大きさ（何cmの人として立たせるか）', range: [Math.log(Life.RANGE[0]), Math.log(Life.RANGE[1]), 0.005], get: () => Math.log(now.placed.life), set: (v) => { const cm = Math.exp(v), real = Life.body(now.layout, now.doll); setLife(Math.abs(cm / real - 1) < 0.02 ? 0 : Math.round(cm)); }, step: (by) => setLife(clamp(Math.round(now.placed.life) + by, ...Life.RANGE)), text: () => `${Math.round(now.placed.life)}cm`, hint: '100cm で小さな子ども、160cm で人の等身大くらいです。ドールの実際の身長に合わせると、実物大になります。' }; // 実際の身長の近くでは、実物大にそろえる
+  const LIFE = { label: '大きさ（何cmの人として立たせるか）', range: [Math.log(Life.RANGE[0]), Math.log(Life.RANGE[1]), 0.005], get: () => Math.log(now.placed.life), set: (v) => { const cm = Math.exp(v), real = Life.body(now.layout, now.doll); setLife(Math.abs(cm / real - 1) < 0.02 ? 0 : Math.round(cm)); }, step: (by) => setLife(clamp(Math.round(now.placed.life) + by, ...Life.RANGE)), text: () => `${Math.round(now.placed.life)}cm`, hint: '100cm で小さな子ども、160cm で人の等身大くらいです。' }; // 実際の身長の近くでは、実物大にそろえる
   let gridTimer = null, frameTimer = null, sliding = false, slideFoot = null; // slideFoot：動かし始めの足元。大きさなどを変える途中で、寄せすぎとして戻した足元を、戻したままにしない
   const control = (item) => (item.key === 'factor' && byLife() ? LIFE : item);
 
@@ -1352,6 +1352,7 @@ const ComposeView = (() => {
       name.textContent = c.title ?? c.label;
       value.textContent = c.text();
       hint.textContent = c.hint;
+      hint.hidden = !c.hint;
     }
     $('#ground-fixed').hidden = now.layout.auto;
     const { set, layout } = now;
@@ -1428,12 +1429,11 @@ const ComposeView = (() => {
     for (const [key, { input }] of sliders) { input.value = now.finish[key] ?? 0; showValue(key); }
     $('#finish-source').value = now.finish.shadowSource;
     showShadowSliders();
-    const rest = weather === '夜' ? '夜の背景に合わせた初めの値は、まだありません。明るさと色温度は、色合わせの「見くらべて選ぶ」で合わせられます。' : weather ? `天候「${weather}」に合わせた値から始めています。` : 'うちの子撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
-    const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値から始めています` : '標準の値から始めています'}。`;
-    const near = now.layout.part === 'up' ? '' : 'のドールを置く辺り';
+    const rest = weather === '夜' ? '夜の背景に合わせた初めの値はありません。明るさと色温度は、「見くらべて選ぶ」で合わせてください。' : weather ? `天候「${weather}」に合わせた値から始めています。` : 'うちの子撮影セットで天候を選ぶと、天候に合わせた値から始められます。';
+    const others = `ほかは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値` : '標準の値'}から始めています。`;
     $('#finish-weather').textContent = !tint ? rest
-      : tint.white ? `色温度は、ドール写真の白い服が背景${near}の色味（控えめにしています）と同じ色味になるように決めています。明るさは、${weather && weather !== '夜' ? `天候「${weather}」に合わせた値です` : '標準の値です'}。${others}`
-      : `色温度は、背景${near}の色味とドール写真の布の色から推し量った値です（控えめにしています）。${others}`;
+      : tint.white ? `色温度は、ドール写真の白い服を基準に、背景に合わせた値です。${others}`
+      : `色温度は、背景とドール写真の色から推し量った値です。${others}`;
   }
 
   // 影が付かない理由などを知らせる
@@ -1441,10 +1441,10 @@ const ComposeView = (() => {
     const { set, layout, placed, finish } = now, sun = Finish.lightOf(finish, Finish.sun(Shot.resolve(set), set.weather));
     const note = layout.part === 'up' ? '足元が写っていないアップでは、地面の影を付けません。'
       : !finish.shadow && !finish.contact ? ''
-      : finish.shadowSource === 'soft' ? '向きのない、やわらかい影を足元に付けています（曇り・雨・日陰・室内の光）。「影の濃さ」で服の下の広い影、「接地影」で足の輪郭に沿う影の濃さを変えます。'
+      : finish.shadowSource === 'soft' ? ''
       : !Finish.ground({ set, layout, height: placed.height }) ? '足元が地面の上にないため、影を付けられません。'
         : !finish.shadow ? ''
-          : finish.shadowSource === 'manual' ? '影の向きと長さは、手で決めた値です。「光の当たる側を明るく」も、この影になる光の向きで付けます。'
+          : finish.shadowSource === 'manual' ? ''
           : sun.direction === null ? `${Guide.light(Shot.resolve(set), set.weather).text}。太陽の影は付きません。`
             : sun.assumed ? '太陽の高さが分からないため、45° とみなして影を付けています。' : '';
     notes.shadow.textContent = note;
@@ -1456,7 +1456,7 @@ const ComposeView = (() => {
       : !finish.sunSide ? '影の側に空の色を乗せるには、「光の当たる側を明るく」を 1 以上にしてください（その式で暗くなる所に乗せます）。'
         : sun.direction === null ? '太陽の向きが分からないため、影の側に空の色は乗りません。'
           : !sky ? '背景から空の色を測れませんでした。'
-            : `背景の上のほう（空）から測った色（${tone}）を、ドールの影の側に乗せています。`;
+            : `背景の空から測った色（${tone}）を、影の側に乗せています。`;
     // 光の縁が付かないときの理由
     const byHand = '逆光の写真なら、「影の作り方」で「向きと長さを手で決める」を選び、影を手前へ伸ばしてください。';
     const edge = !finish.edgeLight ? ''
@@ -1467,14 +1467,14 @@ const ComposeView = (() => {
     notes.light.hidden = !color && !edge;
     const blur = !finish.blur ? ''
       : !finish.blurDepth ? '前の版で保存した仕上げなので、背景全体を同じ強さでぼかしています。上の「仕上げをすべて初めの値に戻す」を押すと、足元はくっきり、遠くほどぼかすようになります。'
-        : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、下の「くっきり残す」でなぞります。'
-        : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます（地面の傾きから決めています）。ドールのすぐ後ろの草や物がぼけるときは、下の「くっきり残す」でなぞるか、奥行きを推定します。'
+        : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '残したい所は、下の「くっきり残す」でなぞります。'
+        : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? 'ドールのすぐ後ろの草や物がぼけるときは、下の「くっきり残す」でなぞるか、奥行きを推定します。'
           : layout.part === 'up' ? 'アップでは、背景全体を同じ強さでぼかします。'
               : Finish.depthReady(set, layout.part) ? '足元が地面の上にないため、背景全体を同じ強さでぼかしています。'
                 : '背景の倍率か上下の傾きが分からないため、背景全体を同じ強さでぼかしています。';
     notes.blur.textContent = blur;
     notes.blur.hidden = !blur;
-    const soft = finish.soften ? 'ドールを輪郭ごと少しぼかしています。背景を等倍で見比べながら決めてください（見本の上の倍率）。' : '';
+    const soft = finish.soften ? '見本を等倍にして、背景と見くらべながら決めてください。' : '';
     notes.edge.textContent = soft;
     notes.edge.hidden = !soft;
     showDepth();
@@ -1498,7 +1498,7 @@ const ComposeView = (() => {
     $('#depth-status').textContent = busy ? busy.text
       : s.depthMap ? 'この背景の奥行きは推定してあります。'
         : depthBusy ? 'ほかの背景の奥行きを推定しています。終わると、この背景を推定します。'
-          : depthError || `機械学習で背景の奥行きを推定すると、ドールのすぐ後ろの草や物も距離に合わせてぼかせます。${depthMissing ? `初めての推定では、機械学習のファイル（約 ${MB(depthMissing)} MB）をダウンロードします（写真は送りません）。2回目からは、背景を開くと自動で推定します。` : ''}`;
+          : depthError || `奥行きを推定すると、すぐ後ろの草や物も距離に合わせてぼかせます。${depthMissing ? `初めての推定では、機械学習のファイル（約 ${MB(depthMissing)} MB）をダウンロードします（写真は送りません）。2回目からは、背景を開くと自動で推定します。` : ''}`;
   }
 
   // まだ取っていないファイルの大きさを調べ直す（推論の道具は切り抜きと共通なので、先に取り終えていることがある）
