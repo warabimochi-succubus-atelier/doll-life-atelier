@@ -169,7 +169,7 @@
     pick: Choose.pickShadow,
     hint({ steps, round }) {
       const { up, right } = steps[round], toward = right[0] === 'shadowTo';
-      return `${[up && ROWS[up[0]], COLUMNS[right[0]]].filter(Boolean).join('、')}です。${toward ? '背景に写っている物の影と、同じ向きと長さになるものを選びます。そのあとで濃さとぼかしを選びます。' : '見本を選ぶと、その近くの影がまた並びます。'}`;
+      return `${[up && ROWS[up[0]], COLUMNS[right[0]]].filter(Boolean).join('、')}です。${toward ? '背景に写っている物の影と、同じ向きと長さになるものを選びます。真ん中の影でよければ、それを選ぶと次へ進みます。最後に濃さとぼかしを選びます。' : '見本を選ぶと、その近くの影がまた並びます。'}`;
     },
     // 足元のまわり。地面に伸びる影は、影の先まで見えるように広く写す
     area(s, cells, { value }) {
@@ -198,7 +198,7 @@
       return { value, now, label: now ? `選んでいるもの（${text}）` : text, name: `${now ? '選んでいるもの：' : ''}${name}（${text}）` };
     }),
     pick: Choose.pickColor,
-    hint: ({ value }) => `${'edgeLight' in value ? '下ほどドールが暗く、右ほど太陽の側の輪郭が光ります。' : '右ほどドールが暗くなります。光の向きが分からないか、向きのない影を使っているため、光の縁は付きません。'}顔が暗くなりすぎないものを選びます。`,
+    hint: ({ value }) => `${'edgeLight' in value ? '下ほどドールが暗く、右ほど太陽の側の輪郭が光ります。' : '右ほどドールが暗くなります。光の向きが分からないか、向きのない影を使っているため、光の縁は付きません。'}見本を選ぶと、その近くのものがまた並びます。顔が暗くなりすぎないものを選びます。`,
     area: (s) => upper(s, FACE),
     change: (s, value) => ({ ...s, finish: { ...s.finish, ...value } }),
     apply: (value) => ComposeView.setFinish(value),
