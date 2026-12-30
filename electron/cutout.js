@@ -8,6 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { once } = require('node:events');
 
 const IDLE = 10 * 60 * 1000; // 使わないまま、この時間がたったらモデルを手放す（GPU で約 5.7GB を使う）
 const DML_LIMIT = 2; // DirectML が続けて失敗したら、次からは CPU を使う（回数をファイルに覚える）
@@ -123,16 +124,18 @@ function create({ folder, ort = null, fetch = globalThis.fetch, log = () => {}, 
     const r = await fetch(file.url, { redirect: 'follow', credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok || !r.body) throw new Error(`fetch ${r.status}`);
     const hash = crypto.createHash('sha256'), out = fs.createWriteStream(part);
-    let at = 0, shown = 0;
+    let at = 0, shown = 0, broken = null;
+    out.on('error', (e) => { broken = e; }); // 受け止めないと、空きが足りないときに、アプリの本体のエラーになる
     try {
       for await (const chunk of r.body) {
+        if (broken) throw broken;
         at += chunk.length;
         if (at > file.size) throw new Error('size');
         hash.update(chunk);
-        if (!out.write(chunk)) await new Promise((resolve) => out.once('drain', resolve));
+        if (!out.write(chunk)) await once(out, 'drain'); // 書き込みに失敗したら投げる
         if (at - shown > 1e6 || at === file.size) { shown = at; onProgress(at, file.size); }
       }
-      await new Promise((resolve, reject) => out.end((e) => (e ? reject(e) : resolve())));
+      await new Promise((resolve, reject) => out.end((e) => (e ? reject(broken ?? e) : resolve())));
       if (at !== file.size || hash.digest('hex') !== file.sha256) throw new Error('hash');
       fs.renameSync(part, fileOf(file));
     } catch (e) {

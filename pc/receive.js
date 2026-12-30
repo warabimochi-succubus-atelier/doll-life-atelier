@@ -19,13 +19,14 @@ const Receive = (() => {
   const at = (name) => encodeURIComponent(name);
 
   // 画面に出している写真 shown（[{ name }]）と、今の一覧 photos の差。
-  // 種類がまだ書かれていない写真（受け取っている途中）は、次に確かめるときまで待つ。
+  // 種類が分からない写真（kind が null。置き場所の index.json が壊れたときなど）も、位置情報が入ったまま気づかれずに残らないように、一覧に出す。
+  // ほかの種類（前の版で受け取った切り抜き）は出さない
   // 戻り値：{ added：増えた写真, gone：なくなった写真の名前 }
-  const usable = (p) => p.kind === 'background' || p.kind === 'doll';
+  const listed = (p) => p.kind === 'background' || p.kind === 'doll' || !p.kind;
   function changes(shown, photos) {
     const names = new Set(photos.map((p) => p.name)), old = new Set(shown.map((p) => p.name));
     return {
-      added: photos.filter((p) => usable(p) && !old.has(p.name)),
+      added: photos.filter((p) => listed(p) && !old.has(p.name)),
       gone: shown.filter((p) => !names.has(p.name)).map((p) => p.name),
     };
   }
@@ -58,7 +59,7 @@ const Receive = (() => {
     // 送り出しに置く。撮影情報の入った画像は、受け取りサーバーが断る
     send: (blob) => call('/outbox', { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream' } }),
     removeOutbox: (name) => call(`/outbox/${at(name)}`, { method: 'DELETE' }),
-    usable,
+    listed,
     changes,
     newFiles,
     source,

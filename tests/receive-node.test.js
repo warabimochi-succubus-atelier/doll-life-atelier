@@ -218,6 +218,45 @@ test('壊れた通信と、空・大きすぎる中身', () => withServers(async
   assert.equal((await t.local('GET', '/list')).status, 200); // そのあとも動いている
 }));
 
+// fs.writeFileSync を、name に合う名前のファイルだけ、途中まで書いて失敗させる（空きが足りないとき）
+async function withWriteError(name, code, fn) {
+  const real = fs.writeFileSync;
+  fs.writeFileSync = (p, data, ...rest) => {
+    if (!name.test(path.basename(p))) return real(p, data, ...rest);
+    real(p, data.slice(0, 5));
+    throw Object.assign(new Error(`${code}: write`), { code });
+  };
+  try { await fn(); } finally { fs.writeFileSync = real; }
+}
+const photosIn = (dir) => fs.readdirSync(dir).filter((n) => n.endsWith('.jpg'));
+
+test('保存できないときも答えを返し、書きかけを残さない', { timeout: 10000 }, () => withServers(async (t) => {
+  for (const [name, code, status] of [[/\.jpg$/, 'ENOSPC', 507], [/^index\.tmp$/, 'ENOSPC', 507], [/\.jpg$/, 'EACCES', 500]]) {
+    await withWriteError(name, code, async () => {
+      const r = await t.upload(jpeg({ exif: true }), 'doll');
+      assert.equal(r.status, status);
+      assert.match(r.body.error, code === 'ENOSPC' ? /空き容量/ : /EACCES/);
+      assert.deepEqual(photosIn(t.store.received), []);
+    });
+  }
+  await withWriteError(/\.jpg$/, 'ENOSPC', async () => {
+    const r = await t.local('POST', '/outbox', jpeg());
+    assert.equal(r.status, 507);
+    assert.equal(r.headers['access-control-allow-origin'], ORIGIN); // 付けないと、ページには「つながらない」としか見えない
+    assert.deepEqual(photosIn(t.store.outbox), []);
+  });
+  assert.equal((await t.upload(jpeg(), 'doll')).status, 200); // そのあとも動いている
+}));
+
+test('index.json が壊れても、写真は種類なしで一覧に出て、消せる', () => withServers(async (t) => {
+  const { name } = (await t.upload(jpeg({ exif: true }), 'doll')).body;
+  fs.writeFileSync(t.store.indexPath, '{broken');
+  await t.upload(jpeg(), 'background');
+  assert.deepEqual((await t.local('GET', '/list')).body.photos.map((p) => p.kind), [null, 'background']);
+  assert.deepEqual((await t.local('DELETE', `/file/${name}`)).body.deleted, [name]);
+  assert.equal(photosIn(t.store.received).length, 1);
+}));
+
 test('口が使われているときは、開いた口を閉じて EADDRINUSE を投げる', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'doa-receive-'));
   const busy = net.createServer();

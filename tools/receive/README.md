@@ -59,13 +59,14 @@ python tools/receive/receive.py
 - JPEG か HEIC だけを受け付ける
 - 番号は中身を読む前に確かめる。ちがうときは、中身をためずに読み捨ててから断る
 - ファイル名は PC で付ける（受け取った日時と通し番号）
+- 保存できなかったときも答えを返す。PC の空きが足りなければ 507、ほかの失敗は 500（`{ error }`。PC の中の口も同じ）。書きかけのファイルは残さない
 - 送った写真に撮影情報（EXIF）があるかを返す。背景とドール写真で撮影情報がないときは、iPhone のページが注意を出す
 
 ### PC のアプリから（`http://127.0.0.1:8771`。この PC の中だけ）
 
 | | 内容 |
 |---|---|
-| `GET /list` | 受け取った写真の一覧：`{ photos: [{ name, kind, received, bytes, type }], folder }` |
+| `GET /list` | 受け取った写真の一覧：`{ photos: [{ name, kind, received, bytes, type }], folder }`。`index.json` が壊れるなどして種類が分からない写真は、`kind` が `null` |
 | `GET /file/名前` | 写真の中身 |
 | `DELETE /file/名前` | 消す |
 | `DELETE /all` | すべて消す |

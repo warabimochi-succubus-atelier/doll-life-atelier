@@ -115,6 +115,13 @@
         <button type="button" class="btn btn-primary" data-guide-qr>iPhone の撮影ガイドを入れる</button>
       </div>
 
+      <!-- 受け取りのフォルダの記録（index.json）が壊れて、背景かドール写真か分からなくなった写真。あるときだけ出す -->
+      <section class="pc-lost card" id="lost" aria-labelledby="lost-title" hidden>
+        <h3 id="lost-title">種類が分からない写真</h3>
+        <p class="hint">受け取りの記録が壊れたため、背景かドール写真か分からなくなった写真です。位置情報が入っていることがあるので、「一覧から消す」で消してください。使うときは、iPhone からもう一度送ってください。</p>
+        <ul class="pc-photos" id="lost-list"></ul>
+      </section>
+
       <div class="pc-base" id="base-choice" hidden>
         <span class="pc-base-label" id="base-label">何を基準に選ぶか</span>
         <div class="chips" role="group" aria-labelledby="base-label">

@@ -11,7 +11,7 @@ const ReceiveView = (() => {
 
   // received：受け取った写真（背景とドール写真）。sets・takes：撮影セットと、保存したドール写真（一覧には出さない。写真をどの撮影セットに取り込んだかを探す）
   // files：PC のファイルから加えた写真。写しをアプリに保存する（pc/inbox.js）。元のファイルは変えも消しもしない
-  // 1枚の写真：{ key, kind（background / doll）, name, info, width, height, manual, blob, url, set（背景を取り込んだ撮影セット。まだなら null）, inSets（ドール写真を加えた撮影セット）, received, file（PC のファイルの { name, size, lastModified }。iPhone から受け取った写真にはない） }
+  // 1枚の写真：{ key, kind（background / doll。分からなければ null で、消すことだけができる）, name, info, width, height, manual, blob, url, set（背景を取り込んだ撮影セット。まだなら null）, inSets（ドール写真を加えた撮影セット）, received, file（PC のファイルの { name, size, lastModified }。iPhone から受け取った写真にはない） }
   let received = [], files = [], sets = [], takes = [], online = false, busy = false;
   let pick = { background: null, doll: null }; // 選んだ写真の key
   // 基準（doll：ドール写真から合う背景を探す / background：背景から合うドール写真を探す）。基準でないほうの一覧を合う順に並べる。
@@ -162,7 +162,7 @@ const ReceiveView = (() => {
     try {
       const { photos, folder } = await Receive.list();
       const reading = (n, all) => progress(`受け取った写真を読み込んでいます…（${n} / ${all}）`, n / all);
-      const main = photos.filter(Receive.usable);
+      const main = photos.filter(Receive.listed);
       if (main.length) reading(0, main.length);
       const list = await inTurn(main, 3, readPhoto, reading);
       received = list;
@@ -286,7 +286,7 @@ const ReceiveView = (() => {
     let c = cards.get(p.key);
     if (!c) {
       const { button, extra } = photoButton(p);
-      button.addEventListener('click', () => choose(p));
+      if (p.kind) button.addEventListener('click', () => choose(p)); else button.disabled = true; // 種類が分からない写真は、選べない
       // ドール写真は、何枚か印を付けて、まとめて取り込める
       const check = p.kind === 'doll' ? el('input', { type: 'checkbox', ariaLabel: `${when(p.info.time)} のドール写真も一緒に選ぶ` }) : null;
       check?.addEventListener('change', () => toggle(p));
@@ -370,6 +370,11 @@ const ReceiveView = (() => {
     settle('#pc-doll-list', byBg ? bg.key : '');
     $('#pc-doll-empty').hidden = dolls.length > 0;
     $('#doll-order').textContent = byBg ? `選んだ背景（${when(bg.info.time)}）に合う順` : base === 'background' ? '左で背景を選ぶと、合う順に並べます' : dolls.length ? '撮った順' : '';
+
+    // 種類が分からない写真：消すことだけができる
+    const lost = photos().filter((p) => !p.kind);
+    $('#lost').hidden = !lost.length;
+    $('#lost-list').replaceChildren(...Pairing.byTime(lost).map((p) => card(p)));
 
     renderPanel(bg, doll);
     renderPick();
@@ -611,7 +616,7 @@ const ReceiveView = (() => {
     if (busy || loading || !list.length) return;
     const one = list.length === 1, phone = list.some((p) => !p.file), pc = list.some((p) => p.file);
     const text = [
-      one ? `この${list[0].kind === 'doll' ? 'ドール写真' : '背景'}（${when(list[0].info.time)}${list[0].file ? `・${list[0].name}` : ''}）を、一覧から消します。` : `${list.length} 枚の写真を、一覧から消します。`,
+      one ? `この${{ doll: 'ドール写真', background: '背景' }[list[0].kind] ?? '写真'}（${when(list[0].info.time)}${list[0].file ? `・${list[0].name}` : ''}）を、一覧から消します。` : `${list.length} 枚の写真を、一覧から消します。`,
       'アプリの中の写しが消え、元に戻せません（ゴミ箱には入りません）。',
       `元の写真（${[phone ? 'iPhone の写真アプリの写真' : '', pc ? 'PC のファイル' : ''].filter(Boolean).join('と、')}）${list.some((p) => p.set || p.inSets?.length) ? 'と、うちの子撮影セットに取り込んだもの' : ''}は残ります。`,
     ].join('');

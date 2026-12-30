@@ -118,6 +118,11 @@ class Store {
     fs.renameSync(tmp, this.indexPath);
   }
 
+  // 新しいファイルを書き、続けて after を行う。空きが足りないなどで失敗したら、書きかけを残さずに投げる
+  writeNew(p, data, after = () => {}) {
+    try { fs.writeFileSync(p, data); after(); } catch (e) { fs.rmSync(p, { force: true }); throw e; }
+  }
+
   // ファイル名は端末から来た名前を使わず、こちらで付ける（受け取った日時と通し番号）
   newPath(folder, ext) {
     for (;;) {
@@ -138,9 +143,8 @@ class Store {
     if (form !== 'JPEG' && form !== 'HEIF') return { status: 415, error: 'カメラで撮った写真（JPEG・HEIC）を選んでください。切り抜いた画像は送れません' };
     const index = this.index();
     const p = this.newPath(this.received, EXT[form]);
-    fs.writeFileSync(p, data);
     index[path.basename(p)] = { kind, received: isoLocal() };
-    this.writeIndex(index);
+    this.writeNew(p, data, () => this.writeIndex(index));
     return { name: path.basename(p), exif: hasExif(data) };
   }
 
@@ -181,7 +185,7 @@ class Store {
     // 書き出す画像には撮影情報（特に位置情報）を入れない決まり。入っていたら置かせない
     if (hasMetadata(data)) return { status: 422, error: '撮影情報の入った画像は送り出せません' };
     const p = this.newPath(this.outbox, EXT[form]);
-    fs.writeFileSync(p, data);
+    this.writeNew(p, data);
     return { name: path.basename(p) };
   }
 
@@ -255,6 +259,16 @@ function discardBody(req) {
   });
 }
 
+// 処理の途中で失敗したとき（PC の空きが足りないなど）も、必ず答えを返す（返さないと、端末は送信中のまま待ち続ける）。extra(req)：足す見出し
+const answering = (fn, log, extra = () => ({})) => async (req, res) => {
+  try { await fn(req, res); } catch (e) {
+    const full = e.code === 'ENOSPC';
+    log(full ? 'PC の空き容量が足りないため、保存できませんでした' : `処理できませんでした：${e.message}`);
+    if (res.headersSent) { res.destroy(); return; }
+    sendJson(req, res, full ? 507 : 500, { error: full ? 'PC の空き容量が足りないため、保存できませんでした。空きを増やしてから、もう一度試してください' : `PC で処理できませんでした（${e.code || e.name}）` }, extra(req));
+  }
+};
+
 const pathOf = (req) => req.url.split('?')[0];
 const nameIn = (p, prefix) => { try { return decodeURIComponent(p.slice(prefix.length)); } catch { return ''; } };
 const mb = (n) => (n / 1048576).toFixed(1);
@@ -266,7 +280,7 @@ function phoneHandler(store, code, page, log) {
     else if (!ok) sendJson(req, res, 403, { error: '番号がちがいます。PC に出ている番号を入れ直してください' });
     return !!ok;
   };
-  return async (req, res) => {
+  return answering(async (req, res) => {
     const p = pathOf(req);
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (p === '/') return sendBody(req, res, 200, page, 'text/html; charset=utf-8', { 'Content-Security-Policy': PAGE_CSP, 'Referrer-Policy': 'no-referrer' });
@@ -306,7 +320,7 @@ function phoneHandler(store, code, page, log) {
     }
     req.resume();
     sendJson(req, res, 405, { error: '使えない操作です' });
-  };
+  }, log);
 }
 
 // この PC の中だけの口（http://127.0.0.1）。PC のアプリが、受け取った写真を読み・消し、完成画像を置く
@@ -329,7 +343,7 @@ function localHandler(store, log, getPort) {
     if (req.headers['access-control-request-private-network'] === 'true') h['Access-Control-Allow-Private-Network'] = 'true';
     return h;
   };
-  return async (req, res) => {
+  return answering(async (req, res) => {
     const p = pathOf(req), h = cors(req);
     const json = (status, obj) => sendJson(req, res, status, obj, h);
     if (req.method === 'OPTIONS') {
@@ -375,7 +389,7 @@ function localHandler(store, log, getPort) {
     }
     req.resume();
     json(405, { error: '使えない操作です' });
-  };
+  }, log, cors);
 }
 
 const listen = (server, port, host) => new Promise((resolve, reject) => {

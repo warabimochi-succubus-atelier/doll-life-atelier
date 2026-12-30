@@ -4,6 +4,7 @@
 写真は、ここで組み立てた小さなデータ（撮影情報の区画があるかだけを作る。実写の写真は使わない）。
 """
 import contextlib
+import errno
 import http.client
 import io
 import importlib.util
@@ -12,6 +13,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _spec = importlib.util.spec_from_file_location('receive', Path(__file__).with_name('receive.py'))
 receive = importlib.util.module_from_spec(_spec)
@@ -157,6 +159,44 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.upload(png(), 'cutout')[0], 400)  # 前の版の、切り抜きを組で送る種類
         self.assertEqual(self.upload(jpeg(), 'other')[0], 400)
         self.assertEqual(self.upload(heic(), 'doll')[0], 200)
+
+    @contextlib.contextmanager
+    def write_error(self, attr, suffix, code):
+        """suffix のファイルだけ、途中まで書いて失敗させる（空きが足りないとき）"""
+        real = getattr(Path, attr)
+
+        def write(path, data, *args, **kwargs):
+            if path.suffix != suffix:
+                return real(path, data, *args, **kwargs)
+            real(path, data[:5], *args, **kwargs)
+            raise OSError(code, 'write')
+        with mock.patch.object(Path, attr, write):
+            yield
+
+    def test_write_error_answers(self):
+        # 保存できないときも答えを返し、書きかけを残さない
+        for attr, suffix, code, status in (('write_bytes', '.jpg', errno.ENOSPC, 507), ('write_text', '.tmp', errno.ENOSPC, 507), ('write_bytes', '.jpg', errno.EIO, 500)):
+            with self.write_error(attr, suffix, code):
+                got, body, _ = self.upload(jpeg(exif=True), 'doll')
+            self.assertEqual(got, status)
+            self.assertTrue(body['error'])
+            self.assertEqual(list(self.store.received.glob('*.jpg')), [])
+        with self.write_error('write_bytes', '.jpg', errno.ENOSPC):
+            status, body, res = self.local('POST', '/outbox', jpeg())
+        self.assertEqual(status, 507)
+        self.assertIn('空き容量', body['error'])
+        self.assertEqual(res.getheader('Access-Control-Allow-Origin'), ORIGIN)
+        self.assertEqual(list(self.store.outbox.iterdir()), [])
+        self.assertEqual(self.upload(jpeg(), 'doll')[0], 200)  # そのあとも動いている
+
+    def test_broken_index(self):
+        # index.json が壊れても、写真は種類なしで一覧に出て、消せる
+        name = self.upload(jpeg(exif=True), 'doll')[1]['name']
+        self.store.index_path.write_text('{broken', encoding='utf-8')
+        self.upload(jpeg(), 'background')
+        self.assertEqual([p['kind'] for p in self.local('GET', '/list')[1]['photos']], [None, 'background'])
+        self.assertEqual(self.local('DELETE', f'/file/{name}')[1]['deleted'], [name])
+        self.assertFalse((self.store.received / name).exists())
 
     def test_delete(self):
         _, doll, _ = self.upload(jpeg(exif=True), 'doll')
