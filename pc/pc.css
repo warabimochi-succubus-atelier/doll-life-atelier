@@ -244,7 +244,7 @@ button.photo-open { cursor: zoom-in; }
 .compose-zoom select { width: auto; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
 .compose-zoom select:disabled { opacity: .5; }
 /* 右の列と並ぶ幅で狭いときは、余白を詰めて1段に収める */
-@media (min-width: 1001px) and (max-width: 1240px) {
+@media (min-width: 1001px) and (max-width: 1260px) {
   .compose-head, .compose-photo { gap: 4px; }
   .compose-head .btn { padding-left: 8px; padding-right: 8px; }
   .compose-zoom { gap: 2px; }
@@ -276,6 +276,23 @@ button.photo-open { cursor: zoom-in; }
 /* 操作の切り替えと「書き出す」は、右の列をスクロールしても上に残す */
 .pc-right > .compose-tabs { position: sticky; z-index: 5; top: 60px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: -12px 0 0; padding: 12px 0 8px; background: var(--bg); }
 .compose-tabs .pc-tabs { margin: 0; }
+/* 合成の画面の主なボタンのアイコン（文の左に添える） */
+:is(.compose-head, .compose-tabs) .ic { width: 18px; height: 18px; margin: -3px 6px -3px 0; vertical-align: middle; }
+/* 右の列と並ぶ幅で狭いときは、余白を詰めて、タブと「書き出す」を1段に収める */
+@media (min-width: 1001px) and (max-width: 1530px) {
+  :is(.compose-head, .compose-tabs) .ic { width: 16px; height: 16px; margin-right: 4px; }
+  .pc-right > .compose-tabs { gap: 8px; }
+  .compose-tabs .pc-tabs { gap: 4px; }
+  .compose-tabs .pc-tabs button { padding: 0 8px; }
+  .compose-tabs .btn { padding-left: 12px; padding-right: 12px; }
+}
+@media (min-width: 1001px) and (max-width: 1340px) {
+  .compose-tabs .pc-tabs button { padding: 0 6px; font-size: 13px; }
+  .compose-tabs .btn { padding-left: 10px; padding-right: 10px; }
+}
+/* それでも入らない幅では、折り返さないように文だけにする */
+@media (min-width: 1001px) and (max-width: 1260px) { .compose-tabs .ic { display: none; } }
+@media (min-width: 1001px) and (max-width: 1080px) { .compose-head .ic { display: none; } }
 .compose-tabs .btn { flex: none; margin: 0; }
 /* 同じ撮影セットのドール写真の切り替え。横に並べ、多いときは横にスクロールする */
 .compose-switch { position: relative; display: flex; flex: 0 1 auto; gap: 8px; min-width: 0; margin: 0; padding: 4px; overflow-x: auto; list-style: none; }
