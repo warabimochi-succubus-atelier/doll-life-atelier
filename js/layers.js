@@ -82,12 +82,12 @@ const Layers = (() => {
         release({ canvas: c });
         return image;
       });
-      const { brightness, contrast, warmth, saturation, sunSide } = finish, skyShade = finish.skyShade ?? 0;
+      const { brightness, contrast, warmth, saturation, sunSide, shade = 0 } = finish, skyShade = finish.skyShade ?? 0;
       // 影の側に乗せる空の色（背景を 128×128 に縮めて測る。背景は変わらないので一度だけ）
       const sky = skyShade && sunSide && light ? skyOf() : null;
       // 処理する画素でのぼかし。置き方を動かすたびに作り直さないよう、0.1 画素に丸める
       const soften = Math.round(Texture.sigmaOf(finish.soften ?? 0) * (cutScale / scale) * 10) / 10;
-      return cached('doll', [finish.defringe, ev(), brightness, contrast, warmth, saturation, sunSide, sunSide && light, soften, sky && skyShade], () => {
+      return cached('doll', [finish.defringe, ev(), brightness, contrast, warmth, saturation, sunSide, sunSide && light, soften, sky && skyShade, shade], () => {
         const image = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
         // 光の当たる側は、切り抜きの形から推し量ったふくらみの向きで明るくする
         const shape = sunSide && light ? cached('relief', ev(), () => Finish.relief(alphaOf(base), base.width, base.height)) : null;
@@ -136,16 +136,18 @@ const Layers = (() => {
       });
     }
 
-    let sky;
-    function skyOf() {
-      if (sky === undefined) {
+    // 背景を 128×128 に縮めて測る色（背景は変わらないので一度だけ）：空の色と、光の縁の色
+    const measured = {};
+    function measure(name, of) {
+      if (!(name in measured)) {
         const c = canvas(128, 128), x = context(c);
         x.drawImage(bg, 0, 0, 128, 128);
-        sky = Finish.skyColor(x.getImageData(0, 0, 128, 128).data, 128, 128);
+        measured[name] = of(x.getImageData(0, 0, 128, 128).data);
         release({ canvas: c });
       }
-      return sky;
+      return measured[name];
     }
+    const skyOf = () => measure('sky', (data) => Finish.skyColor(data, 128, 128));
 
     const alphaOf = (image) => { const a = new Uint8ClampedArray(image.width * image.height); for (let i = 0; i < a.length; i++) a[i] = image.data[i * 4 + 3]; return a; };
 
@@ -176,6 +178,41 @@ const Layers = (() => {
       x.transform(...matrix);
       x.globalAlpha *= (finish.wrap / 100) * 0.5;
       x.drawImage(t, rect.x, rect.y, rect.width, rect.height);
+      x.restore();
+    }
+
+    // 光の縁：太陽の側の輪郭のすぐ内側に光を足す。光の向きのない影（曇り・室内など）では付けない。
+    // 見本と書き出しで太さが変わらないように、見本と同じくらいの大きさに縮めて計算し、切り抜きの形で切り取る
+    const EDGE_SIZE = 1280;
+    function drawEdge(x, finish, matrix, light) {
+      const base = cache.base?.value;
+      if (!base || finish.shadowSource === 'soft' || !Finish.facing(light)) return;
+      const lit = cached('edge', [finish.defringe, ev(), light], () => {
+        const full = canvas(base.width, base.height);
+        context(full).putImageData(base, 0, 0);
+        const k = Math.min(1, EDGE_SIZE / Math.max(base.width, base.height)), small = canvas(base.width * k, base.height * k), sx = context(small);
+        sx.imageSmoothingQuality = 'high';
+        sx.drawImage(full, 0, 0, small.width, small.height);
+        const data = Finish.edgeLight(sx.getImageData(0, 0, small.width, small.height).data, small.width, small.height, light, measure('light', Finish.brightColor));
+        sx.putImageData(new ImageData(data, small.width, small.height), 0, 0);
+        if (k < 1) {
+          const c = canvas(base.width, base.height), cx = context(c);
+          cx.imageSmoothingQuality = 'high';
+          cx.drawImage(small, 0, 0, c.width, c.height);
+          cx.globalCompositeOperation = 'destination-in';
+          cx.drawImage(full, 0, 0);
+          release({ canvas: full });
+          release({ canvas: small });
+          return { canvas: c };
+        }
+        release({ canvas: full });
+        return { canvas: small };
+      }).canvas;
+      x.save();
+      x.transform(...matrix);
+      x.globalCompositeOperation = 'screen';
+      x.globalAlpha *= finish.edgeLight / 100;
+      x.drawImage(lit, rect.x, rect.y, rect.width, rect.height);
       x.restore();
     }
 
@@ -345,16 +382,17 @@ const Layers = (() => {
       drawScene(x, s, { sun: Finish.lightOf(s.finish, Finish.sun(Shot.resolve(s.set), s.set.weather)) }); // 影を手で決めたときは、その光
     }
 
-    // 仕上げをしたドールと、縁に回り込む背景の光
+    // 仕上げをしたドールと、縁に回り込む背景の光、光の縁
     function drawDoll(x, { layout, placed: { matrix }, finish }, { sun }) {
       x.save();
       x.transform(...matrix);
-      const d = doll(finish, Finish.lightVector(sun, layout.flip), Math.hypot(matrix[0], matrix[1]));
+      const light = Finish.lightVector(sun, layout.flip), d = doll(finish, light, Math.hypot(matrix[0], matrix[1]));
       const o = outlineOf(layout);
       if (o) x.drawImage(o.canvas, rect.x - o.pad, rect.y - o.pad, rect.width + o.pad * 2, rect.height + o.pad * 2);
       x.drawImage(d.canvas, rect.x - d.pad, rect.y - d.pad, rect.width + d.pad * 2, rect.height + d.pad * 2);
       x.restore();
       if (finish.wrap) drawWrap(x, finish, matrix);
+      if (finish.edgeLight) drawEdge(x, finish, matrix, light);
     }
 
     // 背景・影・ドール・手前に重ねる所
