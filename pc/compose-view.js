@@ -144,7 +144,7 @@ const ComposeView = (() => {
     $('#compose-part').value = now.layout.part;
     $('#compose-hint').textContent = up ? '左の見本をドラッグすると、ドールが動きます。切り抜きの切れ目は、写真の端の外に出します。' : '左の見本をドラッグすると、ドールが動きます。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
     for (const b of $('#adjust-items').children) b.hidden = up && ITEMS.find((i) => i.key === b.dataset.key).full;
-    $('#compose-fixed-field').hidden = $('#compose-grid-field').hidden = $('#compose-camera-field').hidden = $('#marks-details').hidden = up;
+    $('#compose-fixed-field').hidden = $('#compose-grid-field').hidden = $('#compose-camera-field').hidden = $('#compose-doll-field').hidden = $('#compose-surface-field').hidden = $('#marks-details').hidden = up;
   }
 
   function fillCamera() {
@@ -1264,12 +1264,12 @@ const ComposeView = (() => {
   const setDistance = (v) => { now.layout.foot = Compose.atDistance(now, v); update(); };
   const setRotation = (v) => { now.layout.rotation = clamp(v, -Compose.ROTATION, Compose.ROTATION); update(); };
   const ITEMS = [
-    { key: 'camera', label: 'カメラの高さ', full: true, range: [Math.log(5), Math.log(200), 0.005], get: () => Math.log(now.set.cameraHeight), set: (v) => setHeight(Math.round(Math.exp(v))), step: (by) => setHeight(clamp(Math.round(now.set.cameraHeight) + by, ...Shot.CAMERA_HEIGHT_RANGE)), text: () => `${now.set.cameraHeight}cm`, hint: '高くするとドールは小さく、低くすると大きくなります。ます目の大きさを、道や物と見比べてください。この背景を使う、すべての合成に反映されます。' },
-    { key: 'slope', label: '地面の坂', full: true, range: [-20, 20, 0.5], get: () => now.set.slope?.angle ?? 0, set: setSlope, step: (by) => setSlope((now.set.slope?.angle ?? 0) + by * 0.5), text: () => Shot.slopeText(now.set.slope?.angle ?? 0), hint: '奥へ上る坂は右、下る坂は左へ動かします。ます目が地面に沿うように合わせてください。この背景を使う、すべての合成に反映されます。' },
-    { key: 'surface', label: '置く面の高さ', full: true, range: [0, 100, 1], get: () => now.layout.surfaceHeight, set: setSurface, step: (by) => setSurface(clamp(now.layout.surfaceHeight + by, ...Compose.SURFACE_RANGE)), text: () => `${now.layout.surfaceHeight}cm`, hint: 'ベンチや石の上に置くときの、地面からの高さです。地面に置くなら 0cm にします。' },
     { key: 'factor', label: '大きさ', range: [-2, 2, 0.01], get: () => Math.log2(now.layout.factor), set: (v) => setFactor(Math.abs(v) < 0.03 ? 1 : 2 ** v), step: (by) => setFactor(Math.round(now.layout.factor * 100 + by) / 100), text: () => `${Math.round(now.layout.factor * 100)}%`, hint: '計算した大きさからの微調整です。大きく違うときは、先にカメラの高さを合わせてください。' }, // 100% の近くでは 100% にそろえる
     { key: 'distance', label: '距離', full: true, get range() { const [near, far] = Compose.distances(now) ?? [100, 1000]; return [Math.log(near), Math.log(Math.max(far, now.placed.distance ?? 0)), 0.005]; }, get: () => Math.log(now.placed.distance ?? 100), set: (v) => setDistance(Math.exp(v)), step: (by) => setDistance(now.placed.distance * 1.03 ** by), text: () => (now.placed.distance === null ? '' : now.placed.distance < 100 ? `約 ${Math.round(now.placed.distance)}cm` : `約 ${(now.placed.distance / 100).toFixed(1)}m`), hint: 'カメラからドールまでの距離です。左へ動かすと手前に寄り、足元が写真の外に出て、腰から上、胸から上へと大きく写ります。' },
     { key: 'rotation', label: '回転', range: [-45, 45, 0.5], get: () => now.layout.rotation, set: setRotation, step: (by) => setRotation(now.layout.rotation + by * 0.5), text: () => `${now.layout.rotation > 0 ? '+' : ''}${now.layout.rotation}°`, hint: '傾きは自動で合わせてあります。必要なときだけ動かしてください。' },
+    { key: 'camera', label: 'カメラの高さ', full: true, range: [Math.log(5), Math.log(200), 0.005], get: () => Math.log(now.set.cameraHeight), set: (v) => setHeight(Math.round(Math.exp(v))), step: (by) => setHeight(clamp(Math.round(now.set.cameraHeight) + by, ...Shot.CAMERA_HEIGHT_RANGE)), text: () => `${now.set.cameraHeight}cm`, hint: '高くするとドールは小さく、低くすると大きくなります。ます目の大きさを、道や物と見比べてください。この背景を使う、すべての合成に反映されます。' },
+    { key: 'slope', label: '地面の坂', full: true, range: [-20, 20, 0.5], get: () => now.set.slope?.angle ?? 0, set: setSlope, step: (by) => setSlope((now.set.slope?.angle ?? 0) + by * 0.5), text: () => Shot.slopeText(now.set.slope?.angle ?? 0), hint: '奥へ上る坂は右、下る坂は左へ動かします。ます目が地面に沿うように合わせてください。この背景を使う、すべての合成に反映されます。' },
+    { key: 'surface', label: '置く面の高さ', full: true, range: [0, 100, 1], get: () => now.layout.surfaceHeight, set: setSurface, step: (by) => setSurface(clamp(now.layout.surfaceHeight + by, ...Compose.SURFACE_RANGE)), text: () => `${now.layout.surfaceHeight}cm`, hint: 'ベンチや石の上に置くときの、地面からの高さです。地面に置くなら 0cm にします。' },
   ];
   // 「大きさ」の中身。身長で決められるときは、倍率の代わりに身長（cm）で動かす
   const LIFE = { label: '大きさ（何cmの人として立たせるか）', range: [Math.log(Life.RANGE[0]), Math.log(Life.RANGE[1]), 0.005], get: () => Math.log(now.placed.life), set: (v) => setLife(Math.round(Math.exp(v))), step: (by) => setLife(clamp(Math.round(now.placed.life) + by, ...Life.RANGE)), text: () => `${Math.round(now.placed.life)}cm`, hint: '100cm で小さな子ども、160cm で人の等身大くらいです。ドールの実際の身長にすると実物大になります。' };
@@ -1353,7 +1353,7 @@ const ComposeView = (() => {
 
   const sliders = new Map(); // 項目の名前 → { input, output, signed }
   const notes = {}; // グループの名前 → 説明の文の要素
-  $('#finish-groups').append(...Finish.GROUPS.flatMap(({ id, title, items }) => {
+  $('#finish-groups').append(...Finish.GROUPS.map(({ id, title, items }) => {
     const body = items.map(({ key, label, signed, min = signed ? -100 : 0, max = 100, step = 1 }) => {
       const input = el('input', { type: 'range', id: `finish-${key}`, min, max, step }), output = el('output', {});
       input.addEventListener('input', () => {
@@ -1368,10 +1368,11 @@ const ComposeView = (() => {
       return el('div', { className: 'slider' }, el('label', { htmlFor: input.id, textContent: label }), output, input);
     });
     body.push(notes[id] = el('p', { className: 'finish-note', hidden: true }));
-    return [el('h4', { textContent: title }), ...body];
+    return el('div', { className: 'card', id: `finish-group-${id}` }, el('h3', { textContent: title }), ...body);
   }));
   sliders.get('brightness').input.closest('.slider').before($('#color-choice'));
-  notes.edge.after($('#depth-box')); // 奥行きの推定は背景のぼかしのためのものなので、そのすぐ下に置く
+  sliders.get('shadowTo').input.closest('.slider').before($('#finish-source-field'));
+  notes.blur.after($('#depth-box'), $('#sharp-box')); // 奥行きの推定と「くっきり残す」は背景のぼかしのためのものなので、そのすぐ下に置く
 
   function showValue(key) {
     const { output, signed } = sliders.get(key), v = now.finish[key];
@@ -1419,20 +1420,20 @@ const ComposeView = (() => {
       : finish.shadowSource === 'soft' ? `向きのない影のときは、光の縁は付きません。${byHand}`
         : sun.direction === null ? `太陽の向きが分からないため、光の縁は付きません。${byHand}`
           : !Finish.facing(Finish.lightVector(sun, false)) ? '太陽がカメラの後ろにある（順光）ため、光の縁は付きません。' : '';
-    notes.color.textContent = [color, edge].filter(Boolean).join(' ');
-    notes.color.hidden = !color && !edge;
+    notes.light.textContent = [color, edge].filter(Boolean).join(' ');
+    notes.light.hidden = !color && !edge;
     const blur = !finish.blur ? ''
       : !finish.blurDepth ? '前の版で保存した仕上げなので、背景全体を同じ強さでぼかしています。「初めの値に戻す」と、足元はくっきり、遠くほどぼかすようになります。'
-        : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、「消す・重ねる」の「くっきり残す」でなぞります。'
-        : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます（地面の傾きから決めています）。ドールのすぐ後ろの草や物がぼけるときは、「消す・重ねる」の「くっきり残す」でなぞるか、奥行きを推定します。'
+        : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、下の「くっきり残す」でなぞります。'
+        : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます（地面の傾きから決めています）。ドールのすぐ後ろの草や物がぼけるときは、下の「くっきり残す」でなぞるか、奥行きを推定します。'
           : layout.part === 'up' ? 'アップでは、背景全体を同じ強さでぼかします。'
               : Finish.depthReady(set, layout.part) ? '足元が地面の上にないため、背景全体を同じ強さでぼかしています。'
                 : '背景の倍率か上下の傾きが分からないため、背景全体を同じ強さでぼかしています。';
-    notes.edge.textContent = blur;
-    notes.edge.hidden = !blur;
+    notes.blur.textContent = blur;
+    notes.blur.hidden = !blur;
     const soft = finish.soften ? 'ドールを輪郭ごと少しぼかしています。背景を等倍で見比べながら決めてください（見本の上の倍率）。' : '';
-    notes.texture.textContent = soft;
-    notes.texture.hidden = !soft;
+    notes.edge.textContent = soft;
+    notes.edge.hidden = !soft;
     showDepth();
   }
 
