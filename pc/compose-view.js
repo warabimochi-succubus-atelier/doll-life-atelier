@@ -19,6 +19,22 @@ const ComposeView = (() => {
   let painting = false, stroke = null, eraseTimer = 0, sharpTimer = 0;
   const TOOLS = ['fg', 'pane', 'erase', 'sharp'];
   const editLabel = (tool, on) => (tool === 'fg' || tool === 'pane' ? (on ? '選び終える' : '選ぶ') : on ? 'なぞり終える' : 'なぞる');
+  // 「なぞる」「選ぶ」のボタンの見た目。使っている間は「終える」に替え、次に押す所と分かるように濃い色にする
+  function showEdit(tool, on) {
+    const button = $(`#${tool}-edit`);
+    button.setAttribute('aria-pressed', String(on));
+    button.textContent = editLabel(tool, on);
+    button.classList.toggle('btn-primary', on);
+    button.classList.remove('nudge');
+  }
+  // 1回なぞる・選ぶたびに「終える」を1回光らせる（iPhone の撮影ガイドの「ガイドを始める」と同じ動き）
+  function nudgeEdit(tool) {
+    if (painting !== tool) return; // 選ぶ計算を待つ間に終えた
+    const button = $(`#${tool}-edit`);
+    button.classList.remove('nudge');
+    void button.offsetWidth; // 動きを初めからやり直す
+    button.classList.add('nudge');
+  }
   let dragging = false; // 合成の写真をドラッグしている途中か（その間は、置き方を「元に戻す」のために覚えない）
   let panel = 'size'; // 選んでいる操作のまとまり（pc/compose-pc.js が知らせる）。ドールを動かせるのは「大きさと向き」だけ
   const movable = () => panel === 'size' && !painting;
@@ -94,8 +110,7 @@ const ComposeView = (() => {
     for (const p of Object.values(PICKS)) p.past.length = 0;
     forgetGlass();
     for (const t of TOOLS) {
-      $(`#${t}-edit`).setAttribute('aria-pressed', 'false');
-      $(`#${t}-edit`).textContent = editLabel(t, false);
+      showEdit(t, false);
       $(`#${t}-hint`).hidden = true;
     }
     for (const t of Object.keys(PICKS)) showPick(t);
@@ -500,8 +515,7 @@ const ComposeView = (() => {
     painting = tool;
     for (const t of TOOLS) {
       const on = tool === t;
-      $(`#${t}-edit`).setAttribute('aria-pressed', String(on));
-      $(`#${t}-edit`).textContent = editLabel(t, on);
+      showEdit(t, on);
       $(`#${t}-hint`).hidden = !on;
     }
     points = [];
@@ -752,6 +766,7 @@ const ComposeView = (() => {
     Scene.stamp(now[field]);
     savePickSoon(t);
     changed();
+    nudgeEdit(t);
   }
   function closeCorners(t) {
     if (!now || points.length < 3) return;
@@ -868,6 +883,7 @@ const ComposeView = (() => {
       Scene.stamp(s.window);
       savePickSoon('pane');
       changedPane();
+      nudgeEdit('pane');
       showPick('pane', '選びました。足りない所はクリック、はみ出した所は右クリックします。ほかのガラスは、続けて囲みます。違っていたら「1つ戻す」を押します。終わったら「選び終える」を押します。');
     }).catch((e) => {
       if (now !== s) return;
@@ -1071,8 +1087,8 @@ const ComposeView = (() => {
       frameBox = null;
       draw(); // 前景のブラシでは、手前に重ねる草を作り直す
       if (picking()) return;
-      if (PICKS[painting]) { stroke = null; delete now.held; savePickSoon(painting); showPick(painting); PICKS[painting].changed(); return; }
-      if (painting) { stroke = null; if (painting === 'erase') { finishErase(); dispatchEvent(new Event('erasechange')); } else finishSharp(); return; }
+      if (PICKS[painting]) { stroke = null; delete now.held; savePickSoon(painting); showPick(painting); PICKS[painting].changed(); nudgeEdit(painting); return; }
+      if (painting) { stroke = null; if (painting === 'erase') { finishErase(); dispatchEvent(new Event('erasechange')); } else finishSharp(); nudgeEdit(painting); return; }
       if (cropping) { grab = null; return; }
       settle();
     },
