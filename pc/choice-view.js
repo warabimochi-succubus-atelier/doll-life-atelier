@@ -1,4 +1,4 @@
-// 合成の「見くらべて選ぶ」：大きさ・色・影を変えた見本を並べ、いちばん自然に見えるものを選んでもらう。候補の決め方は js/choose.js
+// 合成の「見くらべて選ぶ」：大きさ・色・影・逆光のなじませを変えた見本を並べ、いちばん自然に見えるものを選んでもらう。候補の決め方は js/choose.js
 (() => {
   const $ = (s) => document.querySelector(s);
   const THUMB = 520; // 見本の長辺（画素）
@@ -114,6 +114,16 @@
 
   const BUST = 0.62; // 見本に写す高さ。写っているドールの高さの何割か（顔と服が大きく見えるように、上のほうだけにする）
   const WIDE = 1.9; // 見本の横の長さ（高さの何倍まで）
+  // ドールの上のほう（写っている高さの part）を、左右の背景も入れて写す範囲
+  function upper(s, part) {
+    const c = Crop.fit(s.layout.crop, s.set), { left, right, top, bottom } = s.box, [a, b, cc, d, e, f] = s.placed.matrix;
+    const points = [[left, top], [right, top], [left, bottom], [right, bottom]].map(([x, y]) => ({ x: a * x + cc * y + e, y: b * x + d * y + f }));
+    const xs = points.map((p) => p.x), ys = points.map((p) => p.y), clip = (v, from, size) => keep(v, from, from + size);
+    const x0 = clip(Math.min(...xs), c.x, c.width), x1 = clip(Math.max(...xs), c.x, c.width), y0 = clip(Math.min(...ys), c.y, c.height), y1 = clip(Math.max(...ys), c.y, c.height);
+    if (x1 - x0 < 1 || y1 - y0 < 1) return c; // ドールが書き出す範囲の外にある
+    const height = Math.min(c.height, Math.max((y1 - y0) * part, c.height * 0.05)), width = Math.min(c.width, height * WIDE);
+    return { x: keep((x0 + x1 - width) / 2, c.x, c.x + c.width - width), y: keep(y0 - height * 0.08, c.y, c.y + c.height - height), width, height };
+  }
   const words = ({ brightness, warmth }, now) => [brightness > now.brightness ? '明るめ' : brightness < now.brightness ? '暗め' : '', warmth > now.warmth ? '暖かめ' : warmth < now.warmth ? '青め' : ''].filter(Boolean).join('・');
   setup({
     name: 'color',
@@ -125,15 +135,7 @@
       return { value, now, label, name: label };
     }),
     pick: Choose.pickColor,
-    area(s) {
-      const c = Crop.fit(s.layout.crop, s.set), { left, right, top, bottom } = s.box, [a, b, cc, d, e, f] = s.placed.matrix;
-      const points = [[left, top], [right, top], [left, bottom], [right, bottom]].map(([x, y]) => ({ x: a * x + cc * y + e, y: b * x + d * y + f }));
-      const xs = points.map((p) => p.x), ys = points.map((p) => p.y), clip = (v, from, size) => keep(v, from, from + size);
-      const x0 = clip(Math.min(...xs), c.x, c.width), x1 = clip(Math.max(...xs), c.x, c.width), y0 = clip(Math.min(...ys), c.y, c.height), y1 = clip(Math.max(...ys), c.y, c.height);
-      if (x1 - x0 < 1 || y1 - y0 < 1) return c; // ドールが書き出す範囲の外にある
-      const height = Math.min(c.height, Math.max((y1 - y0) * BUST, c.height * 0.05)), width = Math.min(c.width, height * WIDE);
-      return { x: keep((x0 + x1 - width) / 2, c.x, c.x + c.width - width), y: keep(y0 - height * 0.08, c.y, c.y + c.height - height), width, height };
-    },
+    area: (s) => upper(s, BUST),
     change: (s, { brightness, warmth }) => ({ ...s, finish: { ...s.finish, brightness, warmth } }),
     apply: (value) => ComposeView.setFinish(value),
     read: (s) => ({ brightness: s.finish.brightness, warmth: s.finish.warmth, touched: Boolean(s.touched) }),
@@ -153,7 +155,7 @@
     start: (s) => Choose.startShadow({ ...Finish.manualFrom(lightOf(s)), ...s.finish }, lightOf(s).direction !== null),
     options: (state) => Choose.shadows(state).map((value) => {
       if (!value) return null;
-      const now = Choose.sameShadow(value, state.value), label = now ? '選んでいる影' : say(value, state.value);
+      const now = Choose.sameValues(value, state.value), label = now ? '選んでいる影' : say(value, state.value);
       return { value, now, label, name: label };
     }),
     pick: Choose.pickShadow,
@@ -170,7 +172,32 @@
     change: (s, value) => ({ ...s, finish: { ...s.finish, ...value } }),
     apply: (value) => ComposeView.setFinish(value),
     read: (s, { value }) => ({ ...Object.fromEntries(Object.keys(value).filter((key) => key in s.finish).map((key) => [key, s.finish[key]])), touched: Boolean(s.touched) }),
-    same: Choose.sameShadow,
+    same: Choose.sameValues,
   });
   addEventListener('composechange', () => { $('#shadow-choice').hidden = !shaded(ComposeView.current()); });
+
+  // ---- 逆光の陰と光の縁 ----
+
+  const FACE = 0.38; // 見本に写す高さ。光の縁は細いので、顔が入る範囲で、色より大きく写す
+  // 光の縁が付くか。false：光がカメラの後ろにある（順光）、null：光の向きがない（向きのない影・太陽の向きが分からない）
+  const edgeOf = (s) => (s.finish.shadowSource === 'soft' || lightOf(s).direction === null ? null : Finish.facing(Finish.lightVector(lightOf(s), s.layout.flip)) > 0);
+  const STRENGTH = [[0, 'なし'], [35, '弱め'], [65, '中くらい'], [100, '強め']], strength = (v) => STRENGTH.find(([top]) => v <= top)[1];
+  setup({
+    name: 'backlight',
+    start: (s) => Choose.startBacklight(s.finish, Boolean(edgeOf(s))),
+    options: (state) => Choose.backlights(state).map((value) => {
+      const now = Choose.sameValues(value, state.value), text = [`陰 ${value.shade}`, 'edgeLight' in value ? `光の縁 ${value.edgeLight}` : ''].filter(Boolean).join('・');
+      const name = [`陰は${strength(value.shade)}`, 'edgeLight' in value ? `光の縁は${strength(value.edgeLight)}` : ''].filter(Boolean).join('、');
+      return { value, now, label: now ? `選んでいるもの（${text}）` : text, name: `${now ? '選んでいるもの：' : ''}${name}（${text}）` };
+    }),
+    pick: Choose.pickColor,
+    hint: ({ value }) => `${'edgeLight' in value ? '下ほどドールが暗く、右ほど太陽の側の輪郭が光ります。' : '右ほどドールが暗くなります。光の向きが分からないか、向きのない影を使っているため、光の縁は付きません。'}見本を選ぶと、その近くのものがまた並びます。顔が暗くなりすぎない所で、「これにする」を押してください。`,
+    area: (s) => upper(s, FACE),
+    change: (s, value) => ({ ...s, finish: { ...s.finish, ...value } }),
+    apply: (value) => ComposeView.setFinish(value),
+    read: (s, { value }) => ({ ...Object.fromEntries(Object.keys(value).map((key) => [key, s.finish[key]])), touched: Boolean(s.touched) }),
+    same: Choose.sameValues,
+  });
+  // 順光と分かっている写真では出さない
+  addEventListener('composechange', () => { $('#backlight-choice').hidden = edgeOf(ComposeView.current()) === false; });
 })();

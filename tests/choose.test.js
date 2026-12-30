@@ -107,8 +107,8 @@ test('影を選んだ後：向きの1回目で横を選ぶと細かくせず、�
   assert.equal(s.steps[s.round].right[0], 'softness');
   for (let i = 0; i < 4; i++) s = Choose.pickShadow(s, s.value);
   assert.equal(s.round, s.steps.length - 1);
-  assert.ok(Choose.sameShadow({ ...finish, ...s.value, contact: 1 }, s.value)); // 選んでいない値は比べない
-  assert.ok(!Choose.sameShadow(finish, s.value));
+  assert.ok(Choose.sameValues({ ...finish, ...s.value, contact: 1 }, s.value)); // 選んでいない値は比べない
+  assert.ok(!Choose.sameValues(finish, s.value));
 });
 
 test('手で決める影は、どの向きにもたどり着ける', () => {
@@ -117,5 +117,29 @@ test('手で決める影は、どの向きにもたどり着ける', () => {
     let s = Choose.startShadow({ ...finish, shadowSource: 'manual' }, true);
     for (let i = 0; i < 12 && s.steps[s.round].right[0] === 'shadowTo'; i++) s = Choose.pickShadow(s, [3, 4, 5].map((k) => Choose.shadows(s)[k]).reduce((a, b) => (far(b.shadowTo, goal) < far(a.shadowTo, goal) ? b : a)));
     assert.ok(far(s.value.shadowTo, goal) <= 7.5, `${goal} → ${s.value.shadowTo}`);
+  }
+});
+
+test('逆光の候補：0 から始まるので、端では内側に3つ並べる。今の値はいつも候補にある', () => {
+  const at = (shade, edgeLight, edge = true) => plain(Choose.backlights(Choose.startBacklight({ ...finish, shade, edgeLight }, edge)));
+  const first = at(0, 0);
+  assert.deepEqual(first[0], { shade: 0, edgeLight: 0 });
+  assert.deepEqual(first[8], { shade: 60, edgeLight: 100 }); // 下ほど暗く、右ほど光る
+  assert.ok(first[1].edgeLight > 0 && first[3].shade > 0);
+  assert.deepEqual(at(0, 0, false), [{ shade: 0 }, { shade: 30 }, { shade: 60 }]); // 光の縁が付かない
+  for (const shade of [0, 7, 30, 50, 85, 100]) for (const edgeLight of [0, 20, 60, 100]) {
+    const c = at(shade, edgeLight);
+    assert.equal(new Set(c.map((v) => JSON.stringify(v))).size, 9, `${shade} ${edgeLight}`);
+    assert.equal(c.filter((v) => Choose.sameValues(v, { shade, edgeLight })).length, 1);
+    assert.ok(c.every((v) => v.shade >= 0 && v.shade <= 100 && v.edgeLight >= 0 && v.edgeLight <= 100));
+  }
+});
+
+test('逆光は、いちばん近いものを選び続ければ、細かい差の半分までに収まる', () => {
+  for (const goal of [{ shade: 0, edgeLight: 100 }, { shade: 45, edgeLight: 30 }, { shade: 92, edgeLight: 8 }]) {
+    let s = Choose.startBacklight({ shade: 0, edgeLight: 0 }, true);
+    const last = s.steps.at(-1), far = (v) => Math.hypot((v.shade - goal.shade) / last.shade, (v.edgeLight - goal.edgeLight) / last.edgeLight);
+    for (let i = 0; i < 12; i++) s = Choose.pickColor(s, Choose.backlights(s).reduce((a, b) => (far(b) < far(a) ? b : a)));
+    assert.ok(Math.abs(s.value.shade - goal.shade) <= last.shade / 2 && Math.abs(s.value.edgeLight - goal.edgeLight) <= last.edgeLight / 2, JSON.stringify([goal, s.value]));
   }
 });
