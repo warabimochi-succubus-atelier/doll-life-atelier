@@ -63,6 +63,10 @@
 .pc-photo-facts { color: var(--ink-2); font-size: 13px; }
 .pc-photo-extra { display: grid; gap: 2px; }
 .pc-photo-extra:empty { display: none; }
+/* 種類が分からない写真（選べず、消すだけ）。数が多くても、下の一覧を押し出さない */
+.pc-lost { flex: none; margin-top: 16px; }
+.pc-lost .pc-photos { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); max-height: 260px; overflow-y: auto; }
+.pc-photo:disabled { border-color: var(--line); color: inherit; cursor: default; }
 
 .pc-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .pc-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 12px; font-weight: 700; }

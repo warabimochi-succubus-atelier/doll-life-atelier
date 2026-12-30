@@ -100,6 +100,26 @@ test('ファイルを取る：大きさと SHA-256 が合えば保存し、合�
   fs.rmSync(folder, { recursive: true });
 });
 
+test('ファイルを取る途中で書き込みに失敗したら、終わらないままにせず失敗にする', { timeout: 10000 }, async () => {
+  const { Writable } = require('node:stream');
+  const real = fs.createWriteStream, folder = tmp(), bytes = new Uint8Array(3000), file = { url: URL0, size: 9000, sha256: 'a'.repeat(64) };
+  const body = async function* () { for (let i = 0; i < 3; i++) { yield bytes; await new Promise((r) => setTimeout(r, 5)); } };
+  // 書き込みを待っているとき（小さい highWaterMark）と、待たずに次を受け取っているときの両方
+  for (const highWaterMark of [10, 1e6]) {
+    fs.createWriteStream = () => new Writable({ highWaterMark, write(c, e, cb) { setTimeout(() => cb(Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' })), 1); } });
+    try {
+      const tool = C.create({ folder, ort: {}, fetch: async () => ({ ok: true, status: 200, body: body() }) });
+      await assert.rejects(tool.download(file), /ENOSPC/);
+      assert.equal(tool.has(file), false);
+    } finally { fs.createWriteStream = real; }
+  }
+  // 書き込むファイルを開けないとき
+  fs.mkdirSync(path.join(folder, `${file.sha256}.onnx.part`));
+  fs.writeFileSync(path.join(folder, `${file.sha256}.onnx.part`, 'x'), '');
+  await assert.rejects(C.create({ folder, ort: {}, fetch: async () => ({ ok: true, status: 200, body: body() }) }).download(file));
+  fs.rmSync(folder, { recursive: true });
+});
+
 // onnxruntime-node の代わり。fail に入れた動かし方では推論に失敗する
 function fakeOrt(fail = new Set(), dml = true) {
   const made = [];

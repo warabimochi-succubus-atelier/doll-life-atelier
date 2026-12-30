@@ -15,6 +15,9 @@
 - 公共の Wi-Fi では使わない。止めるときは Ctrl+C
 """
 import argparse
+import contextlib
+import errno
+import functools
 import hmac
 import json
 import os
@@ -142,6 +145,16 @@ class Store:
         tmp.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding='utf-8')
         os.replace(tmp, self.index_path)
 
+    @contextlib.contextmanager
+    def _new_file(self, path, data):
+        """新しいファイルを書き、続けて with の中を行う。空きが足りないなどで失敗したら、書きかけを残さずに投げる"""
+        try:
+            path.write_bytes(data)
+            yield
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+
     def _new_path(self, folder, ext):
         # ファイル名は端末から来た名前を使わず、こちらで付ける（受け取った日時と通し番号）
         while True:
@@ -160,9 +173,9 @@ class Store:
         with self.lock:
             index = self._index()
             path = self._new_path(self.received, EXT[form])
-            path.write_bytes(data)
             index[path.name] = {'kind': kind, 'received': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
-            self._write_index(index)
+            with self._new_file(path, data):
+                self._write_index(index)
         return {'name': path.name, 'exif': has_exif(data)}
 
     def list(self):
@@ -210,7 +223,8 @@ class Store:
             return {'status': 422, 'error': '撮影情報の入った画像は送り出せません'}
         with self.lock:
             path = self._new_path(self.outbox, EXT[form])
-            path.write_bytes(data)
+            with self._new_file(path, data):
+                pass
         return {'name': path.name}
 
     def list_outbox(self):
@@ -248,9 +262,33 @@ class Code:
 
 # ---- 通信 ----
 
+def answering(method):
+    """処理の途中で失敗したとき（PC の空きが足りないなど）も、必ず答えを返す（返さないと、端末には通信の失敗としか見えない）"""
+    @functools.wraps(method)
+    def run(self):
+        self.answered = False
+        try:
+            method(self)
+        except (ConnectionError, TimeoutError, ssl.SSLError):  # 相手が切った。答えは届かない
+            raise
+        except Exception as e:
+            full = getattr(e, 'errno', None) == errno.ENOSPC
+            print('PC の空き容量が足りないため、保存できませんでした' if full else f'処理できませんでした：{e}')
+            self.close_connection = True
+            if not self.answered:
+                self.send_json(507 if full else 500, {'error': 'PC の空き容量が足りないため、保存できませんでした。空きを増やしてから、もう一度試してください' if full
+                                                      else f'PC で処理できませんでした（{type(e).__name__}）'})
+    return run
+
+
 class Base(BaseHTTPRequestHandler):
     store = None
     code = None
+    answered = False  # 答えを返し始めたか
+
+    def send_response(self, code, message=None):
+        self.answered = True
+        super().send_response(code, message)
 
     def send_body(self, status, body, ctype, extra=()):
         self.send_response(status)
@@ -319,6 +357,7 @@ class PhoneHandler(Base):
             self.send_json(403, {'error': '番号がちがいます。PC に出ている番号を入れ直してください'})
         return bool(ok)
 
+    @answering
     def do_GET(self):
         path = self.path.split('?')[0]
         if path == '/':
@@ -343,6 +382,7 @@ class PhoneHandler(Base):
         else:
             self.send_json(404, {'error': 'ありません'})
 
+    @answering
     def do_POST(self):
         if self.path != '/upload':
             self.discard_body()
@@ -366,6 +406,7 @@ class PhoneHandler(Base):
         print(f'受け取り: {result["name"]}（{KIND_NAMES[kind]}、{len(data) / 1048576:.1f}MB、撮影情報 {"あり" if result["exif"] else "なし" if result["exif"] is False else "不明（HEIC）"}）')
         self.send_json(200, result)
 
+    @answering
     def do_DELETE(self):
         # iPhone で「PC から消す」を押したら、送り出しから消す
         if not self.path.startswith('/outbox/'):
@@ -430,6 +471,7 @@ class LocalHandler(Base):
         self.send_json(403, {'error': 'このページからは使えません'})
         return True
 
+    @answering
     def do_GET(self):
         if self.refuse():
             return
@@ -446,6 +488,7 @@ class LocalHandler(Base):
         else:
             self.send_json(404, {'error': 'ありません'})
 
+    @answering
     def do_DELETE(self):
         if self.refuse():
             return
@@ -465,6 +508,7 @@ class LocalHandler(Base):
         else:
             self.send_json(404, {'error': 'ありません'})
 
+    @answering
     def do_POST(self):
         if self.refuse():
             return

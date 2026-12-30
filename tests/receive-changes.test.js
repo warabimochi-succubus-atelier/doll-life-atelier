@@ -17,8 +17,8 @@ test('同じ一覧なら、差はない', () => {
 test('届いた写真と、なくなった写真', () => {
   assert.deepEqual(diff([{ name: 'a' }], [photo('b', 'background')]), { added: ['b'], gone: ['a'] });
 });
-test('種類がまだ書かれていない（受け取っている途中の）写真は待つ', () => {
-  assert.deepEqual(diff([], [photo('a', null)]), { added: [], gone: [] });
+test('種類が分からない写真も一覧に出す。前の版で受け取った切り抜きは出さない', () => {
+  assert.deepEqual(diff([], [photo('a', null), photo('b', 'cutout')]), { added: ['a'], gone: [] });
 });
 
 const file = (name, more = {}) => ({ name, size: 1, lastModified: 1, type: 'image/jpeg', ...more });
