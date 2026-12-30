@@ -1,45 +1,141 @@
-# Doll Life Atelier
+# Doll Life Atelier (ドール写真の合成アプリ)
 
-**うちの子が、生きている世界。** ドールを撮影するアプリではなく、ドールが暮らす世界を写真にするアプリです。
+<img src="icons/icon-192.png" width="120" alt="Doll Life Atelier のアイコン">
 
-外では iPhone 標準のカメラで風景（背景）だけを撮り、ドールは家で撮って、1枚の写真に合成します。本物のドールを外に連れ出す必要はありません。写真に残る撮影情報（焦点距離・日時・位置・カメラの向き・傾き）から、ドールの大きさ・光の向き・カメラの角度を計算し、背景に合うドール写真を撮れるように案内します。
-
-## 使う
-
-撮影は iPhone、編集と仕上げは PC で行います。
-
-| | 使い方 | できること |
-|---|---|---|
-| iPhone | Safari で [アプリ](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/) を開き、ホーム画面に追加します（オフラインでも動きます） | 背景の読み込み、撮影ガイド、ドールの登録、PC への写真の送信 |
-| PC（おすすめ） | [リリース](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest) の zip を展開して開きます（Windows 10・11、64ビット） | 写真の受け取り、背景との照合、切り抜き、合成、仕上げ、画像の書き出し、iPhone への送り返し |
-| PC（ブラウザ） | Chrome か Edge で [`pc.html`](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/pc.html) を開きます。写真の受け取りには、別に [受け取りサーバー](tools/receive/README.md) を動かします | 同じ（切り抜きのモデルは BEN2 だけ） |
-
-くわしい使い方は [USER_MANUAL.md](USER_MANUAL.md) にあります。iPhone 16 Plus と Windows 11 の PC で動作を確かめ、実際の写真で使いながら調整を続けています。
-
-## 写真と位置情報の扱い
-
-- 写真も位置情報も、自分の端末（iPhone と、同じ Wi-Fi の自分の PC）の外には送りません。クラウドもアカウントも使いません
-- 書き出す画像に、位置情報などの撮影情報は入りません
-- 機械学習の切り抜きと、背景の奥行きの推定も、PC の中で動きます。初めて使うときに、そのファイルだけを Hugging Face と jsDelivr からダウンロードします
+**うちの子が、生きている世界。**
 
 ## Overview (English)
 
-**Doll Life Atelier** makes photos of the world your doll lives in, without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two. The app reads the shooting data stored in the photos (focal length, date, location, camera heading and tilt) to work out the doll's size, the direction of the sunlight and the camera angle, and guides you to shoot a doll photo that matches the background.
+**Doll Life Atelier** makes photos of the world your doll lives in, without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two into one picture.
 
-- **iPhone**: a web app (PWA) for shooting guidance, also used to send photos to your PC. [Open the app](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/) in Safari and add it to the Home Screen.
-- **Windows PC**: a desktop app for cutting out the doll, compositing, finishing, and exporting images. Get the zip from [Releases](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest), or open `pc.html` in Chrome or Edge.
-- **Privacy**: photos and location data never leave your own devices (your iPhone and, on the same Wi-Fi, your own PC). Machine learning runs on your PC; only the model and runtime files are downloaded.
+- **Matched from the shooting data**: the app reads the focal length, date, location, camera heading and tilt stored in the background photo, and works out the doll's size, the direction of the sunlight and the camera angle.
+- **Guided shooting**: the iPhone app overlays the background on the live camera view, so you can shoot a doll photo that already fits.
+- **Real photos, not AI images**: the doll is always your own photo. Machine learning is used only to cut out the doll, estimate the depth of the background and select window glass, and it runs on your PC.
+- **Private**: photos and location data never leave your own devices (your iPhone and, on the same Wi-Fi, your own PC). Only the model and runtime files are downloaded. Exported images contain no shooting data.
 
-The app, the manual and the specification are in Japanese.
+### Basic workflow
 
-## 開発
+1. **Shoot the background** outdoors with the standard iPhone camera.
+2. **Shoot the doll** at home: match the position, tilt and light with the guide in the iPhone app, then take the photo with the standard camera.
+3. **Send both photos** to your PC over the same Wi-Fi.
+4. **Cut out, place and finish** the doll on the PC: size, shadows, color and background blur.
+5. **Export** a JPEG or PNG, and send it back to your iPhone if you like.
+
+### Get the app
+
+- **iPhone (shooting guide)**: open <https://warabimochi-succubus-atelier.github.io/doll-life-atelier/> in Safari and add it to the Home Screen. It works offline.
+- **Windows PC (editing)**: download `DollLifeAtelier-X.Y.Z-win-x64.zip` from *Assets* on the [latest release](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest), unzip it, and run `DollLifeAtelier.exe`. It needs an internet connection. If Windows SmartScreen warns you, choose *More info* → *Run anyway*. You can also open [`pc.html`](https://warabimochi-succubus-atelier.github.io/doll-life-atelier/pc.html) in Chrome or Edge.
+
+The app, the [manual](USER_MANUAL.md) and the [specification](SPECIFICATION.md) are in Japanese.
+
+---
+
+## 概要
+
+ドールを撮影するアプリではなく、ドールが暮らす世界を写真にするアプリです。
+
+外では iPhone 標準のカメラで風景（背景）だけを撮り、ドールは家で撮って、1枚の写真に合成します。本物のドールを外に連れ出す必要はありません。写真に残る撮影情報（焦点距離・日時・位置・カメラの向き・傾き）から、ドールの大きさ・光の向き・カメラの角度を計算し、背景に合うドール写真を撮れるように案内します。
+
+### 基本の流れ
+
+撮影は iPhone、編集と仕上げは PC で行います。
+
+1. **iPhone**：外で、標準のカメラで背景を撮る
+2. **iPhone**：アプリに背景を読み込み、**撮影ガイド** で位置・傾き・光を合わせてから、家で標準のカメラでドールを撮る
+3. **iPhone**：**送る・受け取る** で、背景とドール写真を同じ Wi-Fi の PC へ送る
+4. **PC**：**写真を取り込む** で背景とドール写真を組み合わせる（切り抜きは PC の中の機械学習で行います）
+5. **PC**：大きさ・影・色を整えて **書き出す**。完成した画像は iPhone でも受け取れます
+
+---
+
+## 📥 使ってみる
+
+### iPhone（撮影ガイド）
+
+1. Safari で **<https://warabimochi-succubus-atelier.github.io/doll-life-atelier/>** を開きます
+2. 共有ボタンから「ホーム画面に追加」を選び、次からはホーム画面のアイコンで開きます
+
+- 一度開いて「設定」の「オフライン動作」が「準備できています」になれば、電波のない所でも使えます
+- Safari とホーム画面のアイコンではデータの保存場所が分かれるので、先にホーム画面に追加するのがおすすめです
+
+### PC に入れて使うアプリ（おすすめ）
+
+1. [最新のリリース](https://github.com/warabimochi-succubus-atelier/doll-life-atelier/releases/latest) を開きます
+2. **Assets** から `DollLifeAtelier-<版>-win-x64.zip` をダウンロードします（`Source code` は開発用なので不要です）
+3. zip を右クリック →「すべて展開」で、好きな場所に展開します
+4. 展開したフォルダの `DollLifeAtelier.exe` を開きます
+
+- Windows 10・11（64ビット）で、インターネットにつながっているときに使います
+- 「Windows によって PC が保護されました」と出たら、「詳細情報」→「実行」を押してください（署名していないアプリのため表示されます）
+- ファイアウォールの許可をたずねられたら、「プライベート ネットワーク」だけを許可します（iPhone から写真を受け取るために要ります）
+- 画面の更新は、アプリの中の「更新する」で済みます。zip の入れ直しが要るときは、アプリが知らせます。どちらも、登録したデータは残ります
+
+### PC のブラウザ（インストール不要）
+
+Chrome か Edge で **<https://warabimochi-succubus-atelier.github.io/doll-life-atelier/pc.html>** を開きます。
+
+- 画面と操作は、PC に入れて使うアプリと同じです。切り抜きのモデルは BEN2 だけです
+- iPhone からの受け取りには、別に [受け取りサーバー](tools/receive/README.md) を動かします。PC にある写真だけなら、なくても使えます
+- データの保存場所は、PC に入れて使うアプリとは別です（「データの控え」で移せます）
+
+iPhone 16 Plus と Windows 11 の PC で動作を確かめ、実際の写真で使いながら調整を続けています。
+
+---
+
+## 🌟 主な機能
+
+### iPhone
+
+- **撮影ガイド**：カメラの映像に背景を重ね、傾き・光の向き・撮る距離・ドールを置く位置を示します
+- **送る・受け取る**：PC の QR コードを読んで写真を送り、完成した画像を受け取ります
+
+### PC：組み合わせる・切り抜く
+
+- **合う順に並べる**：背景とドール写真の撮影情報を比べ、傾きと倍率が合う順に候補を並べます。撮り直したほうがよいずれも知らせます
+- **機械学習での切り抜き**：取り込んだドール写真を順に切り抜きます。PC に入れて使うアプリでは、BEN2 と BiRefNet_lite を選べます
+- **残った物を消す**：消しブラシのほか、丸い台のドールスタンドをまとめて消せます
+- **足りない情報を補う**：撮影情報が欠けた写真でも、写真に線を引いて、傾き・太陽の向き・カメラの高さ・坂を求められます
+
+### PC：合成して仕上げる
+
+- **大きさ**：「何cmの人として立たせるか」を選ぶと、置いた場所に合う大きさになります
+- **影と光**：太陽の向きから作る影、曇りや室内の向きのない影、手で決める影。逆光の陰と光の縁も付けられます
+- **色と輪郭**：背景と天候から決めた初めの値から、明るさ・色温度・縁の色かぶりなどを整えます
+- **背景のぼかし**：足元はくっきり、遠くほどぼかします。奥行きの推定も使えます
+- **見くらべて選ぶ**：大きさ・色・影・逆光を、並んだ見本から選んで決められます
+- **手前に重ねる・窓の中に置く**：草や柱の奥、窓ガラスの奥にドールを置けます
+
+### PC：残す
+
+- **書き出し**：JPEG・PNG。トリミングと、まとめての書き出しにも対応します
+- **できあがった写真**：書き出した写真を並べて見て、iPhone へ送れます
+- **データの控え**：撮影セット・ドール・設定を1つの zip に書き出し、戻せます（控えには位置情報が入るので、人に渡さないでください）
+
+---
+
+## 🔒 写真と位置情報の扱い
+
+- 写真も位置情報も、自分の端末（iPhone と、同じ Wi-Fi の自分の PC）の外には送りません。クラウドもアカウントも使いません
+- 書き出す画像に、位置情報などの撮影情報は入りません
+- 切り抜き・背景の奥行きの推定・窓ガラスの選択に使う機械学習も、PC の中で動きます。初めて使うときに、そのファイルだけを Hugging Face と jsDelivr からダウンロードします
+- ドールは常に実写です。画像生成 AI は使いません
+
+---
+
+## 📖 ユーザーマニュアル
+
+操作方法は [USER_MANUAL.md](USER_MANUAL.md) を参照してください。背景の選び方、家での撮り方、困ったときの直し方もあります。
+
+---
+
+## 🛠️ 開発
 
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 作業ルール：[CLAUDE.md](CLAUDE.md)
 - 比べた案と経緯：[docs/](docs/)、開発の段階・検証・外した機能の記録と、旧構想「Doll Motion Atelier」の仕様書は [docs/history/](docs/history/)
 - 試作と検証：[prototypes/](prototypes/)（本体とは別。結果は、それぞれの README か仕様書にあります）
 
-### 起動
+### 🚀 起動
 
 ```bash
 python tools/dev-server.py
@@ -57,6 +153,23 @@ python tools/dev-server.py
 - **公開と同じ動きを確かめる**：`localhost` では毎回サーバーからファイルを取ります。版ごとのキャッシュから返す公開時の動きは http://127.0.0.1:8766/ で確かめます。
 - **PC で確かめる**：JPEG を使います。HEIC は PC のブラウザでは表示できないことがあります（撮影情報は読めます）。
 - `test-photos/` と `.` で始まるファイルは、同じ Wi-Fi の端末から見えないよう配信しません。
+
+### 🧪 テスト
+
+```bash
+node --test tests/
+```
+
+main への push とプルリクエストでは、GitHub Actions が Python のテストも含めて自動で動かします（`.github/workflows/test.yml`）。公開はテストの結果を待たないので、main に入れる前にプルリクエストの結果を確かめます。
+
+Node.js だけで動きます（追加のパッケージは不要）。受け取りサーバーや開発用サーバーを変えたときは、Python のテストも動かします。
+
+```bash
+python -m unittest discover -s tools/receive
+python -m unittest discover -s tools
+```
+
+写真のデータはテストの中で組み立てた合成データで、実写の写真や実際の撮影場所は含みません。
 
 ### 写真の受け取りサーバー
 
@@ -76,7 +189,7 @@ python tools/receive/receive.py
 
 `electron/` は、公開している `pc.html` を開く外側です。写真の受け取り、機械学習での切り抜き、フォルダへの保存など、PC でしかできない部分だけを持ちます。画面の直しは main に push すると反映され、zip の作り直しが要るのは外側を変えたときだけです。作るには Node.js が要ります。
 
-```
+```bash
 cd electron
 npm ci                 # electron・electron-builder・onnxruntime-node などを入れる（node_modules/ はコミットしない）。onnxruntime-node のインストールのスクリプト（Linux の CUDA 向け）は止まっていてよい
 node node_modules/electron/install.js   # npm がインストールのスクリプトを止める設定のときだけ。Electron 本体を取る（ハッシュを確かめる）
@@ -90,17 +203,10 @@ npm run dist           # electron/dist/ に zip（Windows x64）を作る。GitH
 
 GitHub Pages で、main ブランチの内容をそのまま配信しています。main に push すると数分で反映されます。アプリのファイルを変えたときは、push の前に `js/version.js` の版を上げます（利用中の端末には「新しい版があります」と表示されます）。
 
-### テスト
-
-```bash
-node --test tests/
-```
-
-main への push とプルリクエストでは、GitHub Actions が Python のテストも含めて自動で動かします（`.github/workflows/test.yml`）。公開はテストの結果を待たないので、main に入れる前にプルリクエストの結果を確かめます。
-
-Node.js だけで動きます（追加のパッケージは不要）。写真のデータはテストの中で組み立てた合成データで、実写の写真や実際の撮影場所は含みません。
-
 ### ファイル構成
+
+<details>
+<summary>ファイルの一覧を開く</summary>
 
 ```
 SPECIFICATION.md            仕様書（正本）
@@ -218,7 +324,9 @@ prototypes/                 試作と検証（本体とは別）
   receive-check/            iPhone と PC の間の写真の行き来
   send-check/               ホーム画面のアプリの中から PC の受け取りページを開けるか
   overlay-check/            撮影ガイドの重ね合わせ
-  window-check/             閉まった窓の奥にドールを置く（本体には入れていない）
+  blend-check/              合成のなじませ方（Python での試作）
+  rim-check/                光の縁（逆光で輪郭を光らせる）
+  window-check/             閉まった窓の奥にドールを置く（本体には 0.83.0 で入れた。今の計算は js/pane.js）
   glass-pick/               窓のガラスを、枠とクリックで選ぶ補助（本体には 0.87.0 で入れた。今の計算は js/glass.js）
   height-check/             カメラの高さを 8th Wall Engine で測れるか（誤差が大きく、使わないと結論。node_modules と vendor/ はコミットしない）
   heic-depth/               HEIC に入っている奥行きを取り出せるか
@@ -235,9 +343,13 @@ docs/                       比べた案と経緯の記録（決まったこと�
   history/                  開発の段階・検証・外した機能の記録と、旧構想の仕様書（参照用。実装の根拠にはしない）
 ```
 
-## ライセンス
+</details>
 
-[MIT License](LICENSE)
+---
+
+## 📄 ライセンス
+
+[MIT License](LICENSE) のもとで公開しています。ただし、アイコンの絵と作者のロゴは対象外です。
 
 `prototypes/height-check/` が使う 8th Wall Engine（バイナリ版）は MIT License の対象外で、Niantic Spatial, Inc. の [XR Engine License Agreement](https://github.com/8thwall/engine/blob/main/LICENSE) に従います（リポジトリには含めず、npm から入れます）。
 
