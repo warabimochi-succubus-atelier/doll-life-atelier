@@ -1,5 +1,5 @@
 // 見くらべて選ぶ：今の値を真ん中に、少し変えた候補を並べ、選んだものを中心に、だんだん細かい候補を出す。画面（DOM）に依存しない。
-// 倍率で変える値（ドールの大きさ）は1列に、明るさと色温度は縦横に並べる
+// 倍率で変える値（ドールの大きさ）は1列に、明るさと色温度、影の2つの値は縦横に並べる
 const Choose = (() => {
   // 隣の候補との倍率。順に細かくする。次の回の候補が、前の回の隣との間を覆うように決めてある。
   // wide：もとの大きさが当てにならないとき（計算できないとき）
@@ -53,5 +53,55 @@ const Choose = (() => {
 
   const pickColor = (state, value) => ({ ...state, value, round: Math.min(state.round + 1, state.steps.length - 1) });
 
-  return { ROUNDS, start, startLife, options, pick, COLOR_ROUNDS, sameColor, startColor, colors, pickColor };
+  // ---- 影（仕上げの値） ----
+
+  // 縦（up）と横（right）に並べる値と、隣の候補との差。long だけは倍率。選ぶたびに次へ進む。影の作り方で、効く値が違う
+  const SHADOW_ROUNDS = {
+    soft: [{ up: ['shadow', 24], right: ['contact', 30] }, { up: ['shadow', 12], right: ['contact', 15] }], // 向きのない影：ぼかしは使わない
+    cast: [{ up: ['shadow', 24], right: ['softness', 30] }, { up: ['shadow', 12], right: ['softness', 15] }], // 太陽の向きから作る影
+    contact: [{ right: ['contact', 30] }, { right: ['contact', 15] }], // 太陽の向きが分からず、接地影だけが付くとき
+  };
+  const TOWARD_ROUNDS = [{ up: ['shadowLong', 1.4], right: ['shadowTo', 45] }, { up: ['shadowLong', 1.15], right: ['shadowTo', 15] }]; // 手で決める影：先に向きと長さを決める
+  const LONG = [10, 300];
+
+  // light：太陽か手で決めた光の向きがあるか（なければ、地面に伸びる影は付かない）。影の濃さが 0 なら、向きは見えないので濃さから選ぶ
+  function startShadow(finish, light) {
+    const kind = finish.shadowSource === 'soft' ? 'soft' : light ? 'cast' : 'contact';
+    const steps = [...(finish.shadowSource === 'manual' && finish.shadow ? TOWARD_ROUNDS : []), ...SHADOW_ROUNDS[kind]];
+    const keys = new Set(steps.flatMap((s) => [s.up, s.right]).filter(Boolean).map(([key]) => key));
+    return { value: Object.fromEntries([...keys].map((key) => [key, finish[key]])), steps, round: 0 };
+  }
+
+  function moveShadow(value, [key, step], by) {
+    const v = value[key], five = (n) => Math.round(n / 5) * 5;
+    if (!by) return v;
+    if (key === 'shadowTo') { // 右の候補ほど、影が画面の右へ伸びる（手前へ伸びる影は、回す向きが逆になる）
+      const to = v + by * step * (Math.abs(v) > 90 ? -1 : 1);
+      return to > 180 ? to - 360 : to <= -180 ? to + 360 : to;
+    }
+    if (key === 'shadowLong') return Math.min(LONG[1], Math.max(LONG[0], by > 0 ? Math.max(v + 5, five(v * step)) : Math.min(v - 5, five(v / step))));
+    return Math.min(LIMIT, Math.max(0, v + by * step));
+  }
+
+  // 縦横3つずつの候補（縦に並べる値がなければ、横の3つだけ）。真ん中が今の値。動かせない所と、見た目が変わらない所は null
+  function shadows({ value, steps, round }) {
+    const { up, right } = steps[round];
+    return (up ? [1, 0, -1] : [0]).flatMap((y) => [-1, 0, 1].map((x) => {
+      const v = { ...value };
+      if (up) v[up[0]] = moveShadow(value, up, y);
+      v[right[0]] = moveShadow(value, right, x);
+      const stuck = (y && v[up[0]] === value[up[0]]) || (x && v[right[0]] === value[right[0]]);
+      return stuck || (x && right[0] === 'softness' && !v.shadow) ? null : v; // 濃さが 0 なら、ぼかしを変えても同じ
+    }));
+  }
+
+  const sameShadow = (a, b) => Object.keys(b).every((key) => a[key] === b[key]);
+
+  // 向きの1回目で横の候補を選んだら、もっと先が合うかもしれないので、細かくせずにそこを真ん中にする
+  function pickShadow(state, value) {
+    const far = state.steps[state.round] === TOWARD_ROUNDS[0] && value.shadowTo !== state.value.shadowTo;
+    return { ...state, value, round: far ? state.round : Math.min(state.round + 1, state.steps.length - 1) };
+  }
+
+  return { ROUNDS, start, startLife, options, pick, COLOR_ROUNDS, sameColor, startColor, colors, pickColor, SHADOW_ROUNDS, startShadow, shadows, sameShadow, pickShadow };
 })();

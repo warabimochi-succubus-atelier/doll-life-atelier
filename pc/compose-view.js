@@ -1374,7 +1374,7 @@ const ComposeView = (() => {
     return el('div', { className: 'card', id: `finish-group-${id}` }, el('h3', { textContent: title }), ...body);
   }));
   sliders.get('brightness').input.closest('.slider').before($('#color-choice'));
-  sliders.get('shadowTo').input.closest('.slider').before($('#finish-source-field'));
+  sliders.get('shadowTo').input.closest('.slider').before($('#finish-source-field'), $('#shadow-choice'));
   notes.blur.after($('#depth-box'), $('#sharp-box')); // 奥行きの推定と「くっきり残す」は背景のぼかしのためのものなので、そのすぐ下に置く
 
   function showValue(key) {
@@ -1698,10 +1698,10 @@ const ComposeView = (() => {
   const setSize = ({ life, factor, layout, keep }) => {
     if (layout) { Object.assign(now.layout, layout); keepLife(keep); update(); } else if (life) setLife(life); else setFactor(factor);
   };
-  // setColor：明るさと色温度を決めて、スライダーに出す。touched は、仕上げを手で変えたものとして保存するか。
+  // setFinish：仕上げの値（渡したものだけ）を決めて、スライダーに出す。touched は、仕上げを手で変えたものとして保存するか。
   // 選ぶ前に戻すときは選ぶ前のまま（false）を渡すが、その間にほかの仕上げを変えていれば、変えたものとして保存する
-  function setColor({ brightness, warmth, touched = true }) {
-    Object.assign(now.finish, { brightness, warmth });
+  function setFinish({ touched = true, ...values }) {
+    Object.assign(now.finish, values);
     forgetBefore('finish');
     const first = Scene.initialFinish(now, now.layout);
     now.touched = touched || Object.keys(first).some((k) => now.finish[k] !== first[k]);
@@ -1709,5 +1709,5 @@ const ComposeView = (() => {
     update();
   }
 
-  return { show, save, leave, load, fileName, current: () => now, byLife, setSize, setColor, erased, setErased };
+  return { show, save, leave, load, fileName, current: () => now, byLife, setSize, setFinish, erased, setErased };
 })();

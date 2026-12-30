@@ -310,7 +310,6 @@ button.photo-open { cursor: zoom-in; }
 .guide-qr-url { text-align: center; font-size: 13px; color: var(--ink-2); }
 .guide-qr-steps { margin: 12px 0 0 1.4em; font-size: 14px; line-height: 1.6; }
 
-/* 見くらべて選ぶ（大きさ・色） */
 /* 見くらべて選ぶ：ほかのボタンと違い、見本を並べて決める入口なので、色の付いた枠で分ける */
 .choice { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--primary-line); border-radius: 14px; background: color-mix(in srgb, var(--primary) 22%, var(--surface)); }
 .choice > p { margin: 0; }

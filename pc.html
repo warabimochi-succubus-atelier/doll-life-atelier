@@ -569,6 +569,12 @@
                 <button type="button" class="btn btn-small" id="color-undo" hidden>選ぶ前の色に戻す</button>
                 <p class="hint">明るさと色温度を変えた見本を並べて、いちばん背景になじんで見えるものを選びます。</p>
               </div>
+              <div class="choice" id="shadow-choice">
+                <p class="choice-title">影に迷ったら</p>
+                <button type="button" class="btn" id="shadow-choose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
+                <button type="button" class="btn btn-small" id="shadow-undo" hidden>選ぶ前の影に戻す</button>
+                <p class="hint">濃さなどを変えた見本を並べて、いちばん自然に地面に立って見えるものを選びます。</p>
+              </div>
               <div id="depth-box" hidden>
                 <p class="finish-note" id="depth-status" role="status"></p>
                 <progress id="depth-progress" max="1" value="0" hidden></progress>
@@ -1043,6 +1049,17 @@
       <button type="button" class="btn" id="color-cancel">やめる</button>
       <button type="button" class="btn" id="color-back" hidden>1つ前に戻る</button>
       <button type="button" class="btn btn-primary" id="color-done">この色にする</button>
+    </div>
+  </dialog>
+
+  <dialog id="shadow-dialog" class="dialog choice-dialog" aria-labelledby="shadow-title">
+    <h2 id="shadow-title">いちばん自然に立って見えるのは？</h2>
+    <p class="hint" id="shadow-hint"></p>
+    <div class="choice-options grid" id="shadow-options"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="shadow-cancel">やめる</button>
+      <button type="button" class="btn" id="shadow-back" hidden>1つ前に戻る</button>
+      <button type="button" class="btn btn-primary" id="shadow-done">この影にする</button>
     </div>
   </dialog>
 
