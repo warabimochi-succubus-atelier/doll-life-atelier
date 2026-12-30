@@ -191,6 +191,7 @@ const SetView = (() => {
     opening++;
     current = null;
     badges = [];
+    if (withTakes) $('#set-photo-dialog').close();
     release('detail');
     $('#set-photo').removeAttribute('src');
   }
@@ -207,7 +208,7 @@ const SetView = (() => {
     $('#set-facts').replaceChildren(...factList(current));
     for (const f of document.querySelectorAll('[data-missing]')) f.hidden = !r.missing.includes(f.dataset.missing);
     $('#set-manual').hidden = r.missing.length === 0;
-    // 補う欄は組の下にあって見えにくいので、足りないときは上でも知らせる（PC）
+    // 補う欄はドール写真の下にあって見えにくいので、足りないときは上でも知らせる（PC）
     if (withTakes) {
       const given = (v) => v !== undefined && v !== null, lack = r.missing.filter((k) => !given(current.manual[k]) && !given(current.manual[LINE[k]])); // missing は、手で補った後も入っている
       $('#set-lack').hidden = lack.length === 0;
@@ -259,6 +260,14 @@ const SetView = (() => {
     $('#set-manual').scrollIntoView({ block: 'center' });
     $('#set-manual').querySelector('[data-missing]:not([hidden]) :is(input, select)')?.focus({ preventScroll: true });
   });
+  // 背景を押すと、大きく見せる（PC）
+  if (withTakes) {
+    const dialog = $('#set-photo-dialog'), large = $('#set-photo-large');
+    $('#set-photo-open').addEventListener('click', () => { large.src = $('#set-photo').src; dialog.showModal(); });
+    $('#set-photo-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => large.removeAttribute('src'));
+  }
   $('#set-name').addEventListener('change', (e) => {
     const name = e.target.value.trim().slice(0, 100);
     if (name) save({ name });

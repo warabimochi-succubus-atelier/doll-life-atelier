@@ -196,9 +196,11 @@ button.photo-open { cursor: zoom-in; }
 .pair-lack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .pair-lack[hidden] { display: none; }
 .pair-lack .btn { margin: 0; }
-.pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; margin-top: 8px; }
+/* 撮影セットの画面：左に小さめの背景（スクロールしても残す）、右にドール写真と、その下に名前や計算した値 */
+.pair-set { display: grid; grid-template-columns: minmax(0, 3fr) auto minmax(0, 7fr); gap: 16px; margin-top: 8px; }
 .pair-bg, .pair-plus { position: sticky; top: 72px; align-self: start; }
-.pair .set-photo { max-height: calc(100vh - 220px); margin: 8px 0 0; }
+.pair-photo { display: block; width: 100%; margin-top: 8px; padding: 0; border: 0; border-radius: 12px; background: none; cursor: zoom-in; }
+.pair-photo .set-photo { max-height: calc(100vh - 220px); margin: 0 auto; }
 .pair-plus { padding-top: min(20vh, 160px); color: var(--ink-2); font-size: 32px; font-weight: 700; line-height: 1; }
 .pair-none { display: grid; place-content: center; justify-items: center; gap: 16px; min-height: min(40vh, 320px); margin-top: 8px; padding: 24px; border: 2px dashed var(--accent); border-radius: 16px; text-align: center; }
 .pair-none[hidden] { display: none; }
@@ -206,9 +208,9 @@ button.photo-open { cursor: zoom-in; }
 .pair-doll .sets:empty { display: none; }
 .pair-more { display: grid; place-items: center; width: 100%; height: 100%; min-height: 140px; padding: 12px; border: 2px dashed var(--line); border-radius: 16px; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .pair-cut { margin-top: 12px; }
-.pair-info { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.pair-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px; align-items: start; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 @media (max-width: 700px) {
-  .pair, .pair-info { grid-template-columns: minmax(0, 1fr); }
+  .pair-set { grid-template-columns: minmax(0, 1fr); }
   .pair-bg, .pair-plus { position: static; }
   .pair-plus { padding: 0; text-align: center; }
 }
