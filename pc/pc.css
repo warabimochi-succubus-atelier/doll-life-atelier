@@ -246,6 +246,13 @@ button.photo-open { cursor: zoom-in; }
 /* 見本は、上の1段と下の1段を足しても窓に収まる大きさにする */
 .pc-left #compose-stage { width: min(100%, calc((100vh - 220px) * var(--ratio))); }
 .pc-left #compose-stage:has(+ .compose-below > .compose-switch:not([hidden])) { width: min(100%, calc((100vh - 256px) * var(--ratio))); }
+/* 狭い窓で縦に並べるときも、操作の間に見本が見えるように、小さくして上に残す（低い窓では、操作の場所がなくなるので残さない） */
+@media (max-width: 1000px) and (min-height: 640px) {
+  #compose-body:not([hidden]) { display: block; }
+  #compose-body > .pc-left { position: sticky; z-index: 6; top: 60px; padding: 8px 0; background: var(--bg); }
+  #compose-body > .pc-left #compose-stage { width: min(100%, calc(38vh * var(--ratio))); }
+  #compose-body > .pc-right > .compose-tabs { position: static; margin: 0; }
+}
 .compose-below { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
 .compose-brief { display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; max-width: 100%; min-height: 44px; margin-left: auto; font-size: 14px; }
 .compose-brief > * { margin: 0; }
@@ -254,8 +261,6 @@ button.photo-open { cursor: zoom-in; }
 /* 操作の切り替えと「書き出す」は、右の列をスクロールしても上に残す */
 .pc-right > .compose-tabs { position: sticky; z-index: 5; top: 60px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: -12px 0 0; padding: 12px 0 8px; background: var(--bg); }
 .compose-tabs .pc-tabs { margin: 0; }
-/* 欄の中の見本は、その下に残す（--tabs は並びの高さ。pc/compose-pc.js） */
-.pc-right #finish-canvas, .pc-right #deco-canvas { top: calc(60px + var(--tabs, 60px)); }
 .compose-tabs .btn { flex: none; margin: 0; }
 /* 同じ撮影セットのドール写真の切り替え。横に並べ、多いときは横にスクロールする */
 .compose-switch { position: relative; display: flex; flex: 0 1 auto; gap: 8px; min-width: 0; margin: 0; padding: 4px; overflow-x: auto; list-style: none; }
@@ -278,9 +283,6 @@ button.photo-open { cursor: zoom-in; }
 @font-face { font-family: "Yomogi"; src: url("fonts/Yomogi-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
 .deco-stamps { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
 .deco-stamps .btn { margin-top: 0; }
-#deco-canvas { touch-action: none; cursor: grab; }
-/* 上のバーは iPhone 用より高いので、見本を留める位置を下げる */
-#finish-canvas, #deco-canvas { top: 68px; }
 /* 見くらべて選ぶ（大きさ・色） */
 .choice { margin-top: 14px; }
 .choice .btn { margin-top: 0; }

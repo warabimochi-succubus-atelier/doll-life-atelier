@@ -10,13 +10,10 @@
       for (const b of tabs) b.setAttribute('aria-pressed', String(b === t));
       dispatchEvent(new CustomEvent('panelchange', { detail: t.dataset.panel })); // 見本のドラッグの働きを変える（pc/compose-view.js）
       for (const p of document.querySelectorAll('.pc-tab-panel')) p.hidden = p.dataset.panel !== t.dataset.panel;
-      // 隠れていた見本（仕上げ・切り抜きの高さ）は大きさが 0 のまま描かれているので、描き直してもらう
+      // 隠れていた見本（切り抜きの高さ）は大きさが 0 のまま描かれているので、描き直してもらう
       dispatchEvent(new Event('resize'));
     });
   }
-  // 窓が狭いと並びが2段になるので、欄の中の見本を残す位置を合わせる
-  const bar = $('.compose-tabs');
-  new ResizeObserver(() => bar.parentElement.style.setProperty('--tabs', `${bar.offsetHeight}px`)).observe(bar);
 
   // ---- 注意の件数 ----
   // 全文は「大きさと向き」にあるので、ほかの操作を選んでいても気づけるように、見本の下に件数を出す
