@@ -4,6 +4,12 @@
 
 **うちの子が、生きている世界。**
 
+![外で撮った背景と、家で撮ったドールを、1枚に合成した見本](docs/images/sample-composite.jpg)
+
+![PC のアプリの合成の画面。左に見本、右に「大きさと向き」「消す・重ねる」「仕上げ」「トリミング」の操作が並ぶ](docs/images/screenshot-compose.jpg)
+
+<sub>見本の背景とドールは、説明のために描いたイラストです。大きさ・影・色は、実際のアプリが写真と撮影情報から決めたものです。 / The sample background and doll are illustrations. The size, shadow and color were set by the actual app from the photos and their metadata.</sub>
+
 ## Overview (English)
 
 **Doll Life Atelier** makes photos of the world your doll lives in, without taking the doll outside. You shoot only the background outdoors with the iPhone camera, photograph the doll at home, and composite the two into one picture.
@@ -340,6 +346,7 @@ prototypes/                 試作と検証（本体とは別）
   snow-cover/               積もった雪
   video-check/              短い動画
 docs/                       比べた案と経緯の記録（決まったことは SPECIFICATION.md が正本）
+  images/                   README に載せる見本の画像（イラスト。実写は使わない）
   history/                  開発の段階・検証・外した機能の記録と、旧構想の仕様書（参照用。実装の根拠にはしない）
 ```
 
