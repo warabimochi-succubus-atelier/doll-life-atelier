@@ -140,7 +140,6 @@ const ComposeView = (() => {
   function fillPart() {
     const up = now.layout.part === 'up';
     $('#compose-part').value = now.layout.part;
-    $('#compose-hint').textContent = up ? '左の見本をドラッグすると、ドールが動きます。切り抜きの切れ目は、写真の端の外に出します。' : '左の見本をドラッグすると、ドールが動きます。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
     $('#compose-fixed-field').hidden = $('#compose-grid-field').hidden = $('#compose-ground').hidden = $('#compose-doll-field').hidden = $('#marks-details').hidden = up;
   }
 
@@ -174,6 +173,16 @@ const ComposeView = (() => {
       ? `家でドールを撮った距離（${m(gap.home)}）が、${want}よりかなり近いため、遠近感が合わないことがあります。撮り直すときは、カメラの高さをドールに対して同じに保ち、できるだけ離れて撮ってください。`
       : big ? `家でドールを撮った距離は${m(gap.home)}、この大きさに合う距離は${m(gap.want)}です。` : `家でドールを撮った距離は${m(gap.home)}、背景のドールまでは${m(gap.far)}です。`;
     el.dataset.level = gap.near ? 'fix' : 'ok';
+  }
+
+  // ドラッグしたときの動き方の説明。足元の位置のせいで計算できない間（地平線より上など）は、動かしている途中で文が変わらないように、ふだんの説明のままにする
+  function showDragHint(p) {
+    const { part, auto } = now.layout, still = p.reason && !['horizon', 'head'].includes(p.reason);
+    const text = part === 'up' ? 'ドールが動きます。切り抜きの切れ目は、写真の端の外に出します。'
+      : !auto ? 'ドールが今の大きさのまま動きます。'
+        : still ? 'ドールが動きます。大きさを計算できないため、動かしても大きさは変わりません。'
+          : 'ドールが動きます。奥（上）へ動かすと小さく、手前（下）へ動かすと大きくなります。';
+    $('#compose-hint').textContent = `左の見本をドラッグすると、${text}`;
   }
 
   // 手前に寄せるとドール写真を引き伸ばすので、ぼやけやすい大きさになったら知らせる
@@ -239,6 +248,7 @@ const ComposeView = (() => {
       : `${byLife() ? (isReal(p) ? `実物大（${Math.round(p.life)}cm）` : `身長 ${Math.round(p.life)}cm の人の大きさ`) : ratio === 100 ? '計算どおりの大きさ' : `計算した大きさの ${ratio}%`}${up ? '' : `・ドールまで約 ${(p.distance / 100).toFixed(1)}m`}`;
     showBrief();
     fillItems();
+    showDragHint(p);
     const look = Take.match(now.set, { ...now.take, layout }).items[0];
     $('#compose-look').hidden = look.key !== 'lookDown' && !up;
     $('#compose-look').textContent = look.message;

@@ -372,7 +372,10 @@
             </div>
             <!-- 1つずつのスライダーは pc/compose-view.js が作る -->
             <div id="adjust-doll"></div>
-            <label class="check" id="compose-fixed-field"><input type="checkbox" id="compose-fixed"> 大きさを変えずに動かす</label>
+            <div id="compose-fixed-field">
+              <label class="check"><input type="checkbox" id="compose-fixed" aria-describedby="compose-fixed-hint"> 大きさを変えずに動かす</label>
+              <p class="hint" id="compose-fixed-hint">台の上に置くときや、計算した大きさが合わないときに使います。奥へ動かしても小さくなりません。</p>
+            </div>
             <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
             <div class="card" id="compose-notes" tabindex="-1">
               <h3>今の大きさと注意</h3>
