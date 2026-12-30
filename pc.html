@@ -166,10 +166,12 @@
     <section class="view" data-view="sets" hidden>
       <div class="view-head">
         <h2>うちの子撮影セット</h2>
-        <a href="#receive" class="btn btn-primary">写真を取り込む</a>
+        <div class="pc-actions">
+          <a href="#batch" class="btn">まとめて書き出す</a>
+          <a href="#receive" class="btn btn-primary">写真を取り込む</a>
+        </div>
       </div>
       <p class="hint">背景に、うちの子の写真を組み合わせて、1枚に仕上げます。新しいセットは、「写真を取り込む」で背景を選んで作ります。</p>
-      <p><a href="#batch" class="btn btn-small">まとめて書き出す</a></p>
       <ul class="sets" id="set-list"></ul>
       <p class="empty" id="set-empty" hidden>うちの子撮影セットは、まだありません。<br>「写真を取り込む」で背景を取り込むと、画角・傾き・太陽の向きを計算します。</p>
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
@@ -395,23 +397,26 @@
               <p class="compose-info warn" id="compose-match" hidden></p>
               <p class="compose-info warn" id="compose-foot" hidden></p>
             </div>
-            <div class="card" id="compose-ground">
-              <h3>地面とカメラの高さ</h3>
+            <!-- 一度決めればふだんは変えないので畳み、見出しに今の値を出す。カメラの高さが決まっていないときは、開いておく（pc/compose-view.js） -->
+            <details class="card" id="compose-ground">
+              <summary>地面とカメラの高さ：<span id="compose-ground-now"></span></summary>
               <p>背景の地面に合わせます。動かすと、地面にます目が出ます。カメラの高さと坂は、この背景を使うすべての合成に反映されます。</p>
               <p class="hint" id="ground-fixed" hidden>「大きさを変えずに動かす」を選んでいるので、ドールの大きさは変わりません。</p>
               <div class="field" id="compose-camera-field">
                 <label for="compose-camera">背景を撮ったカメラの高さ</label>
                 <select id="compose-camera" aria-describedby="compose-camera-hint"></select>
-                <div class="custom" id="compose-camera-custom" hidden>
-                  <label for="compose-camera-cm">高さ（cm）</label>
-                  <input id="compose-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-camera-error">
-                  <p class="error" id="compose-camera-error" hidden>1〜500の数値で入力してください</p>
-                </div>
                 <p class="hint" id="compose-camera-hint">「地面に立てて撮った」は、iPhone の下の端が地面に付く高さです。</p>
+              </div>
+              <div id="compose-camera-fine"></div>
+              <!-- スライダーで動かしても出るので、つまみがずれないように、スライダーの下に置く -->
+              <div class="field" id="compose-camera-custom" hidden>
+                <label for="compose-camera-cm">高さ（cm）</label>
+                <input id="compose-camera-cm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="compose-camera-error">
+                <p class="error" id="compose-camera-error" hidden>1〜500の数値で入力してください</p>
               </div>
               <div id="adjust-ground"></div>
               <p class="hint">写真から求める：<a id="compose-camera-line">側溝のふたや足跡の大きさから求める</a>・<a id="compose-slope-line">道の線から坂を求める</a></p>
-            </div>
+            </details>
             <div class="card">
               <h3>ドール写真</h3>
               <div class="field">
@@ -440,9 +445,9 @@
             </details>
             <div class="card">
               <h3>見本に出す目印</h3>
-              <label class="check"><input type="checkbox" id="compose-frame" checked> 計算した大きさの枠を表示</label>
-              <label class="check" id="compose-grid-field"><input type="checkbox" id="compose-grid"> <span id="compose-grid-label">地面のます目を表示</span></label>
-              <p class="hint">このタブを開いている間だけ出ます。書き出す画像には入りません。</p>
+              <label class="check"><input type="checkbox" id="compose-frame"> 計算した大きさの枠を出したままにする</label>
+              <label class="check" id="compose-grid-field"><input type="checkbox" id="compose-grid"> <span id="compose-grid-label">地面のます目を出したままにする</span></label>
+              <p class="hint">外しておくと、動かしている間だけ出ます。書き出す画像には入りません。</p>
             </div>
           </div>
           <div class="pc-tab-panel" data-panel="paint" hidden>
