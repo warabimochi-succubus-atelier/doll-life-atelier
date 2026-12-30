@@ -175,14 +175,15 @@
           <span id="set-lack-text"></span>
           <button type="button" class="btn btn-small" id="set-lack-go">下で補う</button>
         </div>
-        <!-- 背景とドール写真を組み合わせる場所だと分かるように、いちばん上に「背景 ＋ ドール写真」を並べる -->
-        <div class="pair">
+        <!-- 背景とドール写真を組み合わせる場所だと分かるように、いちばん上に「背景 ＋ ドール写真」を並べる。名前や計算した値は、ドール写真の下に置く -->
+        <div class="pair-set">
           <section class="pair-bg" aria-labelledby="pair-bg-title">
             <h3 id="pair-bg-title">背景</h3>
-            <img id="set-photo" class="set-photo" alt="背景写真">
+            <button type="button" class="pair-photo" id="set-photo-open" title="大きく見る"><img id="set-photo" class="set-photo" alt="背景写真を大きく見る"></button>
             <p class="note" id="set-cropped" hidden>縦横比が 4:3 ではありません。切り取った写真だと、ドールの大きさがずれることがあります。</p>
           </section>
           <span class="pair-plus" aria-hidden="true">＋</span>
+          <div>
           <section class="pair-doll" aria-labelledby="pair-doll-title">
             <h3 id="pair-doll-title">ドール写真</h3>
             <div class="pair-none" id="take-none">
@@ -197,7 +198,6 @@
               <p class="hint" id="cut-all-note"></p>
             </div>
           </section>
-        </div>
         <!-- 撮影ガイドは iPhone で使う。画面のファイル（js/set-view.js）が行き先を書き込むので、部品だけ置いて出さない -->
         <a class="btn btn-primary btn-wide" id="set-guide" hidden>撮影ガイドを開く</a>
 
@@ -270,6 +270,8 @@
         </div>
         <p class="delete-row"><button type="button" class="btn btn-danger" id="set-delete">この撮影セットを削除</button></p>
         </div>
+        </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1013,6 +1015,11 @@
     <img id="photo-large" alt="">
     <button type="button" class="btn" id="photo-save">ファイルに保存</button>
     <button type="button" class="btn" id="photo-close" autofocus>閉じる</button>
+  </dialog>
+
+  <dialog id="set-photo-dialog" class="photo-dialog" aria-label="背景写真">
+    <img id="set-photo-large" alt="背景写真">
+    <button type="button" class="btn" id="set-photo-close" autofocus>閉じる</button>
   </dialog>
 
   <dialog id="source-dialog" class="photo-dialog" aria-label="切り抜く前のドール写真">
