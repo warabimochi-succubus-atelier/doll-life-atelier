@@ -45,6 +45,7 @@ const ComposeView = (() => {
   let now = null;
   let zoom = 1, center = null; // 見本の倍率と、拡大しているときの画面の中心（背景の画素。全体を出しているときは null）
   let frame = 0, saveTimer = null, result = null;
+  let groundSet = null; // 前に開いた撮影セットの id
 
   // ---- 読み込み ----
 
@@ -66,6 +67,10 @@ const ComposeView = (() => {
     fill();
     setZoom(1);
     $('#compose-body').hidden = false;
+    // 「地面とカメラの高さ」は、高さが決まっていなければ開き、別の撮影セットに移ったら畳む。同じ撮影セットの中では、開け閉めをそのままにする
+    if (Shot.cameraUnset(s.set)) $('#compose-ground').open = true;
+    else if (s.set.id !== groundSet) $('#compose-ground').open = false;
+    groundSet = s.set.id;
     update(false);
     if (panel === 'crop') setCropping(true);
     kept.clear();
@@ -463,8 +468,8 @@ const ComposeView = (() => {
         x.stroke();
       }
     }
-    $('#compose-grid-label').textContent = `地面のます目を表示${grid ? `（1ます ${grid.size}cm）` : ''}`;
-    if (sizing && $('#compose-frame').checked && now.placed.frame) {
+    $('#compose-grid-label').textContent = `地面のます目を出したままにする${grid ? `（1ます ${grid.size}cm）` : ''}`;
+    if (sizing && ($('#compose-frame').checked || frameTimer) && now.placed.frame) {
       Pad.stroke(x, 1.5 / v.k, () => { now.placed.frame.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); });
     }
     if (PICKS[painting]) {
@@ -1042,6 +1047,7 @@ const ComposeView = (() => {
     // アップは、下を背景の外へはみ出させる。全身も、足元を写真の外まで出して手前に寄せられる（止める所は Compose.lowest。Scene.place が決める）
     const below = layout.part === 'up' ? now.placed.height * 0.9 : Infinity;
     const foot = { x: clamp(p.x, 0, set.width), y: clamp(p.y, 0, set.height + below) };
+    showFrame();
     layout.foot = layout.part !== 'up' && layout.auto ? Compose.onGround(foot, set) : foot; // 大きさを変えずに動かすときは、台の上などにも置けるように止めない
     update();
   }
@@ -1272,7 +1278,7 @@ const ComposeView = (() => {
   }
 
   // ---- 大きさと向きのスライダー ----
-  // 切り替えずに、すべて並べる。get・set はスライダーの値、step はボタン1回分（by は −1 か 1）、shown は出すときの条件、
+  // 切り替えずに、すべて並べる。title は見出しを変えるときの名前、get・set はスライダーの値、step はボタン1回分（by は −1 か 1）、shown は出すときの条件、
   // ground は「地面とカメラの高さ」に置く項目（アップでは枠ごと隠す）、grid は動かしている間に地面のます目を出す項目
   const round = (v, unit) => Math.round(v / unit) * unit;
   const slopePart = (key) => Shot.slopeParts(now.set.slope)[key];
@@ -1287,18 +1293,23 @@ const ComposeView = (() => {
     { key: 'factor', label: '大きさ', range: [-2, 2, 0.01], get: () => Math.log2(now.layout.factor), set: (v) => setFactor(Math.abs(v) < 0.03 ? 1 : 2 ** v), step: (by) => setFactor(Math.round(now.layout.factor * 100 + by) / 100), text: () => `${Math.round(now.layout.factor * 100)}%`, hint: '計算した大きさからの微調整です。大きく違うときは、先にカメラの高さを合わせてください。' }, // 100% の近くでは 100% にそろえる
     { key: 'distance', label: '距離（カメラからドールまで）', shown: () => now.layout.part !== 'up' && now.layout.auto && now.placed.distance !== null, grid: true, get range() { const [near, far] = Compose.distances(now) ?? [100, 1000]; return [Math.log(near), Math.log(Math.max(far, now.placed.distance ?? 0)), 0.005]; }, get: () => Math.log(now.placed.distance ?? 100), set: (v) => setDistance(Math.exp(v)), step: (by) => setDistance(now.placed.distance * 1.03 ** by), text: () => (now.placed.distance === null ? '' : now.placed.distance < 100 ? `約 ${Math.round(now.placed.distance)}cm` : `約 ${(now.placed.distance / 100).toFixed(1)}m`), hint: '左へ動かすと手前に寄り、腰から上、胸から上へと大きく写ります。' },
     { key: 'rotation', label: '回転', range: [-45, 45, 0.5], get: () => now.layout.rotation, set: setRotation, step: (by) => setRotation(now.layout.rotation + by * 0.5), text: () => `${now.layout.rotation > 0 ? '+' : ''}${now.layout.rotation}°`, hint: '傾きは自動で合わせてあります。必要なときだけ動かします。' },
-    { key: 'camera', label: 'カメラの高さ', ground: true, grid: true, range: [Math.log(5), Math.log(200), 0.005], get: () => Math.log(now.set.cameraHeight), set: (v) => setHeight(Math.round(Math.exp(v))), step: (by) => setHeight(clamp(Math.round(now.set.cameraHeight) + by, ...Shot.CAMERA_HEIGHT_RANGE)), text: () => `${now.set.cameraHeight}cm`, hint: '高くするとドールは小さく、低くすると大きくなります。ます目の大きさを、道や物と見比べてください。' },
+    { key: 'camera', label: 'カメラの高さ', title: '高さを細かく合わせる', ground: true, grid: true, range: [Math.log(5), Math.log(200), 0.005], get: () => Math.log(now.set.cameraHeight), set: (v) => setHeight(Math.round(Math.exp(v))), step: (by) => setHeight(clamp(Math.round(now.set.cameraHeight) + by, ...Shot.CAMERA_HEIGHT_RANGE)), text: () => `${now.set.cameraHeight}cm`, hint: '高くするとドールは小さく、低くすると大きくなります。ます目の大きさを、道や物と見比べてください。' },
     slopeItem('forward', '坂（奥へ）', '奥へ上る坂は右、奥へ下る坂は左へ動かします。'),
     slopeItem('right', '坂（右へ）', '右へ上る坂は右、右へ下る坂は左へ動かします。ます目が地面に沿うように合わせてください。'),
     { key: 'surface', label: '置く面の高さ', ground: true, grid: true, get range() { return [0, Math.max(100, now.layout.surfaceHeight), 1]; }, get: () => now.layout.surfaceHeight, set: setSurface, step: (by) => setSurface(clamp(now.layout.surfaceHeight + by, ...Compose.SURFACE_RANGE)), text: () => `${now.layout.surfaceHeight}cm`, hint: 'ベンチや石の上に置くときの、地面からの高さです。地面に置くなら 0cm にします。' },
   ];
   // 「大きさ」の中身。身長で決められるときは、倍率の代わりに身長（cm）で動かす
   const LIFE = { label: '大きさ（何cmの人として立たせるか）', range: [Math.log(Life.RANGE[0]), Math.log(Life.RANGE[1]), 0.005], get: () => Math.log(now.placed.life), set: (v) => { const cm = Math.exp(v), real = Life.body(now.layout, now.doll); setLife(Math.abs(cm / real - 1) < 0.02 ? 0 : Math.round(cm)); }, step: (by) => setLife(clamp(Math.round(now.placed.life) + by, ...Life.RANGE)), text: () => `${Math.round(now.placed.life)}cm`, hint: '100cm で小さな子ども、160cm で人の等身大くらいです。ドールの実際の身長に合わせると、実物大になります。' }; // 実際の身長の近くでは、実物大にそろえる
-  let gridTimer = null, sliding = false, slideFoot = null; // slideFoot：動かし始めの足元。大きさなどを変える途中で、寄せすぎとして戻した足元を、戻したままにしない
+  let gridTimer = null, frameTimer = null, sliding = false, slideFoot = null; // slideFoot：動かし始めの足元。大きさなどを変える途中で、寄せすぎとして戻した足元を、戻したままにしない
   const control = (item) => (item.key === 'factor' && byLife() ? LIFE : item);
 
-  // 地面に関わる値を動かしている間と、その少し後まで、ます目を出す
-  function showGrid(item) {
+  // 動かしている間と、その少し後まで、目印を出す。計算した大きさの枠はどの項目でも、ます目は地面に関わる項目で出す
+  function showFrame() {
+    clearTimeout(frameTimer);
+    frameTimer = setTimeout(() => { frameTimer = null; if (now) draw(); }, 1500);
+  }
+  function showMarks(item) {
+    showFrame();
     if (!item.grid) return;
     clearTimeout(gridTimer);
     gridTimer = setTimeout(() => { gridTimer = null; if (now) draw(); }, 1500);
@@ -1310,15 +1321,15 @@ const ComposeView = (() => {
     const button = (textContent, by, what) => {
       const b = el('button', { type: 'button', className: 'btn', textContent, id: `${id}-${by < 0 ? 'less' : 'more'}` });
       b.setAttribute('aria-label', `${item.label}を少し${what}`);
-      b.addEventListener('click', () => { if (now) { showGrid(item); control(item).step(by); } });
+      b.addEventListener('click', () => { if (now) { showMarks(item); control(item).step(by); } });
       return b;
     };
     const box = el('div', { className: 'adjust' }, el('div', { className: 'adjust-head' }, name, value), el('div', { className: 'adjust-row' }, button('−', -1, '減らす'), input, button('＋', 1, '増やす')), hint);
     const row = { item, box, name, value, hint, input, held: false }; // held：つまみを動かしている間
-    input.addEventListener('input', () => { if (now) { if (!sliding) slideFoot = now.layout.foot; sliding = row.held = true; now.layout.foot = slideFoot; showGrid(item); control(item).set(Number(input.value)); } });
+    input.addEventListener('input', () => { if (now) { if (!sliding) slideFoot = now.layout.foot; sliding = row.held = true; now.layout.foot = slideFoot; showMarks(item); control(item).set(Number(input.value)); } });
     input.addEventListener('change', () => { sliding = row.held = false; if (now) { fillItems(); flush(); settle(); } });
     for (const type of ['pointerup', 'pointercancel']) input.addEventListener(type, () => { sliding = row.held = false; settle(); }); // 元の位置に戻して離すと change が来ない
-    $(item.ground ? '#adjust-ground' : '#adjust-doll').append(box);
+    $(item.key === 'camera' ? '#compose-camera-fine' : item.ground ? '#adjust-ground' : '#adjust-doll').append(box);
     return row;
   });
   function fillItems() {
@@ -1328,11 +1339,13 @@ const ComposeView = (() => {
       const c = control(item), [min, max, step] = c.range;
       if (!held) { Object.assign(input, { min, max, step }); input.value = c.get(); } // 動かしている間は、つまみを指からずらさない
       input.setAttribute('aria-valuetext', c.text());
-      name.textContent = c.label;
+      name.textContent = c.title ?? c.label;
       value.textContent = c.text();
       hint.textContent = c.hint;
     }
     $('#ground-fixed').hidden = now.layout.auto;
+    const { set, layout } = now;
+    $('#compose-ground-now').textContent = [`${set.cameraHeight}cm${Shot.cameraUnset(set) ? '（仮）' : ''}`, Shot.slopeSay(set.slope), ...(layout.surfaceHeight ? [`置く面 ${layout.surfaceHeight}cm`] : [])].join('・');
   }
   $('#compose-grid').addEventListener('change', draw);
   $('#compose-camera').addEventListener('change', (e) => {

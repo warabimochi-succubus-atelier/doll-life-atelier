@@ -112,6 +112,8 @@ fieldset.field legend { margin-bottom: 4px; padding: 0; font-size: 14px; color: 
 .field label { display: block; margin-bottom: 4px; font-size: 14px; color: var(--ink-2); }
 .field input, .field select, .field textarea { width: 100%; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .field input[aria-invalid=true] { border-color: var(--bad); }
+/* スライダーは、文字の欄の枠と余白を付けず、ほかのスライダーと同じ色にする */
+.field input[type=range] { padding: 0; border: 0; background: none; accent-color: var(--accent); }
 /* 日時の入力欄は、iPhone の Safari では独自の見た目と幅を持つので、ほかの欄にそろえる */
 .field input[type=datetime-local] { -webkit-appearance: none; appearance: none; text-align: left; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
