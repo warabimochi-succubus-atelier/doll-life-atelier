@@ -84,7 +84,6 @@
         <div class="pc-actions">
           <button type="button" class="btn btn-small" id="show-receive" hidden>iPhone 用の QR コードを出す</button>
           <button type="button" class="btn btn-small" id="reload">読み直す</button>
-          <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>一覧の写真をすべて消す</button>
         </div>
       </div>
       <p class="hint">iPhone から受け取った写真と、この PC にある写真（エクスプローラーなど）を並べて、うちの子撮影セットに取り込みます。</p>
@@ -128,6 +127,7 @@
           <button type="button" data-base="background" aria-pressed="true">背景から、合うドール写真を探す</button>
           <button type="button" data-base="doll" aria-pressed="false">ドール写真から、合う背景を探す</button>
         </div>
+        <button type="button" class="btn btn-small btn-danger" id="delete-all" disabled>一覧の写真をすべて消す</button>
       </div>
 
       <div class="pc-columns" id="columns" data-base="background" hidden>
@@ -507,7 +507,7 @@
                 <button type="button" class="btn btn-small" id="fg-edit" aria-pressed="false">選ぶ</button>
                 <button type="button" class="btn btn-small" id="fg-close" hidden disabled>囲みを閉じる</button>
                 <button type="button" class="btn btn-small" id="fg-undo" disabled>1つ戻す</button>
-                <button type="button" class="btn btn-small" id="fg-clear">すべて消す</button>
+                <button type="button" class="btn btn-small" id="fg-clear" disabled>選んだ所をすべて取り消す</button>
               </div>
               <p class="hint" id="fg-hint" role="status" hidden></p>
               <p class="error" id="fg-error" role="alert" hidden>前景を保存できませんでした。端末の空き容量を確かめてください。</p>
@@ -542,7 +542,7 @@
                 <button type="button" class="btn btn-small" id="pane-edit" aria-pressed="false">選ぶ</button>
                 <button type="button" class="btn btn-small" id="pane-close" hidden disabled>囲みを閉じる</button>
                 <button type="button" class="btn btn-small" id="pane-undo" disabled>1つ戻す</button>
-                <button type="button" class="btn btn-small" id="pane-clear">すべて消す</button>
+                <button type="button" class="btn btn-small" id="pane-clear" disabled>選んだ所をすべて取り消す</button>
               </div>
               <p class="hint" id="pane-hint" role="status" hidden></p>
               <div id="pane-body" hidden>
@@ -601,8 +601,8 @@
                 <progress id="depth-progress" max="1" value="0" hidden></progress>
                 <div class="tools"><button type="button" class="btn btn-small" id="depth-run">奥行きを推定する</button></div>
               </div>
-              <div id="sharp-box">
-                <h4>くっきり残す</h4>
+              <details id="sharp-box">
+                <summary>くっきり残す<span id="sharp-now" hidden>（なぞった所あり）</span></summary>
                 <p>ぼかしたくない草や物を、左の見本でなぞって残します。</p>
                 <div class="field">
                   <label for="sharp-mode">塗り方</label>
@@ -622,7 +622,7 @@
                 </div>
                 <p class="hint" id="sharp-hint" hidden>左の見本の、ぼかさずに残したい所をなぞります。くっきり残す所は黄色で示します。終わったら「なぞり終える」を押します。</p>
                 <p class="error" id="sharp-error" role="alert" hidden>くっきり残す所を保存できませんでした。端末の空き容量を確かめてください。</p>
-              </div>
+              </details>
             </div>
           </div>
           <div class="pc-tab-panel" data-panel="crop" hidden>
