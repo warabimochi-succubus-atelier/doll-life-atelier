@@ -46,9 +46,9 @@ const BatchView = (() => {
     $('#batch-list').replaceChildren(...items.map((item) => {
       item.box = el('input', { type: 'checkbox' });
       item.box.addEventListener('change', fill);
-      item.image = el('img', { alt: '' });
+      item.sample = el('span', { className: 'batch-wait', textContent: '見本を準備しています…' }); // 見本を描いたら画像に替える
       item.state = el('span', { className: 'batch-state' });
-      return el('li', {}, el('label', { className: 'batch-item' }, item.image, el('span', { className: 'batch-name' }, item.box, el('span', { textContent: item.name })), item.state));
+      return el('li', {}, el('label', { className: 'batch-item' }, item.sample, el('span', { className: 'batch-name' }, item.box, el('span', { textContent: item.name })), item.state));
     }));
     $('#batch-rest').textContent = rest ? `切り抜きがまだか、合成の画面でまだ開いていないドール写真 ${rest} 枚は、出していません。` : '';
     $('#batch-where').textContent = folder() ? '「書き出す」を押すと、保存先のフォルダを選びます。' : '終わったら、1つの zip にまとめて保存します。';
@@ -58,12 +58,18 @@ const BatchView = (() => {
     drawSamples(ticket);
   }
 
+  function showSample(item, url) {
+    const image = el('img', { src: url, alt: '' });
+    item.sample.replaceWith(image);
+    item.sample = image;
+  }
+
   // 見本を上から順に描く。書き出しが始まったら止める（どちらもメモリを多く使うため）
   async function drawSamples(ticket) {
     for (const id of [...samples.keys()]) if (!items.some((i) => i.take.id === id)) { URL.revokeObjectURL(samples.get(id).url); samples.delete(id); }
     for (const item of items) {
       const { set, take } = item, key = `${take.updatedAt}/${set.updatedAt}`, old = samples.get(take.id);
-      if (old?.key === key) { item.image.src = old.url; continue; }
+      if (old?.key === key) { showSample(item, old.url); continue; }
       if (ticket !== opening || job) return;
       let s = null;
       try {
@@ -75,10 +81,10 @@ const BatchView = (() => {
         c.width = c.height = 0;
         if (old) URL.revokeObjectURL(old.url);
         samples.set(take.id, { key, url: URL.createObjectURL(blob) });
-        item.image.src = samples.get(take.id).url;
+        showSample(item, samples.get(take.id).url);
       } catch (e) {
         console.error(e);
-        item.state.textContent = '見本を描けませんでした';
+        item.sample.textContent = '見本を描けませんでした';
       } finally { if (s) Scene.close(s); }
       await new Promise((r) => setTimeout(r));
     }

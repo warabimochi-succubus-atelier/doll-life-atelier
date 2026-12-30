@@ -30,7 +30,13 @@ const ComposeSwitch = (() => {
     const box = $('#compose-switch'), here = box.querySelector('[aria-current]');
     if (here) box.scrollLeft = here.offsetLeft - (box.clientWidth - here.offsetWidth) / 2;
   }
-  new ResizeObserver(center).observe($('#compose-switch')); // 窓の幅や、隣の要約の長さで、並びの幅が変わったとき
+  // 並びの幅が変わったら送り直す。自分で送ったあとは、隣の要約の長さで幅が変わっても戻さず、窓の幅が変わったときだけ送り直す
+  let sent = false, width = innerWidth; // sent：この写真を開いてから、自分で並びを送ったか
+  for (const type of ['wheel', 'pointerdown', 'keydown']) $('#compose-switch').addEventListener(type, () => { sent = true; }, { passive: true });
+  new ResizeObserver(() => {
+    if (!sent || width !== innerWidth) center();
+    width = innerWidth;
+  }).observe($('#compose-switch'));
 
   async function render() {
     const take = current, mine = ++turn;
@@ -40,6 +46,7 @@ const ComposeSwitch = (() => {
     const box = $('#compose-switch'), few = takes.length < 2;
     box.hidden = few;
     box.replaceChildren(...(few ? [] : takes.map((t, i) => el('li', {}, item(t, i)))));
+    sent = false;
     center();
     if (moved) $('#compose-switch [aria-current]')?.focus({ preventScroll: true });
     moved = false;

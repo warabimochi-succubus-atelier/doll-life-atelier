@@ -370,9 +370,11 @@ button.photo-open { cursor: zoom-in; }
 .batch-item { display: grid; gap: 6px; height: 100%; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
 .batch-item:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .batch-item img { width: 100%; aspect-ratio: 1; border-radius: 8px; object-fit: contain; background: var(--bg); }
+.batch-wait { display: grid; place-items: center; aspect-ratio: 1; padding: 8px; border-radius: 8px; background: var(--bg); color: var(--ink-2); font-size: 13px; text-align: center; }
 .batch-name { display: flex; align-items: center; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
 .batch-name input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 .batch-state { color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
 #batch-list + .hint, .field + .hint:has(#batch-where) { margin-top: 12px; }
+#batch-run { margin-top: 16px; }
 #batch-progress { display: block; width: 100%; margin-top: 12px; }
 #batch-result { margin-top: 8px; font-size: 14px; }
