@@ -11,7 +11,7 @@ const ReceiveView = (() => {
 
   // received：受け取った写真（背景とドール写真）。sets・takes：撮影セットと、保存したドール写真（一覧には出さない。写真をどの撮影セットに取り込んだかを探す）
   // files：PC のファイルから加えた写真。写しをアプリに保存する（pc/inbox.js）。元のファイルは変えも消しもしない
-  // 1枚の写真：{ key, kind（background / doll。分からなければ null で、消すことだけができる）, name, info, width, height, manual, blob, url, set（背景を取り込んだ撮影セット。まだなら null）, inSets（ドール写真を加えた撮影セット）, received, file（PC のファイルの { name, size, lastModified }。iPhone から受け取った写真にはない） }
+  // 1枚の写真：{ key, kind（background / doll。分からなければ null で、消すことだけができる）, name, info, width, height, manual, blob（PC のファイルだけ。iPhone から受け取った写真は、取り込むときに読む）, url, set（背景を取り込んだ撮影セット。まだなら null）, inSets（ドール写真を加えた撮影セット）, received, file（PC のファイルの { name, size, lastModified }。iPhone から受け取った写真にはない） }
   let received = [], files = [], sets = [], takes = [], online = false, busy = false;
   let pick = { background: null, doll: null }; // 選んだ写真の key
   // 基準（doll：ドール写真から合う背景を探す / background：背景から合うドール写真を探す）。基準でないほうの一覧を合う順に並べる。
@@ -35,15 +35,35 @@ const ReceiveView = (() => {
   const shows = (type) => type === 'image/jpeg' || type === 'image/png'; // HEIC は Chrome・Edge で表示できない
 
   // 一覧に出す縮小画像。元の写真（数 MB）をそのまま並べると、選ぶたびの描き直しが遅くなる
-  async function small(blob, type, max) {
-    try { return url(await Photo.thumbnail(await Photo.decode(blob), type, max)); } catch (e) { console.error(e); return null; }
+  // width・height：正しい向きでの画素数（分からなければ null）
+  const SMALL = 480;
+  async function small(blob, { width, height }) {
+    if (!(Math.max(width, height) > SMALL)) return Photo.thumbnail(await Photo.decode(blob)); // 大きさが分からないか、小さい写真
+    // ひらくのと縮めるのを一度に行う（元の大きさでひらいてから縮めるより速い）。縦横比が変わらないように、長いほうの辺だけを決める
+    const bitmap = await createImageBitmap(blob, { [width > height ? 'resizeWidth' : 'resizeHeight']: SMALL, resizeQuality: 'medium' });
+    try { return await Photo.thumbnail(bitmap); } finally { bitmap.close(); }
   }
 
-  async function readPhoto(p) {
-    const blob = await Receive.file(p.name);
-    const info = shooting(await blob.arrayBuffer());
-    return { key: `r:${p.name}`, kind: p.kind, name: p.name, info, ...size(info), manual: {}, blob, url: shows(p.type) ? await small(blob, 'image/jpeg') : null, received: p.received };
+  const READING = 6; // 同時に読む、受け取った写真の数
+
+  // 受け取った写真を読む。saved：前に作った縮小画像と撮影情報（名前 → 値）。使えれば、元の写真は読まない
+  async function readPhoto(p, saved = null) {
+    let made = saved?.get(p.name);
+    if (!Receive.usable(made, p, APP_VERSION)) {
+      const blob = await Receive.file(p.name);
+      const info = shooting(await blob.arrayBuffer());
+      made = { name: p.name, bytes: p.bytes, received: p.received, version: APP_VERSION, info, thumb: null };
+      let failed = false;
+      if (shows(p.type)) try { made.thumb = await small(blob, size(info)); } catch (e) { console.error(e); failed = true; }
+      // 保存できなくても、一覧には出せる（次に開いたときに作り直す）
+      if (!failed) Inbox.received.put(made).catch((e) => console.error(e));
+    }
+    return { key: `r:${p.name}`, kind: p.kind, name: p.name, info: made.info, ...size(made.info), manual: {}, url: made.thumb ? url(made.thumb) : null, received: p.received };
   }
+  // 元の写真
+  const original = async (p) => p.blob ?? Receive.file(p.name);
+  // 一覧から消えた写真の、縮小画像と撮影情報を消す。消せなくても、次に開いたときに消す
+  const forget = async (names) => { if (names.length) try { await Inbox.received.remove(names); } catch (e) { console.error(e); } };
 
   // 同時に count 件ずつ処理する（大きな写真を一度に全部ひらくと、メモリを使いすぎる）
   async function inTurn(items, count, work, progress) {
@@ -163,8 +183,11 @@ const ReceiveView = (() => {
       const { photos, folder } = await Receive.list();
       const reading = (n, all) => progress(`受け取った写真を読み込んでいます…（${n} / ${all}）`, n / all);
       const main = photos.filter(Receive.listed);
+      const saved = new Map((await Inbox.received.list().catch((e) => { console.error(e); return []; })).map((r) => [r.name, r]));
+      const names = new Set(main.map((p) => p.name));
+      await forget([...saved.keys()].filter((n) => !names.has(n)));
       if (main.length) reading(0, main.length);
-      const list = await inTurn(main, 3, readPhoto, reading);
+      const list = await inTurn(main, READING, (p) => readPhoto(p, saved), reading);
       received = list;
       online = true;
       $('#server-state').textContent = `iPhone から写真を受け取れます。届いた写真は、自動でここに並びます。置き場所：${folder}`;
@@ -197,7 +220,9 @@ const ReceiveView = (() => {
       if (!online) { await load(); return; } // あとから受け取りが始まった
       const d = Receive.changes(received, photos);
       if (!d.added.length && !d.gone.length) return;
-      const list = await inTurn(d.added, 3, readPhoto, () => {});
+      const list = await inTurn(d.added, READING, (p) => readPhoto(p), () => {});
+      if (stale()) return;
+      await forget(d.gone);
       if (stale()) return;
       for (const name of d.gone) { cards.delete(`r:${name}`); bigs.delete(`r:${name}`); }
       received = [...received.filter((p) => !d.gone.includes(p.name)), ...list];
@@ -458,7 +483,7 @@ const ReceiveView = (() => {
     for (const [i, doll] of dolls.entries()) {
       progress(dolls.length > 1 ? `取り込んでいます…（${i + 1} / ${dolls.length}）` : '取り込んでいます…');
       try {
-        const take = await Imports.take(setId, doll.blob, true, Receive.source(doll)); // 元の写真も保存する（アプリの中で切り抜くのに使う）
+        const take = await Imports.take(setId, await original(doll), true, Receive.source(doll)); // 元の写真も保存する（アプリの中で切り抜くのに使う）
         added.push(take.id);
         dispatchEvent(new CustomEvent('takesaved', { detail: take.id }));
       } catch (e) { console.error(e); failed.push({ doll, text: e.userMessage || '取り込めませんでした。' }); }
@@ -477,7 +502,7 @@ const ReceiveView = (() => {
     try {
       let set = bg.set;
       if (!set) {
-        set = await Imports.background(bg.blob, bg.name, Receive.source(bg));
+        set = await Imports.background(await original(bg), bg.name, Receive.source(bg));
         await readSets(); // 取り込んでいる間も、選んだ組に出しておく
       }
       const { added, failed } = await addDolls(set.id, dolls, tell);
@@ -639,6 +664,7 @@ const ReceiveView = (() => {
       if (p.file && p.url) URL.revokeObjectURL(p.url);
     }
     received = received.filter((p) => !gone.has(p));
+    forget([...gone].filter((p) => !p.file).map((p) => p.name));
     files = files.filter((p) => !gone.has(p));
     dropMissing();
     done = null;

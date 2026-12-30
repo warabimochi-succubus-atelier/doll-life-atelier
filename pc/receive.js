@@ -31,6 +31,10 @@ const Receive = (() => {
     };
   }
 
+  // 保存してある縮小画像と撮影情報 saved が、受け取った写真 p のものとして使えるか。
+  // version：アプリの版。版が変わったら、撮影情報の読み方や縮小画像の作り方も変わったかもしれないので、作り直す
+  const usable = (saved, p, version) => Boolean(saved && saved.name === p.name && saved.bytes === p.bytes && saved.received === p.received && saved.version === version);
+
   // PC のファイルを一覧に加えるとき、まだ加えていないものだけを返す。have：加えてあるファイル [{ kind, file }]
   const fileKey = (kind, f) => JSON.stringify([kind, f.name, f.size, f.lastModified]);
   function newFiles(have, kind, files) {
@@ -61,6 +65,7 @@ const Receive = (() => {
     removeOutbox: (name) => call(`/outbox/${at(name)}`, { method: 'DELETE' }),
     listed,
     changes,
+    usable,
     newFiles,
     source,
     setOf,

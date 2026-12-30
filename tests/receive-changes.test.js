@@ -45,3 +45,11 @@ test('ドール写真を加えた撮影セットを探す。いくつもの撮�
   assert.deepEqual(ids([{ setId: 1, source }, { setId: 3, source }, { setId: 3, source }, { setId: 2 }]), [1, 3]);
   assert.deepEqual(ids([{ setId: 9, source }]), []); // 消した撮影セット
 });
+
+test('保存した縮小画像は、同じ写真で、同じ版のアプリが作ったものだけを使う', () => {
+  const p = { name: 'a.jpg', bytes: 10, received: '2024-06-21T15:30:00+09:00' }, saved = { ...p, version: '1' };
+  assert.equal(Receive.usable(saved, p, '1'), true);
+  assert.equal(Receive.usable(undefined, p, '1'), false);
+  assert.equal(Receive.usable(saved, p, '2'), false);
+  for (const change of [{ name: 'b.jpg' }, { bytes: 11 }, { received: null }]) assert.equal(Receive.usable(saved, { ...p, ...change }, '1'), false);
+});

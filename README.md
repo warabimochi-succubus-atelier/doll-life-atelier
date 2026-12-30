@@ -226,7 +226,7 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   repair.js                 新旧のファイルが混ざって止まったときの開き直し
   receive-view.js           写真を取り込む画面（受け取った写真と PC のファイル、組み合わせの候補、撮影セットでドール写真を選ぶ窓）
   receive.js                受け取りサーバーとのやり取り
-  inbox.js                  PC のファイルから加えた写真の写しの保存（一覧に残す）
+  inbox.js                  PC のファイルから加えた写真の写しと、受け取った写真の縮小画像の保存
   guide-qr-view.js          iPhone の撮影ガイドを入れる QR コード
   line-view.js              写真に線を引く画面
   take-view.js              ドール写真のダイアログ
