@@ -132,7 +132,7 @@ const Scene = (() => {
   // 書き出す画像の大きさ
   const box = (s) => Compose.outputSize(Crop.fit(s.layout.crop, s.set));
 
-  // 書き出す画像のうち、スタンプと文字の下（写真）を描く。このあと Deco.items を重ねる。x は、書き出す画像の画素で描けるように変換したコンテキスト
+  // 書き出す画像を描く。x は、書き出す画像の画素で描けるように変換したコンテキスト
   function compose(x, s, layers, b) {
     const crop = Crop.fit(s.layout.crop, s.set);
     x.save();
@@ -146,7 +146,7 @@ const Scene = (() => {
     x.restore();
   }
 
-  // 見本：背景の area（背景の画素）の範囲を、canvas いっぱいに描く。s は状態の写し（置き方を変えたもの）でよい。スタンプ・文字は付けない
+  // 見本：背景の area（背景の画素）の範囲を、canvas いっぱいに描く。s は状態の写し（置き方を変えたもの）でよい
   function sample(s, canvas, area) {
     place(s);
     const x = canvas.getContext('2d');
@@ -164,13 +164,11 @@ const Scene = (() => {
       const x = c.getContext('2d');
       if (!x) throw new Error('context');
       const [bg, cut] = [await Photo.decode(bgBlob), await Photo.decode(cutBlob)];
-      await Promise.all(Object.values(Deco.FONTS).map((f) => document.fonts.load(`${f.weight} 32px ${f.family}`))).catch(() => {});
       // 切り抜きは、書き出す画像の中での大きさまで縮めてから処理する
       const [ma, mb] = s.placed.matrix, cutScale = Math.min(1, Math.hypot(ma, mb) * (b.width / crop.width) * k);
       layers = Layers.create({ bg, bgSize: s.set, cut, cutSize: s.take.cutout, box: s.fullBox, cutScale, shadowEdge: SHADOW_EXPORT });
       if (k < 1) x.setTransform(k, 0, 0, k, 0, 0);
       compose(x, s, layers, b);
-      Deco.items(x, b, Deco.of(s.layout));
       // Canvas から作る画像には、元の写真の撮影情報（位置情報など）は入らない
       const blob = await new Promise((resolve) => c.toBlob(resolve, type, quality));
       if (!blob || blob.type !== type) throw new Error('toBlob');

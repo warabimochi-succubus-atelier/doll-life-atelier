@@ -132,7 +132,6 @@ pc/                         PC のアプリの画面。sw.js のキャッシュ�
   cutout-settings-view.js   設定の「機械学習での切り抜き」（PC に入れて使うアプリだけ）
   backup-view.js            設定の「データの控え」
   pc.css                    広い画面向けのスタイル
-  fonts/                    飾りの文字の書体（Zen Maru Gothic と Yomogi。ライセンスは *-OFL.txt）
 css/style.css               スタイル（ライト / ダーク、スマホは下にタブ）
 js/app-info.js              アプリの名前（変えるときはここ）
 js/version.js               アプリの版（画面の表示と Service Worker のキャッシュ名に使う）
@@ -159,7 +158,7 @@ js/align.js                 切り抜きが、元の写真のどこにあった�
 js/tint.js                  背景とドール写真の色から、合成の色温度の初めの値を推し量る計算
 js/texture.js               ドールのくっきり具合を背景に合わせる計算（質感のなじませ。輪郭ごとぼかす）
 js/stand.js                 切り抜きに残った、丸い台のスタンドを消す計算
-js/deco.js                  飾り（ドールの縁取り、手書き風のスタンプと文字）の形・描き方
+js/deco.js                  ドールの縁取りの形
 js/doll-view.js             ドールの一覧と登録の画面
 js/settings-view.js         設定の画面
 js/about-view.js            「このアプリについて」の窓（左上のアプリ名から開く）
