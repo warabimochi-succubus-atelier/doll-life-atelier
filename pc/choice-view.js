@@ -1,23 +1,41 @@
 // 合成の「見くらべて選ぶ」：大きさ・色・影・逆光のなじませを変えた見本を並べ、いちばん自然に見えるものを選んでもらう。候補の決め方は js/choose.js
 (() => {
   const $ = (s) => document.querySelector(s);
-  const THUMB = 520; // 見本の長辺（画素）
+  const THUMB = 520, LARGE = 1000; // 見本の長辺（画素）。大きく出すときは LARGE まで細かく描く
+  const SMALL = 110; // 低い窓でも、見本の高さをこれより小さくしない（はみ出す分はスクロールする）
   const keep = (v, min, max) => Math.min(max, Math.max(min, v));
 
   // 1つの画面を組み立てる。部品の id は `${name}-choose` などにそろえる
   //   start(s) … 初めの状態、options(state) … 並べる候補 { value, label, name, now }（null は空き）、pick(state, value) … 選んだ後の状態
   //   area(s, options, state) … 見本に写す範囲（背景の画素）、change(s, value, state) … 値を変えた合成の状態の写し
-  //   apply(value, state) … 選んだ値を合成に入れる、read(s, state) … 今の値（選ぶ前に戻すため）、restore(read の値) … 選ぶ前に戻す（なければ apply）
-  //   same(read の値, value, state) … 変わっていないか。state.first は、開いたときの value
+  //   apply(value, state) … 選んだ値を合成に入れる、same(s, value, state) … 変わっていないか。state.first は、開いたときの value
   //   hint(state) … 見本の並び方の説明（回によって変わるときだけ）
-  function setup({ name, start, options, pick, area, change, apply, read, restore = apply, same, hint }) {
+  function setup({ name, start, options, pick, area, change, apply, same, hint }) {
     const at = (part) => $(`#${name}-${part}`), dialog = at('dialog'), list = at('options');
     let s = null, state = null, past = []; // s：開いたときの合成の状態、past：前の回の候補（1つ前に戻るため）
-    let undo = null; // 選ぶ前の値 { id, value }
     let drawing = 0;
 
     const open = () => dialog.open && ComposeView.current() === s;
-    const forget = () => { undo = null; at('undo').hidden = true; };
+
+    // 見本を、窓に収まるいちばん大きい大きさにする。縦横に並べるもの（grid）は3列、ほかは見本の形に合う列の数を選ぶ
+    let shape = null; // 見本の縦横 { width, height }
+    function fit() {
+      const first = list.querySelector('.choice-option');
+      if (!first || !shape) return 0;
+      const count = list.children.length, set = (cols, w) => { list.style.setProperty('--cols', cols); list.style.setProperty('--w', `${w}px`); };
+      set(1, 1);
+      const gap = parseFloat(getComputedStyle(list).columnGap), side = first.offsetWidth - first.clientWidth + 2 * parseFloat(getComputedStyle(first).paddingLeft);
+      const below = first.offsetHeight - first.firstChild.offsetHeight; // 見本の下の文と余白
+      const width = list.clientWidth, height = innerHeight - 32 - (dialog.scrollHeight - list.offsetHeight) - 4;
+      const sizes = (list.classList.contains('grid') ? [3] : [1, 2, 3, 4, 5]).filter((cols) => cols <= Math.max(3, count)).map((cols) => {
+        const rows = Math.ceil(count / cols), w = (width - gap * (cols - 1)) / cols - side, h = Math.max(SMALL, (height - gap * (rows - 1)) / rows - below);
+        return { cols, w: Math.floor(Math.min(w, (h * shape.width) / shape.height)) };
+      });
+      const best = sizes.reduce((a, b) => (b.w > a.w ? b : a));
+      set(best.cols, best.w);
+      return best.w;
+    }
+    addEventListener('resize', () => { if (dialog.open) fit(); });
 
     async function show() {
       const ticket = ++drawing, cells = options(state), a = area(s, cells, state), k = THUMB / Math.max(a.width, a.height);
@@ -33,6 +51,9 @@
       });
       list.replaceChildren(...items.map((i) => i.box));
       if (hint) at('hint').textContent = hint(state);
+      shape = a;
+      const large = keep((fit() * devicePixelRatio) / a.width, k, LARGE / Math.max(a.width, a.height));
+      for (const { canvas } of items) if (canvas) Object.assign(canvas, { width: Math.round(a.width * large), height: Math.round(a.height * large) });
       at('back').hidden = !past.length;
       for (const { canvas, o } of items) {
         if (!o) continue;
@@ -54,21 +75,11 @@
     at('back').addEventListener('click', () => { if (past.length) { state = past.pop(); show(); } });
     at('cancel').addEventListener('click', () => dialog.close());
     at('done').addEventListener('click', () => {
-      const before = open() && read(s, state);
-      if (before && !same(before, state.value, state)) {
-        undo = { id: s.take.id, value: before };
-        apply(state.value, state);
-        at('undo').hidden = false;
-      }
+      if (open() && !same(s, state.value, state)) apply(state.value, state); // 選ぶ前には、見本の上の「元に戻す」で戻せる
       dialog.close();
     });
     dialog.addEventListener('close', () => { if (dialog.open) return; drawing++; list.replaceChildren(); s = null; }); // 知らせは遅れて届くことがある。もう開き直していれば何もしない
     addEventListener('hashchange', () => { if (dialog.open) dialog.close(); });
-    at('undo').addEventListener('click', () => {
-      if (undo && ComposeView.current()?.take.id === undo.id) restore(undo.value);
-      forget();
-    });
-    addEventListener('composechange', () => { if (undo && ComposeView.current().take.id !== undo.id) forget(); }); // 別の写真を開いた
   }
 
   // ---- 大きさ ----
@@ -102,8 +113,6 @@
     },
     change(s, value, state) { setTo(s, state, value); return s; },
     apply: (value, state) => ComposeView.setSize(state.real ? { life: value } : { factor: value }),
-    read: ({ set, doll, layout: { life, lifeAuto, factor } }) => ({ layout: { life, lifeAuto, factor }, keep: Life.kept(doll, set) }),
-    restore: (before) => ComposeView.setSize(before),
     // まだ選んでいないときは、同じ大きさでも「選んだ」ことを残す
     same: ({ layout }, value, state) => !(state.real && layout.lifeAuto) && near(value * 1000, state.first * 1000),
   });
@@ -138,8 +147,7 @@
     area: (s) => upper(s, BUST),
     change: (s, { brightness, warmth }) => ({ ...s, finish: { ...s.finish, brightness, warmth } }),
     apply: (value) => ComposeView.setFinish(value),
-    read: (s) => ({ brightness: s.finish.brightness, warmth: s.finish.warmth, touched: Boolean(s.touched) }),
-    same: Choose.sameColor,
+    same: (s, value) => Choose.sameColor(s.finish, value),
   });
 
   // ---- 影 ----
@@ -171,8 +179,7 @@
     },
     change: (s, value) => ({ ...s, finish: { ...s.finish, ...value } }),
     apply: (value) => ComposeView.setFinish(value),
-    read: (s, { value }) => ({ ...Object.fromEntries(Object.keys(value).filter((key) => key in s.finish).map((key) => [key, s.finish[key]])), touched: Boolean(s.touched) }),
-    same: Choose.sameValues,
+    same: (s, value) => Choose.sameValues(s.finish, value),
   });
   addEventListener('composechange', () => { $('#shadow-choice').hidden = !shaded(ComposeView.current()); });
 
@@ -195,8 +202,7 @@
     area: (s) => upper(s, FACE),
     change: (s, value) => ({ ...s, finish: { ...s.finish, ...value } }),
     apply: (value) => ComposeView.setFinish(value),
-    read: (s, { value }) => ({ ...Object.fromEntries(Object.keys(value).map((key) => [key, s.finish[key]])), touched: Boolean(s.touched) }),
-    same: Choose.sameValues,
+    same: (s, value) => Choose.sameValues(s.finish, value),
   });
   // 順光と分かっている写真では出さない
   addEventListener('composechange', () => { $('#backlight-choice').hidden = edgeOf(ComposeView.current()) === false; });
