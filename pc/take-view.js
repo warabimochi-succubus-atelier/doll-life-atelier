@@ -112,7 +112,7 @@ const TakeView = (() => {
     if (!t.cutout) return;
     const found = await FootCut.find(t);
     if (take?.id !== t.id || cutKey !== mine) return;
-    const text = Take.cutNote(found, t.layout?.part ?? null);
+    const text = t.layout?.upper ? '' : Take.cutNote(found, t.layout?.part ?? null); // 手前に寄せて足元が写真の外にあれば、切れていてよい
     $('#cutout-cut').textContent = text;
     $('#cutout-cut').hidden = !text;
   }

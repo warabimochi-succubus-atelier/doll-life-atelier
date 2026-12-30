@@ -241,6 +241,51 @@ test('背景の距離と家で撮った距離：半分より近ければ知ら�
   assert.equal(Compose.distanceGap(200, null), null);
 });
 
+test('手前に寄せる：足元は写真の下の外まで出せて、大きくなりすぎる所と見えなくなる所で止まる', () => {
+  const set = { ...makeSet(-2), cameraHeight: 160 }, H = set.height;
+  const state = (changes, d = { height: 160 }) => ({ set, take: makeTake(0), doll: d, layout: layoutFor(set, changes), box });
+  const tall = state({}), y = Compose.lowest(tall), at = (s, foot) => Compose.place({ ...s, layout: { ...s.layout, foot } });
+  assert.ok(y > H * 2, `${y}`);
+  const r = at(tall, { x: 1512, y });
+  assert.ok(r.computed <= H * 3.5 + 2);
+  assert.ok(Compose.apply(r.matrix, marks.top).y <= H * 0.85 + 2);
+  // 実物大の小さいドールは、足元が写真の中にあるときと、あまり変わらない所で止まる（見えなくならない）
+  const small = state({}, { height: 40 }), low = Compose.lowest(small);
+  assert.ok(low >= H && low < y);
+  if (low > H) assert.ok(Compose.apply(at(small, { x: 1512, y: low }).matrix, marks.top).y <= H * 0.85 + 2);
+  // 寄せた後に小さくすると、見える所まで戻す。写真の中の足元は変えない
+  assert.deepEqual(plain(Compose.keepNear(state({ foot: { x: 1512, y } }, { height: 40 }))), { x: 1512, y: low });
+  assert.deepEqual(plain(Compose.keepNear(state({ foot: { x: 5, y: H } }))), { x: 5, y: H });
+  // 大きさを変えずに動かすときも、上端が見える所まで
+  const fixed = state({ auto: false, base: H });
+  near(Compose.lowest(fixed), H * 1.85, 2);
+});
+
+test('距離で動かす：指定した距離になり、範囲の外では止まる', () => {
+  for (const [pitch, roll, x] of [[-2, 0, 1512], [-8, 3, 700]]) {
+    const set = { ...makeSet(pitch, roll), cameraHeight: 160 }, s = { set, take: makeTake(0), doll: { height: 160 }, layout: layoutFor(set, { foot: { x, y: 4032 * 0.9 } }), box };
+    const [close, far] = Compose.distances(s), at = (d) => { const foot = Compose.atDistance(s, d); return { foot, d: Compose.place({ ...s, layout: { ...s.layout, foot } }).distance }; };
+    assert.ok(close < 100 && far > 1000, `${close} ${far}`);
+    for (const d of [close * 1.2, 150, 400, 1000]) near(at(d).d, d, d * 0.001);
+    assert.ok(at(150).foot.y > 4032 && at(400).foot.y < at(150).foot.y);
+    near(at(1).d, close, close * 0.1); // 左右の傾きがあると、止まる所が左右の位置で少し変わる
+  }
+  const set = makeSet(-2);
+  assert.equal(Compose.distances({ set, take: makeTake(0), doll, layout: layoutFor(set, { part: 'up' }), box }), null);
+});
+
+test('足元が写真の外に出たら、写っている部分の真ん中で見下ろす角度を比べる', () => {
+  const set = { ...makeSet(0), cameraHeight: 160 }, take = { ...makeTake(0), cutout: size }, H = set.height;
+  const layout = layoutFor(set, { foot: { x: 1512, y: H * 2 } }), s = { set, take, doll: { height: 160 }, layout, box };
+  const { Shot } = load(), u = Compose.upperOf(s, Compose.place(s));
+  near(u.y, H * 0.75, 2); // 頭のてっぺんはカメラと同じ高さなので、写真の真ん中から下に写る
+  near(u.share, 1 / 3, 0.01);
+  const look = Compose.lookDown({ set, take: { ...take, layout: { ...layout, upper: u } } });
+  assert.ok(look.bg < Compose.lookDown({ set, take: { ...take, layout } }).bg);
+  near(look.bg, Math.atan((H * 0.25) / Shot.resolve(set).f) / RAD, 0.1);
+  assert.equal(Compose.upperOf({ ...s, layout: layoutFor(set) }, Compose.place({ ...s, layout: layoutFor(set) })), null);
+});
+
 test('撮影ガイドでドールを置く位置を決めていれば、合成の初めの足元にする', () => {
   assert.deepEqual(plain(Compose.initial({ ...size, spot: { x: 100, y: 3000 } }).foot), { x: 100, y: 3000 });
   assert.deepEqual(plain(Compose.initial(size).foot), { x: 1512, y: 4032 * 0.92 });

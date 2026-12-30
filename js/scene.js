@@ -116,8 +116,11 @@ const Scene = (() => {
 
   // 置き方（s.layout）から、置いた大きさと変換を決めて s.placed に入れる
   function place(s) {
+    s.layout.foot = Compose.keepNear(s);
     const p = Compose.place(s);
     s.placed = p;
+    const upper = Compose.upperOf(s, p);
+    if (upper) s.layout.upper = upper; else delete s.layout.upper;
     if (s.layout.auto && p.computed) s.layout.base = p.computed; // 連動を外したときや計算できない位置に動かしたときに、大きさが急に変わらないように
     if (s.window) {
       s.light = Pane.face(p.matrix, s.layout.marks);
