@@ -315,19 +315,22 @@ button.photo-open { cursor: zoom-in; }
 .choice > p { margin: 0; }
 .choice > .choice-title { margin-bottom: 8px; font-size: 14px; font-weight: 700; }
 .choice > .hint { margin-top: 8px; }
-.choice > .btn:first-of-type { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.choice > .btn { border-color: var(--accent); color: var(--accent); font-weight: 700; }
 .choice .ic { width: 20px; height: 20px; margin-right: 8px; }
 .card .choice + .slider { margin-top: 14px; }
 .card .adjust-row .btn { margin-top: 0; }
 .card .adjust-row + .hint { margin-top: 0; }
 .choice .btn { margin-top: 0; }
-.choice-dialog { width: min(1500px, calc(100vw - 32px)); }
-.choice-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 14px; }
+.finish-act { margin-top: 12px; }
+.finish-act .btn { margin-top: 0; }
+.finish-act .hint { margin-top: 4px; }
+.choice-dialog { width: min(1800px, calc(100vw - 32px)); }
+.choice-options { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 10px; margin-top: 14px; } /* --cols と --w（見本の幅）は pc/choice-view.js が決める */
 .choice-option { display: grid; gap: 4px; justify-items: center; align-content: start; padding: 6px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
 .choice-option:hover, .choice-option:focus-visible { border-color: var(--accent); }
 .choice-option.now { border-color: var(--primary-line); }
-.choice-option canvas { max-width: 100%; max-height: calc(100vh - 330px); border-radius: 6px; }
-.choice-options.grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.choice-option canvas { width: var(--w, 100%); height: auto; border-radius: 6px; }
+.choice-options.grid { gap: 8px; }
 .grid .choice-option { padding: 4px; }
 /* 丸い台を消す：台の色（肌に近いベージュ）も白い服も見分けられる地の色にする */
 .stand { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -346,7 +349,6 @@ button.photo-open { cursor: zoom-in; }
 .stand-samples .good { stroke: #5fe08a; stroke-width: 4; }
 .stand-samples .bad { stroke: #f0605d; stroke-width: 4; }
 #stand-canvas { display: block; width: min(100%, calc((100vh - 385px) * var(--ratio, 1))); min-height: 200px; aspect-ratio: var(--ratio, 1); margin: 10px auto 0; border-radius: 10px; background: #34505c; cursor: crosshair; touch-action: none; }
-.grid .choice-option canvas { max-height: max(110px, calc((100vh - 390px) / 3)); }
 /* まとめて書き出す */
 .batch-item { display: grid; gap: 6px; height: 100%; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
 .batch-item:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }

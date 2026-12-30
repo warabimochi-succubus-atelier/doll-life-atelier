@@ -106,7 +106,7 @@ const ComposeView = (() => {
     if (now) for (const c of [now.bg, now.cut, now.eraseShown, now.eraseImage?.canvas, now.sharpShown]) if (c) c.width = c.height = 0; // iPhone の Safari が Canvas のメモリを早く返すように
     now = null;
     kept.clear();
-    for (const name of ['finish', 'erase', 'sharp']) forgetBefore(name);
+    for (const name of ['erase', 'sharp']) forgetBefore(name);
     cancelAnimationFrame(frame);
     frame = 0;
     closeResult();
@@ -349,7 +349,7 @@ const ComposeView = (() => {
     if (now.window && to.pane && JSON.stringify(to.pane) !== JSON.stringify(paneValues(now.window))) { Object.assign(now.window, to.pane); savePickSoon('pane'); }
     now.touched = Boolean(to.finish);
     now.finish = to.finish ?? Scene.initialFinish(now, layout);
-    for (const name of ['finish', 'erase', 'sharp']) forgetBefore(name);
+    for (const name of ['erase', 'sharp']) forgetBefore(name);
     fill();
     for (const t of Object.keys(PICKS)) showPick(t);
     update();
@@ -511,9 +511,9 @@ const ComposeView = (() => {
     draw();
   }
 
-  // ---- 「すべて戻す」「初めの値に戻す」などの直後の「元に戻す」 ----
+  // ---- 「すべて戻す」の直後の「元に戻す」 ----
   // 押す前の値を1つだけ覚え、同じ物を次に変えたときと、画面を離れたときに忘れる
-  const before = {}; // 'finish'・'erase'・'sharp' → 押す前の値
+  const before = {}; // 'erase'・'sharp' → 押す前の値
   function remember(name, value) { before[name] = value; $(`#${name}-undo`).hidden = false; }
   function forgetBefore(name) { delete before[name]; $(`#${name}-undo`).hidden = true; }
 
@@ -1362,7 +1362,6 @@ const ComposeView = (() => {
       input.addEventListener('input', () => {
         if (!now) return;
         now.finish[key] = Number(input.value);
-        forgetBefore('finish');
         now.touched = true;
         showValue(key);
         update();
@@ -1427,7 +1426,7 @@ const ComposeView = (() => {
     notes.light.textContent = [color, edge].filter(Boolean).join(' ');
     notes.light.hidden = !color && !edge;
     const blur = !finish.blur ? ''
-      : !finish.blurDepth ? '前の版で保存した仕上げなので、背景全体を同じ強さでぼかしています。「初めの値に戻す」と、足元はくっきり、遠くほどぼかすようになります。'
+      : !finish.blurDepth ? '前の版で保存した仕上げなので、背景全体を同じ強さでぼかしています。上の「仕上げをすべて初めの値に戻す」を押すと、足元はくっきり、遠くほどぼかすようになります。'
         : Depth.plan({ set, layout, height: placed.height, map: now.depthMap }, finish.blur) ? '背景のぼかしは、推定した奥行きから、足元と同じ距離をくっきり残し、遠くほど強くかけます。ドールのすぐ後ろの草や物も、その距離に合わせてぼけます。残したい所は、下の「くっきり残す」でなぞります。'
         : Finish.depth({ set, layout, height: placed.height }, finish.blur) ? '背景のぼかしは、足元と同じ距離をくっきり残し、遠くほど強くかけます（地面の傾きから決めています）。ドールのすぐ後ろの草や物がぼけるときは、下の「くっきり残す」でなぞるか、奥行きを推定します。'
           : layout.part === 'up' ? 'アップでは、背景全体を同じ強さでぼかします。'
@@ -1518,7 +1517,6 @@ const ComposeView = (() => {
   $('#finish-source').addEventListener('change', (e) => {
     if (!now) return;
     now.finish.shadowSource = e.target.value;
-    forgetBefore('finish');
     now.touched = true;
     if (e.target.value === 'manual') {
       // 初めて選んだときは、太陽の影と同じ向きと長さから始める。影のない仕上げ（夜など）では、濃さも付ける
@@ -1534,21 +1532,12 @@ const ComposeView = (() => {
     for (const key of ['shadowTo', 'shadowLong']) hide(key, source !== 'manual');
   }
   $('#finish-reset').addEventListener('click', () => {
-    const old = { finish: { ...now.finish }, touched: now.touched };
     now.finish = Scene.initialFinish(now, now.layout);
     now.touched = false;
-    remember('finish', old);
     fillFinish();
     update();
   });
-  $('#finish-undo').addEventListener('click', () => {
-    if (!now || !before.finish) return;
-    Object.assign(now, before.finish);
-    forgetBefore('finish');
-    fillFinish();
-    update();
-  });
-  $('#finish-plain').addEventListener('click', () => { remember('finish', { finish: { ...now.finish }, touched: now.touched }); Object.assign(now.finish, Finish.NEUTRAL); now.touched = true; fillFinish(); update(); });
+  $('#finish-plain').addEventListener('click', () => setFinish(Finish.NEUTRAL));
 
   // ---- 切り抜きの印 ----
 
@@ -1610,7 +1599,7 @@ const ComposeView = (() => {
   addEventListener('resize', draw);
 
   // ---- ドールの縁取り ----
-  // 仕上げのタブに置くが、値は置き方（layout.deco）に持つ。「初めの値に戻す」「元の色にする」では変えない
+  // 仕上げのタブに置くが、値は置き方（layout.deco）に持つ。「仕上げをすべて初めの値に戻す」「色と光の調整をなくす」では変えない
 
   const OUTLINE = { outline: ['#outline-kind', Deco.OUTLINES], outlineColor: ['#outline-color', Deco.COLORS], outlineWidth: ['#outline-width', Deco.WIDTHS] };
   function fillOutline() {
@@ -1695,17 +1684,12 @@ const ComposeView = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
   // current：開いている合成の状態（開いていなければ null）。見くらべて選ぶ（pc/choice-view.js）と丸い台を消す（pc/stand-view.js）が使う
-  // setSize：大きさを決めて、スライダーに出す（見くらべて選ぶ。pc/choice-view.js）。{ life：見立ての身長 cm } か { factor：倍率 } か、選ぶ前の値 { layout, keep：ドールが覚えていた身長 }
-  const setSize = ({ life, factor, layout, keep }) => {
-    if (layout) { Object.assign(now.layout, layout); keepLife(keep); update(); } else if (life) setLife(life); else setFactor(factor);
-  };
-  // setFinish：仕上げの値（渡したものだけ）を決めて、スライダーに出す。touched は、仕上げを手で変えたものとして保存するか。
-  // 選ぶ前に戻すときは選ぶ前のまま（false）を渡すが、その間にほかの仕上げを変えていれば、変えたものとして保存する
-  function setFinish({ touched = true, ...values }) {
+  // setSize：大きさを決めて、スライダーに出す（見くらべて選ぶ。pc/choice-view.js）。{ life：見立ての身長 cm } か { factor：倍率 }
+  const setSize = ({ life, factor }) => { if (life) setLife(life); else setFactor(factor); };
+  // setFinish：仕上げの値（渡したものだけ）を決めて、スライダーに出す
+  function setFinish(values) {
     Object.assign(now.finish, values);
-    forgetBefore('finish');
-    const first = Scene.initialFinish(now, now.layout);
-    now.touched = touched || Object.keys(first).some((k) => now.finish[k] !== first[k]);
+    now.touched = true;
     fillFinish();
     update();
   }
