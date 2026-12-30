@@ -56,7 +56,7 @@
 .pc-col-doll .pc-photo > img, .pick-main .pc-photo > img { object-fit: contain; } /* ドールの顔や足が切れないように、写真全体を見せる */
 .pc-photo-box { position: relative; flex: 1; min-width: 0; }
 .pc-photo-box .pc-photo { height: 100%; }
-.pc-photo-box .pc-photo-text { padding-bottom: 40px; } /* 下の「一覧から消す」と重ねない */
+.pc-photo-box .pc-photo-text { padding-bottom: 48px; } /* 下の「一覧から消す」と重ねない */
 .pc-drop { position: absolute; right: 8px; bottom: 8px; }
 .pc-photo-text { flex: 1; display: grid; gap: 2px; }
 .pc-photo-name { font-weight: 700; overflow-wrap: anywhere; }
@@ -175,6 +175,12 @@ button.photo-open { cursor: zoom-in; }
 }
 /* 撮影セット・ドール・設定の一覧は、読みやすい幅に収める */
 .pc [data-view="dolls"], .pc [data-view="settings"] { max-width: 760px; }
+/* 設定は、広い窓では2列に並べて、なるべく1画面に収める（左の列を上から下へ、次に右の列） */
+@media (min-width: 1100px) {
+  .pc [data-view="settings"] { max-width: none; columns: 2; column-gap: 20px; }
+  [data-view="settings"] > .view-head { column-span: all; margin-bottom: 16px; }
+  [data-view="settings"] > .card { break-inside: avoid; margin: 0 0 16px; }
+}
 .pc .sets { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 /* 撮影セット：背景とドール写真の組。一覧は1枚ずつ、開いた画面は「背景 ＋ ドール写真」を上に大きく並べる */
 .pc #set-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
