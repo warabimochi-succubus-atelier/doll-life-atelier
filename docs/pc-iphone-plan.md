@@ -1,6 +1,6 @@
 # iPhone と PC の分担：仕様を書き直す案
 
-2026年12月18日。決めたことは SPECIFICATION.md（「iPhone と PC の役割」「自分の PC への写真の送信」「5. 写真の行き来」「システム構成」「PC への移行」）と CLAUDE.md に入れた。仕様の正本は SPECIFICATION.md で、この文書は比べた案と経緯の記録として残す。USER_MANUAL.md は、画面を変えるとき（進め方の 5〜7）に書き直す。
+2026年12月18日。決めたことは SPECIFICATION.md（「iPhone と PC の役割」「自分の PC への写真の送信」「5. 写真の行き来」「システム構成」）と CLAUDE.md に入れた（段階の記録は [history/roadmap.md](history/roadmap.md) の「PC への移行」）。仕様の正本は SPECIFICATION.md で、この文書は比べた案と経緯の記録として残す。USER_MANUAL.md は、画面を変えるとき（進め方の 5〜7）に書き直す。
 
 この文書にある「ドール → 背景」の順は、2026年12月23日に外した（SPECIFICATION.md の「外した機能」）。
 
