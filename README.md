@@ -158,7 +158,6 @@ js/align.js                 切り抜きが、元の写真のどこにあった�
 js/tint.js                  背景とドール写真の色から、合成の色温度の初めの値を推し量る計算
 js/texture.js               ドールのくっきり具合を背景に合わせる計算（質感のなじませ。輪郭ごとぼかす）
 js/stand.js                 切り抜きに残った、丸い台のスタンドを消す計算
-js/deco.js                  ドールの縁取りの形
 js/doll-view.js             ドールの一覧と登録の画面
 js/settings-view.js         設定の画面
 js/about-view.js            「このアプリについて」の窓（左上のアプリ名から開く）
