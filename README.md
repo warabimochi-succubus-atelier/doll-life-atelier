@@ -36,7 +36,7 @@ The app, the manual and the specification are in Japanese.
 
 - 仕様：[SPECIFICATION.md](SPECIFICATION.md)（正本）
 - 作業ルール：[CLAUDE.md](CLAUDE.md)
-- 比べた案と経緯：[docs/](docs/)、旧構想「Doll Motion Atelier」の仕様書は [docs/history/](docs/history/)
+- 比べた案と経緯：[docs/](docs/)、開発の段階・検証・外した機能の記録と、旧構想「Doll Motion Atelier」の仕様書は [docs/history/](docs/history/)
 - 試作と検証：[prototypes/](prototypes/)（本体とは別。結果は、それぞれの README か仕様書にあります）
 
 ### 起動
@@ -232,7 +232,7 @@ prototypes/                 試作と検証（本体とは別）
   snow-cover/               積もった雪
   video-check/              短い動画
 docs/                       比べた案と経緯の記録（決まったことは SPECIFICATION.md が正本）
-  history/                  旧構想の仕様書（参照用。実装の根拠にはしない）
+  history/                  開発の段階・検証・外した機能の記録と、旧構想の仕様書（参照用。実装の根拠にはしない）
 ```
 
 ## ライセンス

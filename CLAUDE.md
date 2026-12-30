@@ -3,7 +3,7 @@
 ## 仕様書
 
 - 仕様の正本はこのリポジトリの [SPECIFICATION.md](SPECIFICATION.md)。機能の追加・変更の前に必ず確認する。
-- `docs/history/` の旧仕様書（Doll Motion Atelier。3Dスキャン前提の旧構想）は経緯の記録であり、実装の根拠にしない。
+- `docs/history/` は経緯の記録（開発の段階・検証・外した機能と、3Dスキャン前提の旧構想 Doll Motion Atelier の仕様書）であり、実装の根拠にしない。済んだ段階や外した機能のくわしい経緯は、SPECIFICATION.md でなくここに書く。
 - 実装で仕様を変える場合は、SPECIFICATION.md も同じ変更で更新する。画面の操作や文を変えたら [USER_MANUAL.md](USER_MANUAL.md) も直す。
 
 ## 方針（変えない前提）
@@ -28,7 +28,7 @@
 
 ## 構成
 
-- MVP の機能は実装済み（ドール登録、撮影セット、写真の線での補助、撮影ガイド、照合、合成、書き出し）。GitHub Pages で main をそのまま公開している（push すると反映される）。MVP の範囲は SPECIFICATION.md の「開発ロードマップ」、ファイル構成は [README.md](README.md) を参照。iPhone のアプリの入口は `index.html`、PC のアプリの入口は `pc.html`（画面は `pc/`、Electron の外側は `electron/`）。PC への移行は終わっていて、段階の記録は「開発ロードマップ」の「PC への移行」。
+- MVP の機能は実装済み（ドール登録、撮影セット、写真の線での補助、撮影ガイド、照合、合成、書き出し）。GitHub Pages で main をそのまま公開している（push すると反映される）。MVP の範囲は `docs/history/roadmap.md`、ファイル構成は [README.md](README.md) を参照。iPhone のアプリの入口は `index.html`、PC のアプリの入口は `pc.html`（画面は `pc/`、Electron の外側は `electron/`）。PC への移行は終わっていて、段階の記録は `docs/history/roadmap.md` の「PC への移行」。
 - `js/` のファイルは通常のスクリプト（ES モジュールではない）。1ファイルに1つの定数（`Exif`・`Camera` など）を作る。計算のファイルは画面（DOM）に依存させない。
 - 起動: `python tools/dev-server.py` → http://localhost:8766/（iPhone でカメラやセンサーを使うときは `--https`）
 - テスト: `node --test tests/`（追加のパッケージ不要）。`js/` の計算を変えたら実行する。受け取りサーバー（`tools/receive/`）を変えたら `python -m unittest discover -s tools/receive` も、開発用サーバー（`tools/dev-server.py`）を変えたら `python -m unittest discover -s tools` も実行する。main への push とプルリクエストでは GitHub Actions がすべてを動かす（`.github/workflows/test.yml`）。公開（GitHub Pages）はテストの結果を待たない。
