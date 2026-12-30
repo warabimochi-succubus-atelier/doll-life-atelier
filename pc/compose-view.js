@@ -148,7 +148,6 @@ const ComposeView = (() => {
     $('#compose-custom-cm').value = layout.customHeight ?? '';
     $('#compose-custom-error').hidden = true;
     fillFinish();
-    fillOutline();
   }
 
   // 写っている範囲で変わる、画面の文と欄
@@ -290,7 +289,7 @@ const ComposeView = (() => {
   }
 
   // ---- 元に戻す・やり直す ----
-  // 合成で変えたことを、1回の操作ごとに覚える（合成を開いている間だけ）：置き方・トリミング・縁取り（layout）、仕上げ、写っているドール、
+  // 合成で変えたことを、1回の操作ごとに覚える（合成を開いている間だけ）：置き方・トリミング（layout）、仕上げ、写っているドール、
   // 消した所・くっきり残す所・手前に重ねる所・窓の中。
   // カメラの高さと坂は撮影セットの値だが、この画面で変えた分は同じように戻す（ほかの合成にも、戻した値が反映される）
   const SET_KEYS = ['cameraHeight', 'cameraChosen', 'slope'];
@@ -1613,25 +1612,6 @@ const ComposeView = (() => {
   $('#marks-reset').addEventListener('click', () => { now.layout.marks = { top: now.auto.top, foot: now.auto.foot }; update(); });
   $('#marks-details').addEventListener('toggle', draw);
   addEventListener('resize', draw);
-
-  // ---- ドールの縁取り ----
-  // 仕上げのタブに置くが、値は置き方（layout.deco）に持つ。「仕上げをすべて初めの値に戻す」「色と光の調整をなくす」では変えない
-
-  const OUTLINE = { outline: ['#outline-kind', Deco.OUTLINES], outlineColor: ['#outline-color', Deco.COLORS], outlineWidth: ['#outline-width', Deco.WIDTHS] };
-  function fillOutline() {
-    const deco = Deco.of(now.layout);
-    for (const [key, [id]] of Object.entries(OUTLINE)) $(id).value = deco[key];
-    $('#outline-color').disabled = $('#outline-width').disabled = !Deco.hasOutline(deco);
-  }
-  for (const [key, [id, table]] of Object.entries(OUTLINE)) {
-    $(id).append(...Object.entries(table).map(([value, t]) => el('option', { value, textContent: t.label })));
-    $(id).addEventListener('change', () => {
-      if (!now) return;
-      now.layout.deco = { ...now.layout.deco, ...Deco.of(now.layout), [key]: $(id).value }; // 前の版のスタンプ・文字の値は、使わないが消しもしない
-      fillOutline();
-      update();
-    });
-  }
 
   // ---- 書き出し ----
 
