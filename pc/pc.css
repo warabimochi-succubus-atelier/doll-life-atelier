@@ -222,7 +222,7 @@ button.photo-open { cursor: zoom-in; }
 .pc-left .compose-info { margin-top: 8px; }
 .pc-left .tools { margin-top: 8px; }
 .pc-tabs { flex-wrap: wrap; overflow: visible; margin-bottom: 8px; }
-.pc-tab-panel > .card:first-child, .pc-tab-panel > .adjust:first-child { margin-top: 0; }
+.pc-tab-panel > .card:first-child { margin-top: 0; }
 /* 共有の画面は iPhone で使う */
 .pc #export-share { display: none; }
 #compose-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 8px; }

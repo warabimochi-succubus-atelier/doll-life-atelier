@@ -362,20 +362,23 @@
           <button type="button" class="btn btn-primary" id="export-open"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V3.5M7.5 8L12 3.5 16.5 8M4 14.5v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>書き出す</button>
           </div>
           <div class="pc-tab-panel" data-panel="size">
-            <p class="hint" id="compose-hint"></p>
-            <div class="choice">
-              <p class="choice-title">大きさに迷ったら</p>
-              <button type="button" class="btn" id="size-choose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
-              <p class="hint">ドールを何cmの人として立たせるか、見本を並べて選びます。選んだ身長は、家の中と外で別々に覚え、次に加える写真の初めの大きさにもなります。</p>
-              <p class="hint" id="size-guess" hidden>この写真では大きさを計算できないので、今は仮の大きさです。ここで合わせてください。</p>
+            <div class="card">
+              <h3>ドールの位置・大きさ・向き</h3>
+              <p class="hint" id="compose-hint"></p>
+              <div class="choice">
+                <p class="choice-title">大きさに迷ったら</p>
+                <button type="button" class="btn" id="size-choose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
+                <p class="hint">ドールを何cmの人として立たせるか、見本を並べて選びます。選んだ身長は、家の中と外で別々に覚え、次に加える写真の初めの大きさにもなります。</p>
+                <p class="hint" id="size-guess" hidden>この写真では大きさを計算できないので、今は仮の大きさです。ここで合わせてください。</p>
+              </div>
+              <!-- 1つずつのスライダーは pc/compose-view.js が作る -->
+              <div id="adjust-doll"></div>
+              <div id="compose-fixed-field">
+                <label class="check"><input type="checkbox" id="compose-fixed" aria-describedby="compose-fixed-hint"> 大きさを変えずに動かす</label>
+                <p class="hint" id="compose-fixed-hint">台の上に置くときや、計算した大きさが合わないときに使います。奥へ動かしても小さくなりません。</p>
+              </div>
+              <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
             </div>
-            <!-- 1つずつのスライダーは pc/compose-view.js が作る -->
-            <div id="adjust-doll"></div>
-            <div id="compose-fixed-field">
-              <label class="check"><input type="checkbox" id="compose-fixed" aria-describedby="compose-fixed-hint"> 大きさを変えずに動かす</label>
-              <p class="hint" id="compose-fixed-hint">台の上に置くときや、計算した大きさが合わないときに使います。奥へ動かしても小さくなりません。</p>
-            </div>
-            <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
             <div class="card" id="compose-notes" tabindex="-1">
               <h3>今の大きさと注意</h3>
               <p class="compose-info" id="compose-info"></p>
