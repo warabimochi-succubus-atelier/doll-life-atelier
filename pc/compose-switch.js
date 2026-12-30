@@ -25,6 +25,13 @@ const ComposeSwitch = (() => {
     return a;
   }
 
+  // 開いている写真が見える所まで、並びを横に送る
+  function center() {
+    const box = $('#compose-switch'), here = box.querySelector('[aria-current]');
+    if (here) box.scrollLeft = here.offsetLeft - (box.clientWidth - here.offsetWidth) / 2;
+  }
+  new ResizeObserver(center).observe($('#compose-switch')); // 窓の幅や、隣の要約の長さで、並びの幅が変わったとき
+
   async function render() {
     const take = current, mine = ++turn;
     const takes = await Store.takes(take.setId).catch((e) => { console.error(e); return []; });
@@ -33,11 +40,8 @@ const ComposeSwitch = (() => {
     const box = $('#compose-switch'), few = takes.length < 2;
     box.hidden = few;
     box.replaceChildren(...(few ? [] : takes.map((t, i) => el('li', {}, item(t, i)))));
-    const here = box.querySelector('[aria-current]');
-    if (here) {
-      box.scrollLeft = here.offsetLeft - (box.clientWidth - here.offsetWidth) / 2;
-      if (moved) here.focus({ preventScroll: true });
-    }
+    center();
+    if (moved) $('#compose-switch [aria-current]')?.focus({ preventScroll: true });
     moved = false;
     dispatchEvent(new Event('resize')); // 見本の大きさが変わるので、描き直させる
   }

@@ -86,7 +86,6 @@
           <button type="button" class="btn btn-small" id="reload">読み直す</button>
         </div>
       </div>
-      <p class="hint">iPhone から受け取った写真と、この PC にある写真（エクスプローラーなど）を並べて、うちの子撮影セットに取り込みます。</p>
       <!-- 開いてすぐの読み込み中。一覧が出るまでのあいだ、動いていることが分かるように出す -->
       <div class="pc-reading card" id="received-loading" role="status">
         <span class="pc-spinner" aria-hidden="true"></span>
@@ -171,7 +170,7 @@
           <a href="#receive" class="btn btn-primary">写真を取り込む</a>
         </div>
       </div>
-      <p class="hint">背景に、うちの子の写真を組み合わせて、1枚に仕上げます。新しいセットは、「写真を取り込む」で背景を選んで作ります。</p>
+      <p class="hint">新しいセットは、「写真を取り込む」で背景を選んで作ります。</p>
       <ul class="sets" id="set-list"></ul>
       <p class="empty" id="set-empty" hidden>うちの子撮影セットは、まだありません。<br>「写真を取り込む」で背景を取り込むと、画角・傾き・太陽の向きを計算します。</p>
       <p class="error" id="set-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
@@ -199,7 +198,7 @@
               <p>この背景に立たせる、うちの子の写真を選びます。<br>背景に合う順に並ぶので、見くらべて選べます。</p>
               <button type="button" class="btn btn-primary" id="take-pick">ドール写真を選ぶ</button>
             </div>
-            <p class="hint" id="take-next" hidden>写真を押すと、合成に進みます。マウスを合わせると、切り抜く前の写真も見られます。切り抜きのやり直しや削除は「⋯」から行います。</p>
+            <p class="hint" id="take-next" hidden>写真を押すと、合成に進みます。切り抜きのやり直しや削除は「⋯」から行います。</p>
             <ul class="sets" id="take-list"></ul>
             <div class="pair-cut">
               <label class="check"><input type="checkbox" id="cut-auto"> 切り抜きがまだのドール写真を、自動で切り抜く（機械学習）</label>
@@ -377,14 +376,14 @@
               <div class="choice">
                 <p class="choice-title">大きさに迷ったら</p>
                 <button type="button" class="btn" id="size-choose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
-                <p class="hint">ドールを何cmの人として立たせるか、見本を並べて選びます。選んだ身長は、家の中と外で別々に覚え、次に加える写真の初めの大きさにもなります。</p>
+                <p class="hint">選んだ身長は、次に加える写真の初めの大きさにもなります。</p>
                 <p class="hint" id="size-guess" hidden>この写真では大きさを計算できないので、今は仮の大きさです。ここで合わせてください。</p>
               </div>
               <!-- 1つずつのスライダーは pc/compose-view.js が作る -->
               <div id="adjust-doll"></div>
               <div id="compose-fixed-field">
                 <label class="check"><input type="checkbox" id="compose-fixed" aria-describedby="compose-fixed-hint"> 大きさを変えずに動かす</label>
-                <p class="hint" id="compose-fixed-hint">台の上に置くときや、計算した大きさが合わないときに使います。奥へ動かしても小さくなりません。</p>
+                <p class="hint" id="compose-fixed-hint">台の上に置くときや、計算した大きさが合わないときに使います。</p>
               </div>
               <label class="check"><input type="checkbox" id="compose-flip"> 左右反転</label>
             </div>
@@ -400,7 +399,7 @@
             <!-- 一度決めればふだんは変えないので畳み、見出しに今の値を出す。カメラの高さが決まっていないときは、開いておく（pc/compose-view.js） -->
             <details class="card" id="compose-ground">
               <summary>地面とカメラの高さ：<span id="compose-ground-now"></span></summary>
-              <p>背景の地面に合わせます。動かすと、地面にます目が出ます。カメラの高さと坂は、この背景を使うすべての合成に反映されます。</p>
+              <p>カメラの高さと坂は、この背景を使うすべての合成に反映されます。</p>
               <p class="hint" id="ground-fixed" hidden>「大きさを変えずに動かす」を選んでいるので、ドールの大きさは変わりません。</p>
               <div class="field" id="compose-camera-field">
                 <label for="compose-camera">背景を撮ったカメラの高さ</label>
@@ -430,7 +429,7 @@
             </div>
             <details class="card" id="marks-details">
               <summary>切り抜きの高さ</summary>
-              <p>切り抜きの「上端」から「足元」までを、ドールの高さとして計算します。ずれているときは、線をドラッグして直してください。</p>
+              <p>「上端」と「足元」の線がずれているときは、ドラッグして直します。</p>
               <canvas id="marks-canvas" class="marks checker" role="img" aria-label="切り抜きの上端と足元の印"></canvas>
               <button type="button" class="btn btn-small" id="marks-reset">印を自動の位置に戻す</button>
               <div class="field">
@@ -447,20 +446,20 @@
               <h3>見本に出す目印</h3>
               <label class="check"><input type="checkbox" id="compose-frame"> 計算した大きさの枠を出したままにする</label>
               <label class="check" id="compose-grid-field"><input type="checkbox" id="compose-grid"> <span id="compose-grid-label">地面のます目を出したままにする</span></label>
-              <p class="hint">外しておくと、動かしている間だけ出ます。書き出す画像には入りません。</p>
+              <p class="hint">書き出す画像には入りません。</p>
             </div>
           </div>
           <div class="pc-tab-panel" data-panel="paint" hidden>
             <div class="card">
               <h3>切り抜きを消す</h3>
               <div class="stand">
-                <p>ドールスタンドの丸い台が残っているときは、縁と足を教えると、台と支柱をまとめて消せます。</p>
+                <p>ドールスタンドの丸い台と支柱を、まとめて消します。</p>
                 <div class="tools">
                   <button type="button" class="btn btn-small" id="stand-open">丸い台を消す</button>
                   <button type="button" class="btn btn-small" id="stand-undo" hidden>台を消す前に戻す</button>
                 </div>
               </div>
-              <p>ドールスタンドの支柱や、腕と髪の間に残った元の背景など、ドールと一緒に切り抜かれた物をなぞって消します。元の切り抜きの画像は変えないので、いつでも戻せます。</p>
+              <p>残った支柱や元の背景などを、なぞって消します。いつでも戻せます。</p>
               <div class="field">
                 <label for="erase-mode">塗り方</label>
                 <select id="erase-mode">
@@ -477,12 +476,12 @@
                 <button type="button" class="btn btn-small" id="erase-clear">すべて戻す</button>
                 <button type="button" class="btn btn-small" id="erase-undo" hidden>元に戻す</button>
               </div>
-              <p class="hint" id="erase-hint" hidden>左の見本のドールをなぞります。消す所は青で示し、マウスのボタンを離すとドールから消えます。細かい所は見本を拡大してからなぞると楽です。終わったら「なぞり終える」を押します。</p>
+              <p class="hint" id="erase-hint" hidden>見本のドールをなぞります。細かい所は、見本を拡大すると楽です。</p>
               <p class="error" id="erase-error" role="alert" hidden>消した所を保存できませんでした。端末の空き容量を確かめてください。</p>
             </div>
             <div class="card">
               <h3>手前に重ねる（草・枝葉・柱）</h3>
-              <p>ドールの手前に来る草・枝・柱などを選ぶと、背景のその部分をドールの上に重ねます。草の中や、柱・アーチの奥にいるように見せられます。</p>
+              <p>選んだ草・枝・柱などを、ドールの手前に出します。</p>
               <div class="field">
                 <label for="fg-mode">選び方</label>
                 <select id="fg-mode">
@@ -514,7 +513,7 @@
             </div>
             <div class="card">
               <h3>窓の中に置く</h3>
-              <p>窓のガラスを選ぶと、ドールをガラスの奥に置きます。窓枠・桟・カーテンは選ばずに残すと、ドールの手前に来ます。足元まである窓や、開いた窓・戸にも使えます。部屋の中から撮った窓なら、選んだあとで「窓の様子」を「部屋の中から見る」にします。</p>
+              <p>選んだガラスの奥に、ドールを置きます。窓枠・桟・カーテンは、選ばずに残します。</p>
               <div class="field">
                 <label for="pane-mode">選び方</label>
                 <select id="pane-mode">
@@ -567,11 +566,11 @@
               <p id="finish-weather"></p>
               <div class="finish-act">
                 <button type="button" class="btn btn-small" id="finish-reset" aria-describedby="finish-reset-hint">仕上げをすべて初めの値に戻す</button>
-                <p class="hint" id="finish-reset-hint">色・影・光・輪郭・ぼかしのスライダーを、すべて、アプリが天候や背景から決めた値に戻します。</p>
+                <p class="hint" id="finish-reset-hint">天候や背景から決めた値に戻します。</p>
               </div>
               <div class="finish-act">
                 <button type="button" class="btn btn-small" id="finish-plain" aria-describedby="finish-plain-hint">色と光の調整をなくす</button>
-                <p class="hint" id="finish-plain-hint">明るさや色温度、光の当たり方などを 0 にして、ドールを撮ったときの色で重ねます。影と背景のぼかしは変わりません。</p>
+                <p class="hint" id="finish-plain-hint">ドールを撮ったときの色で重ねます。影と背景のぼかしは変わりません。</p>
               </div>
             </div>
             <!-- まとまりごとの枠とスライダーは pc/compose-view.js が作り、下の部品をその中へ移す -->
@@ -583,17 +582,15 @@
               <div class="choice" id="color-choice">
                 <p class="choice-title">色に迷ったら</p>
                 <button type="button" class="btn" id="color-choose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
-                <p class="hint">明るさと色温度を変えた見本を並べて、いちばん背景になじんで見えるものを選びます。</p>
               </div>
               <div class="choice" id="shadow-choice">
                 <p class="choice-title">影に迷ったら</p>
                 <button type="button" class="btn" id="shadow-choose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
-                <p class="hint">濃さなどを変えた見本を並べて、いちばん自然に地面に立って見えるものを選びます。</p>
               </div>
               <div class="choice" id="backlight-choice">
                 <p class="choice-title">逆光の写真で迷ったら</p>
                 <button type="button" class="btn" id="backlight-choose" aria-describedby="backlight-why"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
-                <p class="hint">太陽を背にした写真で、ドールだけが明るく浮いて見えるときに使います。ドール全体の暗さと、輪郭の光を変えた見本から選びます。</p>
+                <p class="hint">ドールだけが明るく浮いて見えるときに使います。</p>
                 <p class="hint" id="backlight-why" hidden></p>
               </div>
               <div id="depth-box" hidden>
@@ -603,7 +600,7 @@
               </div>
               <details id="sharp-box">
                 <summary>くっきり残す<span id="sharp-now" hidden>（なぞった所あり）</span></summary>
-                <p>ぼかしたくない草や物を、左の見本でなぞって残します。</p>
+                <p>ぼかしたくない草や物を、見本でなぞって残します。</p>
                 <div class="field">
                   <label for="sharp-mode">塗り方</label>
                   <select id="sharp-mode">
@@ -620,7 +617,7 @@
                   <button type="button" class="btn btn-small" id="sharp-clear">すべて戻す</button>
                   <button type="button" class="btn btn-small" id="sharp-undo" hidden>元に戻す</button>
                 </div>
-                <p class="hint" id="sharp-hint" hidden>左の見本の、ぼかさずに残したい所をなぞります。くっきり残す所は黄色で示します。終わったら「なぞり終える」を押します。</p>
+                <p class="hint" id="sharp-hint" hidden>くっきり残す所は、黄色で示します。</p>
                 <p class="error" id="sharp-error" role="alert" hidden>くっきり残す所を保存できませんでした。端末の空き容量を確かめてください。</p>
               </details>
             </div>
@@ -628,8 +625,7 @@
           <div class="pc-tab-panel" data-panel="crop" hidden>
             <div class="card">
               <h3>トリミング</h3>
-              <p>背景の端に写った余計な物などを、書き出す画像から外します。大きさや色の計算は、元の写真のまま行います。</p>
-              <p class="hint">左の見本で、四隅の印をドラッグして大きさを、内側をドラッグして位置を決めます。</p>
+              <p class="hint">見本の四隅の印をドラッグして大きさを、内側をドラッグして位置を決めます。</p>
               <div class="field">
                 <label for="crop-ratio">縦横比</label>
                 <select id="crop-ratio"></select>
@@ -656,8 +652,7 @@
           <span>画像を加える</span>
         </label>
       </div>
-      <p class="hint">写真にマウスを合わせると、元の画像を大きく見られます。</p>
-      <p class="hint" id="photos-how" hidden>「iPhone で受け取れます」の写真は、iPhone の撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。</p>
+      <p class="hint" id="photos-how" hidden>iPhone では、撮影ガイドの「送る・受け取る」で開くページの「完成した画像を見る」で受け取れます。</p>
       <p class="hint" id="photos-offline" hidden>写真の受け取りにつながらないので、iPhone で受け取ったかどうかは分かりません。</p>
       <p class="error" id="photos-error" role="alert" hidden></p>
       <ul class="photos" id="photos-list"></ul>
@@ -666,7 +661,7 @@
 
     <section class="view" data-view="batch" hidden>
       <h2>まとめて書き出す</h2>
-      <p class="hint">保存してある合成を選んで、画像を一度に書き出します。合成の画面で決めた配置と仕上げを、そのまま使います。</p>
+      <p class="hint">合成の画面で決めた配置と仕上げのまま書き出します。</p>
       <p class="empty" id="batch-empty" hidden>書き出せる合成がまだありません。<br>うちの子撮影セットでドール写真を押して、合成の画面を開いてください。</p>
       <div class="pc-split" id="batch-body" hidden>
         <div>
@@ -700,14 +695,14 @@
           <h3>ドール</h3>
           <button type="button" class="btn" id="doll-add">ドールを登録</button>
         </div>
-        <p class="hint">身長は、背景のどこに立たせても正しい大きさになるように計算するために使います。登録したドールを押すと、名前や身長を直せます。ドールが1つだけなら、写真ごとに選ばなくて済みます。</p>
+        <p class="hint">身長は、合成の大きさの計算に使います。ドールを押すと、名前や身長を直せます。</p>
         <ul class="dolls" id="doll-list"></ul>
         <p class="empty" id="doll-empty" hidden>まだドールが登録されていません。</p>
         <p class="error" id="doll-load-error" role="alert" hidden>保存したデータを読み込めませんでした。ほかのタブを閉じてから、再読み込みしてください。</p>
       </div>
       <div class="card">
         <h3>iPhone の撮影ガイド</h3>
-        <p>撮影ガイドは iPhone の Safari で動くアプリです。QR コードを iPhone のカメラで読んで開き、ホーム画面に追加します。</p>
+        <p>QR コードを iPhone のカメラで読んで開き、ホーム画面に追加します。</p>
         <button type="button" class="btn" data-guide-qr>QR コードを出す</button>
       </div>
       <div class="card">
@@ -720,7 +715,7 @@
       </div>
       <div class="card" id="cutout-settings" hidden>
         <h3>機械学習での切り抜き</h3>
-        <p>切り抜きのモデルごとに、GPU と CPU のどちらで動かすかを選べます。PC によって速いほうが変わります。ふだんは「自動」で使い、ドール写真の「⋯」に出る時間を見て変えてください。</p>
+        <p>ふだんは「自動」で使います。遅いときは、ドール写真の「⋯」に出る時間を見くらべて、速いほうを選んでください。</p>
         <div id="cutout-modes"></div>
         <dl class="facts">
           <dt>GPU</dt><dd id="cutout-gpu-state">確認中</dd>
@@ -736,11 +731,11 @@
           <p class="error" id="standing-height-error" hidden>60〜260の数値で入力してください</p>
           <p class="hint" id="standing-height-now"></p>
         </div>
-        <p>立って iPhone を構えたときのカメラの高さを、身長から 10cm 引いた値とみなし、これから読み込む背景の計算に使います。しゃがむなど、違う高さで撮った背景は、背景ごとに選び直してください。空欄なら、背景ごとに選びます。前に読み込んだ背景は変わりません。</p>
+        <p>これから読み込む背景を、立って撮った高さ（身長 − 10cm）で計算します。違う高さで撮った背景は、背景ごとに選び直してください。</p>
       </div>
       <div class="card">
         <h3>データの控え</h3>
-        <p>うちの子撮影セット（背景・ドール写真・切り抜き）・ドールと設定を、1つのファイル（zip）にまとめて書き出します。PC を入れ替えるときや、もしものときに、控えから戻せます。「できあがった写真」は入りません（「ファイルに保存」で残せます）。</p>
+        <p>うちの子撮影セット・ドール・設定を、1つのファイル（zip）にまとめます。「できあがった写真」は入りません（「ファイルに保存」で残せます）。</p>
         <p>控えには写真の撮影情報（位置情報も）が入ります。人に渡したり、インターネットに置いたりしないでください。</p>
         <div class="dialog-foot">
           <button type="button" class="btn" id="backup-export">控えを書き出す</button>
@@ -755,7 +750,7 @@
       <div class="card">
         <h3>データの保存場所</h3>
         <p>登録した内容は、この端末のブラウザの中にだけ保存します。どこにも送信しません。</p>
-        <p>保存場所は端末ごとです。iPhone のアプリに読み込んだ背景や、登録したドールは、PC には出てきません（写真は、iPhone の撮影ガイドの「送る・受け取る」で送ります）。</p>
+        <p>iPhone のアプリに読み込んだ背景や、登録したドールは、PC には出てきません。</p>
       </div>
     </section>
   </main>
@@ -1037,7 +1032,7 @@
 
   <dialog id="size-dialog" class="dialog choice-dialog" aria-labelledby="size-title">
     <h2 id="size-title">どの大きさが好きですか？</h2>
-    <p class="hint">見本を選ぶと、その近くの大きさがまた並びます。枠の色が濃いものが、選んでいる大きさです。ちょうどよくなったら「この大きさにする」を押してください。背景に見せたいものがあれば小さめ、道などドールを主役にしたい背景なら大きめが合いやすくなります。</p>
+    <p class="hint">見本を選ぶと、その近くの大きさがまた並びます。背景を見せたいなら小さめ、ドールを主役にするなら大きめが合いやすくなります。</p>
     <div class="choice-options" id="size-options"></div>
     <div class="dialog-foot">
       <button type="button" class="btn" id="size-cancel">やめる</button>
@@ -1048,7 +1043,7 @@
 
   <dialog id="color-dialog" class="dialog choice-dialog" aria-labelledby="color-title">
     <h2 id="color-title">いちばん背景になじんで見えるのは？</h2>
-    <p class="hint">上ほど明るく、下ほど暗く、左ほど青く、右ほど暖かい色です。見本を選ぶと、その近くの色がまた並びます。ちょうどよくなったら「この色にする」を押してください。</p>
+    <p class="hint">上ほど明るく、右ほど暖かい色です。見本を選ぶと、その近くの色がまた並びます。</p>
     <div class="choice-options grid" id="color-options"></div>
     <div class="dialog-foot">
       <button type="button" class="btn" id="color-cancel">やめる</button>
