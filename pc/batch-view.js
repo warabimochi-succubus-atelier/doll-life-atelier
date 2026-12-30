@@ -71,7 +71,6 @@ const BatchView = (() => {
         const b = Scene.box(s), k = SAMPLE / Math.max(b.width, b.height), c = el('canvas', { width: Math.floor(b.width * k), height: Math.floor(b.height * k) }), x = c.getContext('2d');
         x.setTransform(k, 0, 0, k, 0, 0);
         Scene.compose(x, s, s.layers, b, { k, ox: 0, oy: 0 });
-        Deco.items(x, b, Deco.of(s.layout));
         const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
         c.width = c.height = 0;
         if (old) URL.revokeObjectURL(old.url);

@@ -98,7 +98,6 @@ test('PC のアプリの入口は、iPhone の PWA のキャッシュに入れ�
   const connect = (text) => csp(text).match(/connect-src ([^;]*)/)[1].split(' ');
   assert.deepEqual(connect(pc).filter((s) => s.startsWith('https:')), ML);
   assert.deepEqual(connect(html).filter((s) => s.startsWith('https:')), []);
-  // 同梱のフォント（pc/fonts。ライセンスの文に URL がある）は除く
   for (const f of ['pc.html', ...fs.readdirSync(path.join(ROOT, 'pc')).filter((x) => /\.(js|css|html)$/.test(x)).map((x) => `pc/${x}`)]) {
     let text = withoutLinks(read(f)).replaceAll('http://127.0.0.1:8771', '');
     if (f === 'pc.html') text = text.replace(csp(text), '');

@@ -107,8 +107,6 @@ const ComposeView = (() => {
     now = null;
     kept.clear();
     for (const name of ['finish', 'erase', 'sharp']) forgetBefore(name);
-    dropBase();
-    grabbed = null;
     cancelAnimationFrame(frame);
     frame = 0;
     closeResult();
@@ -137,8 +135,7 @@ const ComposeView = (() => {
     $('#compose-surface').value = layout.surfaceHeight || '';
     for (const e of ['#compose-custom-error', '#compose-surface-error']) $(e).hidden = true;
     fillFinish();
-    picked = -1;
-    fillDeco();
+    fillOutline();
   }
 
   // 写っている範囲で変わる、画面の文と欄
@@ -276,7 +273,7 @@ const ComposeView = (() => {
   }
 
   // ---- 元に戻す・やり直す ----
-  // 合成で変えたことを、1回の操作ごとに覚える（合成を開いている間だけ）：置き方・トリミング・飾り（layout）、仕上げ、写っているドール、
+  // 合成で変えたことを、1回の操作ごとに覚える（合成を開いている間だけ）：置き方・トリミング・縁取り（layout）、仕上げ、写っているドール、
   // 消した所・くっきり残す所・手前に重ねる所・窓の中。
   // カメラの高さと坂は撮影セットの値だが、この画面で変えた分は同じように戻す（ほかの合成にも、戻した値が反映される）
   const SET_KEYS = ['cameraHeight', 'cameraChosen', 'slope'];
@@ -335,7 +332,7 @@ const ComposeView = (() => {
     showUndo();
   }
   function restore(to) {
-    const { layout } = now, chosen = picked, { masks } = placement();
+    const { layout } = now, { masks } = placement();
     for (const k of Object.keys(layout)) delete layout[k];
     Object.assign(layout, to.layout);
     if (to.doll !== (now.doll?.id ?? null)) now.doll = now.dolls.find((d) => d.id === to.doll) ?? null;
@@ -352,8 +349,6 @@ const ComposeView = (() => {
     now.finish = to.finish ?? Scene.initialFinish(now, layout);
     for (const name of ['finish', 'erase', 'sharp']) forgetBefore(name);
     fill();
-    picked = chosen;
-    fillDeco();
     for (const t of Object.keys(PICKS)) showPick(t);
     update();
     history.amend(placement());
@@ -435,16 +430,8 @@ const ComposeView = (() => {
 
   function drawStage() {
     const canvas = $('#compose-canvas'), { dpr } = Pad.fit(canvas), x = canvas.getContext('2d'), v = viewport();
-    canvas.classList.toggle('free', movable() || onItem()); // ドールや、置いた飾りを動かせるときのカーソル
+    canvas.classList.toggle('free', movable()); // ドールを動かせるときのカーソル
     canvas.classList.toggle('idle', !movable() && !painting && !cropping);
-    // 置いた飾りを動かしている間は、その下が変わらないので、一度描いたものを使い回す（写真を描き直すと重い）
-    if (grabbed?.base && (grabbed.base.width !== canvas.width || grabbed.base.height !== canvas.height)) dropBase(); // 途中で窓の大きさが変わった
-    if (grabbed?.base) {
-      x.setTransform(1, 0, 0, 1, 0, 0);
-      x.drawImage(grabbed.base, 0, 0);
-      drawItems(x, dpr, v);
-      return;
-    }
     x.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y);
     // 前景や窓をブラシでなぞっている間は、なぞる前のまま描き（色の印だけを足す）、離したときに作り直す（毎回作り直すと重い）
     const { held } = now;
@@ -474,11 +461,6 @@ const ComposeView = (() => {
     if (painting === 'erase') drawErased(x);
     if (painting === 'sharp') drawSharp(x);
     drawCrop(x, v);
-    if (grabbed) {
-      grabbed.base = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
-      grabbed.base.getContext('2d').drawImage(canvas, 0, 0);
-    }
-    if (!painting) drawItems(x, dpr, v); // なぞる・選ぶ間は、下の写真が隠れないように出さない
   }
 
   // 背景を、前景マスクの大きさに縮めた画素
@@ -1029,30 +1011,6 @@ const ComposeView = (() => {
     setCropping(panel === 'crop');
   });
 
-  // 置いたスタンプと文字。位置と大きさは書き出す画像（Scene.box）に対する割合なので、トリミングの範囲に合わせて、書き出しと同じ所に描く
-  function drawItems(x, dpr, v) {
-    const deco = Deco.of(now.layout);
-    if (!deco.items?.length) return;
-    const r = Crop.fit(now.layout.crop, now.set), b = Scene.box(now), k = (v.k * r.width) / b.width; // k：書き出す画像の1画素の、画面での大きさ
-    x.save();
-    x.setTransform(dpr * k, 0, 0, dpr * k, dpr * (v.x + r.x * v.k), dpr * (v.y + r.y * v.k));
-    x.beginPath();
-    x.rect(0, 0, b.width, b.height);
-    x.clip();
-    Deco.items(x, b, deco);
-    x.restore();
-    // 「飾り」では、選んでいる物を点線で囲む（書き出しには描かない）
-    const item = panel === 'deco' ? deco.items[picked] : null;
-    if (!item) return;
-    const e = Deco.extent(item, b, measure);
-    x.save();
-    x.setTransform(dpr * k, 0, 0, dpr * k, dpr * (v.x + r.x * v.k), dpr * (v.y + r.y * v.k));
-    x.translate(item.x * b.width, item.y * b.height);
-    x.rotate(((item.angle ?? 0) * Math.PI) / 180);
-    Pad.stroke(x, 1.5 / k, () => x.rect(-e.width / 2, -e.height / 2, e.width, e.height));
-    x.restore();
-  }
-
   // 画面の点（PointerEvent）を背景の画素にする
   function toPhoto(e) {
     const r = $('#compose-canvas').getBoundingClientRect(), v = viewport();
@@ -1079,7 +1037,6 @@ const ComposeView = (() => {
       if (picking()) { pressPick(painting, toPhoto(e)); return; }
       if (PICKS[painting]) { const { field } = PICKS[painting]; keepPick(painting); now.held = { field, version: now[field]?.version ?? null }; }
       if (painting) { stroke = toPhoto(e); brushes[painting](stroke, stroke); return; }
-      if (panel === 'deco') { grabItem(e); return; }
       if (!cropping) { origin = movable() ? now.layout.foot : null; return; }
       const r = Crop.fit(now.layout.crop, now.set), p = toPhoto(e), { k } = viewport();
       const near = corners(r).map((c) => Math.hypot(c.x - p.x, c.y - p.y) * k), i = near.indexOf(Math.min(...near));
@@ -1090,7 +1047,6 @@ const ComposeView = (() => {
       if (boxing()) { if (frameBox) { frameBox.to = toPhoto(e); draw(); } return; }
       if (picking()) return;
       if (painting) { const p = toPhoto(e); if (stroke) brushes[painting](stroke, p); stroke = p; return; }
-      if (panel === 'deco') { moveItem(dx / k, dy / k); return; }
       if (!cropping && !origin) { tell('ドールを動かすには、「大きさと向き」を選びます。'); return; }
       if (!cropping) { moveFoot({ x: origin.x + dx / k, y: origin.y + dy / k }); return; }
       if (!grab) return;
@@ -1111,7 +1067,6 @@ const ComposeView = (() => {
         return;
       }
       frameBox = null;
-      if (grabbed) { dropBase(); grabbed = null; update(); }
       draw(); // 前景のブラシでは、手前に重ねる草を作り直す
       if (picking()) return;
       if (PICKS[painting]) { stroke = null; delete now.held; savePickSoon(painting); showPick(painting); PICKS[painting].changed(); return; }
@@ -1241,7 +1196,7 @@ const ComposeView = (() => {
     const r = $('#compose-canvas').getBoundingClientRect();
     setZoom(zoom * Math.exp(-clamp(e.deltaY, -100, 100) * 0.002), { x: e.clientX - r.left, y: e.clientY - r.top });
   }, { passive: false });
-  // スペース＋ドラッグか、中ボタンのドラッグ：表示する所を動かす。ドールや飾りをつかむ前に受け取る
+  // スペース＋ドラッグか、中ボタンのドラッグ：表示する所を動かす。ドールをつかむ前に受け取る
   let space = false, pan = null; // pan：動かし始めの { id, x, y, center }
   const showPan = () => { stage.classList.toggle('pan', space); stage.classList.toggle('panning', Boolean(pan)); };
   addEventListener('keydown', (e) => {
@@ -1643,120 +1598,24 @@ const ComposeView = (() => {
   $('#marks-details').addEventListener('toggle', draw);
   addEventListener('resize', draw);
 
-  // ---- 飾り ----
+  // ---- ドールの縁取り ----
+  // 仕上げのタブに置くが、値は置き方（layout.deco）に持つ。「初めの値に戻す」「元の色にする」では変えない
 
-  const options = (id, table) => $(id).append(...Object.entries(table).map(([value, t]) => el('option', { value, textContent: t.label })));
-  options('#deco-outline', Deco.OUTLINES);
-  options('#deco-outline-color', Deco.COLORS);
-  options('#deco-outline-width', Deco.WIDTHS);
-  options('#deco-font', Deco.FONTS);
-  const DECO = { outline: '#deco-outline', outlineColor: '#deco-outline-color', outlineWidth: '#deco-outline-width' };
-  let picked = -1; // 選んでいる置いた物の番号
-
-  // 文字の幅を測る（当たり判定と、選んだ物の囲み）
-  const measurer = document.createElement('canvas').getContext('2d');
-  const measure = (text, font) => { measurer.font = font; return measurer.measureText(text).width; };
-  // 同梱の書体を読み込んでから描き直す（読み込む前は、ほかの書体で描かれる）
-  Promise.all(Object.values(Deco.FONTS).map((f) => document.fonts.load(`${f.weight} 32px ${f.family}`))).then(() => { if (now) draw(); }, () => {});
-
-  // スタンプか文字を足して、選ぶ
-  function addItem(make) {
-    if (!now) return;
-    setZoom(1); // 拡大していると、置いた所が見えないことがある
-    changeDeco((deco) => { deco.items.push(make(deco)); picked = deco.items.length - 1; });
+  const OUTLINE = { outline: ['#outline-kind', Deco.OUTLINES], outlineColor: ['#outline-color', Deco.COLORS], outlineWidth: ['#outline-width', Deco.WIDTHS] };
+  function fillOutline() {
+    const deco = Deco.of(now.layout);
+    for (const [key, [id]] of Object.entries(OUTLINE)) $(id).value = deco[key];
+    $('#outline-color').disabled = $('#outline-width').disabled = !Deco.hasOutline(deco);
   }
-  // 飾りの値を変える。縁取りも置いた物もなければ持たない
-  function changeDeco(change) {
-    const deco = structuredClone(Deco.of(now.layout));
-    deco.items ??= [];
-    change(deco);
-    if (deco.outline === 'none' && !deco.items.length) delete now.layout.deco;
-    else now.layout.deco = deco;
-    fillDeco();
-    update();
-  }
-
-  function fillDeco() {
-    const deco = Deco.of(now.layout), item = deco.items?.[picked];
-    if (!item) picked = -1;
-    for (const [key, id] of Object.entries(DECO)) $(id).value = deco[key];
-    $('#deco-outline-color').disabled = $('#deco-outline-width').disabled = deco.outline === 'none';
-    $('#deco-item').hidden = !item;
-    if (!item) return;
-    const text = item.kind === 'text';
-    $('#deco-item-name').textContent = text ? `選んでいる文字：${item.text.replace(/\n/g, ' ')}（上の「文字」の欄で直せます）` : `選んでいるスタンプ：${Deco.STAMPS[item.shape]?.label ?? ''}`;
-    const colors = text ? Deco.TEXT_COLORS : Deco.STAMP_COLORS, select = $('#deco-item-color');
-    if (select.dataset.kind !== item.kind) { select.replaceChildren(); options('#deco-item-color', colors); select.dataset.kind = item.kind; }
-    select.value = item.color;
-    if (text) { $('#deco-text').value = item.text; $('#deco-font').value = item.font; }
-    $('#deco-item-size').value = Math.round(item.size * 100);
-    $('#deco-item-size-value').textContent = `${Math.round(item.size * 100)}%`;
-    $('#deco-item-angle').value = Math.round(item.angle ?? 0);
-    $('#deco-item-angle-value').textContent = `${Math.round(item.angle ?? 0)}°`;
-  }
-  for (const id of Object.values(DECO)) {
+  for (const [key, [id, table]] of Object.entries(OUTLINE)) {
+    $(id).append(...Object.entries(table).map(([value, t]) => el('option', { value, textContent: t.label })));
     $(id).addEventListener('change', () => {
       if (!now) return;
-      changeDeco((deco) => { for (const [key, i] of Object.entries(DECO)) deco[key] = $(i).value; });
+      now.layout.deco = { ...now.layout.deco, ...Deco.of(now.layout), [key]: $(id).value }; // 前の版のスタンプ・文字の値は、使わないが消しもしない
+      fillOutline();
+      update();
     });
   }
-
-  // スタンプを置く
-  $('#deco-stamps').append(...Object.entries(Deco.STAMPS).map(([shape, s]) => {
-    const button = el('button', { type: 'button', className: 'btn btn-small', textContent: s.label });
-    button.addEventListener('click', () => addItem((deco) => Deco.newItem('stamp', deco, { shape })));
-    return button;
-  }));
-  // 文字を置く。文字を選んでいるときは、欄を直すとその文字が変わる
-  $('#deco-add-text').addEventListener('click', () => {
-    const text = $('#deco-text').value.trim();
-    if (!now || !text) return;
-    addItem((deco) => Deco.newItem('text', deco, { text, font: $('#deco-font').value }));
-  });
-  const pickedText = () => { const item = now && Deco.of(now.layout).items?.[picked]; return item?.kind === 'text' ? item : null; };
-  $('#deco-text').addEventListener('input', () => { const text = $('#deco-text').value; if (pickedText() && text.trim()) changeDeco((deco) => { deco.items[picked].text = text; }); });
-  $('#deco-font').addEventListener('change', () => { if (pickedText()) changeDeco((deco) => { deco.items[picked].font = $('#deco-font').value; }); });
-  $('#deco-item-color').addEventListener('change', () => changeDeco((deco) => { deco.items[picked].color = $('#deco-item-color').value; }));
-  $('#deco-item-size').addEventListener('input', () => changeDeco((deco) => { deco.items[picked].size = Deco.clampSize(Number($('#deco-item-size').value) / 100); }));
-  $('#deco-item-angle').addEventListener('input', () => changeDeco((deco) => { deco.items[picked].angle = Number($('#deco-item-angle').value); }));
-  $('#deco-item-front').addEventListener('click', () => changeDeco((deco) => { deco.items.push(...deco.items.splice(picked, 1)); picked = deco.items.length - 1; }));
-  $('#deco-item-copy').addEventListener('click', () => changeDeco((deco) => {
-    const item = deco.items[picked];
-    deco.items.push({ ...item, id: Deco.newItem(item.kind, deco).id, x: Math.min(0.95, item.x + 0.04), y: Math.min(0.95, item.y + 0.04) });
-    picked = deco.items.length - 1;
-  }));
-  $('#deco-item-delete').addEventListener('click', () => changeDeco((deco) => { deco.items.splice(picked, 1); picked = -1; }));
-
-  // 左の写真の上で、置いた物を選んで動かす（「飾り」を選んでいる間。ドラッグは上の Pad.drag から呼ぶ）
-  let grabbed = null, over = false; // grabbed：動かしている物（{ from：動かし始めの位置, base：その下の絵 }）。over：指しているのが置いた物か
-  const onItem = () => panel === 'deco' && (Boolean(grabbed) || over);
-  function dropBase() { if (grabbed?.base) { grabbed.base.width = grabbed.base.height = 0; grabbed.base = null; } }
-  function itemAt(e) {
-    const p = toPhoto(e), r = Crop.fit(now.layout.crop, now.set), b = Scene.box(now);
-    if (!Crop.countInside(r, [p])) return -1; // 書き出す範囲の外は、描いていない
-    return Deco.hit(Deco.of(now.layout), b, ((p.x - r.x) * b.width) / r.width, ((p.y - r.y) * b.height) / r.height, measure);
-  }
-  function grabItem(e) {
-    picked = itemAt(e);
-    const item = Deco.of(now.layout).items?.[picked];
-    over = Boolean(item);
-    grabbed = item ? { from: { x: item.x, y: item.y } } : null;
-    fillDeco();
-    draw();
-  }
-  // dx・dy：動かし始めからの、背景の画素での動き
-  function moveItem(dx, dy) {
-    if (!grabbed) { if (Deco.of(now.layout).items?.length) tell('動かすスタンプや文字の上から、ドラッグしてください。'); return; }
-    const r = Crop.fit(now.layout.crop, now.set), item = now.layout.deco.items[picked];
-    item.x = clamp(grabbed.from.x + dx / r.width, 0, 1);
-    item.y = clamp(grabbed.from.y + dy / r.height, 0, 1);
-    draw();
-  }
-  $('#compose-canvas').addEventListener('pointermove', (e) => {
-    if (!now || panel !== 'deco' || grabbed) return;
-    const on = itemAt(e) >= 0;
-    if (on !== over) { over = on; $('#compose-canvas').classList.toggle('free', on); $('#compose-canvas').classList.toggle('idle', !on); }
-  });
 
   // ---- 書き出し ----
 

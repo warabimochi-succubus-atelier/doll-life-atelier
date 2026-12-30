@@ -1,15 +1,16 @@
-// 飾り（ドールの縁取り・スタンプ・文字。js/deco.js）
+// ドールの縁取り（js/deco.js）
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load, near } = require('./load');
 
 const { Deco } = load();
 
-test('飾りのない撮影と、取り除いた写真の枠だけが残っている撮影は、飾りなしとして扱う', () => {
+test('縁取りのない撮影と、取り除いた写真の枠・スタンプ・文字だけが残っている撮影は、縁取りなしとして扱う', () => {
   assert.deepEqual({ ...Deco.of({}) }, { ...Deco.NONE });
-  const old = Deco.of({ deco: { frame: 'instant', color: 'pink' } });
-  assert.equal(Deco.hasOutline(old), false);
-  assert.equal(old.items, undefined);
+  const old = Deco.of({ deco: { frame: 'instant', color: 'pink', items: [{ kind: 'stamp', shape: 'heart' }] } });
+  assert.deepEqual({ ...old }, { ...Deco.NONE });
+  // 縁取りと一緒に置いていたときは、縁取りだけを読む
+  assert.deepEqual({ ...Deco.of({ deco: { outline: 'solid', outlineColor: 'pink', outlineWidth: 'thick', items: [{ kind: 'text', text: 'あ' }] } }) }, { outline: 'solid', outlineColor: 'pink', outlineWidth: 'thick' });
 });
 
 test('距離：ドールの形からのユークリッド距離', () => {
@@ -49,38 +50,4 @@ test('縁取り：二重は外が選んだ色、内側が白。ふんわり光�
   const glow = Deco.outline(a, w, h, { ...Deco.NONE, outline: 'glow' }, 100), g = glow.layers[0].alpha, gr = (65 + glow.pad) * glow.width;
   const at = (i) => g[gr + 35 + glow.pad + i]; // 形から 1・2・3 画素（届く所は 3 画素）
   assert.ok(at(0) > at(1) && at(1) > 0 && at(2) === 0);
-});
-
-test('スタンプ：どの形も、高さ 1 の枠にほぼ収まり、揺れは置いた物ごとに決まる', () => {
-  for (const shape of Object.keys(Deco.STAMPS)) {
-    const s = Deco.stampShape(shape, 'a');
-    const pts = [...s.fills, ...s.lines].flatMap((f) => f.pts);
-    assert.ok(pts.length > 3, shape);
-    for (const [x, y] of pts) assert.ok(Math.abs(x) <= 0.6 && Math.abs(y) <= 0.6, `${shape} ${x},${y}`);
-    assert.deepEqual(JSON.stringify(Deco.stampShape(shape, 'a')), JSON.stringify(s));
-  }
-  assert.notEqual(JSON.stringify(Deco.stampShape('heart', 'a')), JSON.stringify(Deco.stampShape('heart', 'b')));
-});
-
-test('置いた物：新しく置くと既定の値が入り、大きさは範囲に収める', () => {
-  const s = Deco.newItem('stamp', { items: [] }, { shape: 'sweat' });
-  assert.deepEqual([s.kind, s.shape, s.color, s.size], ['stamp', 'sweat', 'blue', 0.12]);
-  const t = Deco.newItem('text', { items: [s] });
-  assert.deepEqual([t.kind, t.font, t.color], ['text', 'round', 'rose']);
-  assert.notEqual(s.id, t.id);
-  assert.equal(Deco.clampSize(5), Deco.SIZE.max);
-  assert.equal(Deco.clampSize(0), Deco.SIZE.min);
-});
-
-test('置いた物に当たるか：回した向きで調べ、上に置いた物を先に選ぶ', () => {
-  const b = { width: 1000, height: 1000 }, measure = (text) => text.length * 50;
-  const a = { id: 'a', kind: 'stamp', shape: 'heart', x: 0.5, y: 0.5, size: 0.1, angle: 0 };
-  const t = { id: 't', kind: 'text', text: 'あいうえお', font: 'round', color: 'rose', x: 0.5, y: 0.5, size: 0.05, angle: 90 };
-  const deco = { items: [a, t] };
-  assert.equal(Deco.hit(deco, b, 500, 500, measure), 1); // 上の文字
-  // 文字は 90° 回して縦に長い：横に 100 画素離れると当たらず、縦なら当たる
-  assert.equal(Deco.hit({ items: [t] }, b, 500, 620, measure), 0);
-  assert.equal(Deco.hit({ items: [t] }, b, 620, 500, measure), -1);
-  assert.equal(Deco.hit(deco, b, 545, 455, measure), 0); // 文字の外で、ハートの中
-  assert.equal(Deco.hit(deco, b, 100, 100, measure), -1);
 });

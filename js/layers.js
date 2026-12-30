@@ -111,7 +111,7 @@ const Layers = (() => {
       });
     }
 
-    // ドールの縁取り（飾り。js/deco.js）。ドールの下に描く。切り抜きの形（消した所を含む）から作る
+    // ドールの縁取り（js/deco.js）。ドールの下に描く。切り抜きの形（消した所を含む）から作る
     function outlineOf(layout) {
       const deco = Deco.of(layout), base = cache.base?.value;
       if (!Deco.hasOutline(deco) || !base) return null;
