@@ -1375,6 +1375,7 @@ const ComposeView = (() => {
   }));
   sliders.get('brightness').input.closest('.slider').before($('#color-choice'));
   sliders.get('shadowTo').input.closest('.slider').before($('#finish-source-field'), $('#shadow-choice'));
+  sliders.get('shade').input.closest('.slider').before($('#backlight-choice'));
   notes.blur.after($('#depth-box'), $('#sharp-box')); // 奥行きの推定と「くっきり残す」は背景のぼかしのためのものなので、そのすぐ下に置く
 
   function showValue(key) {

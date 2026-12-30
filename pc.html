@@ -575,6 +575,12 @@
                 <button type="button" class="btn btn-small" id="shadow-undo" hidden>選ぶ前の影に戻す</button>
                 <p class="hint">濃さなどを変えた見本を並べて、いちばん自然に地面に立って見えるものを選びます。</p>
               </div>
+              <div class="choice" id="backlight-choice">
+                <p class="choice-title">逆光の写真で迷ったら</p>
+                <button type="button" class="btn" id="backlight-choose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M13.5 17.5l2.7 2.8 5-6"/></svg>見くらべて選ぶ</button>
+                <button type="button" class="btn btn-small" id="backlight-undo" hidden>選ぶ前に戻す</button>
+                <p class="hint">太陽を背にした写真で、ドールだけが明るく浮いて見えるときに使います。ドール全体の暗さと、輪郭の光を変えた見本から選びます。</p>
+              </div>
               <div id="depth-box" hidden>
                 <p class="finish-note" id="depth-status" role="status"></p>
                 <progress id="depth-progress" max="1" value="0" hidden></progress>
@@ -1060,6 +1066,17 @@
       <button type="button" class="btn" id="shadow-cancel">やめる</button>
       <button type="button" class="btn" id="shadow-back" hidden>1つ前に戻る</button>
       <button type="button" class="btn btn-primary" id="shadow-done">この影にする</button>
+    </div>
+  </dialog>
+
+  <dialog id="backlight-dialog" class="dialog choice-dialog" aria-labelledby="backlight-title">
+    <h2 id="backlight-title">いちばん逆光らしく見えるのは？</h2>
+    <p class="hint" id="backlight-hint"></p>
+    <div class="choice-options grid" id="backlight-options"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="backlight-cancel">やめる</button>
+      <button type="button" class="btn" id="backlight-back" hidden>1つ前に戻る</button>
+      <button type="button" class="btn btn-primary" id="backlight-done">これにする</button>
     </div>
   </dialog>
 

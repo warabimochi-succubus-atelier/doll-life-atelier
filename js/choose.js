@@ -51,6 +51,7 @@ const Choose = (() => {
     }));
   }
 
+  // 選んだ後の状態（色と逆光）：選ぶたびに次の細かさへ進む
   const pickColor = (state, value) => ({ ...state, value, round: Math.min(state.round + 1, state.steps.length - 1) });
 
   // ---- 影（仕上げの値） ----
@@ -95,7 +96,7 @@ const Choose = (() => {
     }));
   }
 
-  const sameShadow = (a, b) => Object.keys(b).every((key) => a[key] === b[key]);
+  const sameValues = (a, b) => Object.keys(b).every((key) => a[key] === b[key]);
 
   // 向きの1回目で横の候補を選んだら、もっと先が合うかもしれないので、細かくせずにそこを真ん中にする
   function pickShadow(state, value) {
@@ -103,5 +104,22 @@ const Choose = (() => {
     return { ...state, value, round: far ? state.round : Math.min(state.round + 1, state.steps.length - 1) };
   }
 
-  return { ROUNDS, start, startLife, options, pick, COLOR_ROUNDS, sameColor, startColor, colors, pickColor, SHADOW_ROUNDS, startShadow, shadows, sameShadow, pickShadow };
+  // ---- 逆光の陰と光の縁（仕上げの値） ----
+
+  const BACKLIGHT_ROUNDS = [{ shade: 30, edgeLight: 50 }, { shade: 15, edgeLight: 25 }];
+
+  // edge：光の縁が付くか（付かなければ、陰だけを選ぶ）
+  const startBacklight = ({ shade, edgeLight }, edge) => ({ value: edge ? { shade, edgeLight } : { shade }, steps: BACKLIGHT_ROUNDS, round: 0 });
+
+  // 縦横3つずつの候補（下ほど暗く、右ほど縁が光る。縁が付かなければ、陰だけを横に3つ）。
+  // どちらも 0 から始まるので、今の値を真ん中にすると半分も並ばない。端では、今の値を含めて内側に3つ並べる
+  function backlights({ value, steps, round }) {
+    const three = (key) => {
+      const step = steps[round][key], v = value[key], from = v - step < 0 ? 0 : v + step > LIMIT ? -2 : -1;
+      return [0, 1, 2].map((i) => Math.min(LIMIT, Math.max(0, v + (from + i) * step)));
+    };
+    return three('shade').flatMap((shade) => ('edgeLight' in value ? three('edgeLight').map((edgeLight) => ({ shade, edgeLight })) : [{ shade }]));
+  }
+
+  return { ROUNDS, start, startLife, options, pick, COLOR_ROUNDS, sameColor, startColor, colors, pickColor, SHADOW_ROUNDS, startShadow, shadows, sameValues, pickShadow, startBacklight, backlights };
 })();
